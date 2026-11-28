@@ -181,8 +181,10 @@ ads, trackers or malware domains. The nodes resolve through the Archer C64's sin
 ### The workstation and the Archer
 
 - The workstation keeps Windows' own DoH. Only the domain goes to Blocky: a Windows NRPT rule (`Add-DnsClientNrptRule
-  -Namespace .<domain> -NameServers <dns VIP>`), which WSL's mirrored networking follows through DNS tunnelling. If
-  Blocky is down, only the LAN names fail.
+  -Namespace .<domain> -NameServers <dns VIP>`), which WSL's mirrored networking follows through DNS tunnelling. Blocky
+  answers the public apps' names under the domain too (by asking its upstreams, as for any unmapped name). If Blocky is
+  down, every name under the domain fails on the workstation, the public apps' included; those run in the cluster
+  anyway, and nothing else does.
 - The Archer's DHCP stays as it is. No device joins the Archer's Wi-Fi today (the nodes and the workstation are
   static), and a second server that answers NXDOMAIN for the LAN names would make a device lose them now and then while
   Blocky is healthy (clients do not try servers strictly in order, and cache the negative answer). On `192.168.0.x`
