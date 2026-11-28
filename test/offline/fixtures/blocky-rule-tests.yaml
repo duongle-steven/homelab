@@ -14,7 +14,11 @@ tests:
         values: 2x60
       - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-a",group="default"}
         values: 200000x60
+      - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-b",group="default"}
+        values: 200000x60
       - series: blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky",pod="blocky-a"}
+        values: 0x60
+      - series: blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky",pod="blocky-b"}
         values: 0x60
     alert_rule_test:
       - {alertname: BlockyDown, eval_time: 60m}
@@ -59,6 +63,10 @@ tests:
   - name: an empty list, then a stale one
     interval: 1m
     input_series:
+      - series: up{job="blocky",namespace="blocky",pod="blocky-a"}
+        values: 1x40
+      - series: up{job="blocky",namespace="blocky",pod="blocky-b"}
+        values: 1x40
       - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-a",group="default"}
         values: 0x40
       - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-b",group="default"}
@@ -80,4 +88,26 @@ tests:
               summary: Blocky's blocklist is empty or stale
               description: >-
                 Blocky blocky-b holds no denylist entry or has not refreshed its lists for two days, so it answers
+                without filtering. Check its logs for the download (cdn.jsdelivr.net, egress 443).
+  # The refresh timestamp is one gauge for every list, set on a successful refresh only, and the denylist's entry count
+  # exists only once the denylist loaded: an allowlist refreshing keeps the timestamp fresh while the denylist never
+  # loaded (the final review, 2026-11-28)
+  - name: an allowlist keeps the timestamp fresh while the denylist never loaded
+    interval: 1m
+    input_series:
+      - series: up{job="blocky",namespace="blocky",pod="blocky-a"}
+        values: 1x40
+      - series: blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky",pod="blocky-a"}
+        values: 0+60x40
+      - series: blocky_allowlist_cache_entries{namespace="blocky",pod="blocky-a",group="default"}
+        values: 1x40
+    alert_rule_test:
+      - alertname: BlockyBlocklistEmpty
+        eval_time: 40m
+        exp_alerts:
+          - exp_labels: {severity: warning, pod: blocky-a}
+            exp_annotations:
+              summary: Blocky's blocklist is empty or stale
+              description: >-
+                Blocky blocky-a holds no denylist entry or has not refreshed its lists for two days, so it answers
                 without filtering. Check its logs for the download (cdn.jsdelivr.net, egress 443).

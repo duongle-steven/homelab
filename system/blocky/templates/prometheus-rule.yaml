@@ -33,8 +33,11 @@ spec:
               Fewer Blocky replicas answer than the Deployment asks for: one node's loss now stops the LAN's DNS.
               Check kubectl -n blocky get pods -o wide (a replica Pending: its node is gone or full).
         - alert: BlockyBlocklistEmpty
+          # Per scraped replica, not per series: the denylist's entry count appears only once it loaded, and the refresh
+          # timestamp is one gauge for every list, kept fresh by the allowlist's refresh while the denylist fails
           expr: >-
-            max by (pod) (blocky_denylist_cache_entries{namespace="blocky"}) == 0
+            (max by (pod) (up{job="blocky", namespace="blocky"}) == 1)
+            unless on (pod) (max by (pod) (blocky_denylist_cache_entries{namespace="blocky"}) > 0)
             or time() - max by (pod) (blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky"}) > 172800
           for: 30m
           labels:

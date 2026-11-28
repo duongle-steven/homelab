@@ -192,6 +192,7 @@ func TestBlockyRender(t *testing.T) {
 			assert.Equal(t, "5353\n5353", q(policy+` | .spec.ingress[] | select(.from == null) | .ports[].port`))
 			assert.Equal(t, "4000", q(policy+` | .spec.ingress[] | select(.from != null) | .ports[].port`))
 			assert.Equal(t, "monitoring-system", q(policy+` | .spec.ingress[] | select(.from != null) | .from[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]`))
+			assert.Equal(t, "prometheus", q(policy+` | .spec.ingress[] | select(.from != null) | .from[0].podSelector.matchLabels["app.kubernetes.io/name"]`), "Prometheus only: Blocky's API can switch blocking off")
 		})
 	}
 }
