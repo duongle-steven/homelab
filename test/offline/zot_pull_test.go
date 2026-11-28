@@ -81,12 +81,21 @@ func TestZotPullSecret(t *testing.T) {
 	assert.Empty(t, renderSecretStoreFor(t, "grafana", pull+` | .metadata.name`))
 }
 
-// Pods resolve registry.<domain> to the LAN Gateway before LAN DNS exists (production's names are not in public DNS);
-// the sandbox keeps its whole-domain rewrite
+// Pods resolve the LAN apps' names like people do: production's CoreDNS forwards the domain to Blocky's VIP (LAN DNS,
+// docs/superpowers/specs/2026-11-28-lan-dns-design.md); the testbed, which runs no Blocky, keeps the registry's rewrite;
+// the sandbox keeps its whole-domain rewrite (*.127-0-0-1.nip.io is the loopback)
 func TestRegistryResolvesInPods(t *testing.T) {
-	production := runIn(t, `scripts/render-chart system/istio-system | yq 'select(.kind == "ConfigMap" and .metadata.name == "coredns-custom") | .data | to_entries | map(.value) | join("\n")'`)
-	assert.Contains(t, production, `rewrite name exact registry.hoangduong.dev gateway-istio.istio-system.svc.cluster.local`)
-	assert.NotContains(t, production, "regex", "production rewrites only the registry")
-	sandbox := runIn(t, `scripts/render-chart system/istio-system dev | yq 'select(.kind == "ConfigMap" and .metadata.name == "coredns-custom") | .data | to_entries | map(.value) | join("\n")'`)
+	coredns := func(env string) string {
+		return runIn(t, `scripts/render-chart system/istio-system `+env+` | yq 'select(.kind == "ConfigMap" and .metadata.name == "coredns-custom") | .data | to_entries | map(.key + ": " + .value) | join("\n")'`)
+	}
+	production := coredns("prod")
+	assert.Contains(t, production, "hoangduong.dev.server: hoangduong.dev:53 {")
+	assert.Regexp(t, `forward \. 192\.168\.0\.4\b`, production, "to Blocky's VIP")
+	assert.NotContains(t, production, "rewrite", "Blocky answers the registry too")
+	testbed := coredns("testbed")
+	assert.Contains(t, testbed, `rewrite name exact registry.192-168-100-2.nip.io gateway-istio.istio-system.svc.cluster.local`)
+	assert.NotContains(t, testbed, "forward")
+	sandbox := coredns("dev")
 	assert.Contains(t, sandbox, `rewrite name regex (.*)\.127-0-0-1\.nip\.io`)
+	assert.NotContains(t, sandbox, "forward")
 }

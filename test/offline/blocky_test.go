@@ -249,3 +249,17 @@ func TestBlockyRules(t *testing.T) {
 		}
 	}
 }
+
+// No LAN name reaches public DNS (external-dns reads only Gateway public), and the tailnet reaches Blocky (tailscale
+// advertises its VIP beside the Gateway's)
+func TestLANNamesStayPrivate(t *testing.T) {
+	args := render.Yq(t, "system/external-dns", "", `select(.kind == "Deployment") | .spec.template.spec.containers[0].args[]`)
+	assert.Contains(t, strings.Split(args, "\n"), "--gateway-name=public")
+	assert.Contains(t, strings.Split(args, "\n"), "--gateway-namespace=istio-system")
+
+	routes := func(env string) string {
+		return render.Yq(t, "apps/tailscale.yaml", env, `select(.kind == "Deployment") | .spec.template.spec.containers[0].env[] | select(.name == "TS_ROUTES") | .value`)
+	}
+	assert.Equal(t, "192.168.0.2/32,192.168.0.4/32", routes(""))
+	assert.Equal(t, "", routes("dev"))
+}

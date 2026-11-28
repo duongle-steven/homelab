@@ -30,6 +30,8 @@ USES = [
     ("service_vips.gateway", "apps/tailscale.yaml", "Deployment", "tailscale"),
     ("service_vips.wireguard", "apps/wireguard.yaml", "Service", "wireguard"),
     ("service_vips.dns", "system/blocky", "Service", "blocky-dns"),
+    ("service_vips.dns", "apps/tailscale.yaml", "Deployment", "tailscale"),
+    ("service_vips.dns", "system/istio-system", "ConfigMap", "coredns-custom"),
     ("service_vips.gateway", "system/blocky", "ConfigMap", "blocky"),
     ("network.gateway", "apps/homepage.yaml", "ConfigMap", "homepage"),
 ]

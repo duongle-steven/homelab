@@ -7,3 +7,5 @@ istiod:
     # Two replicas, no more (2026-11-26, docs/installation/testbed.md): under the suite's load the HPA went to its five
     # on three 4-vCPU VMs, taking CPU from etcd and Ceph; production keeps room to scale
     autoscaleMax: 2
+# The testbed runs no Blocky (system/argocd/values-testbed.yaml's list): pods resolve the registry by the rewrite
+corednsBlocky: false
