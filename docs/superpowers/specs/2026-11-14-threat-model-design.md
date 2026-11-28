@@ -250,7 +250,8 @@ Inside the mesh, pods talk mTLS (HBONE), but what runs outside it crosses the LA
   the mesh is not encrypted twice (flannel's `wireguard-native` would encrypt everything, the mesh again with it).
 - **Metrics** Prometheus scrapes over plain HTTP from the nodes' network: node-exporter 9100, kube-proxy 10249, etcd 2381.
 - **DNS**: pods to CoreDNS (outside the mesh) across nodes, and the nodes to the router on UDP/53. Inside a cluster this
-  is commonly accepted; the way out is LAN DNS's (DoH/DoT upstream).
+  is commonly accepted; the way out is LAN DNS's (DoH/DoT upstream). *Done with LAN DNS (2026-11-28): the nodes resolve
+  over strict DoT themselves, pods through the node's resolver, Blocky over DoT/DoH; nothing leaves the house on UDP/53.*
 - **Unchecked**: CloudNativePG's operator to the instances' port 8000, and pods on the host network (ceph-csi, kube-vip,
   Falco).
 
@@ -286,7 +287,7 @@ reinstalled on it the same day: `node-iperf` 792/876 Mbit/s against VXLAN's 810/
 1. Before 12b-3 (the first production deploy), what costs a migration or a rebuild once real data is in, then the small
    steps *(user, 2026-11-26)*: G2 (node ports, done), G12 (what crosses the LAN unencrypted: measured on the testbed,
    flannel's `wireguard-native`, done), G9 with 12b-3's backup bucket (its lock rules before the first real backup),
-   G11's patches and store check (done 2026-11-27), G1's alert on new `fail` results (done 2026-11-28), and LAN DNS (Blocky, with
+   G11's patches and store check (done 2026-11-27), G1's alert on new `fail` results (done 2026-11-28), and LAN DNS (done 2026-11-28, `docs/superpowers/specs/2026-11-28-lan-dns-design.md`: Blocky, with
    Tailscale's split DNS: the LAN apps' names resolve nowhere in production yet, and publishing their private address
    in public DNS would leak the LAN's layout and meet routers' rebinding protection).
 2. After 12b-3, within about two weeks of production's reports and before step 13 at the latest: G1 (15b-2 Enforce) *(user, 2026-11-14)*.
