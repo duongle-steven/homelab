@@ -41,6 +41,8 @@ type metalNode struct {
 	} `json:"data"`
 	Disk             string              `json:"disk"`
 	DNS              []string            `json:"dns"`
+	Resolved         map[string]any      `json:"resolved"`
+	ResolvConf       string              `json:"resolvConf"`
 	Hosts            map[string][]string `json:"hosts"`
 	TimeZone         string              `json:"timeZone"`
 	Kernel           string              `json:"kernel"`
@@ -133,6 +135,8 @@ func metalEval(t *testing.T) map[string]metalNode {
 			data = { inherit (c.config.disko.devices.disk.main.content.partitions.data) label content; };
 			disk = c.config.disko.devices.disk.main.device;
 			dns = c.config.systemd.network.networks."10-uplink".dns;
+			resolved = c.config.services.resolved.settings.Resolve;
+			resolvConf = (c.config.environment.etc."k3s-resolv.conf" or { text = ""; }).text;
 			hosts = c.config.networking.hosts;
 			timeZone = c.config.time.timeZone;
 			k3sName = let s = c.config.systemd.services.k3s-name-for-istio or null; in if s == null then {} else {
@@ -330,15 +334,25 @@ func TestMetalDisk(t *testing.T) {
 	}
 }
 
-// The nodes resolve through the environment's network.dns (production: the Archer, whose DoH avoids the ISP modem's
-// interception of UDP/53, step 12b-1)
+// The nodes resolve over DNS over TLS to filtering resolvers, strict (a DoT server out of reach fails, never falls back
+// to plain UDP/53, which the ISP modem intercepts), whatever config.json says; they never ask the cluster's Blocky
+// (docs/superpowers/specs/2026-11-28-lan-dns-design.md)
+var metalResolvers = []string{"9.9.9.9#dns.quad9.net", "149.112.112.112#dns.quad9.net",
+	"1.1.1.2#security.cloudflare-dns.com", "1.0.0.2#security.cloudflare-dns.com"}
+
 func TestMetalDNS(t *testing.T) {
+	ips := map[string]string{"node-a": "10.0.0.11", "node-b": "10.0.0.12", "node-c": "10.0.0.13"}
 	for name, node := range metalEval(t) {
-		assert.Equal(t, []string{"10.0.0.1"}, node.DNS, name)
+		assert.Equal(t, metalResolvers, node.DNS, "%s: the fixture's network.dns is ignored", name)
+		assert.Equal(t, true, node.Resolved["DNSOverTLS"], name)
+		// Pods reach the node's resolver on its own address: k3s hands them a resolv.conf naming it
+		assert.Equal(t, ips[name], node.Resolved["DNSStubListenerExtra"], name)
+		assert.Equal(t, "nameserver "+ips[name]+"\n", node.ResolvConf, name)
+		assert.Contains(t, node.K3s.ExtraFlags, "--resolv-conf=/etc/k3s-resolv.conf", name)
 	}
 }
 
-// Without config.json's disk and network.dns (the testbed) a node keeps /dev/sda and the public resolvers
+// Without config.json's disk (the testbed) a node keeps /dev/sda, and resolves like every other node
 func TestMetalDefaults(t *testing.T) {
 	metalEval(t)
 	dir := t.TempDir()
@@ -362,7 +376,7 @@ func TestMetalDefaults(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(got, &node))
 	assert.Equal(t, "/dev/sda", node.Disk)
-	assert.Equal(t, []string{"8.8.8.8", "1.1.1.1"}, node.DNS)
+	assert.Equal(t, metalResolvers, node.DNS)
 }
 
 // Production's config.json names what its nodes need (step 12b-1)
@@ -379,7 +393,8 @@ func TestProductionConfig(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &config))
 	assert.Equal(t, "homelab-1", config.InitHost)
 	assert.Equal(t, "/dev/nvme0n1", config.Disk)
-	assert.Equal(t, []string{"192.168.0.1"}, config.Network.DNS)
+	// The nodes no longer resolve through the Archer (LAN DNS: DoT from the nodes themselves)
+	assert.Empty(t, config.Network.DNS)
 }
 
 // The nodes' time zone is the environment's (config.json), like every chart's
@@ -624,7 +639,12 @@ func TestMetalClusterPortsFromNodes(t *testing.T) {
 		require.NotNil(t, pods, name)
 		assert.Contains(t, strings.Split(pods[1], ","), "10250", name)
 		assert.NotContains(t, strings.Split(pods[1], ","), "2379", "pods never reach etcd: %s", name)
-		assert.NotContains(t, n.Firewall.Extra, "10.42.0.0/16 -p udp", name)
+		// Pods reach the node's resolver (CoreDNS forwards there, LAN DNS) and nothing else over UDP
+		for _, proto := range []string{"udp", "tcp"} {
+			assert.Contains(t, n.Firewall.Extra, "iptables -A nixos-fw -s 10.42.0.0/16 -p "+proto+" --dport 53 -j nixos-fw-accept", name)
+		}
+		assert.Len(t, regexp.MustCompile(`10\.42\.0\.0/16 -p udp`).FindAllString(n.Firewall.Extra, -1), 1, name)
+		assert.NotRegexp(t, `-s 10\.0\.0\.1[123] -p (udp|tcp) --dport 53\b`, n.Firewall.Extra, "%s: port 53 is the pods' only", name)
 		assert.NotContains(t, n.Firewall.Extra, "8472", "%s: VXLAN is gone (G12)", name)
 		// Every accept in the extra rules names an allowed source: a line opening a cluster port, or any port, to
 		// everyone would pass the checks above (the G2 review)

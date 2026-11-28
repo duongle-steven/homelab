@@ -14,17 +14,29 @@
     hosts.${registry.address} = [ registry.name ];
   };
 
+  # Strict: a DoT server out of reach fails instead of falling back to plain UDP/53. resolved also answers on the node's
+  # own address, where pods reach it (CoreDNS forwards there through k3s's --resolv-conf, profiles/k3s-server.nix;
+  # the firewall admits port 53 from the pods only): the stub on 127.0.0.53 is not reachable from a pod's network
+  services.resolved.settings.Resolve = {
+    DNSOverTLS = true;
+    DNSStubListenerExtra = hostConfig.ip;
+  };
+  environment.etc."k3s-resolv.conf".text = "nameserver ${hostConfig.ip}\n";
+
   systemd.network.networks."10-uplink" = {
     matchConfig.MACAddress = hostConfig.mac_address;
     address = [ "${hostConfig.ip}/${toString network.prefix_length}" ];
     gateway = [ network.gateway ];
-    # config.json's network.dns where the environment names one: production's ISP modem intercepts every UDP/53 query
-    # leaving the LAN (slow negative answers), so production resolves through its router's DoH
-    dns =
-      network.dns or [
-        "8.8.8.8"
-        "1.1.1.1"
-      ];
+    # DNS over TLS to filtering resolvers (Quad9; Cloudflare's malware-blocking 1.1.1.2), the same in every environment
+    # (docs/superpowers/specs/2026-11-28-lan-dns-design.md): the ISP modem intercepts every UDP/53 query leaving the LAN,
+    # TCP 853 passes it (measured 2026-11-28). Never the cluster's Blocky: a node needing the cluster's DNS to start the
+    # cluster would never boot
+    dns = [
+      "9.9.9.9#dns.quad9.net"
+      "149.112.112.112#dns.quad9.net"
+      "1.1.1.2#security.cloudflare-dns.com"
+      "1.0.0.2#security.cloudflare-dns.com"
+    ];
     # IPv4 only (G2, docs/superpowers/specs/2026-11-24-node-ports-design.md): nothing in the cluster uses IPv6, and a
     # global address from DHCPv6 or router advertisements would stand behind the router's firewall alone. With no IPv6
     # configured, networkd sets disable_ipv6 on the link; the loopback keeps ::1
