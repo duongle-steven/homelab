@@ -19,6 +19,7 @@ app-template:
       replicas: 1
       containers:
         app:
+          # 22 MiB with the inline list (the spec DNS, 2026-11-28)
           resources:
             requests:
               memory: 32Mi

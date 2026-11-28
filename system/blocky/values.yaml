@@ -91,13 +91,14 @@ app-template:
           image:
             repository: ghcr.io/0xerr0r/blocky
             tag: v0.37.0
-          # Hagezi Pro's list, in memory, measured on the sandbox
+          # Hagezi Pro's 238,602 entries took 24-31 MiB (measured 2026-11-28 in a container on the workstation); the
+          # limit leaves room for the cache and a list refresh, which holds the old and the new list for a moment
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              memory: 64Mi
             limits:
-              memory: 384Mi
+              memory: 256Mi
           probes:
             liveness: &probe
               enabled: true
