@@ -22,6 +22,7 @@ type Config struct {
 	Domain      string `json:"domain"`
 	ServiceVIPs struct {
 		Gateway string `json:"gateway"`
+		DNS     string `json:"dns"`
 	} `json:"service_vips"`
 }
 

@@ -20,13 +20,17 @@ import yaml
 
 CONFIG = {"prod": "infra/production/cluster/config.json", "dev": "infra/sandbox/cluster/config.json"}
 # Any address, loopback, k3s's pod and Service ranges, the wireguard tunnel
-FIXED = [ipaddress.ip_network(n) for n in ("0.0.0.0/32", "127.0.0.0/8", "10.42.0.0/16", "10.43.0.0/16", "172.16.0.0/24")]
+# and the public resolvers Blocky asks over DoT/DoH (system/blocky: Quad9, Cloudflare's 1.1.1.2), the same everywhere
+FIXED = [ipaddress.ip_network(n) for n in ("0.0.0.0/32", "127.0.0.0/8", "10.42.0.0/16", "10.43.0.0/16", "172.16.0.0/24",
+                                           "9.9.9.9/32", "149.112.112.112/32", "1.1.1.2/32", "1.0.0.2/32")]
 # Production: the object that must carry each config.json field (Istio also copies all values into its ConfigMaps,
 # so a match anywhere in the render proves nothing)
 USES = [
     ("service_vips.gateway", "system/istio-system", "ConfigMap", "gateway-options"),
     ("service_vips.gateway", "apps/tailscale.yaml", "Deployment", "tailscale"),
     ("service_vips.wireguard", "apps/wireguard.yaml", "Service", "wireguard"),
+    ("service_vips.dns", "system/blocky", "Service", "blocky-dns"),
+    ("service_vips.gateway", "system/blocky", "ConfigMap", "blocky"),
     ("network.gateway", "apps/homepage.yaml", "ConfigMap", "homepage"),
 ]
 

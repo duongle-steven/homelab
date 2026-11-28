@@ -1,0 +1,83 @@
+# promtool's unit tests for system/blocky's PrometheusRule blocky (TestBlockyRules writes the rendered rule next to this
+# file as rules.yaml) (docs/superpowers/specs/2026-11-28-lan-dns-design.md)
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: both replicas up and filtering is quiet
+    interval: 1m
+    input_series:
+      - series: up{job="blocky",namespace="blocky",pod="blocky-a"}
+        values: 1x60
+      - series: up{job="blocky",namespace="blocky",pod="blocky-b"}
+        values: 1x60
+      - series: kube_deployment_spec_replicas{namespace="blocky",deployment="blocky"}
+        values: 2x60
+      - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-a",group="default"}
+        values: 200000x60
+      - series: blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky",pod="blocky-a"}
+        values: 0x60
+    alert_rule_test:
+      - {alertname: BlockyDown, eval_time: 60m}
+      - {alertname: BlockyDegraded, eval_time: 60m}
+      - {alertname: BlockyBlocklistEmpty, eval_time: 60m}
+  - name: no replica up
+    interval: 1m
+    input_series:
+      - series: up{job="blocky",namespace="blocky",pod="blocky-a"}
+        values: 0x10
+    alert_rule_test:
+      - alertname: BlockyDown
+        eval_time: 10m
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: No Blocky replica answers
+              description: >-
+                Prometheus reaches no Blocky pod: the LAN apps' names fail on the LAN and the tailnet. Check
+                kubectl -n blocky get pods and its logs.
+  - name: one of two replicas lost
+    interval: 1m
+    input_series:
+      - series: up{job="blocky",namespace="blocky",pod="blocky-a"}
+        values: 1x20
+      - series: up{job="blocky",namespace="blocky",pod="blocky-b"}
+        values: 0x20
+      - series: kube_deployment_spec_replicas{namespace="blocky",deployment="blocky"}
+        values: 2x20
+    alert_rule_test:
+      - {alertname: BlockyDegraded, eval_time: 10m}
+      - alertname: BlockyDegraded
+        eval_time: 20m
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: A Blocky replica is down
+              description: >-
+                Fewer Blocky replicas answer than the Deployment asks for: one node's loss now stops the LAN's DNS.
+                Check kubectl -n blocky get pods -o wide (a replica Pending: its node is gone or full).
+      - {alertname: BlockyDown, eval_time: 20m}
+  - name: an empty list, then a stale one
+    interval: 1m
+    input_series:
+      - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-a",group="default"}
+        values: 0x40
+      - series: blocky_denylist_cache_entries{namespace="blocky",pod="blocky-b",group="default"}
+        values: 200000x40
+      - series: blocky_last_list_group_refresh_timestamp_seconds{namespace="blocky",pod="blocky-b"}
+        values: -200000x40
+    alert_rule_test:
+      - alertname: BlockyBlocklistEmpty
+        eval_time: 40m
+        exp_alerts:
+          - exp_labels: {severity: warning, pod: blocky-a}
+            exp_annotations: &empty
+              summary: Blocky's blocklist is empty or stale
+              description: >-
+                Blocky blocky-a holds no denylist entry or has not refreshed its lists for two days, so it answers
+                without filtering. Check its logs for the download (cdn.jsdelivr.net, egress 443).
+          - exp_labels: {severity: warning, pod: blocky-b}
+            exp_annotations:
+              summary: Blocky's blocklist is empty or stale
+              description: >-
+                Blocky blocky-b holds no denylist entry or has not refreshed its lists for two days, so it answers
+                without filtering. Check its logs for the download (cdn.jsdelivr.net, egress 443).

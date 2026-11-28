@@ -1,0 +1,26 @@
+app-template:
+  blocky:
+    # *.127-0-0-1.nip.io already answers 127.0.0.1 for every name: another loopback address tells Blocky's answer from
+    # the upstream's (test/e2e/dns_test.go)
+    lanAddress: 127.0.0.2
+    # A small inline list instead of Hagezi Pro, for the sandbox's memory and an answer the spec knows
+    denylists:
+      - |
+        blocked.homelab.test
+        *.blocked.homelab.test
+    allowlist:
+      - domain: allowed.blocked.homelab.test
+        reason: the spec DNS proves an allowlist entry wins over the denylist
+  defaultPodOptions:
+    # One node
+    affinity: {}
+  controllers:
+    blocky:
+      replicas: 1
+      containers:
+        app:
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 128Mi
