@@ -75,6 +75,19 @@ On what a Kyverno outage does *(user, 2026-11-29)*:
   PodDisruptionBudget of one unavailable; the reports and cleanup controllers keep one (not on the admission path).
   The sandbox keeps one (one node).
 - Only Argo CD and `homelab-admins` create `PolicyException`s; user `kargo` (AppProject `delivered`) cannot deliver one.
+- "From git" means from the homelab's own repositories *(user, 2026-11-29)*:
+  - Argo CD's project `default` accepts only the repositories its Applications use: the seed on GitHub, Forgejo's
+    `ops/homelab` and `ops/releases`, and the chart repositories the ApplicationSets name as sources (app-template's).
+    An offline test fails when an Application's source is not on the list.
+  - `homelab-admins` keep sync, update, override, delete, live edits and exec, but lose `applications, create`: an
+    Application comes from an ApplicationSet in git, never from the UI.
+  - An incident can still pause one Application: the ApplicationSets ignore differences in `/spec/syncPolicy`
+    (`ignoreApplicationDifferences`), so an admin who turns auto-sync off is not reverted. Fix live, put the fix in
+    git, turn auto-sync back on (`docs/how-to-guides/policy.md` and the Argo CD guide).
+  - `ArgoCDAutoSyncPaused` (`warning`) when an Application has had auto-sync off for 24 hours.
+- When G6 brings `kubectl` through Kanidm OIDC, the exception admission policy also admits the group `homelab-admins`
+  from Kanidm's token, and `system:masters` becomes break-glass only. A hand-made exception is not pruned by Argo CD (it
+  manages no such object), so 15c's alert on `PolicyException` changes outside Argo CD stays the detection.
 
 ## Design *(Claude's calls)*
 
@@ -122,7 +135,8 @@ On what a Kyverno outage does *(user, 2026-11-29)*:
 
 ## Tests
 
-- Offline (`test/offline`): every policy's mode as above; the webhook configuration's namespace selector; the
+- Offline (`test/offline`): every Application's sources within project `default`'s `sourceRepos`; `homelab-admins`
+  without `applications, create`; the ApplicationSets ignoring `/spec/syncPolicy`; every policy's mode as above; the webhook configuration's namespace selector; the
   exception admission policy's expression (allowed: Argo CD's controller, `homelab-admins`; refused: a namespace
   admin); the AppProject's blacklist; three replicas with anti-affinity and a PDB in production, one in the sandbox;
   the alerts with promtool cases.
@@ -135,7 +149,9 @@ On what a Kyverno outage does *(user, 2026-11-29)*:
     (autogen off);
   - with the admission controller scaled to zero, a new pod in an app namespace is refused and one in `kube-system`
     is admitted; scaled back, the refused pod's controller starts it;
-  - `TestPolicy` expects no `fail` result in the repository's workloads.
+  - `TestPolicy` expects no `fail` result in the repository's workloads;
+  - an Application whose auto-sync an admin turns off stays off (the ApplicationSet does not revert it), and turning
+    it back on resumes syncing.
 - The whole suite under Enforce (`just dev-fresh`, split into batches by `--tests` as the sandbox's memory needs),
   `TestNodePowerCut` and `TestNodeRestart` included: the recovery stays within their limits.
 
