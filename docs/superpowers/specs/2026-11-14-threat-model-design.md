@@ -92,6 +92,13 @@ Enforcing before 12b-3 would risk refusing those pods on the first deploy. Durin
   `PolicyException` restricted, the golden path's pods rendered for the policy check (10f's deferred minor) and the first release's signatures
   (lab's image) verified.
 
+*Changed 2026-11-29 (user):* Enforce from the first production deploy (12b-3a), not after two weeks of Audit: the early
+production deploys hold no real data and can be wiped, so a pod Enforce refuses costs an exception and a reinstall.
+Fail-closed, except `kube-system`, `kyverno`, `rook-ceph` and `istio-system` (so Kyverno, DNS, Ceph and the mesh recover
+by themselves), three admission replicas on three nodes in production, and only Argo CD and admins may create a
+`PolicyException`. `verify-lab-image` and `verify-ci-images` stay in Audit until the first release signs. Enforce does
+not stop the internet's bots (no inbound port): it limits what a foothold in the cluster can run.
+
 *The alert (done 2026-11-28, `docs/superpowers/specs/2026-11-27-policy-report-alert-design.md`):* `PolicyReportFail`
 from kube-state-metrics' copy of the reports, one alert per namespace, top owner, policy and rule, kept firing 15 minutes
 so a short-lived pod notifies; `PolicyViolationEvent` from Kyverno's admission events in Loki, for a pod deleted before
@@ -135,6 +142,16 @@ Proposal *(Claude's call)*, all preconditions of publishing it:
 - a rate limit on its sign-in paths: the Free plan's one rule already covers the whole zone, so either a separate host with its own rule (a
   paid plan) or a limit in Kanidm or at the Gateway;
 - whether Cloudflare Access goes in front of it (13 already asks), weighed against signing in twice.
+
+*Changed 2026-11-29 (provisional, user: re-researched and debated with step 13):* the household's Kanidm does not face
+the internet at all. A pre-auth flaw is what the LOCK3D/C3RB3R ransomware used on Synology NAS in 2026, through tunnels and
+IP allow-lists too, and passkeys do not stop it. Step 13 enrolls devices at home (`auth.<domain>` resolves through
+Blocky on the LAN), Headscale's token exchange goes over the WireGuard hub, and away from home a Headscale pre-auth key
+enrolls a device. Family and anyone granted access use Tailscale, always on. An outsider who needs one app gets, in
+order: Tailscale with an ACL to it; a share-only proxy (immich-public-proxy) or a tested path allow-list on Gateway
+`public`; last, Cloudflare Access with a fixed email list in front of the app and Kanidm. 18b's learners get their own
+identity (GitHub/Google OIDC, or a second public Kanidm no household app trusts). The list above stays the fallback if
+Kanidm must ever be published.
 
 ### G4. The VPS (step 13, E4)
 
@@ -208,6 +225,17 @@ The R2 token Velero holds is write-only, so a compromised cluster cannot read or
 
 Proposal *(Claude's call)*: R2 bucket lock rules (retention by age) on the backup bucket, set in `infra/production/backup`, if R2 supports it
 on the plan; otherwise accept and rely on G6.
+
+*Measured 2026-11-29 (a spike on a throwaway bucket, Kopia 0.23.1):* the account takes lock rules (Age, by prefix; they
+block deletes and overwrites, not new keys; R2 has no S3 Object Lock and no compliance mode, so an account admin removes a
+rule). A lock on the whole bucket breaks Kopia: every snapshot fails to delete its session marker. A lock on `p`, `q`
+and `kopia.repository` alone keeps snapshots, verify and restore working, resists a token holder's deletes and
+overwrites, and survives the deletion of every unlocked blob (`kopia index recover` rebuilt the indexes); but a
+simulation of 60 daily backups showed maintenance deleting packs 0-12 days old every day (short-pack compaction), so a
+14-day lock would fail Velero's maintenance Job daily. *Decision (user):* the Kopia bucket stays unlocked, and a daily
+`rclone copy --immutable` (add only, never delete or overwrite) fills a second bucket locked 14 days with a lifecycle
+of about 45 days (12b-3a). Its job reads the main bucket, accepted: a foothold in the cluster already holds its live
+data. Cloudflare account takeover stays G6's (passkeys) and a copy outside Cloudflare's (the NAS, real production).
 
 ### G10. Matrix if it leaves the LAN
 
@@ -290,7 +318,9 @@ reinstalled on it the same day: `node-iperf` 792/876 Mbit/s against VXLAN's 810/
    G11's patches and store check (done 2026-11-27), G1's alert on new `fail` results (done 2026-11-28), and LAN DNS (done 2026-11-28, `docs/superpowers/specs/2026-11-28-lan-dns-design.md`: Blocky, with
    Tailscale's split DNS: the LAN apps' names resolve nowhere in production yet, and publishing their private address
    in public DNS would leak the LAN's layout and meet routers' rebinding protection).
-2. After 12b-3, within about two weeks of production's reports and before step 13 at the latest: G1 (15b-2 Enforce) *(user, 2026-11-14)*.
+2. G1 (15b-2 Enforce): moved into 12b-3a, from the first production deploy *(user, 2026-11-29)*, with G9's locked mirror,
+   the nodes' egress to the family network blocked, Kanidm's credential policy and Tailscale's ACL in OpenTofu; G6's
+   checklist part (passkeys, the state passphrase out of a file) becomes 12b-3c's gate before real data.
 3. With step 13: G3 and G4, as preconditions of publishing Kanidm and starting the VPS.
 4. After 12b-3: G6 (admin path) as its own step.
 5. Ideas: G5 (segmentation: when it comes, it also limits SSH and 6443 to the admin's segment, G6's fixed address, and
