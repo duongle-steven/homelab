@@ -26,7 +26,8 @@ controllers:
           TS_HOSTNAME: homelab-router
           TS_USERSPACE: false
           TS_KUBE_SECRET: tailscale
-          TS_ROUTES: '{{ with .Values.global.addresses.gatewayVIP }}{{ . }}/32{{ end }}'
+          # The LAN Gateway and Blocky (the tailnet's DNS: docs/how-to-guides/lan-dns.md)
+          TS_ROUTES: '{{ with .Values.global.addresses.gatewayVIP }}{{ . }}/32{{ end }}{{ with .Values.global.addresses.dnsVIP }},{{ . }}/32{{ end }}'
           TS_AUTHKEY:
             valueFrom:
               secretKeyRef:

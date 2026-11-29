@@ -52,6 +52,22 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   annotations:
+    argocd/app-name: blocky
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=blocky
+    backstage.io/kubernetes-namespace: blocky
+  description: 'The LAN''s and the tailnet''s DNS: the LAN apps'' names, and ads, trackers and malware blocked'
+  name: blocky
+  title: Blocky
+spec:
+  lifecycle: production
+  owner: group:default/homelab-admins
+  system: homelab-system
+  type: platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  annotations:
     argocd/app-name: cert-manager
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cert-manager
     backstage.io/kubernetes-namespace: cert-manager

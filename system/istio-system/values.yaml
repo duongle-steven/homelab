@@ -16,6 +16,8 @@ policyExceptions: true
 podMonitors: true
 # Sandbox only: pods resolve sandbox hostnames to the Gateway instead of their own loopback
 corednsRewrite: false
+# Where Blocky runs (system/blocky): pods ask it for the domain; off on the testbed, which keeps the registry's rewrite
+corednsBlocky: true
 # The share of the Gateways' requests traced (templates/telemetry.yaml): a tenth in production, for Tempo's volume
 tracingSamplingPercentage: 10
 # Ambient mesh (no sidecars): istio-cni redirects pods of labelled namespaces to the node's ztunnel.

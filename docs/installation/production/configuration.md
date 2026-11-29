@@ -36,8 +36,9 @@ In `infra/production/cluster/config.json`, set:
 - `disk`: the disk every node installs on. Installation erases it, and the rest of the disk after the system becomes
   Ceph's OSD. A node whose disk differs names its own `disk` in `hosts.json`, but `nixie` drops that field at its next
   install, so prefer machines alike.
-- `network.dns`: the resolvers the nodes and, through k3s's CoreDNS, the pods use. Name your router when the ISP's
-  equipment intercepts DNS on UDP/53. Without the field, the nodes use `8.8.8.8` and `1.1.1.1`.
+- `service_vips.dns`: Blocky's address, the DNS of the LAN and the tailnet (`docs/how-to-guides/lan-dns.md`). The
+  nodes resolve over DNS over TLS to Quad9 and Cloudflare themselves (`infra/_modules/metal`), whatever the router does
+  with UDP/53.
 
 !!! example
 

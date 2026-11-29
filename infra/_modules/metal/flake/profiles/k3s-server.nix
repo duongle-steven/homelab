@@ -55,6 +55,9 @@ in
     extraCommands = lib.concatStringsSep "\n" (
       [
         "iptables -A nixos-fw -s 10.42.0.0/16 -p tcp -m multiport --dports 9100,2381,10249,10257,10259,10250 -j nixos-fw-accept"
+        # The node's resolver for the pods (CoreDNS forwards there: profiles/network.nix, LAN DNS)
+        "iptables -A nixos-fw -s 10.42.0.0/16 -p udp --dport 53 -j nixos-fw-accept"
+        "iptables -A nixos-fw -s 10.42.0.0/16 -p tcp --dport 53 -j nixos-fw-accept"
       ]
       ++ lib.concatMap (node: [
         "iptables -A nixos-fw -s ${node} -p tcp -m multiport --dports 9100,2381,10249,10257,10259,2379,2380,10250 -j nixos-fw-accept"
@@ -141,6 +144,10 @@ in
       "--flannel-backend=wireguard-native"
       "--secrets-encryption"
       "--disable-helm-controller"
+      # Pods' upstream DNS (CoreDNS's forward, pods with dnsPolicy Default) is the node's resolved on the node's own
+      # address (profiles/network.nix): k3s would otherwise hand them resolved's upstream list, which pods would ask in
+      # plain UDP/53, for the ISP modem to intercept (LAN DNS)
+      "--resolv-conf=/etc/k3s-resolv.conf"
       # Control plane metrics for kube-prometheus-stack
       "--etcd-expose-metrics"
       "--kube-controller-manager-arg=bind-address=0.0.0.0"

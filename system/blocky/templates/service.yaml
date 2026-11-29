@@ -1,0 +1,31 @@
+# DNS on its own VIP (kube-vip, like the LAN Gateway: system/istio-system's gateway-options), UDP and TCP; Blocky listens
+# on 5353 so its container needs no NET_BIND_SERVICE. Without a VIP (the sandbox) k3s's ServiceLB serves it on the node,
+# and ServiceLB skips a Service with a class
+apiVersion: v1
+kind: Service
+metadata:
+  name: blocky-dns
+  namespace: {{ .Release.Namespace }}
+  {{- with .Values.global.addresses.dnsVIP }}
+  annotations:
+    kube-vip.io/loadbalancerIPs: {{ . }}
+  {{- end }}
+spec:
+  type: LoadBalancer
+  {{- if .Values.global.addresses.dnsVIP }}
+  loadBalancerClass: kube-vip.io/kube-vip-class
+  {{- end }}
+  # No query log, so the client's address is not needed
+  externalTrafficPolicy: Cluster
+  selector:
+    app.kubernetes.io/name: blocky
+    app.kubernetes.io/controller: blocky
+  ports:
+    - name: dns-udp
+      port: 53
+      targetPort: 5353
+      protocol: UDP
+    - name: dns-tcp
+      port: 53
+      targetPort: 5353
+      protocol: TCP

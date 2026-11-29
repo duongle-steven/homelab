@@ -73,6 +73,7 @@ labels:
   - seccomp
   - policy
   - policy-alerts
+  - dns
   - supply-chain
   - trivy-operator
   - falco
@@ -104,7 +105,7 @@ labels:
 always: smoke
 # Each runs by itself after the main run, in this order (#78)
 alone: [backup-restore, node-power-cut, node-restart, rotation]
-full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation
+full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation
 # What every sandbox runs, and the groups of components it deploys only when a run needs them
 # (docs/superpowers/specs/2026-11-20-sandbox-groups-design.md): a group goes in when a selected spec carries one of
 # its labels, when the branch changes one of its components, or when a deployed group needs it. Every label a sandbox
@@ -146,6 +147,11 @@ deployGroups:
     components: []
     needs: [policy, observability]
     labels: [policy-alerts]
+  # Blocky; DNS reads its targets and rules from Prometheus
+  dns:
+    components: [system/blocky]
+    needs: [metrics]
+    labels: [dns]
   # Falco's and the public scan's alerts are Loki's ruler's
   security:
     components: [system/trivy-operator, system/falco, system/public-scan]
@@ -267,6 +273,8 @@ groups:
   # The blog: its app file, its template, the check before its blue-green switch, its spec
   - paths: [apps/blog.yaml, backstage/templates/hugo-site/**, system/argo-rollouts/files/static-site-responds.sh, test/e2e/blog_test.go]
     tests: blog
+  - paths: [system/blocky/**, test/e2e/dns_test.go, system/monitoring-system/files/blocky-dashboard.json, system/monitoring-system/templates/blocky-dashboard.yaml]
+    tests: dns
   - paths: [system/kiali/**]
     tests: kiali
   - paths: [system/kyverno/**, test/e2e/policy_alerts_test.go]

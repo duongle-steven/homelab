@@ -91,9 +91,20 @@ t() { s=$(ms); "$@" >/dev/null 2>&1; e=$(ms); echo $((e - s)); }
 t %[1]s nx-%[2]d.example.com
 t %[3]s ipv4only.arpa`
 
-// The ISP's modem intercepts every UDP/53 query leaving the LAN and answers negative ones after 6-13 s: production's
-// nodes resolve through the Archer's DoH (config.json's network.dns), and pods through CoreDNS, which follows the node
-var _ = Describe("NodesResolveQuickly", Label("production"), func() {
+// The ISP's modem intercepts every UDP/53 query leaving the LAN and answers negative ones after 6-13 s: the nodes
+// resolve over DNS over TLS (strict), and pods through CoreDNS, which forwards to the node's resolved on the node's
+// own address (docs/superpowers/specs/2026-11-28-lan-dns-design.md). The testbed's VMs sit behind the same modem
+var _ = Describe("NodesResolveQuickly", Label("testbed", "production"), func() {
+	It("resolves over DNS over TLS on every node", func(ctx SpecContext) {
+		names, ips := metalHosts()
+		for _, name := range names {
+			out, err := testbedSSH(ctx, ips[name], "resolvectl status")
+			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, out)
+			Expect(out).To(ContainSubstring("+DNSOverTLS"), name)
+			Expect(out).To(ContainSubstring("9.9.9.9#dns.quad9.net"), name)
+		}
+	})
+
 	It("answers a missing name and a missing AAAA within a second, on the nodes and in a pod", func(ctx SpecContext) {
 		check := func(where, out string, err error) {
 			GinkgoHelper()

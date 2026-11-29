@@ -16,6 +16,10 @@ external-dns:
           key: value
   extraArgs:
     - --annotation-filter=external-dns.kubernetes.io/exclude notin (true)
+    # Only the public Gateway's routes: the LAN apps' names stay out of public DNS, Blocky answers them on the LAN and
+    # the tailnet (system/blocky, docs/superpowers/specs/2026-11-28-lan-dns-design.md)
+    - --gateway-name=public
+    - --gateway-namespace=istio-system
   interval: 5m
   triggerLoopOnEvent: true
   # Prometheus scrapes it (templates/authorization-policy.yaml lets it in)

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/duongle-steven/homelab/test/internal/render"
@@ -15,6 +16,39 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+var (
+	renderAllMu   sync.Mutex
+	renderAllDirs = map[string]string{}
+)
+
+// TestMain removes renderAll's directories once every test of the package ran
+func TestMain(m *testing.M) {
+	code := m.Run()
+	for _, dir := range renderAllDirs {
+		_ = os.RemoveAll(dir)
+	}
+	os.Exit(code)
+}
+
+// renderAll renders every component and app file for env (scripts/render-all, once per env: it takes a while) into a
+// directory of <kind>_<name>.yaml files the tests share
+func renderAll(t *testing.T, env string) string {
+	t.Helper()
+	renderAllMu.Lock()
+	defer renderAllMu.Unlock()
+	if dir, ok := renderAllDirs[env]; ok {
+		return dir
+	}
+	dir, err := os.MkdirTemp("", "render-all-"+env+"-")
+	require.NoError(t, err)
+	cmd := exec.Command("scripts/render-all", env, dir)
+	cmd.Dir = repo.Root()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	renderAllDirs[env] = dir
+	return dir
+}
 
 // renderedRoute is what the public allow-list checks of a rendered HTTPRoute
 type renderedRoute struct {
@@ -101,12 +135,7 @@ func TestPublicRoutes(t *testing.T) {
 		require.NoError(t, json.Unmarshal(raw, &config))
 		require.NotEmpty(t, config.Domain)
 
-		dir := t.TempDir()
-		cmd := exec.Command("scripts/render-all", "prod", dir)
-		cmd.Dir = repo.Root()
-		out, err := cmd.CombinedOutput()
-		require.NoError(t, err, string(out))
-		files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+		files, err := filepath.Glob(filepath.Join(renderAll(t, "prod"), "*.yaml"))
 		require.NoError(t, err)
 		var routes []renderedRoute
 		for _, file := range files {

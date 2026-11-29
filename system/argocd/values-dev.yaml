@@ -196,6 +196,22 @@ argocd-apps:
                     matchLabels:
                       homelab/bootstrap: "true"
                       homelab/stage: all
+                      homelab/group-dns: "true"
+              - matrix:
+                  generators:
+                    - git:
+                        repoURL: *repoURL
+                        revision: *revision
+                        directories:
+                          - path: system/blocky
+                    - git: *config
+        - matrix:
+            generators:
+              - clusters:
+                  selector:
+                    matchLabels:
+                      homelab/bootstrap: "true"
+                      homelab/stage: all
                       homelab/group-security: "true"
               - matrix:
                   generators:
@@ -249,6 +265,7 @@ argocd-apps:
                       prefixLength: '{{ .network.prefix_length }}'
                       gatewayVIP: '{{ .service_vips.gateway }}'
                       wireguardVIP: '{{ .service_vips.wireguard }}'
+                      dnsVIP: '{{ .service_vips.dns }}'
             # Default-deny egress for the Application's namespace
             - &egress
               repoURL: *repoURL

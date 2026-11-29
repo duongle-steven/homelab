@@ -12,7 +12,8 @@ import (
 )
 
 // meshOptOuts are the pods labelled istio.io/dataplane-mode=none, as namespace/app.kubernetes.io/name: the
-// webhooks the API server calls (scripts/check-mesh-policies) and the VPN routers. Namespaces outside the mesh
+// webhooks the API server calls (scripts/check-mesh-policies), the VPN routers and Blocky (DNS over UDP, which
+// ztunnel does not carry: its NetworkPolicy admits it instead). Namespaces outside the mesh
 // are listed in the root ApplicationSet's templatePatch (system/argocd/values.yaml), OUTSIDE in
 // scripts/check-mesh-policies and MeshEnrolled; keep the three in step.
 var meshOptOuts = []string{
@@ -26,6 +27,7 @@ var meshOptOuts = []string{
 	"opentelemetry/opentelemetry-operator",
 	"wireguard/wireguard",
 	"tailscale/tailscale",
+	"blocky/blocky",
 }
 
 func optOutAllowed(namespace, name string) bool {
