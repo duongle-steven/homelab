@@ -17,7 +17,7 @@ kyverno:
     forceFailurePolicyIgnore:
       enabled: false
     # Each exception lives beside what it excuses, in that component's namespace. Whoever can create one there skips
-    # the policies it names: restrict that before Enforce (15b-2)
+    # the policies it names: only Argo CD and an admin kubeconfig may (templates/exception-admission.yaml)
     policyExceptions:
       enabled: true
       namespace: "*"
@@ -93,10 +93,14 @@ kyverno-policies:
     # same revision) and the CronJobs' runs. Kyverno builds each policy's webhook from its matchConditions (its own
     # config.matchConditions reach only its exception webhooks, seen on the sandbox), so the condition sits here: pods
     # are refused at creation and their controllers retry; the controllers are judged before merge (scripts/ci-check
-    # policy). Kept in step with templates/images.yaml
+    # policy). A pod's update that leaves its spec alone (the Job controller's or the garbage collector's finalizer,
+    # CloudNativePG relabelling its primary) is not sent either, so those go on during an outage; a changed spec (an
+    # image swapped on a bare pod) still is. Kept in step with templates/images.yaml
     matchConditions:
       - name: pods-only
         expression: "request.resource.resource == 'pods'"
+      - name: spec-changes-only
+        expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
   # The golden path's build pods run in user namespaces (hostUsers: false, platform/ci)
   podSecurityUserNamespaces: true
 # Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there

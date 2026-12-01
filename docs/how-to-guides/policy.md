@@ -21,12 +21,12 @@ Deployment, StatefulSet, DaemonSet, ReplicaSet, Job or CronJob is accepted, and 
 syncs and the CronJobs' runs going while Kyverno is down.
 
 Kyverno **fails closed**: while no admission replica answers (a crash, out of memory, a lost node, the network),
-every new pod is refused, except in `kube-system`,
+every new pod, and every change to a pod's spec, is refused (a change to its metadata alone, such as a finalizer or a
+label, goes through), except in `kube-system`,
 `kyverno`, `rook-ceph` and `istio-system`, which Kyverno, DNS, Ceph and the mesh need to start without it (Pod
 Security Admission still applies there). Pods that already run keep running, and a node's restart reuses them without
 admission. Production runs three admission replicas, one per node, with a PodDisruptionBudget, so a drain or a lost
-node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully** (scaled to zero, every replica
-evicted) removes its own webhook configurations instead, so admission is open until it starts again and puts them
+node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully** (scaled to zero) removes its own webhook configurations instead, so admission is open until it starts again and puts them
 back: never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
 (`docs/how-to-guides/security-logs.md`). **Deleting** Kyverno (its Application, or its namespace) is not a graceful
 stop: its webhook configurations, which it made itself and Argo CD does not track, stay behind and refuse every pod

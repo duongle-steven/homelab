@@ -224,6 +224,32 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		Expect(state()).To(Equal(before), "the reports controller restarted (restart count, ready)")
 	}, SpecTimeout(10*time.Minute))
 
+	// A pod admitted before a policy's webhook existed (a fresh cluster's first sync, a new policy) is judged by the
+	// background scan, whose requests the policies' admission conditions (pods-only, spec-changes-only) must not skip:
+	// a probe policy with the same conditions, created after the pod, reports it
+	It("judges running pods in the background", func(ctx SpecContext) {
+		namespace := fmt.Sprint("policy-test-", time.Now().Unix(), "-bg")
+		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
+		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("old")...), "--", "sleep", "3600")...)
+		Expect(err).NotTo(HaveOccurred(), out)
+		conditions, err := kube.Kubectl(ctx, "", "get", "validatingpolicy", "require-run-as-nonroot", "-o", "jsonpath={.spec.matchConditions}")
+		Expect(err).NotTo(HaveOccurred(), conditions)
+		Expect(conditions).To(ContainSubstring("pods-only"))
+		probe := fmt.Sprintf(`{"apiVersion":"policies.kyverno.io/v1beta1","kind":"ValidatingPolicy","metadata":{"name":%q},
+			"spec":{"validationActions":["Audit"],"evaluation":{"background":{"enabled":true}},
+			"matchConstraints":{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":%q}},
+			 "resourceRules":[{"apiGroups":[""],"apiVersions":["v1"],"operations":["CREATE","UPDATE"],"resources":["pods"]}]},
+			"matchConditions":%s,"validations":[{"expression":"false","message":"background probe"}]}}`, namespace, namespace, conditions)
+		Expect(kube.Apply(ctx, "", probe)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { _, _ = kube.Kubectl(ctx, "", "delete", "validatingpolicy", namespace, "--ignore-not-found") }, NodeTimeout(time.Minute))
+		Eventually(ctx, func() string {
+			out, _ := kube.Kubectl(ctx, namespace, "get", "policyreports.wgpolicyk8s.io",
+				"-o", `jsonpath={range .items[*].results[?(@.result=="fail")]}{.policy}{"\n"}{end}`)
+			return out
+		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring(namespace), "the background scan never judged a pod admitted before its policy")
+	}, SpecTimeout(10*time.Minute))
+
 	It("reports", func(ctx SpecContext) {
 		// No repository workload fails. Every PolicyException applies before its workloads
 		// (a sync wave below theirs, scripts/check-policy), so no pod is admitted before the exception that excuses it.

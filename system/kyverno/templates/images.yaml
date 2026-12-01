@@ -30,6 +30,8 @@ spec:
     # Pods only at admission, not their controllers (values.yaml, kyverno-policies.vpolExclude)
     - name: pods-only
       expression: "request.resource.resource == 'pods'"
+    - name: spec-changes-only
+      expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
     - name: not-excluded-namespaces
       expression: {{ printf "!(request.namespace in %s)" (toJson $.Values.excludedNamespaces) | quote }}
   matchConstraints:

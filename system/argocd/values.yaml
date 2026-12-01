@@ -61,15 +61,18 @@ argo-cd:
         p, role:editor, projects, get, *, allow
         p, role:editor, clusters, get, *, allow
         p, role:editor, repositories, get, *, allow
-        # Admins: everything an incident needs on Applications (sync, override, live edits, turning auto-sync off,
-        # deleting, exec), but no new Application from the UI: Applications come from the ApplicationSets in git, so
-        # nothing reaches the cluster from another repository (12b-3a). Projects are read-only here: AppProject
-        # default's repositories live in system/argocd-config
+        # Admins: everything an incident needs on Applications (sync, live edits of their resources (update/* and
+        # delete/*: Argo CD 3 no longer gives those with update and delete), turning auto-sync off, deleting, exec),
+        # but no new Application from the UI and no override (a sync of local manifests or another revision, which
+        # the application controller would apply, PolicyExceptions included): Applications come from the
+        # ApplicationSets in git, so nothing reaches the cluster from another repository or an unreviewed commit
+        # (12b-3a). Projects are read-only here: AppProject default's repositories live in system/argocd-config
         p, role:homelab-admin, applications, get, */*, allow
         p, role:homelab-admin, applications, update, */*, allow
+        p, role:homelab-admin, applications, update/*, */*, allow
         p, role:homelab-admin, applications, sync, */*, allow
-        p, role:homelab-admin, applications, override, */*, allow
         p, role:homelab-admin, applications, delete, */*, allow
+        p, role:homelab-admin, applications, delete/*, */*, allow
         p, role:homelab-admin, applications, action/*, */*, allow
         p, role:homelab-admin, applicationsets, get, */*, allow
         p, role:homelab-admin, exec, create, */*, allow

@@ -4,7 +4,8 @@
 # kubectl through Kanidm; 15c's security logs alert on such a change). Argo CD's UI (argocd-server), an editor, user
 # kargo's release files (AppProject delivered blacklists the kind too) and any other service account are refused.
 # Native, not Kyverno: the API server evaluates it, so it holds while Kyverno is down. Deleting an exception only
-# removes leniency, so it is not gated
+# removes leniency, so it is not gated, nor is an update that leaves the spec alone: the garbage collector removes a
+# pruned exception's foregroundDeletion finalizer that way (Argo CD prunes in the foreground)
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -23,6 +24,7 @@ spec:
     - expression: >-
         request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
         || 'system:masters' in request.userInfo.groups
+        || (request.operation == 'UPDATE' && object.spec == oldObject.spec)
       message: >-
         A PolicyException comes from git through Argo CD, beside the workload it excuses, with its reason and a sync
         wave before it (docs/how-to-guides/policy.md)

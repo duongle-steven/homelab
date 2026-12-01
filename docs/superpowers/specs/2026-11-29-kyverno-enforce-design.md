@@ -79,8 +79,10 @@ On what a Kyverno outage does *(user, 2026-11-29)*:
   - Argo CD's project `default` accepts only the repositories its Applications use: the seed on GitHub, Forgejo's
     `ops/homelab` and `ops/releases`, and the chart repositories the ApplicationSets name as sources (app-template's).
     An offline test fails when an Application's source is not on the list.
-  - `homelab-admins` keep sync, update, override, delete, live edits and exec, but lose `applications, create`: an
-    Application comes from an ApplicationSet in git, never from the UI.
+  - `homelab-admins` keep sync, update, delete, live edits (`update/*`, `delete/*`: Argo CD 3 no longer gives them
+    with `update` and `delete`) and exec, but lose `applications, create` and `override`: an Application comes from
+    an ApplicationSet in git, never from the UI, and an override would let the application controller apply local
+    manifests or another revision, PolicyExceptions included (final review, 2026-12-01).
   - An incident can still pause one Application: the ApplicationSets ignore differences in `/spec/syncPolicy`
     (`ignoreApplicationDifferences`), so an admin who turns auto-sync off is not reverted. Fix live, put the fix in
     git, turn auto-sync back on (`docs/how-to-guides/policy.md` and the Argo CD guide).
