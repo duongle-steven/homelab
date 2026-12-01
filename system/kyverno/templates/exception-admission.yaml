@@ -1,0 +1,34 @@
+# Who may create or change a PolicyException (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md):
+# Argo CD's application controller, so an exception comes from the homelab's git (system/argocd-config's AppProject
+# default allows only its repositories), and an admin kubeconfig (system:masters, break-glass until G6 brings
+# kubectl through Kanidm; 15c's security logs alert on such a change). Argo CD's UI (argocd-server), an editor, user
+# kargo's release files (AppProject delivered blacklists the kind too) and any other service account are refused.
+# Native, not Kyverno: the API server evaluates it, so it holds while Kyverno is down. Deleting an exception only
+# removes leniency, so it is not gated
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: policy-exception-admission
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kyverno.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [policyexceptions]
+  validations:
+    - expression: >-
+        request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller'
+        || 'system:masters' in request.userInfo.groups
+      message: >-
+        A PolicyException comes from git through Argo CD, beside the workload it excuses, with its reason and a sync
+        wave before it (docs/how-to-guides/policy.md)
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: policy-exception-admission
+spec:
+  policyName: policy-exception-admission
+  validationActions: [Deny]

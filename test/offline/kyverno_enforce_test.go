@@ -73,3 +73,32 @@ func TestKyvernoEnforce(t *testing.T) {
 		})
 	}
 }
+
+// Only Argo CD's application controller (from git) and an admin kubeconfig (system:masters, until G6 brings OIDC)
+// create or change a PolicyException; the expression's behaviour is proven on the sandbox (test/e2e, PolicyEnforce)
+func TestPolicyExceptionAdmission(t *testing.T) {
+	controller := render.Yq(t, "system/argocd", "", `select(.kind == "ServiceAccount" and (.metadata.name | test("application-controller$"))) | .metadata.name`)
+	require.Equal(t, "argocd-application-controller", controller, "the controller's service account, matched by name below")
+	for _, env := range []string{"", "dev"} {
+		q := func(expr string) string { return render.Yq(t, "system/kyverno", env, expr) }
+		vap := `select(.kind == "ValidatingAdmissionPolicy" and .metadata.name == "policy-exception-admission")`
+		assert.Equal(t, "Fail", q(vap+` | .spec.failurePolicy`))
+		assert.Equal(t, "kyverno.io", q(vap+` | .spec.matchConstraints.resourceRules[0].apiGroups[0]`))
+		assert.Equal(t, "policyexceptions", q(vap+` | .spec.matchConstraints.resourceRules[0].resources[0]`))
+		assert.Equal(t, "CREATE,UPDATE", q(vap+` | .spec.matchConstraints.resourceRules[0].operations | sort | join(",")`))
+		expression := q(vap + ` | .spec.validations[0].expression`)
+		assert.Contains(t, expression, "'system:serviceaccount:argocd:"+controller+"'")
+		assert.Contains(t, expression, "'system:masters' in request.userInfo.groups")
+		assert.NotContains(t, expression, "argocd-server", "live edits in Argo CD's UI never create an exception")
+		assert.Contains(t, q(vap+` | .spec.validations[0].message`), "docs/how-to-guides/policy.md")
+		binding := `select(.kind == "ValidatingAdmissionPolicyBinding" and .metadata.name == "policy-exception-admission")`
+		assert.Equal(t, "policy-exception-admission", q(binding+` | .spec.policyName`))
+		assert.Equal(t, "Deny", q(binding+` | .spec.validationActions | join(",")`))
+
+		// No namespace admin gets PolicyException writes through Kyverno's aggregated ClusterRoles
+		aggregated := q(`select(.kind == "ClusterRole" and .metadata.labels["rbac.authorization.k8s.io/aggregate-to-admin"] == "true") | .rules[] | select((.resources // []) | contains(["policyexceptions"])) | .verbs | join(",")`)
+		assert.Empty(t, aggregated, "env=%q", env)
+	}
+	blacklist := render.Yq(t, "system/argocd-config", "", `select(.kind == "AppProject" and .metadata.name == "delivered") | .spec.namespaceResourceBlacklist[] | .group + "/" + .kind`)
+	assert.Contains(t, strings.Split(blacklist, "\n"), "kyverno.io/PolicyException", "a release file cannot carry an exception")
+}

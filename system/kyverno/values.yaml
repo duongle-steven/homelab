@@ -37,6 +37,12 @@ kyverno:
       - name: pods-not-their-controllers
         expression: >-
           !(request.resource.resource in ['deployments', 'statefulsets', 'daemonsets', 'replicasets', 'jobs', 'cronjobs'])
+  # Kyverno's own ClusterRoles would give every namespace admin PolicyException writes: only Argo CD and an admin
+  # kubeconfig create them (templates/exception-admission.yaml)
+  rbac:
+    roles:
+      aggregate:
+        admin: false
   # The API server calls these webhooks: outside the mesh (CLAUDE.md, mesh)
   # Outside the mesh, each opens only its webhook port (templates/network-policy.yaml: the chart's own opens every
   # port to everyone)
