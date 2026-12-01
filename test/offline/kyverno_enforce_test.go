@@ -1,11 +1,15 @@
 package offline
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/duongle-steven/homelab/test/internal/render"
+	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -101,4 +105,19 @@ func TestPolicyExceptionAdmission(t *testing.T) {
 	}
 	blacklist := render.Yq(t, "system/argocd-config", "", `select(.kind == "AppProject" and .metadata.name == "delivered") | .spec.namespaceResourceBlacklist[] | .group + "/" + .kind`)
 	assert.Contains(t, strings.Split(blacklist, "\n"), "kyverno.io/PolicyException", "a release file cannot carry an exception")
+}
+
+// Fail-closed admission needs a person to hear when it stops answering (promtool on
+// fixtures/kyverno-admission-rule-tests.yaml)
+func TestKyvernoAdmissionRules(t *testing.T) {
+	rule := `select(.kind == "PrometheusRule" and .metadata.name == "kyverno-admission")`
+	spec := render.Yq(t, "system/kyverno", "", rule+` | .spec`)
+	require.NotEmpty(t, spec)
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(spec), 0o600))
+	tests, err := os.ReadFile(filepath.Join(repo.Root(), "test/offline/fixtures/kyverno-admission-rule-tests.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
+	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
+	require.NoError(t, err, "promtool test rules:\n%s", out)
 }
