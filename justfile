@@ -68,6 +68,12 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
             kubectl delete namespace "$ns" --ignore-not-found --wait=false >/dev/null
         done
     done
+    # Kyverno's webhook configurations are its own (not Argo CD's) and fail closed: once Kyverno is gone they refuse
+    # every pod outside the four excluded namespaces (docs/how-to-guides/policy.md), so they go after it
+    case " $groups " in *" policy "*) ;; *)
+        kubectl wait --for=delete namespace/kyverno --timeout=5m >/dev/null 2>&1 || true
+        kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno --ignore-not-found >/dev/null ;;
+    esac
     # The images only their groups run: lab's for the scheduled rotation, Backstage's
     case " $groups " in *" backup "*) scripts/build-lab-image ;; esac
     case " $groups " in *" backstage "*) scripts/build-backstage-image ;; esac
