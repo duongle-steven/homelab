@@ -4,12 +4,51 @@ Two layers keep workloads within the rules (step 15b, `docs/superpowers/specs/20
 
 - **Kyverno** (`system/kyverno`) applies the Pod Security Standards at **restricted**, plus two rules of this repository:
   every image is **pinned** (a tag other than `latest`, or a digest), and comes from an **allowed registry**
-  (`registries` in `system/kyverno/values.yaml`, plus zot). It runs in **Audit**: violations land in PolicyReports;
-  nothing is refused yet (Enforce is step 15b-2).
+  (`registries` in `system/kyverno/values.yaml`, plus zot). It **refuses** a pod that breaks one at admission
+  (12b-3a, `docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md`); the image signature policies
+  (`verify-lab-image`, `verify-backstage-image`, `verify-ci-images`) only audit until the first release signs.
 - **Pod Security Admission** (Kubernetes itself) enforces **baseline** on every managed namespace, and stays in force
   if Kyverno is down. Namespaces whose pods need the node are `privileged`: the mesh (`istio-system`), Ceph
   (`rook-ceph`), `opentelemetry` (its agent), `monitoring-system` (node-exporter), the sandbox's `csi-hostpath`, and the VPN
   routers (`tailscale`, `wireguard`). The labels come from Argo CD's ApplicationSets (`system/argocd/values.yaml`).
+
+## Refused at admission, and when Kyverno is down
+
+A pod breaking a policy is refused when it is created, with the policy's message (`kubectl run`, `kubectl apply`, or
+the `FailedCreate` event of its ReplicaSet, Job or StatefulSet). Kyverno judges **pods only** at admission: a
+Deployment, StatefulSet, DaemonSet, ReplicaSet, Job or CronJob is accepted, and its controller retries the refused pod
+(the controllers are judged before merge by the `policy` check, and in the background reports). This keeps Argo CD's
+syncs and the CronJobs' runs going while Kyverno is down.
+
+Kyverno **fails closed**: while no admission replica answers, every new pod is refused, except in `kube-system`,
+`kyverno`, `rook-ceph` and `istio-system`, which Kyverno, DNS, Ceph and the mesh need to start without it (Pod
+Security Admission still applies there). Pods that already run keep running, and a node's restart reuses them without
+admission. Production runs three admission replicas, one per node, with a PodDisruptionBudget, so a drain or a lost
+node never stops admission; the sandbox runs one.
+
+- **`KyvernoAdmissionUnavailable`** (critical, at night too): no admission replica is available for 2 minutes. Check
+  `kubectl -n kyverno get pods`; new pods start by themselves once one is ready.
+- **`KyvernoAdmissionDegraded`** (warning): fewer replicas than desired for 15 minutes.
+
+## Who creates an exception
+
+Only Argo CD's application controller (from git) and an admin kubeconfig (`system:masters`) create or change a
+`PolicyException`: a native admission policy refuses everyone else, Argo CD's UI included
+(`system/kyverno/templates/exception-admission.yaml`; it holds while Kyverno is down), AppProject `delivered` refuses
+the kind in a release file, and Kyverno's ClusterRoles no longer give namespace admins the kind. Argo CD deploys only
+the homelab's own repositories (AppProject `default`'s `sourceRepos`, `system/argocd-config`), and `homelab-admins` may
+not create Applications in its UI, so "from git" means from the reviewed repository. An exception made with the admin
+kubeconfig is break-glass: Argo CD does not prune it (it never managed it), and the security logs alert on the change
+(`docs/how-to-guides/security-logs.md`). Delete it once the fix is in git. When G6 brings `kubectl` through Kanidm, the
+group `homelab-admins` joins the allowed requesters.
+
+## An incident: pausing one Application
+
+To fix something live without Argo CD putting it back, turn off that Application's auto-sync (Argo CD's UI:
+**App details → Disable Auto-Sync**, or `kubectl -n argocd patch application <name> --type=json -p
+'[{"op":"remove","path":"/spec/syncPolicy/automated"}]'`). The ApplicationSets leave `/spec/syncPolicy/automated` alone
+(`ignoreApplicationDifferences`), so it stays off. Fix live, put the same fix in git, then turn auto-sync back on.
+**`ArgoCDAutoSyncPaused`** (warning) reminds a person after a day.
 
 ## The `policy` check
 
@@ -60,7 +99,7 @@ kubectl get policyreports -A                      # one per resource (its scope)
 kubectl -n <namespace> get policyreports -o yaml  # each result: fail, error or warn (passes are not kept)
 ```
 
-`TestPolicy` checks that no workload of this repository fails. That is the condition for switching to Enforce.
+`TestPolicy` checks that no workload of this repository fails.
 
 Every `PolicyException` carries `argocd.argoproj.io/sync-wave` below its workloads' (`"-1"` where they sit at the
 default `0`), and `scripts/ci-check policy` refuses one that does not. Argo CD applies the kinds it does not know last
@@ -74,8 +113,7 @@ fresh cluster they report until that first scan, so `TestPolicy` leaves `kube-sy
 
 ## When it alerts
 
-Two alerts reach ntfy and Telegram, at night too (`source: kyverno`, routed like Falco's: a short-lived pod's alert resolves within minutes, so a muted one would never be sent), so the Audit window does not depend on someone reading
-the reports (the threat model's G1, `docs/superpowers/specs/2026-11-27-policy-report-alert-design.md`):
+Two alerts reach ntfy and Telegram, at night too (`source: kyverno`, routed like Falco's: a short-lived pod's alert resolves within minutes, so a muted one would never be sent), so a failure does not wait for someone reading the reports (the threat model's G1, `docs/superpowers/specs/2026-11-27-policy-report-alert-design.md`):
 
 - **`PolicyReportFail`** (Prometheus, `system/kyverno/templates/prometheus-rule.yaml`): a report holds a `fail` or
   `error`. kube-state-metrics exports each result, and the rule names the workload at the top of the pod's owners
