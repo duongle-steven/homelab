@@ -62,7 +62,9 @@ var _ = Describe("ArgoCDClusterSecret", Label("sandbox", "testbed", "argocd"), f
 				sources = append(sources, *app.Spec.Source)
 			}
 			for _, s := range sources {
-				if s.RepoURL == appTemplateRepo {
+				// The chart, and our apps' versions on the app road (ops/releases, written by Kargo:
+				// docs/how-to-guides/app-delivery.md), come from their own repositories by design
+				if s.RepoURL == appTemplateRepo || s.RepoURL == "http://forgejo-http.forgejo:3000/ops/releases" {
 					continue
 				}
 				if s.RepoURL != annotations["repository"] || s.TargetRevision != annotations["revision"] {
