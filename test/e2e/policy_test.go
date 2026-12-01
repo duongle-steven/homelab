@@ -104,9 +104,17 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 			_, _ = kube.Kubectl(ctx, "kyverno", "patch", "service", "kyverno-svc", "--type=json", "-p", `[{"op":"remove","path":"/spec/selector/homelab-unreachable"}]`)
 		}
 		DeferCleanup(func(ctx SpecContext) { restore(ctx) }, NodeTimeout(time.Minute))
+		kept := append([]string{"run", "kept", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("kept")...)
+		out, err = kube.Kubectl(ctx, namespace, append(kept, "--", "sleep", "3600")...)
+		Expect(err).NotTo(HaveOccurred(), out)
 		out, err = kube.Kubectl(ctx, "kyverno", "patch", "service", "kyverno-svc", "--type=json", "-p", `[{"op":"add","path":"/spec/selector/homelab-unreachable","value":"true"}]`)
 		Expect(err).NotTo(HaveOccurred(), out)
 		sleep(ctx, 10*time.Second) // the Service's endpoints follow the selector
+		// A running pod's metadata still changes (finalizers, CloudNativePG's primary label); its spec does not
+		out, err = kube.Kubectl(ctx, namespace, "label", "pod", "kept", "homelab-touched=true")
+		Expect(err).NotTo(HaveOccurred(), "a metadata-only update was refused while Kyverno was down: %s", out)
+		out, err = kube.Kubectl(ctx, namespace, "set", "image", "pod/kept", "kept=docker.io/library/busybox:1.36.1")
+		Expect(err).To(HaveOccurred(), "a pod's image changed while Kyverno was down (fail-closed):\n%s", out)
 		compliant := append([]string{"run", "compliant", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("compliant")...)
 		out, err = kube.Kubectl(ctx, namespace, append(compliant, "--", "sleep", "300")...)
 		Expect(err).To(HaveOccurred(), "a pod was admitted while Kyverno was down (fail-closed):\n%s", out)
@@ -146,6 +154,9 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		Expect(out).To(ContainSubstring("policy-exception-admission"))
 		out, err = kube.KubectlStdin(ctx, exception, namespace, "create", "-f", "-")
 		Expect(err).NotTo(HaveOccurred(), "the admin kubeconfig was refused: %s", out)
+		// Argo CD prunes in the foreground: the garbage collector's update removing the finalizer is let through
+		out, err = kube.Kubectl(ctx, namespace, "delete", "policyexceptions.policies.kyverno.io", "probe", "--cascade=foreground", "--timeout=90s")
+		Expect(err).NotTo(HaveOccurred(), "a PolicyException deleted in the foreground never went: %s", out)
 	}, SpecTimeout(5*time.Minute))
 
 	// The incident pause: an Application whose auto-sync an admin turns off stays off (the ApplicationSet ignores

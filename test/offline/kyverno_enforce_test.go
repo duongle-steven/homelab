@@ -42,6 +42,10 @@ func TestKyvernoEnforce(t *testing.T) {
 				// config.matchConditions reach only Kyverno's own webhooks, seen on the sandbox), so the policy itself
 				// sends no controller (Deployment, Job...) to admission
 				assert.Contains(t, conditions, "request.resource.resource == 'pods'", "%s judges only pods at admission", name)
+				// A pod's metadata-only update (a finalizer removed by the Job controller or the garbage collector,
+				// CloudNativePG relabelling its primary) is never refused while Kyverno is down; a changed spec (an
+				// image swapped on a bare pod) still is
+				assert.Contains(t, conditions, "request.operation != 'UPDATE' || object.spec != oldObject.spec", "%s skips metadata-only updates", name)
 				for _, ns := range kyvernoExcluded {
 					assert.Regexp(t, `request\.namespace in \[[^]]*['"]`+ns+`['"]`, conditions, "%s leaves out %s", name, ns)
 				}
@@ -94,6 +98,9 @@ func TestPolicyExceptionAdmission(t *testing.T) {
 		expression := q(vap + ` | .spec.validations[0].expression`)
 		assert.Contains(t, expression, "'system:serviceaccount:argocd:"+controller+"'")
 		assert.Contains(t, expression, "'system:masters' in request.userInfo.groups")
+		// The garbage collector removes a pruned exception's foregroundDeletion finalizer with an update: one that
+		// leaves the spec alone is let through, or Argo CD's prune never finishes
+		assert.Contains(t, expression, "(request.operation == 'UPDATE' && object.spec == oldObject.spec)")
 		assert.NotContains(t, expression, "argocd-server", "live edits in Argo CD's UI never create an exception")
 		assert.Contains(t, q(vap+` | .spec.validations[0].message`), "docs/how-to-guides/policy.md")
 		binding := `select(.kind == "ValidatingAdmissionPolicyBinding" and .metadata.name == "policy-exception-admission")`

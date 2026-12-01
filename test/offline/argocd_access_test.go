@@ -65,14 +65,20 @@ func TestArgoCDAdminCannotCreate(t *testing.T) {
 	require.NotEmpty(t, csv)
 	assert.Contains(t, csv, "g, homelab-admins, role:homelab-admin")
 	assert.NotContains(t, csv, "g, homelab-admins, role:admin")
-	for _, action := range []string{"get", "update", "sync", "override", "delete", "action/*"} {
+	for _, action := range []string{"get", "update", "sync", "delete", "action/*"} {
 		assert.Contains(t, csv, "p, role:homelab-admin, applications, "+action+", */*, allow", action)
 	}
+	// Argo CD 3 no longer lets update and delete reach an Application's resources: the live fix of an incident needs
+	// update/* and delete/*
+	assert.Contains(t, csv, "p, role:homelab-admin, applications, update/*, */*, allow")
+	assert.Contains(t, csv, "p, role:homelab-admin, applications, delete/*, */*, allow")
 	assert.Contains(t, csv, "p, role:homelab-admin, exec, create, */*, allow")
 	assert.Contains(t, csv, "p, role:homelab-admin, logs, get, */*, allow")
 	for _, line := range strings.Split(csv, "\n") {
 		if strings.HasPrefix(line, "p, role:homelab-admin, applications, ") {
-			assert.NotRegexp(t, `applications, (create|\*),`, line)
+			// override syncs local manifests or another revision through the application controller, which
+			// PolicyException admission trusts: nothing unreviewed reaches the cluster that way
+			assert.NotRegexp(t, `applications, (create|override|\*),`, line)
 		}
 		if strings.HasPrefix(line, "p, role:homelab-admin, projects, ") {
 			assert.Contains(t, line, "projects, get,", "an admin cannot widen a project's repositories in the UI")
