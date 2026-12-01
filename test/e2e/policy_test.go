@@ -110,7 +110,8 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		compliant := append([]string{"run", "compliant", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("compliant")...)
 		out, err = kube.Kubectl(ctx, namespace, append(compliant, "--", "sleep", "300")...)
 		Expect(err).To(HaveOccurred(), "a pod was admitted while Kyverno was down (fail-closed):\n%s", out)
-		system := append([]string{"run", fmt.Sprint("kyverno-down-", time.Now().Unix()), "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--dry-run=server", "-o", "name"}, restrictedRun("x")...)
+		down := fmt.Sprint("kyverno-down-", time.Now().Unix())
+		system := append([]string{"run", down, "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--dry-run=server", "-o", "name"}, restrictedRun(down)...)
 		out, err = kube.Kubectl(ctx, "kube-system", append(system, "--", "true")...)
 		Expect(err).NotTo(HaveOccurred(), "kube-system waits for Kyverno: %s", out)
 		// The Deployment is accepted (not judged at admission); its pod waits for Kyverno
