@@ -87,9 +87,17 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		out, err = kube.Kubectl(ctx, namespace, "delete", "deployment", "web", "--wait=true")
 		Expect(err).NotTo(HaveOccurred(), out)
 
-		// No admission replica: refused here (fail-closed), admitted in kube-system (excluded)
+		// No admission replica: refused here (fail-closed), admitted in kube-system (excluded). Argo CD would scale it
+		// back at once, so its Application is paused first, as a person would in an incident
 		replicas, err := kube.Kubectl(ctx, "kyverno", "get", "deployment", "kyverno-admission-controller", "-o", "jsonpath={.spec.replicas}")
 		Expect(err).NotTo(HaveOccurred(), replicas)
+		automated, err := kube.Kubectl(ctx, "argocd", "get", "application", "kyverno", "-o", "jsonpath={.spec.syncPolicy.automated}")
+		Expect(err).NotTo(HaveOccurred(), automated)
+		out, err = kube.Kubectl(ctx, "argocd", "patch", "application", "kyverno", "--type=json", "-p", `[{"op":"remove","path":"/spec/syncPolicy/automated"}]`)
+		Expect(err).NotTo(HaveOccurred(), out)
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, "argocd", "patch", "application", "kyverno", "--type=merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":%s}}}`, automated))
+		}, NodeTimeout(time.Minute))
 		out, err = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas=0")
 		Expect(err).NotTo(HaveOccurred(), out)
 		DeferCleanup(func(ctx SpecContext) {
@@ -97,9 +105,9 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 			waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
 		}, NodeTimeout(10*time.Minute))
 		Eventually(ctx, func() string {
-			out, _ := kube.Kubectl(ctx, "kyverno", "get", "endpoints", "kyverno-svc", "-o", "jsonpath={.subsets[*].addresses[*].ip}")
+			out, _ := kube.Kubectl(ctx, "kyverno", "get", "pods", "-l", "app.kubernetes.io/component=admission-controller", "-o", "name")
 			return out
-		}).WithTimeout(3*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "Kyverno's webhook still has endpoints")
+		}).WithTimeout(3*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "an admission replica is still there")
 		compliant := append([]string{"run", "compliant", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("compliant")...)
 		out, err = kube.Kubectl(ctx, namespace, append(compliant, "--", "sleep", "300")...)
 		Expect(err).To(HaveOccurred(), "a pod was admitted while Kyverno was down (fail-closed):\n%s", out)
