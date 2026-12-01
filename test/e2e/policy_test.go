@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os/exec"
@@ -87,10 +88,11 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		out, err = kube.Kubectl(ctx, namespace, "delete", "deployment", "web", "--wait=true")
 		Expect(err).NotTo(HaveOccurred(), out)
 
-		// No admission replica: refused here (fail-closed), admitted in kube-system (excluded). Argo CD would scale it
-		// back at once, so its Application is paused first, as a person would in an incident
-		replicas, err := kube.Kubectl(ctx, "kyverno", "get", "deployment", "kyverno-admission-controller", "-o", "jsonpath={.spec.replicas}")
-		Expect(err).NotTo(HaveOccurred(), replicas)
+		// Kyverno unreachable: refused here (fail-closed), admitted in kube-system (excluded). Scaling it to zero would not
+		// show it: a Kyverno stopped gracefully removes its own webhook configurations (seen on the sandbox); what fails
+		// closed is a Kyverno that crashed, ran out of memory or lost its node, which leaves them in place. Its Service
+		// is pointed at no pod instead, its Application paused first (Argo CD would put the Service back), as a person
+		// would in an incident
 		automated, err := kube.Kubectl(ctx, "argocd", "get", "application", "kyverno", "-o", "jsonpath={.spec.syncPolicy.automated}")
 		Expect(err).NotTo(HaveOccurred(), automated)
 		out, err = kube.Kubectl(ctx, "argocd", "patch", "application", "kyverno", "--type=json", "-p", `[{"op":"remove","path":"/spec/syncPolicy/automated"}]`)
@@ -98,16 +100,13 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		DeferCleanup(func(ctx SpecContext) {
 			_, _ = kube.Kubectl(ctx, "argocd", "patch", "application", "kyverno", "--type=merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":%s}}}`, automated))
 		}, NodeTimeout(time.Minute))
-		out, err = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas=0")
+		restore := func(ctx context.Context) {
+			_, _ = kube.Kubectl(ctx, "kyverno", "patch", "service", "kyverno-svc", "--type=json", "-p", `[{"op":"remove","path":"/spec/selector/homelab-unreachable"}]`)
+		}
+		DeferCleanup(func(ctx SpecContext) { restore(ctx) }, NodeTimeout(time.Minute))
+		out, err = kube.Kubectl(ctx, "kyverno", "patch", "service", "kyverno-svc", "--type=json", "-p", `[{"op":"add","path":"/spec/selector/homelab-unreachable","value":"true"}]`)
 		Expect(err).NotTo(HaveOccurred(), out)
-		DeferCleanup(func(ctx SpecContext) {
-			_, _ = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas="+replicas)
-			waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
-		}, NodeTimeout(10*time.Minute))
-		Eventually(ctx, func() string {
-			out, _ := kube.Kubectl(ctx, "kyverno", "get", "pods", "-l", "app.kubernetes.io/component=admission-controller", "-o", "name")
-			return out
-		}).WithTimeout(3*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "an admission replica is still there")
+		sleep(ctx, 10*time.Second) // the Service's endpoints follow the selector
 		compliant := append([]string{"run", "compliant", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("compliant")...)
 		out, err = kube.Kubectl(ctx, namespace, append(compliant, "--", "sleep", "300")...)
 		Expect(err).To(HaveOccurred(), "a pod was admitted while Kyverno was down (fail-closed):\n%s", out)
@@ -118,9 +117,7 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		Expect(kube.Apply(ctx, namespace, restrictedDeployment("after", "docker.io/library/busybox:1.37.0", "sleep", "3600"))).To(Succeed())
 
 		// Back: the Deployment's controller retries, and its pod starts
-		out, err = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas="+replicas)
-		Expect(err).NotTo(HaveOccurred(), out)
-		waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
+		restore(ctx)
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, namespace, "get", "deployment", "after", "-o", "jsonpath={.status.availableReplicas}")
 			return out

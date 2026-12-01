@@ -20,11 +20,15 @@ Deployment, StatefulSet, DaemonSet, ReplicaSet, Job or CronJob is accepted, and 
 (the controllers are judged before merge by the `policy` check, and in the background reports). This keeps Argo CD's
 syncs and the CronJobs' runs going while Kyverno is down.
 
-Kyverno **fails closed**: while no admission replica answers, every new pod is refused, except in `kube-system`,
+Kyverno **fails closed**: while no admission replica answers (a crash, out of memory, a lost node, the network),
+every new pod is refused, except in `kube-system`,
 `kyverno`, `rook-ceph` and `istio-system`, which Kyverno, DNS, Ceph and the mesh need to start without it (Pod
 Security Admission still applies there). Pods that already run keep running, and a node's restart reuses them without
 admission. Production runs three admission replicas, one per node, with a PodDisruptionBudget, so a drain or a lost
-node never stops admission; the sandbox runs one.
+node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully** (scaled to zero, every replica
+evicted) removes its own webhook configurations instead, so admission is open until it starts again and puts them
+back: never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
+(`docs/how-to-guides/security-logs.md`).
 
 - **`KyvernoAdmissionUnavailable`** (critical, at night too): no admission replica is available for 2 minutes. Check
   `kubectl -n kyverno get pods`; new pods start by themselves once one is ready.

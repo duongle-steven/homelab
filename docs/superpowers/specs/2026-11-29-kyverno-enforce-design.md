@@ -155,6 +155,20 @@ On what a Kyverno outage does *(user, 2026-11-29)*:
 - The whole suite under Enforce (`just dev-fresh`, split into batches by `--tests` as the sandbox's memory needs),
   `TestNodePowerCut` and `TestNodeRestart` included: the recovery stays within their limits.
 
+## Found on the sandbox (2026-12-01)
+
+- **Kyverno's `config.matchConditions` reach only its own webhooks** (exceptions, global context), not the
+  ValidatingPolicies'. Pods-only at admission is therefore a matchCondition on every policy
+  (`request.resource.resource == 'pods'`: the chart's `vpolExclude.matchConditions`, ours in `templates/images.yaml`).
+- **A Kyverno stopped gracefully removes its webhook configurations** (scaled to zero, they were gone within 10 s and
+  admission was open), and puts them back when it starts. Fail-closed holds for what an outage usually is (a crash, out
+  of memory, a lost node, an unreachable Service: shown on the sandbox by pointing `kyverno-svc` at no pod), not for a
+  deliberate scale-down, which only someone with rights on namespace `kyverno` can do. Accepted *(Claude's call)*: the
+  three replicas and their PDB keep drains from evicting them all, and the guide says never to scale it down to
+  unblock a deploy.
+- **The repository's PolicyExceptions are `policies.kyverno.io/v1`** (the ValidatingPolicies'), so the exception
+  admission policy and AppProject `delivered` cover both groups.
+
 ## Docs and records
 
 - `docs/how-to-guides/policy.md`: Enforce, what a refusal looks like, the exception procedure (in git, beside the
