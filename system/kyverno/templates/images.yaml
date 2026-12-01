@@ -27,6 +27,9 @@ metadata:
 spec:
   failurePolicy: Fail
   matchConditions:
+    # Pods only at admission, not their controllers (values.yaml, kyverno-policies.vpolExclude)
+    - name: pods-only
+      expression: "request.resource.resource == 'pods'"
     - name: not-excluded-namespaces
       expression: {{ printf "!(request.namespace in %s)" (toJson $.Values.excludedNamespaces) | quote }}
   matchConstraints:

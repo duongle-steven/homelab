@@ -50,14 +50,16 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 				continue
 			}
 			for _, w := range c.Webhooks {
-				if w.FailurePolicy != "Fail" {
+				// The ValidatingPolicies' webhooks (Kyverno's own, protect-generation-labels, judges its generated
+				// resources by label and is not a pod's)
+				if w.FailurePolicy != "Fail" || !strings.HasPrefix(w.Name, "vpol.") {
 					continue
 				}
 				closed++
 				for _, ns := range []string{"kube-system", "kyverno", "rook-ceph", "istio-system"} {
 					Expect(string(w.NamespaceSelector)).To(ContainSubstring(`"`+ns+`"`), "%s/%s sees %s", c.Metadata.Name, w.Name, ns)
 				}
-				Expect(string(w.MatchConditions)).To(ContainSubstring("deployments"), "%s/%s judges the pods' controllers at admission", c.Metadata.Name, w.Name)
+				Expect(string(w.MatchConditions)).To(ContainSubstring(`request.resource.resource == 'pods'`), "%s/%s judges the pods' controllers at admission", c.Metadata.Name, w.Name)
 			}
 		}
 		Expect(closed).NotTo(BeZero(), "no fail-closed Kyverno webhook for pods")
@@ -73,14 +75,15 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 
 		out, err := kube.Kubectl(ctx, namespace, "run", "bare", "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--", "sleep", "300")
 		Expect(err).To(HaveOccurred(), "a pod breaking restricted was admitted:\n%s", out)
-		Expect(out).To(ContainSubstring("require-run-as-nonroot"))
+		Expect(out).To(ContainSubstring("denied the request"))
+		Expect(out).To(ContainSubstring("vpol.validate.kyverno.svc"), "refused by Kyverno, not Pod Security Admission")
 
 		out, err = kube.Kubectl(ctx, namespace, "create", "deployment", "web", "--image=docker.io/library/busybox:1.37.0", "--", "sleep", "3600")
 		Expect(err).NotTo(HaveOccurred(), "a Deployment is judged at admission (Kyverno's matchConditions): %s", out)
 		Eventually(ctx, func() string {
 			events, _ := kube.Kubectl(ctx, namespace, "get", "events", "--field-selector", "reason=FailedCreate", "-o", "jsonpath={.items[*].message}")
 			return events
-		}).WithTimeout(3*time.Minute).WithPolling(10*time.Second).Should(ContainSubstring("require-run-as-nonroot"), "the ReplicaSet's refused pod")
+		}).WithTimeout(3*time.Minute).WithPolling(10*time.Second).Should(ContainSubstring("vpol.validate.kyverno.svc"), "the ReplicaSet's refused pod")
 		out, err = kube.Kubectl(ctx, namespace, "delete", "deployment", "web", "--wait=true")
 		Expect(err).NotTo(HaveOccurred(), out)
 

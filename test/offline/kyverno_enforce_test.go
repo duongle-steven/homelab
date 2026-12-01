@@ -38,6 +38,10 @@ func TestKyvernoEnforce(t *testing.T) {
 				assert.Equal(t, "Fail", q(policy+` | .spec.failurePolicy`), name)
 				// The four namespaces are left out by the policy too, whatever Kyverno's webhook selector does
 				conditions := q(policy + ` | .spec.matchConditions[].expression`)
+				// Pods only at admission: Kyverno builds each policy's webhook from its matchConditions (the chart's
+				// config.matchConditions reach only Kyverno's own webhooks, seen on the sandbox), so the policy itself
+				// sends no controller (Deployment, Job...) to admission
+				assert.Contains(t, conditions, "request.resource.resource == 'pods'", "%s judges only pods at admission", name)
 				for _, ns := range kyvernoExcluded {
 					assert.Regexp(t, `request\.namespace in \[[^]]*['"]`+ns+`['"]`, conditions, "%s leaves out %s", name, ns)
 				}
@@ -60,10 +64,7 @@ func TestKyvernoEnforce(t *testing.T) {
 			config := `select(.kind == "ConfigMap" and .metadata.name == "kyverno")`
 			selector := q(config + ` | .data.webhooks | from_json | [.namespaceSelector.matchExpressions[] | select(.key == "kubernetes.io/metadata.name" and .operator == "NotIn") | .values[]] | sort | join(",")`)
 			assert.Equal(t, strings.Join(kyvernoExcluded, ","), selector)
-			controllers := q(config + ` | .data.matchConditions`)
-			for _, kind := range []string{"deployments", "statefulsets", "daemonsets", "replicasets", "jobs", "cronjobs"} {
-				assert.Contains(t, controllers, kind, "Kyverno's webhooks skip %s: a refused controller would stop Argo CD's sync or a CronJob's run while Kyverno is down", kind)
-			}
+			assert.Equal(t, "null", q(config+` | .data.matchConditions // "null"`), "config.matchConditions reach only Kyverno's own webhooks: the policies carry pods-only")
 
 			admission := `select(.kind == "Deployment" and .metadata.name == "kyverno-admission-controller")`
 			assert.NotContains(t, q(admission+` | .spec.template.spec.containers[0].args | join(" ")`), "forceFailurePolicyIgnore=true")

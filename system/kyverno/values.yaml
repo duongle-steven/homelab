@@ -29,14 +29,6 @@ kyverno:
           - key: kubernetes.io/metadata.name
             operator: NotIn
             values: [istio-system, kube-system, rook-ceph]
-    # Pods only at admission: Kyverno also judges the pods' controllers (autogen, which the kyverno-policies chart cannot
-    # turn off), and refusing those while Kyverno is down would stop Argo CD's syncs (a sync it gave up is not retried
-    # for the same revision) and the CronJobs' runs. Pods are refused at creation and their controllers retry; the
-    # controllers are still judged before merge (scripts/ci-check policy) and in the background reports
-    matchConditions:
-      - name: pods-not-their-controllers
-        expression: >-
-          !(request.resource.resource in ['deployments', 'statefulsets', 'daemonsets', 'replicasets', 'jobs', 'cronjobs'])
   # Kyverno's own ClusterRoles would give every namespace admin PolicyException writes: only Argo CD and an admin
   # kubeconfig create them (templates/exception-admission.yaml)
   rbac:
@@ -96,6 +88,15 @@ kyverno-policies:
   failurePolicy: Fail
   vpolExclude:
     excludeNamespaces: [istio-system, kube-system, kyverno, rook-ceph]
+    # Pods only at admission: Kyverno also judges the pods' controllers (autogen, which this chart cannot turn off),
+    # and refusing those while Kyverno is down would stop Argo CD's syncs (a sync it gave up is not retried for the
+    # same revision) and the CronJobs' runs. Kyverno builds each policy's webhook from its matchConditions (its own
+    # config.matchConditions reach only its exception webhooks, seen on the sandbox), so the condition sits here: pods
+    # are refused at creation and their controllers retry; the controllers are judged before merge (scripts/ci-check
+    # policy). Kept in step with templates/images.yaml
+    matchConditions:
+      - name: pods-only
+        expression: "request.resource.resource == 'pods'"
   # The golden path's build pods run in user namespaces (hostUsers: false, platform/ci)
   podSecurityUserNamespaces: true
 # Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there
