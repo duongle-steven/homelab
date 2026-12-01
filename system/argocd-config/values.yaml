@@ -2,6 +2,13 @@
 # namespace argocd (its templatePatch in system/argocd/values.yaml)
 global:
   baseDomain: ""
+  seedRepository: ""
 # Our apps on the app road, which sync under AppProject delivered (templates/delivered-project.yaml): the same list as
 # the apps ApplicationSet's templatePatch in system/argocd/values.yaml
 deliveredApps: [blog, delivery-test]
+# The repositories AppProject default accepts besides the seed (global.seedRepository): Forgejo's ops repositories
+# (ops/homelab once production reads Forgejo, ops/releases for the app road) and the chart repositories the
+# ApplicationSets name as sources (templates/default-project.yaml). A new chart source goes here in the same change
+sourceRepos:
+  - http://forgejo-http.forgejo:3000/ops/*
+  - https://bjw-s-labs.github.io/helm-charts

@@ -1,0 +1,22 @@
+# The incident pause (docs/how-to-guides/policy.md): an admin may turn one Application's auto-sync off to fix it live
+# (the ApplicationSets ignore /spec/syncPolicy/automated); a day later this reminds a person to put the fix in git and
+# turn auto-sync back on. argocd_app_info comes from Argo CD's application controller (templates/service-monitors.yaml)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: argocd
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: argocd
+      rules:
+        - alert: ArgoCDAutoSyncPaused
+          expr: max by (name) (argocd_app_info{autosync_enabled="false"}) == 1
+          for: 24h
+          labels:
+            severity: warning
+          annotations:
+            summary: Argo CD's auto-sync is off for {{`{{ $labels.name }}`}}
+            description: >-
+              Application {{`{{ $labels.name }}`}} has had auto-sync off for a day: put the incident's fix in git, then turn
+              auto-sync back on (docs/how-to-guides/policy.md).
