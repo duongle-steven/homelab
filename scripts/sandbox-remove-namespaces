@@ -14,6 +14,22 @@ done
 [ -n "$present" ] || exit 0
 # shellcheck disable=SC2086 # one word per namespace
 kubectl delete namespace $present --wait=false >/dev/null
+# Argo CD's root ApplicationSet keeps a dropped component's cluster-wide objects (preserveResourcesOnDeletion), and
+# Kyverno makes its own: webhook configurations and APIServices calling a service in a namespace that goes (or went)
+# would refuse or stall what remains (Kargo's refused deleting the Stages its finalizer held, 2026-12-01; Kyverno's
+# fail closed on every pod)
+for kind in validatingwebhookconfigurations mutatingwebhookconfigurations apiservices; do
+  kubectl get "$kind" -o json |
+    yq -p json -o tsv '.items[] | [.metadata.name, ([.webhooks[].clientConfig.service.namespace, .spec.service.namespace] | map(select(. != null)) | unique | join(" "))]' |
+    while IFS=$(printf '\t') read -r name namespaces; do
+      for ns in $namespaces; do
+        case " $present " in *" $ns "*) ;; *) if kubectl get namespace "$ns" >/dev/null 2>&1; then continue; fi ;; esac
+        echo "sandbox-remove-namespaces: deleting $kind $name (its service's namespace $ns goes)" >&2
+        kubectl delete "$kind" "$name" --ignore-not-found >/dev/null
+        break
+      done
+    done
+done
 remaining() {
   for ns in $present; do
     if kubectl get namespace "$ns" >/dev/null 2>&1; then printf '%s\n' "$ns"; fi
@@ -31,7 +47,7 @@ for ns in $stuck; do
       # Kind.version.group/name (Kind/name in the core group), the form kubectl patch resolves
       case "$version" in */*) object="$kind.${version#*/}.${version%%/*}/$name" ;; *) object="$kind/$name" ;; esac
       echo "sandbox-remove-namespaces: $ns: clearing the finalizers of $object (its controller is gone)" >&2
-      kubectl -n "$ns" patch "$object" --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null
+      kubectl -n "$ns" patch "$object" --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null || true
     done
 done
 # shellcheck disable=SC2046,SC2086
