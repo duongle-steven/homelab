@@ -28,6 +28,8 @@ var meshOptOuts = []string{
 	"wireguard/wireguard",
 	"tailscale/tailscale",
 	"blocky/blocky",
+	// Its webhooks server only (platform/kargo's values label no other Kargo pod out; they share the name kargo)
+	"kargo/kargo",
 }
 
 func optOutAllowed(namespace, name string) bool {
