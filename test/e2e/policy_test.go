@@ -242,7 +242,9 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 			 "resourceRules":[{"apiGroups":[""],"apiVersions":["v1"],"operations":["CREATE","UPDATE"],"resources":["pods"]}]},
 			"matchConditions":%s,"validations":[{"expression":"false","message":"background probe"}]}}`, namespace, namespace, conditions)
 		Expect(kube.Apply(ctx, "", probe)).To(Succeed())
-		DeferCleanup(func(ctx SpecContext) { _, _ = kube.Kubectl(ctx, "", "delete", "validatingpolicy", namespace, "--ignore-not-found") }, NodeTimeout(time.Minute))
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, "", "delete", "validatingpolicy", namespace, "--ignore-not-found")
+		}, NodeTimeout(time.Minute))
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, namespace, "get", "policyreports.wgpolicyk8s.io",
 				"-o", `jsonpath={range .items[*].results[?(@.result=="fail")]}{.policy}{"\n"}{end}`)
