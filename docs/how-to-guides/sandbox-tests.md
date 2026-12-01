@@ -17,7 +17,8 @@ top-level container only, from the fixed list in `test/scopes.yaml` (`labels:`):
 ## Groups: the sandbox runs what the specs need
 
 The sandbox is for testing what is being built, so a run deploys only the **core** (Argo CD's config, Istio,
-cert-manager, the volumes, External Secrets, OpenBao, Kanidm, Excalidraw as the specs' sample workload, and every
+cert-manager, the volumes, External Secrets, OpenBao, Kanidm, Kyverno (every run is under Enforce, as production is),
+Excalidraw as the specs' sample workload, and every
 CRD from `system/crds`) and the **groups** its
 specs need; everything else is removed. One file says which: `test/scopes.yaml`'s `core:` and `deployGroups:`
 (`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`). A group goes in when:
@@ -30,7 +31,9 @@ specs need; everything else is removed. One file says which: `test/scopes.yaml`'
 
 `just dev` prints them (`groups '...'`; `lab test scope ... --groups` prints the same) and refuses a name that is no
 group. A group left out is removed: Argo CD deletes its Applications (the cluster Secret loses its label
-`homelab/group-<name>`), and `just dev` deletes its namespaces, volumes included. lab's image is built only with
+`homelab/group-<name>`), and `just dev` deletes its namespaces, volumes included (`scripts/sandbox-remove-namespaces`:
+a controller that goes with its namespace leaves the objects it finalizes, so after three minutes it clears the
+finalizers left in a namespace still Terminating, and fails the run if one still stays). lab's image is built only with
 `backup` (the scheduled rotation) and Backstage's only with `backstage`. `--full`, `just dev-fresh` and GitHub Actions'
 release, retarget and on-demand sandboxes (`--apps all`) deploy every group, so `master` is still proven on everything
 together.
