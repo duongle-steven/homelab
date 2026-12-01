@@ -17,44 +17,155 @@ import (
 // templatePatch); every other managed namespace is baseline
 var privilegedNamespaces = []string{"istio-system", "rook-ceph", "loki", "monitoring-system", "csi-hostpath", "falco", "tailscale", "wireguard"}
 
-// In the sandbox: Kyverno audits (an unreachable Kyverno blocks nothing), its reports show no repository workload
-// failing, a pod breaking restricted is admitted and reported, and Pod Security Admission refuses privileged pods
+// In the sandbox: Kyverno refuses at admission and fails closed outside four system namespaces (12b-3a,
+// docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), its reports show no repository workload failing,
+// only Argo CD and an admin kubeconfig create a PolicyException, and Pod Security Admission refuses privileged pods
 // outside the namespaces that need them
 var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 	BeforeEach(func(ctx SpecContext) {
 		waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
 	}, NodeTimeout(15*time.Minute))
 
-	// The webhooks that judge ordinary resources (workloads) ignore an unreachable Kyverno; those for Kyverno's own
-	// kinds (policies, exceptions) and for what it generates (an objectSelector on its labels) may refuse
-	It("audit only", func(ctx SpecContext) {
+	// The webhooks that judge pods fail closed and never see the four namespaces Kyverno must not wait for; only the
+	// audited signature policies' webhook ignores an unreachable Kyverno
+	It("fails closed", func(ctx SpecContext) {
 		var configs struct {
 			Items []struct {
 				Metadata struct {
 					Name string `json:"name"`
 				} `json:"metadata"`
 				Webhooks []struct {
-					Name           string          `json:"name"`
-					FailurePolicy  string          `json:"failurePolicy"`
-					ObjectSelector json.RawMessage `json:"objectSelector"`
+					Name              string          `json:"name"`
+					FailurePolicy     string          `json:"failurePolicy"`
+					ObjectSelector    json.RawMessage `json:"objectSelector"`
+					NamespaceSelector json.RawMessage `json:"namespaceSelector"`
+					MatchConditions   json.RawMessage `json:"matchConditions"`
 				} `json:"webhooks"`
 			} `json:"items"`
 		}
-		kubectlJSON(ctx, &configs, "get", "validatingwebhookconfigurations,mutatingwebhookconfigurations", "-l", "webhook.kyverno.io/managed-by=kyverno")
-		checked := 0
+		kubectlJSON(ctx, &configs, "get", "validatingwebhookconfigurations", "-l", "webhook.kyverno.io/managed-by=kyverno")
+		closed := 0
 		for _, c := range configs.Items {
 			if !strings.Contains(c.Metadata.Name, "resource") {
 				continue
 			}
 			for _, w := range c.Webhooks {
-				if len(w.ObjectSelector) > 0 && string(w.ObjectSelector) != "{}" && strings.Contains(string(w.ObjectSelector), "kyverno.io") {
+				if w.FailurePolicy != "Fail" {
 					continue
 				}
-				checked++
-				Expect(w.FailurePolicy).To(Equal("Ignore"), "%s/%s", c.Metadata.Name, w.Name)
+				closed++
+				for _, ns := range []string{"kube-system", "kyverno", "rook-ceph", "istio-system"} {
+					Expect(string(w.NamespaceSelector)).To(ContainSubstring(`"`+ns+`"`), "%s/%s sees %s", c.Metadata.Name, w.Name, ns)
+				}
+				Expect(string(w.MatchConditions)).To(ContainSubstring("deployments"), "%s/%s judges the pods' controllers at admission", c.Metadata.Name, w.Name)
 			}
 		}
-		Expect(checked).NotTo(BeZero(), "no Kyverno webhook for ordinary resources")
+		Expect(closed).NotTo(BeZero(), "no fail-closed Kyverno webhook for pods")
+	}, SpecTimeout(5*time.Minute))
+
+	// A pod breaking restricted is refused; a Deployment breaking it is accepted and its ReplicaSet reports the
+	// refusal (pods only at admission); while no admission replica answers a new pod is refused outside the four
+	// namespaces and admitted in kube-system, and once Kyverno is back the Deployment's pod starts by itself
+	It("refuses at admission", func(ctx SpecContext) {
+		namespace := fmt.Sprint("policy-test-", time.Now().Unix())
+		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
+
+		out, err := kube.Kubectl(ctx, namespace, "run", "bare", "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--", "sleep", "300")
+		Expect(err).To(HaveOccurred(), "a pod breaking restricted was admitted:\n%s", out)
+		Expect(out).To(ContainSubstring("require-run-as-nonroot"))
+
+		out, err = kube.Kubectl(ctx, namespace, "create", "deployment", "web", "--image=docker.io/library/busybox:1.37.0", "--", "sleep", "3600")
+		Expect(err).NotTo(HaveOccurred(), "a Deployment is judged at admission (Kyverno's matchConditions): %s", out)
+		Eventually(ctx, func() string {
+			events, _ := kube.Kubectl(ctx, namespace, "get", "events", "--field-selector", "reason=FailedCreate", "-o", "jsonpath={.items[*].message}")
+			return events
+		}).WithTimeout(3*time.Minute).WithPolling(10*time.Second).Should(ContainSubstring("require-run-as-nonroot"), "the ReplicaSet's refused pod")
+		out, err = kube.Kubectl(ctx, namespace, "delete", "deployment", "web", "--wait=true")
+		Expect(err).NotTo(HaveOccurred(), out)
+
+		// No admission replica: refused here (fail-closed), admitted in kube-system (excluded)
+		replicas, err := kube.Kubectl(ctx, "kyverno", "get", "deployment", "kyverno-admission-controller", "-o", "jsonpath={.spec.replicas}")
+		Expect(err).NotTo(HaveOccurred(), replicas)
+		out, err = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas=0")
+		Expect(err).NotTo(HaveOccurred(), out)
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas="+replicas)
+			waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
+		}, NodeTimeout(10*time.Minute))
+		Eventually(ctx, func() string {
+			out, _ := kube.Kubectl(ctx, "kyverno", "get", "endpoints", "kyverno-svc", "-o", "jsonpath={.subsets[*].addresses[*].ip}")
+			return out
+		}).WithTimeout(3*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "Kyverno's webhook still has endpoints")
+		compliant := append([]string{"run", "compliant", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("compliant")...)
+		out, err = kube.Kubectl(ctx, namespace, append(compliant, "--", "sleep", "300")...)
+		Expect(err).To(HaveOccurred(), "a pod was admitted while Kyverno was down (fail-closed):\n%s", out)
+		system := append([]string{"run", fmt.Sprint("kyverno-down-", time.Now().Unix()), "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--dry-run=server", "-o", "name"}, restrictedRun("x")...)
+		out, err = kube.Kubectl(ctx, "kube-system", append(system, "--", "true")...)
+		Expect(err).NotTo(HaveOccurred(), "kube-system waits for Kyverno: %s", out)
+		// The Deployment is accepted (not judged at admission); its pod waits for Kyverno
+		Expect(kube.Apply(ctx, namespace, restrictedDeployment("after", "docker.io/library/busybox:1.37.0", "sleep", "3600"))).To(Succeed())
+
+		// Back: the Deployment's controller retries, and its pod starts
+		out, err = kube.Kubectl(ctx, "kyverno", "scale", "deployment", "kyverno-admission-controller", "--replicas="+replicas)
+		Expect(err).NotTo(HaveOccurred(), out)
+		waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
+		Eventually(ctx, func() string {
+			out, _ := kube.Kubectl(ctx, namespace, "get", "deployment", "after", "-o", "jsonpath={.status.availableReplicas}")
+			return out
+		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(Equal("1"), "the refused pod never started once Kyverno answered")
+	}, SpecTimeout(25*time.Minute))
+
+	// Only Argo CD's application controller and an admin kubeconfig create a PolicyException: a service account that
+	// RBAC lets create one is refused by the admission policy (system/kyverno/templates/exception-admission.yaml)
+	It("guards PolicyExceptions", func(ctx SpecContext) {
+		namespace := fmt.Sprint("policy-test-", time.Now().Unix(), "-x")
+		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
+		Expect(kube.Apply(ctx, namespace, `{"apiVersion":"v1","kind":"List","items":[
+			{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"name":"writer"}},
+			{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","metadata":{"name":"exceptions"},
+			 "rules":[{"apiGroups":["kyverno.io"],"resources":["policyexceptions"],"verbs":["create","update","get"]}]},
+			{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"RoleBinding","metadata":{"name":"exceptions"},
+			 "roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":"exceptions"},
+			 "subjects":[{"kind":"ServiceAccount","name":"writer"}]}]}`)).To(Succeed())
+		exception := fmt.Sprintf(`{"apiVersion":"kyverno.io/v2","kind":"PolicyException","metadata":{"name":"probe","namespace":%q},
+			"spec":{"exceptions":[{"policyName":"require-run-as-nonroot"}],"match":{"any":[{"resources":{"kinds":["Pod"],"namespaces":[%q]}}]}}}`, namespace, namespace)
+		out, err := kube.KubectlStdin(ctx, exception, namespace, "create", "--as=system:serviceaccount:"+namespace+":writer", "-f", "-")
+		Expect(err).To(HaveOccurred(), "a service account created a PolicyException:\n%s", out)
+		Expect(out).To(ContainSubstring("policy-exception-admission"))
+		out, err = kube.KubectlStdin(ctx, exception, namespace, "create", "-f", "-")
+		Expect(err).NotTo(HaveOccurred(), "the admin kubeconfig was refused: %s", out)
+	}, SpecTimeout(5*time.Minute))
+
+	// The incident pause: an Application whose auto-sync an admin turns off stays off (the ApplicationSet ignores
+	// /spec/syncPolicy/automated), and turning it back on resumes
+	It("pauses one Application", func(ctx SpecContext) {
+		var apps struct {
+			Items []struct {
+				Metadata struct {
+					Name string `json:"name"`
+				} `json:"metadata"`
+			} `json:"items"`
+		}
+		kubectlJSON(ctx, &apps, "-n", "argocd", "get", "applications")
+		Expect(apps.Items).NotTo(BeEmpty())
+		app := apps.Items[0].Metadata.Name
+		automated := func() string {
+			out, _ := kube.Kubectl(ctx, "argocd", "get", "application", app, "-o", "jsonpath={.spec.syncPolicy.automated}")
+			return out
+		}
+		before := automated()
+		Expect(before).NotTo(BeEmpty(), "%s has no auto-sync to pause", app)
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, "argocd", "patch", "application", app, "--type=merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":%s}}}`, before))
+		}, NodeTimeout(time.Minute))
+		out, err := kube.Kubectl(ctx, "argocd", "patch", "application", app, "--type=json", "-p", `[{"op":"remove","path":"/spec/syncPolicy/automated"}]`)
+		Expect(err).NotTo(HaveOccurred(), out)
+		Consistently(ctx, automated).WithTimeout(2*time.Minute).WithPolling(15*time.Second).Should(BeEmpty(), "the ApplicationSet turned auto-sync back on")
+		out, err = kube.Kubectl(ctx, "argocd", "patch", "application", app, "--type=merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":%s}}}`, before))
+		Expect(err).NotTo(HaveOccurred(), out)
+		Expect(automated()).NotTo(BeEmpty())
 	}, SpecTimeout(5*time.Minute))
 
 	It("pod security admission", func(ctx SpecContext) {
@@ -93,19 +204,7 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 	}, SpecTimeout(10*time.Minute))
 
 	It("reports", func(ctx SpecContext) {
-		// A pod breaking restricted is admitted (Audit) and reported
-		namespace := fmt.Sprint("policy-test-", time.Now().Unix())
-		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
-		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
-		out, err := kube.Kubectl(ctx, namespace, "run", "bare", "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--", "sleep", "300")
-		Expect(err).NotTo(HaveOccurred(), out)
-		Eventually(ctx, func() bool {
-			out, err := kube.Kubectl(ctx, namespace, "get", "policyreports.wgpolicyk8s.io",
-				"-o", `jsonpath={range .items[*].results[?(@.result=="fail")]}{.policy}{"\n"}{end}`)
-			return err == nil && strings.Contains(out, "require-run-as-nonroot")
-		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(BeTrue(), "no report of the bare pod's failure")
-
-		// No repository workload fails: Enforce (15b-2) can follow. Every PolicyException applies before its workloads
+		// No repository workload fails. Every PolicyException applies before its workloads
 		// (a sync wave below theirs, scripts/check-policy), so no pod is admitted before the exception that excuses it.
 		// k3s's own pods (kube-system) are not the repository's, nor the specs' fixtures (TrivyOperator's old alpine,
 		// left by a run cut by a timeout, until that spec deletes it; Logs' and PolicyAlerts' sample pods); passes leave

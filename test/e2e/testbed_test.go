@@ -266,7 +266,9 @@ var _ = Describe("TestbedCeph", Label("testbed", "production", "proof"), func() 
 		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, ns)).To(Succeed()) }, NodeTimeout(5*time.Minute))
 		pod := func(name, node, command string) string {
 			return fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":%q},"spec":{"nodeName":%q,"restartPolicy":"Never",
-			"containers":[{"name":"c","image":"busybox:1.37.0","command":["sh","-c",%q],"volumeMounts":[{"name":"v","mountPath":"/data"}]}],
+			"securityContext":{"runAsNonRoot":true,"runAsUser":65534,"fsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+			"containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","command":["sh","-c",%q],"volumeMounts":[{"name":"v","mountPath":"/data"}],
+			"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}],
 			"volumes":[{"name":"v","persistentVolumeClaim":{"claimName":"data"}}]}}`, name, node, command)
 		}
 		claim := `{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"data"},
@@ -521,6 +523,11 @@ var _ = Describe("TestbedSeccomp", Label("testbed", "production", "proof"), func
 		namespace := fmt.Sprintf("seccomp-test-%d", time.Now().Unix())
 		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
 		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, namespace) }, NodeTimeout(5*time.Minute))
+		// Its probes run as root in a user namespace (Buildah's steps): on production, where Kyverno refuses, an
+		// exception from the admin kubeconfig (the testbed runs no Kyverno, so the kind is absent there)
+		if suiteEnv() == "" {
+			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict")...)
+		}
 		run := func(name, image, profile, command string) (string, string) {
 			GinkgoHelper()
 			security := ""

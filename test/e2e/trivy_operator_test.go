@@ -37,7 +37,7 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 		namespace := fmt.Sprint("trivy-test-", time.Now().Unix())
 		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
 		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
-		out, err := kube.Kubectl(ctx, namespace, "run", "old-alpine", "--image=docker.io/library/alpine:3.14.0", "--restart=Never", "--", "sleep", "3600")
+		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old-alpine", "--image=docker.io/library/alpine:3.14.0", "--restart=Never"}, restrictedRun("old-alpine")...), "--", "sleep", "3600")...)
 		Expect(err).NotTo(HaveOccurred(), out)
 		// The alerts' own expressions, as deployed
 		get := func(args ...string) string {
