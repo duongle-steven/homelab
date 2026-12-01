@@ -2,8 +2,8 @@
 Images the golden path built (platform/ci, step 10f) live in zot (registry.<domain>): a pod running one must carry the
 signature of OpenBao's transit key ci-signing and its SLSA provenance and SPDX SBOM, attested with it. The public key
 is the ConfigMap ci/ci-signing-public-key, copied from OpenBao after every sync (the key never leaves OpenBao), read
-here at admission. No transparency log: the signing skips it (the registry is the homelab's). Audit, like every
-policy until step 15b-2 (docs/how-to-guides/supply-chain.md)
+here at admission. No transparency log: the signing skips it (the registry is the homelab's). Audited until the
+first release signs (12b-3a; then Deny and Fail together) (docs/how-to-guides/supply-chain.md)
 */ -}}
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -11,6 +11,10 @@ metadata:
   name: verify-ci-images
 spec:
   validationActions: [Audit]
+  # Fail-open while it only audits: a slow Sigstore, GitHub or zot never holds a pod
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 10
   matchConstraints:
     resourceRules:
       - apiGroups: [""]

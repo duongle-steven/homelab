@@ -1,5 +1,6 @@
-# Pinned images and allowed registries, as kyverno-policies' ValidatingPolicies are written: Audit, on pods (Kyverno
-# generates the same check for their controllers)
+# Pinned images and allowed registries, as kyverno-policies' ValidatingPolicies are written: refused at admission, on
+# pods (Kyverno generates the same check for their controllers, judged in the background reports only: values.yaml's
+# matchConditions), never in the namespaces Kyverno must not wait for (values.yaml excludedNamespaces)
 {{- $registries := concat .Values.registries (list (printf "registry.%s" .Values.global.baseDomain)) }}
 {{- range $name, $policy := dict
   "require-pinned-images" (dict
@@ -24,7 +25,10 @@ metadata:
     policies.kyverno.io/subject: Pod
     policies.kyverno.io/description: {{ $policy.description | quote }}
 spec:
-  failurePolicy: Ignore
+  failurePolicy: Fail
+  matchConditions:
+    - name: not-excluded-namespaces
+      expression: {{ printf "!(request.namespace in %s)" (toJson $.Values.excludedNamespaces) | quote }}
   matchConstraints:
     resourceRules:
       - apiGroups: [""]
@@ -40,5 +44,5 @@ spec:
   validations:
     - expression: {{ $policy.expression | quote }}
       message: {{ $policy.message | quote }}
-  validationActions: [Audit]
+  validationActions: [Deny]
 {{- end }}

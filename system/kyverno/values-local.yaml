@@ -20,6 +20,10 @@ kyverno:
   # Trust the local CA (testbed and the sandbox) for zot, whose signatures TestSupplyChain verifies
   # (allowInsecureRegistry only allows plain HTTP)
   admissionController:
+    # One node in the sandbox (the testbed runs no Kyverno)
+    replicas: 1
+    podDisruptionBudget:
+      enabled: false
     container:
       extraEnvVars:
         - name: SSL_CERT_DIR

@@ -1,8 +1,8 @@
 {{- if .Values.signedImages.enabled }}
 {{- range $name, $i := .Values.signedImages.images }}
 # {{ $i.what }} is signed keyless by .github/workflows/{{ $i.workflow }} on master, with its SBOM attested (SPDX): a pod
-# running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Audit, like every
-# policy until step 15b-2 (docs/how-to-guides/supply-chain.md)
+# running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Audited until
+# the first release signs (12b-3a; then Deny and Fail together) (docs/how-to-guides/supply-chain.md)
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -10,6 +10,10 @@ metadata:
   name: verify-{{ $name }}-image
 spec:
   validationActions: [Audit]
+  # Fail-open while it only audits: a slow Sigstore, GitHub or zot never holds a pod
+  failurePolicy: Ignore
+  webhookConfiguration:
+    timeoutSeconds: 10
   matchConstraints:
     resourceRules:
       - apiGroups: [""]

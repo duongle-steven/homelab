@@ -1,24 +1,60 @@
 # Kyverno (docs/superpowers/specs/2026-10-27-policy-design.md): Pod Security restricted, pinned images and allowed
-# registries, in Audit (step 15b-1; Enforce is 15b-2). scripts/check-policy runs the same policies in CI. A workload
-# that must break one has a PolicyException in its own chart or app file, with its reason.
+# registries, refused at admission (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), the image
+# signatures audited until the first release signs. scripts/check-policy runs the same policies in CI. A workload that
+# must break one has a PolicyException in its own chart or app file, with its reason.
+#
+# Fail-closed: while no admission replica answers, a new pod is refused, except in these namespaces, which Kyverno, DNS,
+# Ceph and the mesh need to start without it *(user, 2026-11-29)*. Kept in step with kyverno.config.webhooks and
+# kyverno-policies.vpolExclude below (test/offline/kyverno_enforce_test.go)
+excludedNamespaces: [istio-system, kube-system, kyverno, rook-ceph]
 kyverno:
   # The same images from ghcr.io: reg.kyverno.io fronts it, and the sandbox's pull-through cache cannot follow that
   global:
     image:
       registry: ghcr.io
   features:
-    # Audit: an unreachable Kyverno never blocks a deploy
+    # Each policy's own failurePolicy holds (Fail, except the audited signature policies)
     forceFailurePolicyIgnore:
-      enabled: true
+      enabled: false
     # Each exception lives beside what it excuses, in that component's namespace. Whoever can create one there skips
     # the policies it names: restrict that before Enforce (15b-2)
     policyExceptions:
       enabled: true
       namespace: "*"
+  config:
+    # The namespaces left out (excludedNamespaces above; kyverno by the chart's excludeKyvernoNamespace)
+    webhooks:
+      namespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: NotIn
+            values: [istio-system, kube-system, rook-ceph]
+    # Pods only at admission: Kyverno also judges the pods' controllers (autogen, which the kyverno-policies chart cannot
+    # turn off), and refusing those while Kyverno is down would stop Argo CD's syncs (a sync it gave up is not retried
+    # for the same revision) and the CronJobs' runs. Pods are refused at creation and their controllers retry; the
+    # controllers are still judged before merge (scripts/ci-check policy) and in the background reports
+    matchConditions:
+      - name: pods-not-their-controllers
+        expression: >-
+          !(request.resource.resource in ['deployments', 'statefulsets', 'daemonsets', 'replicasets', 'jobs', 'cronjobs'])
   # The API server calls these webhooks: outside the mesh (CLAUDE.md, mesh)
   # Outside the mesh, each opens only its webhook port (templates/network-policy.yaml: the chart's own opens every
   # port to everyone)
   admissionController:
+    # Fail-closed needs an answer while a node is drained or lost: one replica per node, at most one down at a time
+    replicas: 3
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: null
+      maxUnavailable: 1
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution: null
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: admission-controller
+              app.kubernetes.io/instance: kyverno
     podLabels:
       istio.io/dataplane-mode: none
     container:
@@ -50,8 +86,10 @@ kyverno:
     install: false
 kyverno-policies:
   podSecurityStandard: restricted
-  validationFailureAction: Audit
-  failurePolicy: Ignore
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  vpolExclude:
+    excludeNamespaces: [istio-system, kube-system, kyverno, rook-ceph]
   # The golden path's build pods run in user namespaces (hostUsers: false, platform/ci)
   podSecurityUserNamespaces: true
 # Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there
