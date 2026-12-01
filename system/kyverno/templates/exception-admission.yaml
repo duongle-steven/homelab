@@ -13,7 +13,9 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-      - apiGroups: [kyverno.io]
+      # Both kinds: policies.kyverno.io's for the ValidatingPolicies (what this repository writes), kyverno.io's for
+      # the older ClusterPolicies
+      - apiGroups: [policies.kyverno.io, kyverno.io]
         apiVersions: ["*"]
         operations: [CREATE, UPDATE]
         resources: [policyexceptions]

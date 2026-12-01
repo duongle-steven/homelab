@@ -125,12 +125,13 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		Expect(kube.Apply(ctx, namespace, `{"apiVersion":"v1","kind":"List","items":[
 			{"apiVersion":"v1","kind":"ServiceAccount","metadata":{"name":"writer"}},
 			{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"Role","metadata":{"name":"exceptions"},
-			 "rules":[{"apiGroups":["kyverno.io"],"resources":["policyexceptions"],"verbs":["create","update","get"]}]},
+			 "rules":[{"apiGroups":["policies.kyverno.io","kyverno.io"],"resources":["policyexceptions"],"verbs":["create","update","get"]}]},
 			{"apiVersion":"rbac.authorization.k8s.io/v1","kind":"RoleBinding","metadata":{"name":"exceptions"},
 			 "roleRef":{"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":"exceptions"},
 			 "subjects":[{"kind":"ServiceAccount","name":"writer"}]}]}`)).To(Succeed())
-		exception := fmt.Sprintf(`{"apiVersion":"kyverno.io/v2","kind":"PolicyException","metadata":{"name":"probe","namespace":%q},
-			"spec":{"exceptions":[{"policyName":"require-run-as-nonroot"}],"match":{"any":[{"resources":{"kinds":["Pod"],"namespaces":[%q]}}]}}}`, namespace, namespace)
+		exception := fmt.Sprintf(`{"apiVersion":"policies.kyverno.io/v1","kind":"PolicyException","metadata":{"name":"probe","namespace":%q},
+			"spec":{"policyRefs":[{"name":"require-run-as-nonroot","kind":"ValidatingPolicy"}],
+			"matchConditions":[{"name":"pods","expression":"object.metadata.name == 'probe'"}]}}`, namespace)
 		out, err := kube.KubectlStdin(ctx, exception, namespace, "create", "--as=system:serviceaccount:"+namespace+":writer", "-f", "-")
 		Expect(err).To(HaveOccurred(), "a service account created a PolicyException:\n%s", out)
 		Expect(out).To(ContainSubstring("policy-exception-admission"))

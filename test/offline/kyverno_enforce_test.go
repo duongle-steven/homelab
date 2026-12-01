@@ -87,7 +87,7 @@ func TestPolicyExceptionAdmission(t *testing.T) {
 		q := func(expr string) string { return render.Yq(t, "system/kyverno", env, expr) }
 		vap := `select(.kind == "ValidatingAdmissionPolicy" and .metadata.name == "policy-exception-admission")`
 		assert.Equal(t, "Fail", q(vap+` | .spec.failurePolicy`))
-		assert.Equal(t, "kyverno.io", q(vap+` | .spec.matchConstraints.resourceRules[0].apiGroups[0]`))
+		assert.Equal(t, "kyverno.io,policies.kyverno.io", q(vap+` | .spec.matchConstraints.resourceRules[0].apiGroups | sort | join(",")`), "both PolicyException kinds")
 		assert.Equal(t, "policyexceptions", q(vap+` | .spec.matchConstraints.resourceRules[0].resources[0]`))
 		assert.Equal(t, "CREATE,UPDATE", q(vap+` | .spec.matchConstraints.resourceRules[0].operations | sort | join(",")`))
 		expression := q(vap + ` | .spec.validations[0].expression`)
@@ -104,7 +104,8 @@ func TestPolicyExceptionAdmission(t *testing.T) {
 		assert.Empty(t, aggregated, "env=%q", env)
 	}
 	blacklist := render.Yq(t, "system/argocd-config", "", `select(.kind == "AppProject" and .metadata.name == "delivered") | .spec.namespaceResourceBlacklist[] | .group + "/" + .kind`)
-	assert.Contains(t, strings.Split(blacklist, "\n"), "kyverno.io/PolicyException", "a release file cannot carry an exception")
+	assert.Contains(t, strings.Split(blacklist, "\n"), "policies.kyverno.io/PolicyException", "a release file cannot carry an exception")
+	assert.Contains(t, strings.Split(blacklist, "\n"), "kyverno.io/PolicyException")
 }
 
 // Fail-closed admission needs a person to hear when it stops answering (promtool on

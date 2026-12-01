@@ -75,21 +75,23 @@ func restrictedDeployment(name, image string, command ...string) string {
 // (it runs as root). Kyverno takes a new exception within seconds; the caller retries its pod until it is admitted
 func adminException(ctx context.Context, namespace, name string, pods []string, policies ...string) {
 	GinkgoHelper()
-	var exceptions []map[string]string
+	var refs []map[string]string
 	for _, p := range policies {
-		exceptions = append(exceptions, map[string]string{"policyName": p})
+		refs = append(refs, map[string]string{"name": p, "kind": "ValidatingPolicy"})
 	}
-	resources := map[string]any{"kinds": []string{"Pod"}, "namespaces": []string{namespace}}
+	match := "true"
 	if len(pods) > 0 {
-		resources["names"] = pods
+		quoted, err := json.Marshal(pods)
+		Expect(err).NotTo(HaveOccurred())
+		match = "object.metadata.name in " + string(quoted)
 	}
 	manifest, err := json.Marshal(map[string]any{
-		"apiVersion": "kyverno.io/v2",
+		"apiVersion": "policies.kyverno.io/v1",
 		"kind":       "PolicyException",
 		"metadata":   map[string]any{"name": name},
 		"spec": map[string]any{
-			"exceptions": exceptions,
-			"match":      map[string]any{"any": []map[string]any{{"resources": resources}}},
+			"policyRefs":      refs,
+			"matchConditions": []map[string]string{{"name": "pods", "expression": match}},
 		},
 	})
 	Expect(err).NotTo(HaveOccurred())
