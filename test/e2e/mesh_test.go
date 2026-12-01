@@ -28,6 +28,8 @@ var meshOptOuts = []string{
 	"wireguard/wireguard",
 	"tailscale/tailscale",
 	"blocky/blocky",
+	// Its webhooks server only (platform/kargo's values label no other Kargo pod out; they share the name kargo)
+	"kargo/kargo",
 }
 
 func optOutAllowed(namespace, name string) bool {
@@ -138,7 +140,7 @@ func curlFrom(ctx context.Context, namespace, name, target string, labels string
 	// A pod left over from an interrupted run would make kubectl run fail with AlreadyExists
 	_, _ = kube.Kubectl(ctx, namespace, "delete", "pod", name, "--ignore-not-found", "--wait")
 	// A slow image pull must not fail the probe (kubectl run waits 1 minute by default)
-	args := []string{"run", name, "--rm", "-i", "--restart=Never", "--pod-running-timeout=5m", "--image=curlimages/curl:8.23.0"}
+	args := append([]string{"run", name, "--rm", "-i", "--restart=Never", "--pod-running-timeout=5m", "--image=curlimages/curl:8.23.0"}, restrictedRun(name)...)
 	if labels != "" {
 		args = append(args, "--labels="+labels)
 	}

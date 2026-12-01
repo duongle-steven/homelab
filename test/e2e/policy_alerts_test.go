@@ -69,11 +69,23 @@ var _ = Describe("PolicyAlerts", Label("sandbox", "policy-alerts"), func() {
 		}
 		owner := func(a map[string]string) string { return a["owner_kind"] + "/" + a["owner_name"] + " " + a["policy"] }
 
-		// A Deployment breaking restricted: one alert per policy, all for the Deployment, none per pod or ReplicaSet
-		out, err := kube.Kubectl(ctx, namespace, "create", "deployment", "web", "--image=docker.io/library/busybox:1.37.0", "--", "sleep", "3600")
-		Expect(err).NotTo(HaveOccurred(), out)
+		// Kyverno refuses what breaks its own policies (12b-3a), so the failure comes from a probe policy of the spec's
+		// own, in Audit and for this namespace only: every pod here lacks the label it asks for
+		probe := "policy-alerts-probe"
+		Expect(kube.Apply(ctx, "", fmt.Sprintf(`{"apiVersion":"policies.kyverno.io/v1beta1","kind":"ValidatingPolicy","metadata":{"name":%q},
+			"spec":{"validationActions":["Audit"],"failurePolicy":"Ignore",
+			"matchConstraints":{"resourceRules":[{"apiGroups":[""],"apiVersions":["v1"],"operations":["CREATE","UPDATE"],"resources":["pods"]}]},
+			"matchConditions":[{"name":"this-namespace","expression":"request.namespace == '%s'"}],
+			"validations":[{"expression":"has(object.metadata.labels) && 'policy-alerts-pass' in object.metadata.labels","message":"probe"}]}}`, probe, namespace))).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, "", "delete", "validatingpolicies.policies.kyverno.io", probe, "--ignore-not-found")
+		}, NodeTimeout(time.Minute))
+		sleep(ctx, 15*time.Second) // Kyverno registers the policy's webhook
+
+		// A Deployment failing the probe: one alert, for the Deployment, none per pod or ReplicaSet
+		Expect(kube.Apply(ctx, namespace, restrictedDeployment("web", "docker.io/library/busybox:1.37.0", "sleep", "3600"))).To(Succeed())
 		Eventually(ctx, func() ([]map[string]string, error) {
-			return prometheusQuery(ctx, fmt.Sprintf(`kyverno:policy_result:owner{namespace=%q,owner_kind="Deployment",owner_name="web",policy="require-run-as-nonroot"}`, namespace))
+			return prometheusQuery(ctx, fmt.Sprintf(`kyverno:policy_result:owner{namespace=%q,owner_kind="Deployment",owner_name="web",policy=%q}`, namespace, probe))
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(HaveLen(1), "no result for the Deployment")
 		owners := func(name string) ([]string, error) {
 			alerts, err := fired(name)
@@ -88,21 +100,22 @@ var _ = Describe("PolicyAlerts", Label("sandbox", "policy-alerts"), func() {
 			var err error
 			before, err = owners("PolicyReportFail")
 			return before, err
-		}).WithTimeout(5 * time.Minute).WithPolling(15 * time.Second).Should(ContainElement("Deployment/web require-run-as-nonroot"))
+		}).WithTimeout(5 * time.Minute).WithPolling(15 * time.Second).Should(ContainElement("Deployment/web " + probe))
 		Expect(before).To(HaveEach(HavePrefix("Deployment/web ")), "an alert named a pod or ReplicaSet")
 
 		// A new pod (a new name) is the same failure
 		old, err := kube.Kubectl(ctx, namespace, "get", "pod", "-l", "app=web", "-o", "jsonpath={.items[0].metadata.name}")
 		Expect(err).NotTo(HaveOccurred(), old)
-		out, err = kube.Kubectl(ctx, namespace, "delete", "pod", old, "--wait=false")
+		out, err := kube.Kubectl(ctx, namespace, "delete", "pod", old, "--wait=false")
 		Expect(err).NotTo(HaveOccurred(), out)
 		Eventually(ctx, func() ([]map[string]string, error) {
-			return prometheusQuery(ctx, fmt.Sprintf(`kyverno_policyreport_result{namespace=%q,kind="Pod",name!=%q,policy="require-run-as-nonroot"}`, namespace, old))
+			return prometheusQuery(ctx, fmt.Sprintf(`kyverno_policyreport_result{namespace=%q,kind="Pod",name!=%q,policy=%q}`, namespace, old, probe))
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).ShouldNot(BeEmpty(), "the new pod was not reported")
 		Consistently(ctx, func() ([]string, error) { return owners("PolicyReportFail") }).WithTimeout(90*time.Second).WithPolling(15*time.Second).Should(ConsistOf(before), "the new pod changed the alerts")
 
 		// A pod that exits at once alerts from its admission event
-		out, err = kube.Kubectl(ctx, namespace, "run", "brief", "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--", "true")
+		brief := append([]string{"run", "brief", "--image=docker.io/library/busybox:1.37.0", "--restart=Never"}, restrictedRun("brief")...)
+		out, err = kube.Kubectl(ctx, namespace, append(brief, "--", "true")...)
 		Expect(err).NotTo(HaveOccurred(), out)
 		Eventually(ctx, func() ([]string, error) {
 			alerts, err := fired("PolicyViolationEvent")
@@ -111,7 +124,7 @@ var _ = Describe("PolicyAlerts", Label("sandbox", "policy-alerts"), func() {
 				kinds = append(kinds, a["kind"]+" "+a["policy"])
 			}
 			return kinds, err
-		}).WithTimeout(5 * time.Minute).WithPolling(15 * time.Second).Should(ContainElement("Pod require-run-as-nonroot"))
+		}).WithTimeout(5 * time.Minute).WithPolling(15 * time.Second).Should(ContainElement("Pod " + probe))
 
 		// Gone with its namespace
 		Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed())

@@ -92,6 +92,10 @@ Enforcing before 12b-3 would risk refusing those pods on the first deploy. Durin
   `PolicyException` restricted, the golden path's pods rendered for the policy check (10f's deferred minor) and the first release's signatures
   (lab's image) verified.
 
+*Done 2026-12-01 (12b-3a step 1, `docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md`):* as below, and
+Argo CD deploys only the homelab's repositories while `homelab-admins` create no Application in its UI, so an
+exception's only paths are git through Argo CD and the admin kubeconfig.
+
 *Changed 2026-11-29 (user):* Enforce from the first production deploy (12b-3a), not after two weeks of Audit: the early
 production deploys hold no real data and can be wiped, so a pod Enforce refuses costs an exception and a reinstall.
 Fail-closed, except `kube-system`, `kyverno`, `rook-ceph` and `istio-system` (so Kyverno, DNS, Ceph and the mesh recover

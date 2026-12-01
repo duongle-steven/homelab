@@ -9,9 +9,12 @@ cd "$root"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# The policies of each environment (allowed-registries names its zot)
-scripts/render-chart system/kyverno | yq 'select(.kind == "ValidatingPolicy")' >"$work/policies-prod.yaml"
-scripts/render-chart system/kyverno dev | yq 'select(.kind == "ValidatingPolicy")' >"$work/policies-dev.yaml"
+# The policies of each environment (allowed-registries names its zot), without their condition `pods-only`: at
+# admission they judge only pods, so a Kyverno outage never stops a controller's sync; here the controllers are judged
+# (through autogen), which that condition would skip
+policies='select(.kind == "ValidatingPolicy") | .spec.matchConditions |= map(select(.name != "pods-only"))'
+scripts/render-chart system/kyverno | yq "$policies" >"$work/policies-prod.yaml"
+scripts/render-chart system/kyverno dev | yq "$policies" >"$work/policies-dev.yaml"
 
 # keep <kinds expression> <file> [namespace]: the documents of those kinds as the API server stores them (no null
 # fields: it drops them, and Kyverno's CEL errs on them), in the namespace Argo CD gives a chart that names none

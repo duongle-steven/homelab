@@ -98,7 +98,7 @@ cosign verify-attestation --type spdxjson <same arguments>
 
 Kyverno's `ImageValidatingPolicy` `verify-lab-image` (`system/kyverno/templates/lab-image-policy.yaml`, production
 only: the sandbox runs lab's image built from the checkout, unsigned) checks both for every pod running
-`ghcr.io/duongle-steven/homelab-lab`. It audits, like every policy until step 15b-2:
+`ghcr.io/duongle-steven/homelab-lab`. It audits, fail-open, until the first release signs (12b-3a; every other policy refuses at admission):
 
 ```sh
 kubectl get policyreports -n secrets-rotation -o yaml | grep -B2 -A6 verify-lab-image

@@ -29,9 +29,18 @@ func falcoProbe(ctx context.Context) string {
 	namespace := fmt.Sprint("falco-test-", time.Now().Unix())
 	Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
 	DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
-	out, err := kube.Kubectl(ctx, namespace, "run", "probe", "--image=docker.io/library/busybox:1.37.0", "--restart=Never", "--", "sleep", "3600")
-	Expect(err).NotTo(HaveOccurred(), out)
-	out, err = kube.Kubectl(ctx, namespace, "wait", "--for=condition=Ready", "pod/probe", "--timeout=5m")
+	// The probe reads /etc/shadow, so it runs as root: an exception for the non-root policies, created as the admin
+	// kubeconfig (the only way besides Argo CD, system/kyverno's exception-admission), the rest of restricted kept
+	adminException(ctx, namespace, "falco-probe", []string{"probe"}, rootPolicies...)
+	var out string
+	overrides := `{"spec":{"securityContext":{"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"probe","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}`
+	Eventually(ctx, func() error {
+		var runErr error
+		out, runErr = kube.Kubectl(ctx, namespace, "run", "probe", "--image=docker.io/library/busybox:1.37.0", "--restart=Never",
+			"--override-type=strategic", "--overrides="+overrides, "--", "sleep", "3600")
+		return runErr
+	}).WithTimeout(2*time.Minute).WithPolling(10*time.Second).Should(Succeed(), "Kyverno did not take the exception: %s", out)
+	out, err := kube.Kubectl(ctx, namespace, "wait", "--for=condition=Ready", "pod/probe", "--timeout=5m")
 	Expect(err).NotTo(HaveOccurred(), out)
 	out, err = kube.Kubectl(ctx, namespace, "exec", "probe", "--", "cat", "/etc/shadow")
 	Expect(err).NotTo(HaveOccurred(), out)

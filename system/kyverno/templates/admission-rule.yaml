@@ -1,0 +1,39 @@
+# Kyverno's admission fails closed (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md): while no
+# replica answers, every new pod outside the excluded namespaces is refused, so a person hears it at once (critical,
+# past the night's mute like Kyverno's other alerts: source kyverno), and when one of the replicas is gone.
+# test/offline/fixtures/kyverno-admission-rule-tests.yaml runs it with promtool
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kyverno-admission
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: kyverno-admission
+      rules:
+        - alert: KyvernoAdmissionUnavailable
+          expr: >-
+            max(kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="kyverno-admission-controller"}) < 1
+          for: 2m
+          labels:
+            severity: critical
+            source: kyverno
+          annotations:
+            summary: Kyverno's admission webhook does not answer
+            description: >-
+              No Kyverno admission replica is available: every new pod outside {{ join ", " (initial .Values.excludedNamespaces) }} and
+              {{ last .Values.excludedNamespaces }} is refused until one is (kubectl -n kyverno get pods;
+              docs/how-to-guides/policy.md).
+        - alert: KyvernoAdmissionDegraded
+          expr: >-
+            max(kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="kyverno-admission-controller"})
+            < max(kube_deployment_spec_replicas{namespace="{{ .Release.Namespace }}", deployment="kyverno-admission-controller"})
+          for: 15m
+          labels:
+            severity: warning
+            source: kyverno
+          annotations:
+            summary: A Kyverno admission replica is down
+            description: >-
+              Fewer Kyverno admission replicas are available than desired: one more loss refuses every new pod
+              outside the four system namespaces (kubectl -n kyverno get pods -o wide).

@@ -12,8 +12,11 @@ kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f - >/
 values="$VALUES"
 # shellcheck disable=SC2153
 environment="$ENVIRONMENT"
-# Chart.lock is not in git: resolve the dependencies like scripts/render-chart
-helm dependency update "$CHART" >/dev/null
+# Chart.lock is not in git: resolve the dependencies like scripts/render-chart, downloading only when charts/ lacks
+# one or holds another version (GitHub's release downloads failed several bootstraps in a row on 2026-12-01)
+if helm dependency list "$CHART" 2>/dev/null | awk 'NR > 1 && NF && $NF != "ok" { stale = 1 } END { exit !stale }'; then
+  helm dependency update "$CHART" >/dev/null
+fi
 manifests=$(mktemp)
 trap 'rm -f "$manifests"' EXIT
 # The global values Argo CD passes from infra/<env>/cluster/config.json (addresses, domain, ...)

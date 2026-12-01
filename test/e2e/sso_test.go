@@ -153,8 +153,10 @@ var _ = Describe("SSOZot", Label("sandbox", "testbed", "sso", "zot"), func() {
 	waitForAppBeforeEach(base + "/livez")
 
 	expectedUpload := map[string]int{
-		"dev-admin":  http.StatusAccepted,
-		"dev-editor": http.StatusAccepted,
+		"dev-admin": http.StatusAccepted,
+		// Editors only read: images come from the CI or an admin (app delivery: an editor's push would reach production
+		// through Kargo)
+		"dev-editor": http.StatusForbidden,
 		"dev-viewer": http.StatusForbidden,
 	}
 	for _, account := range slices.Sorted(maps.Keys(expectedUpload)) {

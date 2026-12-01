@@ -44,8 +44,17 @@ var _ = Describe("CISeccomp", Label("sandbox", "ci", "seccomp"), func() {
 
 	It("gives a build's other images RuntimeDefault, which refuses unshare", func(ctx SpecContext) {
 		name := fmt.Sprintf("seccomp-probe-%d", time.Now().UnixNano())
-		Expect(kube.Apply(ctx, "ci", stepPod(name, "docker.io/library/busybox:1.37.0", nil, nil,
-			"grep Seccomp: /proc/self/status; unshare -U true && echo UNSHARED"))).To(Succeed())
+		// The probe names no profile on purpose (the kubelet's seccomp-default is what it proves) and runs as root in its
+		// user namespace: Kyverno refuses it unless excused, by an exception from the admin kubeconfig
+		adminException(ctx, "ci", name, []string{name}, append(rootPolicies, "restrict-seccomp-strict",
+			"disallow-privilege-escalation", "disallow-capabilities-strict")...)
+		DeferCleanup(func(ctx context.Context) {
+			kube.Kubectl(ctx, "ci", "delete", "policyexceptions.policies.kyverno.io", name, "--ignore-not-found")
+		}, NodeTimeout(time.Minute))
+		Eventually(ctx, func() error {
+			return kube.Apply(ctx, "ci", stepPod(name, "docker.io/library/busybox:1.37.0", nil, nil,
+				"grep Seccomp: /proc/self/status; unshare -U true && echo UNSHARED"))
+		}).WithTimeout(2*time.Minute).WithPolling(10*time.Second).Should(Succeed(), "Kyverno did not take the exception")
 		DeferCleanup(func(ctx context.Context) { kube.Kubectl(ctx, "ci", "delete", "pod", name, "--wait=false") }, NodeTimeout(time.Minute))
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, "ci", "get", "pod", name, "-o", "jsonpath={.status.phase}")

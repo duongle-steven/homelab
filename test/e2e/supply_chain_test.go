@@ -133,7 +133,7 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 
 		// The pods need not run (the node has no pull credentials): Kyverno judges them at admission
 		for _, pod := range [][2]string{{"signed", signed}, {"unsigned", unsigned}} {
-			out, err := kube.Kubectl(ctx, namespace, "run", pod[0], "--image="+pod[1], "--restart=Never")
+			out, err := kube.Kubectl(ctx, namespace, append([]string{"run", pod[0], "--image=" + pod[1], "--restart=Never"}, restrictedRun(pod[0])...)...)
 			Expect(err).NotTo(HaveOccurred(), out)
 		}
 		result := func(pod string) string {

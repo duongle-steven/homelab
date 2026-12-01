@@ -15,6 +15,13 @@ spec:
     - server: https://kubernetes.default.svc
       namespace: {{ . }}
     {{- end }}
+  # A release file is a whole values file: it never carries a PolicyException (only Argo CD from the homelab's git and
+  # an admin kubeconfig create one, system/kyverno/templates/exception-admission.yaml)
+  namespaceResourceBlacklist:
+    - group: policies.kyverno.io
+      kind: PolicyException
+    - group: kyverno.io
+      kind: PolicyException
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace

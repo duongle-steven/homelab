@@ -130,7 +130,9 @@ var _ = Describe("NodesResolveQuickly", Label("testbed", "production"), func() {
 		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, namespace) }, NodeTimeout(5*time.Minute))
 		script := fmt.Sprintf(timedLookups, "nslookup", time.Now().UnixNano(), "nslookup -type=AAAA")
 		Expect(kube.Apply(ctx, namespace, fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":"dns"},"spec":{
-			"restartPolicy":"Never","containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","command":["sh","-c",%q]}]}}`,
+			"restartPolicy":"Never","securityContext":{"runAsNonRoot":true,"runAsUser":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+			"containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","command":["sh","-c",%q],
+			"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]}}`,
 			script))).To(Succeed())
 		waitPodSucceeded(ctx, namespace, "dns")
 		out, err := kube.Kubectl(ctx, namespace, "logs", "dns")

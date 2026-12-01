@@ -99,8 +99,8 @@ func logPod(ctx context.Context, name string) {
 	GinkgoHelper()
 	_, _ = kube.Kubectl(ctx, "", "create", "namespace", logsNamespace)
 	_, _ = kube.Kubectl(ctx, logsNamespace, "delete", "pod", name, "--ignore-not-found", "--wait=true")
-	out, err := kube.Kubectl(ctx, logsNamespace, "run", name, "--image=curlimages/curl:8.23.0", "--restart=Never",
-		"--labels=app.kubernetes.io/name=logs-test", "--command", "--", "sleep", "3600")
+	args := append([]string{"run", name, "--image=curlimages/curl:8.23.0", "--restart=Never", "--labels=app.kubernetes.io/name=logs-test"}, restrictedRun(name)...)
+	out, err := kube.Kubectl(ctx, logsNamespace, append(args, "--command", "--", "sleep", "3600")...)
 	Expect(err).NotTo(HaveOccurred(), out)
 	out, err = kube.Kubectl(ctx, logsNamespace, "wait", "--for=condition=Ready", "pod/"+name, "--timeout=5m")
 	Expect(err).NotTo(HaveOccurred(), out)

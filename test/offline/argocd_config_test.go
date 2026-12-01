@@ -16,7 +16,7 @@ import (
 // Rendered with no --api-versions, every resource is there, each retried by Argo CD until its CRD exists
 func TestArgoCDConfigWithoutItsCRDs(t *testing.T) {
 	cmd := exec.Command("helm", "template", "argocd-config", "system/argocd-config", "--namespace", "argocd",
-		"--set", "global.baseDomain=example.com")
+		"--set", "global.baseDomain=example.com", "--set", "global.seedRepository=https://example.com/homelab")
 	cmd.Dir = repo.Root()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
