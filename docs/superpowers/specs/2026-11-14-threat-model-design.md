@@ -174,6 +174,11 @@ Proposal *(user, 2026-11-14)*: OPNsense is not worth it for the public apps (no 
 switch with VLANs and OpenWrt, would separate the homelab from the home, filter the nodes' own egress and serve DNS over TLS for the whole LAN.
 Recorded in Ideas, decided with the UPS or step 13's hardware.
 
+12b-3a *(user, 2026-12-02)*: the nodes drop every packet to the family network (`192.168.1.0/24`) in their `raw` table
+(`docs/superpowers/specs/2026-12-02-family-egress-design.md`): a compromised pod or unprivileged process on a node no longer reaches the
+family's devices. The Archer C64 cannot filter by destination subnet, so root on a node, and any other device on the Archer, still can:
+segmentation stays the final control, before real production.
+
 ### G6. The workstation is the strongest admin path (E7)
 
 It holds production's admin kubeconfig (a client certificate valid for a year), the state passphrase (which guards the unseal key and the

@@ -119,7 +119,7 @@ func metalEval(t *testing.T) map[string]metalNode {
 			"node-b": {"mac_address": "02:00:00:00:00:02", "ip": "10.0.0.12"},
 			"node-c": {"mac_address": "02:00:00:00:00:03", "ip": "10.0.0.13"}}`
 		cluster := `{"init_host": "node-a", "vip": "` + metalFixtureVIP + `", "disk": "/dev/nvme0n1",
-			"network": {"prefix_length": 24, "gateway": "10.0.0.1", "dns": ["10.0.0.1"]},
+			"network": {"prefix_length": 24, "gateway": "10.0.0.1", "dns": ["10.0.0.1"], "blocked_egress": ["10.9.0.0/24", "10.8.0.0/16"]},
 			"service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"}, "domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`
 		for name, body := range map[string]string{"hosts.json": hosts, "cluster.json": cluster, "authorized_keys": "ssh-ed25519 AAAAfixture fixture\n"} {
 			if metalErr = os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); metalErr != nil {
@@ -359,24 +359,30 @@ func TestMetalDefaults(t *testing.T) {
 	cp := exec.Command("cp", "-r", filepath.Join(repo.Root(), metalFlake)+"/.", dir)
 	out, err := cp.CombinedOutput()
 	require.NoError(t, err, string(out))
-	for name, body := range map[string]string{
-		"hosts.json": `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11"}}`,
-		"cluster.json": `{"init_host": "node-a", "vip": "10.0.0.10", "network": {"prefix_length": 24, "gateway": "10.0.0.1"},
-			"service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"}, "domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`,
-		"authorized_keys": "ssh-ed25519 AAAAfixture fixture\n",
-	} {
-		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+	// No network.blocked_egress (the testbed), and an empty one: no egress rule either way
+	for _, blocked := range []string{"", `, "blocked_egress": []`} {
+		for name, body := range map[string]string{
+			"hosts.json": `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11"}}`,
+			"cluster.json": `{"init_host": "node-a", "vip": "10.0.0.10", "network": {"prefix_length": 24, "gateway": "10.0.0.1"` + blocked + `},
+				"service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"}, "domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`,
+			"authorized_keys": "ssh-ed25519 AAAAfixture fixture\n",
+		} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+		}
+		got, err := exec.Command("nix", "eval", "--json", "--no-write-lock-file", "path:"+dir+"#nixosConfigurations.node-a.config",
+			"--apply", `c: { disk = c.disko.devices.disk.main.device; dns = c.systemd.network.networks."10-uplink".dns;
+				extra = c.networking.firewall.extraCommands; }`).Output()
+		require.NoError(t, err, blocked)
+		var node struct {
+			Disk  string   `json:"disk"`
+			DNS   []string `json:"dns"`
+			Extra string   `json:"extra"`
+		}
+		require.NoError(t, json.Unmarshal(got, &node))
+		assert.Equal(t, "/dev/sda", node.Disk, blocked)
+		assert.Equal(t, metalResolvers, node.DNS, blocked)
+		assert.NotContains(t, node.Extra, "homelab-egress", blocked)
 	}
-	got, err := exec.Command("nix", "eval", "--json", "--no-write-lock-file", "path:"+dir+"#nixosConfigurations.node-a.config",
-		"--apply", `c: { disk = c.disko.devices.disk.main.device; dns = c.systemd.network.networks."10-uplink".dns; }`).Output()
-	require.NoError(t, err)
-	var node struct {
-		Disk string   `json:"disk"`
-		DNS  []string `json:"dns"`
-	}
-	require.NoError(t, json.Unmarshal(got, &node))
-	assert.Equal(t, "/dev/sda", node.Disk)
-	assert.Equal(t, metalResolvers, node.DNS)
 }
 
 // Production's config.json names what its nodes need (step 12b-1)
@@ -387,7 +393,8 @@ func TestProductionConfig(t *testing.T) {
 		InitHost string `json:"init_host"`
 		Disk     string `json:"disk"`
 		Network  struct {
-			DNS []string `json:"dns"`
+			DNS           []string `json:"dns"`
+			BlockedEgress []string `json:"blocked_egress"`
 		} `json:"network"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &config))
@@ -395,6 +402,8 @@ func TestProductionConfig(t *testing.T) {
 	assert.Equal(t, "/dev/nvme0n1", config.Disk)
 	// The nodes no longer resolve through the Archer (LAN DNS: DoT from the nodes themselves)
 	assert.Empty(t, config.Network.DNS)
+	// The family's devices sit on the modem's network, the Archer's WAN side (docs/superpowers/specs/2026-12-02-family-egress-design.md)
+	assert.Equal(t, []string{"192.168.1.0/24"}, config.Network.BlockedEgress)
 }
 
 // The nodes' time zone is the environment's (config.json), like every chart's
@@ -657,6 +666,54 @@ func TestMetalClusterPortsFromNodes(t *testing.T) {
 			if assert.NotNil(t, source, "%s: an accept without a source: %s", name, line) {
 				assert.True(t, allowed[source[1]], "%s: an accept from %s: %s", name, source[1], line)
 			}
+		}
+	}
+}
+
+// The nodes drop every packet to config.json's network.blocked_egress (the family network, G5), their own and the pods'
+// they forward, in the raw table before any chain kube-proxy, flannel or the network policy controller adds; a firewall
+// reload refills the chain and adds each jump once (docs/superpowers/specs/2026-12-02-family-egress-design.md)
+func TestMetalFamilyEgress(t *testing.T) {
+	for name, n := range metalEval(t) {
+		want := []string{
+			"iptables -t raw -N homelab-egress 2>/dev/null || true",
+			"iptables -t raw -F homelab-egress",
+			"iptables -t raw -C OUTPUT -j homelab-egress 2>/dev/null || iptables -t raw -I OUTPUT 1 -j homelab-egress",
+			"iptables -t raw -C PREROUTING -j homelab-egress 2>/dev/null || iptables -t raw -I PREROUTING 1 -j homelab-egress",
+			"iptables -t raw -A homelab-egress -d 10.9.0.0/24 -j DROP",
+			"iptables -t raw -A homelab-egress -d 10.8.0.0/16 -j DROP",
+		}
+		var got []string
+		for _, line := range strings.Split(n.Firewall.Extra, "\n") {
+			if strings.Contains(line, "homelab-egress") {
+				got = append(got, strings.TrimSpace(line))
+			}
+		}
+		assert.Equal(t, want, got, name)
+	}
+}
+
+// A blocked range that is not an IPv4 CIDR fails the evaluation: at boot iptables would reject it under sh -e before
+// the firewall hooks INPUT, leaving every node port open (the final review)
+func TestMetalFamilyEgressRejectsBadCIDR(t *testing.T) {
+	metalEval(t)
+	dir := t.TempDir()
+	out, err := exec.Command("cp", "-r", filepath.Join(repo.Root(), metalFlake)+"/.", dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	for _, bad := range []string{"192.168.1.0/33", "fd00::/8", "192.168.1.0", "192.168.1.0/24 -j ACCEPT"} {
+		for name, body := range map[string]string{
+			"hosts.json": `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11"}}`,
+			"cluster.json": `{"init_host": "node-a", "vip": "10.0.0.10", "network": {"prefix_length": 24, "gateway": "10.0.0.1",
+				"blocked_egress": ["` + bad + `"]}, "service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"},
+				"domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`,
+			"authorized_keys": "ssh-ed25519 AAAAfixture fixture\n",
+		} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+		}
+		out, err := exec.Command("nix", "eval", "--raw", "--no-write-lock-file",
+			"path:"+dir+"#nixosConfigurations.node-a.config.networking.firewall.extraCommands").CombinedOutput()
+		if assert.Error(t, err, "%s evaluated: %s", bad, out) {
+			assert.Contains(t, string(out), "network.blocked_egress", bad)
 		}
 	}
 }
