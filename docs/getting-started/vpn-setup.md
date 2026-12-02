@@ -17,11 +17,13 @@ which holds its node key, is gone) it prints a login link and waits for it, up t
 kubectl -n tailscale logs deploy/tailscale | grep -m1 https://login.tailscale.com/
 ```
 
-Open the link signed in as an admin of the tailnet. The router advertises `tag:homelab-router`, so it joins as a tagged
-device (its key never expires) and the policy approves its two routes by itself; approve the device if the console
-asks (device approval is on). A reinstalled cluster's router is a new device: remove the old, offline `homelab-router`
-in the [admin console](https://login.tailscale.com/admin/machines). `just test e2e --env production --focus
-TailnetRouter` checks the tag and the routes.
+Open the link signed in as an admin of the tailnet, then approve `homelab-router` under
+[Machines](https://login.tailscale.com/admin/machines): device approval is on, and until it is approved the router
+passes no traffic, so the LAN apps' names and the Gateway are gone from the tailnet (names outside the domain still
+resolve through Mullvad, so it looks half-working). The router advertises `tag:homelab-router`, so it joins as a
+tagged device (its key never expires) and the policy approves its two routes by itself. A reinstalled cluster's router
+is a new device: remove the old, offline `homelab-router` in the admin console. `just test e2e --env production --focus
+TailnetRouter` checks it is approved and running, tagged, and routing both VIPs.
 
 To add a person, [invite them](https://tailscale.com/kb/1371/invite-users), then approve their user and each of their
 devices in the admin console (user and device approval are on): a new sign-in adds nothing until an admin approves it.

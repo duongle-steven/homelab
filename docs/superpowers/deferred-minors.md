@@ -252,3 +252,7 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | passkeys (final review) | With no Secret entry, `ensureCredentials` still waits for kaniop's `TokenCreated` event, which expires (an hour of events): use `issueResetToken` for both paths | any |
 | passkeys (final review) | The sign count follows the workstation's clock: a clock stepped back between runs (WSL after the host sleeps) presents a lower count; keep the last count in the Secret | any |
 | passkeys (final review) | `test/offline/kanidm_test.go` pipes `render-chart` into `yq` without pipefail: a failed render passes the `members` check (the first check still fails) | any |
+| tailnet (final review) | `infra/_modules/tailscale`'s `tagOwners` names `autogroup:admin` only: a Personal tailnet's Owner may use any tag by role, but add `autogroup:owner` (or say why it is covered) once the first login shows which | 12b-3b |
+| tailnet (final review) | `just infra deploy production --force` (the CRD and node-roll runs in CLAUDE.md's checklist) now also needs `tailscale.env`, since `run --all` includes the unit: say so in `docs/installation/production/external-resources.md` | 12b-3b |
+| tailnet (final review) | `apps/tailscale.yaml`'s comment says the tag makes a key that never expires: only once the admin may use the tag (the `tagOwners` row above) | 12b-3b |
+| tailnet (final review) | Linux members need `tailscale set --accept-routes` to use the VIPs; `docs/getting-started/vpn-setup.md` does not say so (predates this step) | any |
