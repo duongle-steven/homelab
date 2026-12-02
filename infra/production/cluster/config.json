@@ -5,7 +5,8 @@
   "disk": "/dev/nvme0n1",
   "network": {
     "prefix_length": 24,
-    "gateway": "192.168.0.1"
+    "gateway": "192.168.0.1",
+    "blocked_egress": ["192.168.1.0/24"]
   },
   "service_vips": {
     "gateway": "192.168.0.2",

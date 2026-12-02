@@ -5,11 +5,14 @@
   pkgsUnstable,
   hostConfig,
   k3s,
+  network,
   ...
 }:
 
 let
   gatewayAPI = "v1.7.0";
+  # The family network (config.json's network.blocked_egress, G5): docs/superpowers/specs/2026-12-02-family-egress-design.md
+  blockedEgress = network.blocked_egress or [ ];
 in
 {
   assertions = [
@@ -63,6 +66,20 @@ in
         "iptables -A nixos-fw -s ${node} -p tcp -m multiport --dports 9100,2381,10249,10257,10259,2379,2380,10250 -j nixos-fw-accept"
         "iptables -A nixos-fw -s ${node} -p udp --dport 51820 -j nixos-fw-accept"
       ]) k3s.nodeIPs
+      # The nodes reach nothing on the family network, neither their own processes (OUTPUT, hostNetwork pods too) nor
+      # the pods they forward (PREROUTING): the raw table runs before every chain kube-proxy, flannel and the network
+      # policy controller add, so none of their accepts passes such a packet first. DROP, since raw cannot reject; the
+      # chain is refilled at each reload and each jump added once. Root on a node, or another device on the router,
+      # still reaches it: segmentation (G5) closes that
+      ++ lib.optionals (blockedEgress != [ ]) (
+        [
+          "iptables -t raw -N homelab-egress 2>/dev/null || true"
+          "iptables -t raw -F homelab-egress"
+          "iptables -t raw -C OUTPUT -j homelab-egress 2>/dev/null || iptables -t raw -I OUTPUT 1 -j homelab-egress"
+          "iptables -t raw -C PREROUTING -j homelab-egress 2>/dev/null || iptables -t raw -I PREROUTING 1 -j homelab-egress"
+        ]
+        ++ map (cidr: "iptables -t raw -A homelab-egress -d ${cidr} -j DROP") blockedEgress
+      )
     );
   };
 
