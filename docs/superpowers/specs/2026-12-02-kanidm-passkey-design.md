@@ -29,13 +29,13 @@ password plus TOTP in.
   passkeys; their passwords live only in Secret `kanidm/kanidm-admin-passwords`, and closing that door is tracked in
   `docs/superpowers/deferred-minors.md` (before step 13 publishes Kanidm).
 - **The tests' passkey.** `enrol` registers a passkey through Kanidm's credential update API (`passkeyinit`, then `passkeyfinish` with an
-  attestation a Go software authenticator makes: `github.com/descope/virtualwebauthn` v1.0.5, which signs ES256 with `none`
-  attestation, sets the user-verified flag and keeps its key as PKCS8, the form Chrome's `addCredential` takes). Should it fall short,
+  attestation a Go software authenticator makes: `github.com/descope/virtualwebauthn` v1.0.5, which signs ES256 with packed
+  self-attestation (Kanidm 1.11 accepts it), sets the user-verified flag and keeps its key as PKCS8, the form Chrome's `addCredential` takes). Should it fall short,
   a repository of our own for that authenticator is fine *(user, 2026-12-02)*. The stored credentials (Secret `kanidm/identity-test-credentials`) hold the
   credential id and its private key instead of a password and a TOTP secret.
-- **The browser.** `newBrowser` adds a CDP virtual authenticator (`WebAuthn.enable`, `addVirtualAuthenticator`: CTAP2, internal
-  transport, resident keys, user verification on and verified); the login loads the account's key with `WebAuthn.addCredential` and
-  `kanidmLogin` follows Kanidm's passkey step instead of TOTP and password. The sign count given to `addCredential` grows across runs
+- **The browser.** `kanidmLogin` adds a CDP virtual authenticator to the browser it signs in with (`WebAuthn.enable`,
+  `addVirtualAuthenticator`: CTAP2, internal transport, resident keys, user verification on and verified), loads the account's key
+  with `WebAuthn.addCredential` and follows Kanidm's passkey step instead of TOTP and password. The sign count given to `addCredential` grows across runs
   (the current Unix time), so a fresh browser never presents a lower counter than Kanidm saw.
 - **Every account.** `dev-outsider` (in no group) gets a passkey too, so the helpers have one sign-in path.
 - **A sandbox built before this step.** Stored credentials of the old shape are replaced: the helper asks Kanidm for a new reset token
