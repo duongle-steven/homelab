@@ -8,6 +8,9 @@ metadata:
 spec:
   kanidmRef:
     name: kanidm
+  # Passkeys only for every person (the threat model's G3, docs/superpowers/specs/2026-12-02-kanidm-passkey-design.md)
+  accountPolicy:
+    credentialTypeMinimum: passkey
   {{- with index $.Values.groupMembers $group }}
   members:
     {{- toYaml . | nindent 4 }}
