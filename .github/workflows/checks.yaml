@@ -51,6 +51,17 @@ jobs:
           path: ~/.cache/trivy
           key: trivy-${{ matrix.check }}-${{ steps.day.outputs.day }}
           restore-keys: trivy-${{ matrix.check }}-
+      # The pinned charts scripts/render-chart downloads (components' charts/, app-template's), one cache per job: a
+      # chart host resetting a connection failed the basic checks twice, and an unchanged chart is never fetched again
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        if: ${{ !contains(fromJSON('["docs", "lint", "leaks", "iac", "workflows", "backstage"]'), matrix.check) }}
+        with:
+          path: |
+            system/*/charts
+            platform/*/charts
+            ~/.cache/homelab/charts
+          key: charts-${{ matrix.check }}-${{ hashFiles('system/*/Chart.yaml', 'platform/*/Chart.yaml', 'system/argocd/values*.yaml') }}
+          restore-keys: charts-${{ matrix.check }}-
       - name: scripts/ci-check ${{ matrix.check }}
         env:
           CHECK: ${{ matrix.check }}
