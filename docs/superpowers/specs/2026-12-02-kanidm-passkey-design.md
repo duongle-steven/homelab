@@ -56,3 +56,5 @@ password plus TOTP in.
 
 - A person who loses every passkey is locked out until an admin issues a reset link: accepted, and the reason for the second-device advice.
 - Admin tools signed in before the switch keep their sessions until they expire.
+- kaniop sets the policy but does not remove it when `accountPolicy` leaves the `KanidmGroup` (seen on the sandbox): a rollback also
+  deletes `credential_type_minimum` from each group as `idm_admin`.

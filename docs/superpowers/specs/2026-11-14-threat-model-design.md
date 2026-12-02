@@ -139,7 +139,10 @@ Headscale's OIDC sign-in needs Kanidm reachable from the internet, through the T
 the host with its login.
 
 Proposal *(Claude's call)*, all preconditions of publishing it:
-- passkeys only for every person (Kanidm's credential policy on the groups: no password, no TOTP-only sign-in); today no policy is set;
+- passkeys only for every person (Kanidm's credential policy on the groups: no password, no TOTP-only sign-in); done in 12b-3a
+  (`docs/superpowers/specs/2026-12-02-kanidm-passkey-design.md`: `credentialTypeMinimum: passkey` on every homelab group, the sandbox
+  included, `IdentityPasskeyPolicy`); `admin` and `idm_admin` keep their passwords, reachable only from inside the cluster, and a
+  person in no homelab group keeps Kanidm's default (MFA) but reaches no app;
 - only the paths Headscale's OIDC flow needs on the public host (a path allow-list at Gateway `public`, as 15f's host allow-list), the rest
   (admin API, account recovery) LAN only;
 - alerts on Kanidm's failed sign-ins from Loki, as 15c does for OpenBao;

@@ -32,7 +32,11 @@
     ```
 
     The script prints the `idm_admin` password for the login prompt and ends with a credential reset link.
-    Let the user scan the QR code or follow the link to set up a passkey or password + TOTP (Kanidm requires MFA).
+    Let the user scan the QR code or follow the link on their phone or laptop to set up a passkey: every homelab group requires one
+    (no password, no TOTP). Ask them to add a second passkey from the same link or later from Kanidm's profile page, on another device
+    or a security key, so one lost device does not lock them out.
+
+    A person who lost every passkey gets a new link: `./scripts/onboard-user --reset johndoe`.
 
     The role group decides access to the admin tools: `admins` administer Grafana, Argo CD and the registry; `editors` edit Grafana dashboards, sync Argo CD apps and push images; `users` view and pull. In Forgejo, every role group gets an account on first login; `admins` are site admins.
 
