@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
-	"encoding/base32"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -17,12 +16,12 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
 	"github.com/duongle-steven/homelab/test/internal/identity"
 	"github.com/duongle-steven/homelab/test/internal/kube"
@@ -115,7 +114,11 @@ func ensureCredentials(ctx context.Context, account string) identity.Credentials
 		Expect(err).NotTo(HaveOccurred())
 		var c identity.Credentials
 		Expect(json.Unmarshal(raw, &c)).To(Succeed())
-		return c
+		if c.IsPasskey() {
+			return c
+		}
+		// A sandbox built before passkeys stored a password and a TOTP; kaniop's reset link was for the first enrolment
+		return enrol(ctx, account, issueResetToken(ctx, account), func(c identity.Credentials) { storeCredentials(ctx, account, c) })
 	}
 
 	return enrol(ctx, account, resetToken(ctx, account), func(c identity.Credentials) { storeCredentials(ctx, account, c) })
@@ -158,20 +161,82 @@ func resetToken(ctx context.Context, account string) string {
 }
 
 func kanidmPost(ctx context.Context, path string, body any, out any) {
-	payload, err := json.Marshal(body)
-	Expect(err).NotTo(HaveOccurred())
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, kanidmURL+path, bytes.NewReader(payload))
+	status, raw := kanidmPostStatus(ctx, path, body, "")
+	Expect(status).To(Equal(http.StatusOK), "POST %s: %s", path, raw)
+	if out != nil {
+		Expect(json.Unmarshal(raw, out)).To(Succeed(), "POST %s: %s", path, raw)
+	}
+}
+
+// kanidmRequest sends a request to Kanidm's API, with a bearer token when one is given, and returns the status and body
+func kanidmRequest(ctx context.Context, method, path string, body any, bearer string, header ...string) (int, []byte, http.Header) {
+	var reader io.Reader
+	if body != nil {
+		payload, err := json.Marshal(body)
+		Expect(err).NotTo(HaveOccurred())
+		reader = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, kanidmURL+path, reader)
 	Expect(err).NotTo(HaveOccurred())
 	req.Header.Set("Content-Type", "application/json")
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for i := 0; i+1 < len(header); i += 2 {
+		req.Header.Set(header[i], header[i+1])
+	}
 	resp, err := insecureClient.Do(req)
 	Expect(err).NotTo(HaveOccurred())
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	Expect(err).NotTo(HaveOccurred())
-	Expect(resp.StatusCode).To(Equal(http.StatusOK), "POST %s: %s", path, raw)
-	if out != nil {
-		Expect(json.Unmarshal(raw, out)).To(Succeed(), "POST %s: %s", path, raw)
+	return resp.StatusCode, raw, resp.Header
+}
+
+func kanidmPostStatus(ctx context.Context, path string, body any, bearer string) (int, []byte) {
+	status, raw, _ := kanidmRequest(ctx, http.MethodPost, path, body, bearer)
+	return status, raw
+}
+
+// adminToken signs in to Kanidm's API as idm_admin with the password kaniop keeps, for what the tests' accounts cannot
+// do themselves (new reset links, reading the groups' policy)
+func adminToken(ctx context.Context) string {
+	password, err := kube.Kubectl(ctx, "kanidm", "get", "secret", "kanidm-admin-passwords", "-o", "jsonpath={.data.IDM_ADMIN_PASSWORD}")
+	Expect(err).NotTo(HaveOccurred(), "kubectl get secret kanidm-admin-passwords failed")
+	decoded, err := base64.StdEncoding.DecodeString(password)
+	Expect(err).NotTo(HaveOccurred())
+
+	status, raw, header := kanidmRequest(ctx, http.MethodPost, "/v1/auth", map[string]any{"step": map[string]string{"init": "idm_admin"}}, "")
+	Expect(status).To(Equal(http.StatusOK), "auth init: %s", raw)
+	session := header.Get("X-Kanidm-Auth-Session-Id")
+	Expect(session).NotTo(BeEmpty())
+	step := func(body any) []byte {
+		status, raw, _ := kanidmRequest(ctx, http.MethodPost, "/v1/auth", body, "", "X-Kanidm-Auth-Session-Id", session)
+		Expect(status).To(Equal(http.StatusOK), "auth step: %s", raw)
+		return raw
 	}
+	step(map[string]any{"step": map[string]string{"begin": "password"}})
+	// The answer holds the token: a failure names the state, never the body
+	var done struct {
+		State struct {
+			Success string `json:"success"`
+		} `json:"state"`
+	}
+	Expect(json.Unmarshal(step(map[string]any{"step": map[string]any{"cred": map[string]string{"password": string(decoded)}}}), &done)).To(Succeed())
+	Expect(done.State.Success != "").To(BeTrue(), "idm_admin's password was refused")
+	return done.State.Success
+}
+
+// issueResetToken makes a new credential reset token for the account as idm_admin
+func issueResetToken(ctx context.Context, account string) string {
+	status, raw, _ := kanidmRequest(ctx, http.MethodGet, "/v1/person/"+account+"/_credential/_update_intent", nil, adminToken(ctx))
+	Expect(status).To(Equal(http.StatusOK), "update intent for %s", account)
+	var intent struct {
+		Token string `json:"token"`
+	}
+	Expect(json.Unmarshal(raw, &intent)).To(Succeed())
+	Expect(intent.Token).NotTo(BeEmpty())
+	return intent.Token
 }
 
 type cuSession struct {
@@ -196,15 +261,19 @@ func (s cuStatus) state() string {
 	return ""
 }
 
-// enrol sets a password and a TOTP through Kanidm's credential update API (Kanidm requires MFA for persons).
-// store runs before the commit: if storing fails, the account keeps no credentials and kaniop issues a
-// new reset token once this one expires, instead of leaving credentials nobody knows.
+// enrol replaces the account's credentials with a passkey through Kanidm's credential update API (Kanidm requires one
+// for every homelab group). store runs before the commit: if storing fails, the account keeps its old credentials and
+// the next run enrols again, instead of leaving a passkey nobody holds.
 func enrol(ctx context.Context, account, token string, store func(identity.Credentials)) identity.Credentials {
 	var exchanged []json.RawMessage
 	kanidmPost(ctx, "/v1/credential/_exchange_intent", token, &exchanged)
 	Expect(exchanged).To(HaveLen(2))
 	var session cuSession
 	Expect(json.Unmarshal(exchanged[0], &session)).To(Succeed())
+	var current struct {
+		Primary json.RawMessage `json:"primary"`
+	}
+	Expect(json.Unmarshal(exchanged[1], &current)).To(Succeed())
 
 	update := func(request any) cuStatus {
 		var status cuStatus
@@ -212,40 +281,30 @@ func enrol(ctx context.Context, account, token string, store func(identity.Crede
 		return status
 	}
 
-	c := identity.Credentials{Password: randomPassword()}
-	update(map[string]string{"password": c.Password})
+	// A password and TOTP from before passkeys go: the policy would refuse them at sign-in anyway
+	if len(current.Primary) > 0 && string(current.Primary) != "null" {
+		update("primaryremove")
+	}
 
-	generated := update("totpgenerate")
+	c := identity.NewPasskey()
+	started := update("passkeyinit")
 	var reg struct {
-		TotpCheck struct {
-			Secret []int  `json:"secret"`
-			Algo   string `json:"algo"`
-			Step   uint   `json:"step"`
-			Digits int    `json:"digits"`
-		} `json:"TotpCheck"`
+		Passkey json.RawMessage `json:"Passkey"`
 	}
-	Expect(json.Unmarshal(generated.MfaRegState, &reg)).To(Succeed(), "mfaregstate: %s", generated.MfaRegState)
-	secret := make([]byte, len(reg.TotpCheck.Secret))
-	for i, b := range reg.TotpCheck.Secret {
-		secret[i] = byte(b)
-	}
-	c.TOTPSecret = base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(secret)
-	c.Algorithm, c.Period, c.Digits = reg.TotpCheck.Algo, reg.TotpCheck.Step, reg.TotpCheck.Digits
-
-	code, err := strconv.Atoi(clock.Code(GinkgoTB(), account, c))
+	Expect(json.Unmarshal(started.MfaRegState, &reg)).To(Succeed(), "mfaregstate: %s", started.MfaRegState)
+	Expect(reg.Passkey).NotTo(BeEmpty(), "no passkey registration: %s", started.MfaRegState)
+	attestation, err := c.Attest(reg.Passkey, kanidmURL)
 	Expect(err).NotTo(HaveOccurred())
-	verified := update(map[string][]any{"totpverify": {code, "smoke-test"}})
-	if verified.state() == "TotpInvalidSha1" {
-		verified = update("totpacceptsha1")
-	}
-	Expect(verified.state()).To(Equal("None"), "TOTP not accepted: %s", verified.MfaRegState)
+	finished := update(map[string][]any{"passkeyfinish": {"test-passkey", json.RawMessage(attestation)}})
+	Expect(finished.state()).To(Equal("None"), "passkey not accepted: %s", finished.MfaRegState)
 
 	store(c)
 	kanidmPost(ctx, "/v1/credential/_commit", session, nil)
 	return c
 }
 
-var clock = &identity.TOTPClock{Now: time.Now, Sleep: time.Sleep, Last: map[string]uint64{}}
+// signCounter gives each browser sign-in a sign count Kanidm has not seen
+var signCounter = &identity.SignCounter{Now: time.Now}
 
 // newBrowser starts headless chromium, bound to the spec's context, that resolves the environment's hosts to its
 // Gateway.
@@ -294,18 +353,48 @@ func sendKeys(selector, keys string) chromedp.ActionFunc {
 	}
 }
 
-// kanidmLogin completes Kanidm's login form, which the browser must already show.
-// Kanidm asks for the TOTP code before the password.
-func kanidmLogin(ctx context.Context, account string, c identity.Credentials, password string) {
-	browserStep(ctx, "username", account, sendKeys(`input#username`, account+"\n"), chromedp.WaitVisible(`input#totp`))
-	browserStep(ctx, "totp", account, sendKeys(`input#totp`, clock.Code(GinkgoTB(), account, c)+"\n"), chromedp.WaitVisible(`input#password`))
-	browserStep(ctx, "password", account, sendKeys(`input#password`, password+"\n"))
+// kanidmLogin completes Kanidm's login form, which the browser must already show, with the account's passkey: Chrome's
+// virtual authenticator holds it and answers Kanidm's WebAuthn request by itself, user present and verified.
+func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
+	browserStep(ctx, "authenticator", account, chromedp.ActionFunc(func(ctx context.Context) error {
+		if err := webauthn.Enable().Do(ctx); err != nil {
+			return err
+		}
+		id, err := webauthn.AddVirtualAuthenticator(&webauthn.VirtualAuthenticatorOptions{
+			Protocol:                    webauthn.AuthenticatorProtocolCtap2,
+			Transport:                   webauthn.AuthenticatorTransportInternal,
+			HasResidentKey:              true,
+			HasUserVerification:         true,
+			IsUserVerified:              true,
+			AutomaticPresenceSimulation: true,
+		}).Do(ctx)
+		if err != nil {
+			return err
+		}
+		// CDP takes binary fields as standard base64; the stored ones are base64url
+		credentialID, err := base64.RawURLEncoding.DecodeString(c.CredentialID)
+		if err != nil {
+			return fmt.Errorf("credential id: %w", err)
+		}
+		key, err := base64.RawURLEncoding.DecodeString(c.PrivateKey)
+		if err != nil {
+			return fmt.Errorf("private key: %w", err)
+		}
+		return webauthn.AddCredential(id, &webauthn.Credential{
+			CredentialID: base64.StdEncoding.EncodeToString(credentialID),
+			RpID:         strings.TrimPrefix(kanidmURL, "https://"),
+			PrivateKey:   base64.StdEncoding.EncodeToString(key),
+			SignCount:    int64(signCounter.Next()),
+		}).Do(ctx)
+	}))
+	// For an account with only a passkey, Kanidm 1.11 starts WebAuthn as soon as the username is in: no further field
+	browserStep(ctx, "username", account, sendKeys(`input#username`, account+"\n"))
 }
 
-// browserAuthorize logs in to Kanidm with the given password for the sandbox client smoke. It returns the
+// browserAuthorize logs in to Kanidm with the account's passkey for the sandbox client smoke. It returns the
 // code sent to the smoke client and the PKCE verifier, or an empty code and the text of the page the browser
 // ended on.
-func browserAuthorize(specCtx context.Context, account string, c identity.Credentials, password string) (string, string, string) {
+func browserAuthorize(specCtx context.Context, account string, c identity.Credentials) (string, string, string) {
 	ctx, cancel := newBrowser(specCtx)
 	defer cancel()
 
@@ -332,7 +421,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 		"code_challenge_method": {"S256"},
 	}.Encode()
 	browserStep(ctx, "open", account, chromedp.Navigate(authURL), chromedp.WaitVisible(`input#username`))
-	kanidmLogin(ctx, account, c, password)
+	kanidmLogin(ctx, account, c)
 
 	// Stop at the code or at Kanidm's refusal or login failure page instead of always waiting 30 s
 	pageText := func() (string, error) {
@@ -386,7 +475,7 @@ func appLogin(specCtx context.Context, account string, c identity.Credentials, s
 	defer cancel()
 
 	openLogin(ctx, account, startURL)
-	kanidmLogin(ctx, account, c, c.Password)
+	kanidmLogin(ctx, account, c)
 
 	var location string
 	Eventually(ctx, func() bool {
@@ -453,7 +542,7 @@ func browserDenied(specCtx context.Context, account string, c identity.Credentia
 	ctx, cancel := newBrowser(specCtx)
 	defer cancel()
 	openLogin(ctx, account, startURL)
-	kanidmLogin(ctx, account, c, c.Password)
+	kanidmLogin(ctx, account, c)
 	return waitForPage(ctx, "Access Denied", "Login Failed")
 }
 
@@ -474,7 +563,7 @@ func actualOpenIDLogin(specCtx context.Context, account string, c identity.Crede
 		}
 	})
 	openLogin(ctx, account, idpURL)
-	kanidmLogin(ctx, account, c, c.Password)
+	kanidmLogin(ctx, account, c)
 	deadline := time.After(30 * time.Second)
 	for {
 		select {
@@ -531,7 +620,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 		})()`, &ready))
 		return ready
 	}).WithTimeout(60*time.Second).WithPolling(500*time.Millisecond).Should(BeTrue(), "%s: Kanidm's login form never showed", account)
-	kanidmLogin(ctx, account, c, c.Password)
+	kanidmLogin(ctx, account, c)
 
 	deadline := time.After(60 * time.Second)
 	for {

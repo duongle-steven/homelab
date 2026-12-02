@@ -3,6 +3,8 @@ package e2e
 import (
 	"time"
 
+	"github.com/duongle-steven/homelab/test/internal/identity"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -24,7 +26,7 @@ var _ = Describe("IdentityLogin", Label("sandbox", "testbed", "identity"), func(
 			secret := smokeClientSecret(ctx)
 			c := ensureCredentials(ctx, account.name)
 
-			code, page, verifier := browserAuthorize(ctx, account.name, c, c.Password)
+			code, page, verifier := browserAuthorize(ctx, account.name, c)
 			Expect(code).NotTo(BeEmpty(), "no authorization code for %s; page:\n%s", account.name, page)
 
 			claims := exchangeCode(ctx, code, secret, verifier)
@@ -42,7 +44,7 @@ var _ = Describe("IdentityDenied", Label("sandbox", "testbed", "identity"), func
 	It("refuses an account in no homelab group after its login", func(ctx SpecContext) {
 		c := ensureCredentials(ctx, "dev-outsider")
 
-		code, page, _ := browserAuthorize(ctx, "dev-outsider", c, c.Password)
+		code, page, _ := browserAuthorize(ctx, "dev-outsider", c)
 
 		// Refused after a successful login, not because the login itself failed
 		Expect(code).To(BeEmpty(), "an account in no homelab group must not get an authorization code")
@@ -56,9 +58,10 @@ var _ = Describe("IdentityDeniedNeedsLogin", Label("sandbox", "testbed", "identi
 	waitForIdentity()
 
 	It("does not show a failed login as a refusal", func(ctx SpecContext) {
-		c := ensureCredentials(ctx, "dev-outsider")
+		ensureCredentials(ctx, "dev-outsider")
 
-		code, page, _ := browserAuthorize(ctx, "dev-outsider", c, "wrong-"+c.Password)
+		// A passkey Kanidm never registered
+		code, page, _ := browserAuthorize(ctx, "dev-outsider", identity.NewPasskey())
 
 		Expect(code).To(BeEmpty())
 		Expect(page).NotTo(ContainSubstring("Access Denied"))

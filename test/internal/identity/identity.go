@@ -1,60 +1,70 @@
-// Package identity: Kanidm logins for the tests (TOTP codes, PKCE pairs)
+// Package identity: Kanidm logins for the tests (passkeys, PKCE pairs)
 package identity
 
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
-	"testing"
+	"fmt"
 	"time"
 
-	"github.com/pquerna/otp"
-	"github.com/pquerna/otp/totp"
-	"github.com/stretchr/testify/require"
+	"github.com/descope/virtualwebauthn"
 )
 
-// Credentials of a sandbox test account, stored in a Secret so reruns can log in again
+// Credentials of a sandbox test account, stored in a Secret so reruns can log in again: a passkey, since Kanidm
+// requires one for every homelab group (docs/superpowers/specs/2026-12-02-kanidm-passkey-design.md)
 type Credentials struct {
-	Password   string `json:"password"`
-	TOTPSecret string `json:"totpSecret"` // base32 without padding
-	Algorithm  string `json:"algorithm"`  // sha1, sha256 or sha512
-	Digits     int    `json:"digits"`
-	Period     uint   `json:"period"`
+	CredentialID string `json:"credentialId"` // base64url without padding
+	PrivateKey   string `json:"privateKey"`   // PKCS8, base64url without padding
 }
 
-// TOTPCode is the TOTP code for c at a time
-func TOTPCode(t testing.TB, c Credentials, at time.Time) string {
-	t.Helper()
-	algorithms := map[string]otp.Algorithm{"sha1": otp.AlgorithmSHA1, "sha256": otp.AlgorithmSHA256, "sha512": otp.AlgorithmSHA512}
-	algorithm, ok := algorithms[c.Algorithm]
-	require.True(t, ok, "unknown TOTP algorithm %q", c.Algorithm)
-	digits := otp.DigitsSix
-	if c.Digits == 8 {
-		digits = otp.DigitsEight
+// IsPasskey reports whether c holds a passkey; a sandbox built before passkeys stored a password and a TOTP secret
+func (c Credentials) IsPasskey() bool { return c.CredentialID != "" && c.PrivateKey != "" }
+
+// NewPasskey makes a P-256 key and a random credential id
+func NewPasskey() Credentials {
+	cred := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+	return Credentials{
+		CredentialID: base64.RawURLEncoding.EncodeToString(cred.ID),
+		PrivateKey:   base64.RawURLEncoding.EncodeToString(cred.Key.Data),
 	}
-	code, err := totp.GenerateCodeCustom(c.TOTPSecret, at, totp.ValidateOpts{Period: c.Period, Digits: digits, Algorithm: algorithm})
-	require.NoError(t, err)
-	return code
 }
 
-// TOTPClock hands out codes from a step not used before, because Kanidm rejects a reused step.
-type TOTPClock struct {
-	Now   func() time.Time
-	Sleep func(time.Duration)
-	Last  map[string]uint64
-}
-
-func (k *TOTPClock) Code(t testing.TB, account string, c Credentials) string {
-	t.Helper()
-	for {
-		now := k.Now()
-		step := uint64(now.Unix()) / uint64(c.Period)
-		if step > k.Last[account] {
-			k.Last[account] = step
-			return TOTPCode(t, c, now)
-		}
-		k.Sleep(time.Duration(uint64(c.Period)-uint64(now.Unix())%uint64(c.Period)) * time.Second)
+// Attest answers Kanidm's passkey registration (the publicKey creation options it sent) as an authenticator holding c
+// would: user present and verified, self attestation. It returns the RegisterPublicKeyCredential JSON for passkeyfinish.
+func (c Credentials) Attest(creationOptions []byte, origin string) (raw []byte, err error) {
+	options, err := virtualwebauthn.ParseAttestationOptions(string(creationOptions))
+	if err != nil {
+		return nil, err
 	}
+	id, err := base64.RawURLEncoding.DecodeString(c.CredentialID)
+	if err != nil {
+		return nil, fmt.Errorf("credential id: %w", err)
+	}
+	key, err := base64.RawURLEncoding.DecodeString(c.PrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("private key: %w", err)
+	}
+	if _, err := x509.ParsePKCS8PrivateKey(key); err != nil {
+		return nil, fmt.Errorf("private key: %w", err) // the library panics on a key it cannot parse
+	}
+	cred := virtualwebauthn.NewCredentialWithImportedKey(virtualwebauthn.KeyTypeEC2, key)
+	cred.ID = id
+	rp := virtualwebauthn.RelyingParty{ID: options.RelyingPartyID, Name: options.RelyingPartyName, Origin: origin}
+	return []byte(virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), cred, *options)), nil
+}
+
+// SignCounter gives each browser sign-in the passkey's sign count: Kanidm refuses a count that does not grow, and every
+// browser starts from the stored key, so the count follows the clock and grows by one within a second
+type SignCounter struct {
+	Now  func() time.Time
+	last uint32
+}
+
+func (s *SignCounter) Next() uint32 {
+	s.last = max(uint32(s.Now().Unix()), s.last+1)
+	return s.last
 }
 
 // PKCEPair returns a random PKCE verifier and its S256 challenge; Kanidm requires PKCE for every client.
