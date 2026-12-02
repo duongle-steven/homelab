@@ -283,6 +283,11 @@ func TestSecurityLogsRules(t *testing.T) {
 			case "AuditClusterAdminBinding", "AuditPolicyExceptionChanged":
 				assert.Contains(t, r.Expr, "system:serviceaccount:argocd:", "%s leaves out Argo CD", r.Alert)
 			}
+			// Argo CD prunes with foreground deletion, so the garbage collector (k3s runs it with its service account)
+			// patches the pruned exception's finalizer away: seen alerting on the sandbox (2026-12-02)
+			if r.Alert == "AuditPolicyExceptionChanged" {
+				assert.Contains(t, r.Expr, `user!="system:serviceaccount:kube-system:generic-garbage-collector"`, "%s leaves out the garbage collector", r.Alert)
+			}
 		}
 	}
 	for name := range securitylogs.AuditAlerts {

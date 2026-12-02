@@ -56,9 +56,11 @@ groups:
         annotations:
           summary: '{{ $value }} requests from {{ $labels.source_ip }} refused (401/403) in 5 minutes'
           description: 'Explore (Loki): {service_name="k3s-audit"} | json | responseStatus_code=~"401|403"'
+      # The garbage collector patches away the finalizer of an exception Argo CD prunes (foreground deletion); our
+      # exceptions have no owner, so it never deletes one itself
       - alert: AuditPolicyExceptionChanged
         expr: |
-          sum by (user, ns, object, verb) (count_over_time({service_name="k3s-audit"} | json user="user.username", verb="verb", resource="objectRef.resource", ns="objectRef.namespace", object="objectRef.name", code="responseStatus.code" | __error__="" | resource="policyexceptions" | verb=~"create|update|patch|delete" | code=~"2.." | user!~"system:serviceaccount:argocd:.*" [5m])) > 0
+          sum by (user, ns, object, verb) (count_over_time({service_name="k3s-audit"} | json user="user.username", verb="verb", resource="objectRef.resource", ns="objectRef.namespace", object="objectRef.name", code="responseStatus.code" | __error__="" | resource="policyexceptions" | verb=~"create|update|patch|delete" | code=~"2.." | user!~"system:serviceaccount:argocd:.*" | user!="system:serviceaccount:kube-system:generic-garbage-collector" [5m])) > 0
         labels:
           severity: warning
           source: audit
