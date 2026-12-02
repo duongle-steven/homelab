@@ -51,7 +51,7 @@ var _ = Describe("Matrix", Label("sandbox", "matrix"), func() {
 		defer cancel()
 		openLogin(browser, account, start)
 		credentials := ensureCredentials(ctx, account)
-		kanidmLogin(browser, account, credentials, credentials.Password)
+		kanidmLogin(browser, account, credentials)
 		var token, location string
 		Eventually(browser, func() string {
 			if chromedp.Run(browser, chromedp.Location(&location)) != nil {

@@ -1,7 +1,14 @@
 #!/bin/sh
 # Usage: scripts/onboard-user <username> <fullname> <mail> <admins|editors|users> [budget] [documents] [files]
+#        scripts/onboard-user --reset <username>   (a new credential reset link, e.g. after a lost passkey)
 
 set -eu
+
+reset=""
+if [ "${1:-}" = "--reset" ]; then
+    reset="${2:?usage: scripts/onboard-user --reset <username>}"
+    set -- "${reset}" "" "" users
+fi
 
 username="${1}"
 fullname="${2}"
@@ -38,6 +45,10 @@ kubectl get secret --namespace kanidm kanidm-admin-passwords --output jsonpath='
 echo
 
 kanidm login --url "${url}" --name idm_admin
+if [ -n "${reset}" ]; then
+    kanidm person credential create-reset-token "${username}" --url "${url}" --name idm_admin
+    exit 0
+fi
 kanidm person create "${username}" "${fullname}" --url "${url}" --name idm_admin
 kanidm person update "${username}" --url "${url}" --name idm_admin --mail "${mail}"
 kanidm group add-members "homelab-${group}" "${username}" --url "${url}" --name idm_admin
