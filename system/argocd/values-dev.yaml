@@ -42,6 +42,7 @@ argocd-apps:
                           - path: platform/generated-secrets
                           - path: platform/infra-secrets
                           - path: platform/kanidm
+                          - path: system/kyverno
                     - git: &config
                         repoURL: *repoURL
                         revision: *revision
@@ -172,22 +173,6 @@ argocd-apps:
                           - path: system/opentelemetry
                           - path: system/kiali
                           - path: platform/grafana
-                    - git: *config
-        - matrix:
-            generators:
-              - clusters:
-                  selector:
-                    matchLabels:
-                      homelab/bootstrap: "true"
-                      homelab/stage: all
-                      homelab/group-policy: "true"
-              - matrix:
-                  generators:
-                    - git:
-                        repoURL: *repoURL
-                        revision: *revision
-                        directories:
-                          - path: system/kyverno
                     - git: *config
         - matrix:
             generators:

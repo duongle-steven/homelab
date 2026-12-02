@@ -60,20 +60,13 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
     if [ -z "$revision" ]; then {{ just }} sandbox-push; fi
     scripts/warm-image-cache
     (cd infra/sandbox && HOMELAB_SANDBOX_REVISION="$([ -z "$revision" ] || git rev-parse HEAD)" HOMELAB_SANDBOX_GROUPS="$groups" {{ terragrunt_apply }})
-    # A group left out: its Applications go with the cluster Secret's label, its namespaces here (a component's or an
-    # app's name)
-    for g in $every; do
+    # A group left out: its Applications go with the cluster Secret's label, its namespaces (a component's or an app's
+    # name) here, with the finalizers their own controllers can no longer remove
+    left=$(for g in $every; do
         case " $groups " in *" $g "*) continue ;; esac
-        for ns in $(yq ".deployGroups.$g.components[]" test/scopes.yaml | sed 's|.*/||; s|\.yaml$||'); do
-            kubectl delete namespace "$ns" --ignore-not-found --wait=false >/dev/null
-        done
-    done
-    # Kyverno's webhook configurations are its own (not Argo CD's) and fail closed: once Kyverno is gone they refuse
-    # every pod outside the four excluded namespaces (docs/how-to-guides/policy.md), so they go after it
-    case " $groups " in *" policy "*) ;; *)
-        kubectl wait --for=delete namespace/kyverno --timeout=5m >/dev/null 2>&1 || true
-        kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno --ignore-not-found >/dev/null ;;
-    esac
+        yq ".deployGroups.$g.components[]" test/scopes.yaml | sed 's|.*/||; s|\.yaml$||'
+    done)
+    scripts/sandbox-remove-namespaces $left
     # The images only their groups run: lab's for the scheduled rotation, Backstage's
     case " $groups " in *" backup "*) scripts/build-lab-image ;; esac
     case " $groups " in *" backstage "*) scripts/build-backstage-image ;; esac

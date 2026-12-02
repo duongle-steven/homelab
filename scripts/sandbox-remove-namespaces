@@ -1,0 +1,60 @@
+#!/bin/sh
+# Deletes the namespaces of the sandbox groups just dev leaves out (their Applications go with the cluster Secret's
+# label) and finishes what their controllers no longer can: a group's controller runs in one of its namespaces and goes
+# with it, so an object it finalizes keeps that namespace Terminating forever (Kargo's ServiceAccount, Velero's
+# Restores, 2026-12-01) and the group's next deploy fails in it. After a wait, every object left in a namespace still
+# Terminating loses its finalizers (the sandbox's data is disposable); a namespace that still does not go fails the run.
+# Usage: scripts/sandbox-remove-namespaces <namespace>...  Env: KUBECONFIG, HOMELAB_NAMESPACE_WAIT (seconds, default 180)
+set -eu
+wait=${HOMELAB_NAMESPACE_WAIT:-180}
+present=
+for ns; do
+  if kubectl get namespace "$ns" >/dev/null 2>&1; then present="$present $ns"; fi
+done
+[ -n "$present" ] || exit 0
+# shellcheck disable=SC2086 # one word per namespace
+kubectl delete namespace $present --wait=false >/dev/null
+# Argo CD's root ApplicationSet keeps a dropped component's cluster-wide objects (preserveResourcesOnDeletion), and
+# Kyverno makes its own: webhook configurations and APIServices calling a service in a namespace that goes (or went)
+# would refuse or stall what remains (Kargo's refused deleting the Stages its finalizer held, 2026-12-01; Kyverno's
+# fail closed on every pod)
+for kind in validatingwebhookconfigurations mutatingwebhookconfigurations apiservices; do
+  kubectl get "$kind" -o json |
+    yq -p json -o tsv '.items[] | [.metadata.name, ([.webhooks[].clientConfig.service.namespace, .spec.service.namespace] | map(select(. != null)) | unique | join(" "))]' |
+    while IFS=$(printf '\t') read -r name namespaces; do
+      for ns in $namespaces; do
+        case " $present " in *" $ns "*) ;; *) if kubectl get namespace "$ns" >/dev/null 2>&1; then continue; fi ;; esac
+        echo "sandbox-remove-namespaces: deleting $kind $name (its service's namespace $ns goes)" >&2
+        kubectl delete "$kind" "$name" --ignore-not-found >/dev/null
+        break
+      done
+    done
+done
+remaining() {
+  for ns in $present; do
+    if kubectl get namespace "$ns" >/dev/null 2>&1; then printf '%s\n' "$ns"; fi
+  done
+}
+# shellcheck disable=SC2046,SC2086
+kubectl wait --for=delete $(printf 'namespace/%s ' $present) --timeout="${wait}s" >/dev/null 2>&1 || true
+stuck=$(remaining)
+[ -n "$stuck" ] || exit 0
+kinds=$(kubectl api-resources --verbs=list,patch --namespaced -o name | paste -sd, -)
+for ns in $stuck; do
+  kubectl -n "$ns" get "$kinds" --ignore-not-found -o json 2>/dev/null |
+    yq -p json -o tsv '.items[] | select(.metadata.finalizers | length > 0) | [.kind, .apiVersion, .metadata.name]' |
+    while IFS=$(printf '\t') read -r kind version name; do
+      # Kind.version.group/name (Kind/name in the core group), the form kubectl patch resolves
+      case "$version" in */*) object="$kind.${version#*/}.${version%%/*}/$name" ;; *) object="$kind/$name" ;; esac
+      echo "sandbox-remove-namespaces: $ns: clearing the finalizers of $object (its controller is gone)" >&2
+      kubectl -n "$ns" patch "$object" --type=merge -p '{"metadata":{"finalizers":null}}' >/dev/null || true
+    done
+done
+# shellcheck disable=SC2046,SC2086
+if ! kubectl wait --for=delete $(printf 'namespace/%s ' $stuck) --timeout=120s >/dev/null 2>&1; then
+  for ns in $(remaining); do
+    echo "sandbox-remove-namespaces: namespace $ns is still Terminating:" >&2
+    kubectl get namespace "$ns" -o jsonpath='{range .status.conditions[?(@.status=="True")]}  {.type}: {.message}{"\n"}{end}' >&2
+  done
+  exit 1
+fi

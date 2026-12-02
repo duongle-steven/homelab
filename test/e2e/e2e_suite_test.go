@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -55,6 +56,36 @@ var _ = BeforeSuite(func(ctx SpecContext) {
 	}
 }, NodeTimeout(45*time.Minute))
 
+// refreshExternalSecrets makes every ExternalSecret read OpenBao again now and waits until each has: a group deployed
+// again (git, after just dev removed it) gets a new Forgejo whose users' tokens sync has just written, while the Secrets
+// of ci, Kargo and Backstage still held the old Forgejo's until their next refresh, and the first builds failed on 401
+// (2026-12-02)
+func refreshExternalSecrets(ctx SpecContext) {
+	stamp := time.Now().UTC()
+	_, err := kube.Kubectl(ctx, "", "annotate", "externalsecrets", "--all-namespaces", "--all", fmt.Sprintf("force-sync=%d", stamp.UnixNano()), "--overwrite")
+	Expect(err).NotTo(HaveOccurred())
+	Eventually(ctx, func() []string {
+		out, err := kube.Kubectl(ctx, "", "get", "externalsecrets", "--all-namespaces", "-o",
+			`jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name} {.status.conditions[?(@.type=="Ready")].status} {.status.refreshTime}{"\n"}{end}`)
+		if err != nil {
+			return []string{err.Error()}
+		}
+		var stale []string
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			f := strings.Fields(line)
+			// One that cannot read its key (Telegram's until a person writes the bot) is left to its own specs
+			if len(f) < 3 || f[1] != "True" {
+				continue
+			}
+			// refreshTime has a precision of seconds
+			if t, err := time.Parse(time.RFC3339, f[2]); err != nil || t.Before(stamp.Truncate(time.Second)) {
+				stale = append(stale, f[0])
+			}
+		}
+		return stale
+	}).WithTimeout(3*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "ExternalSecrets not read again after lab infra forgejo sync")
+}
+
 // syncForgejo runs lab infra forgejo sync once Forgejo answers, at most 15 minutes, as production's deploy does
 // before Argo CD reads Forgejo: our apps' versions come from ops/releases (docs/how-to-guides/app-delivery.md), which
 // Applications read from their first sync. A Forgejo that never answers leaves its specs to fail on their own
@@ -71,6 +102,7 @@ func syncForgejo(ctx SpecContext) {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				lab(ctx, "infra", "forgejo", "sync", "--env", labEnv)
+				refreshExternalSecrets(ctx)
 				return
 			}
 		}

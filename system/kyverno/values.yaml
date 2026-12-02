@@ -59,6 +59,8 @@ kyverno:
       extraArgs:
         allowedResults: fail,error,warn
   cleanupController:
+    # Named so Argo CD restores it, like the reports controller's (below)
+    replicas: 1
     podLabels:
       istio.io/dataplane-mode: none
   # Only validating policies here: no generate or mutate-existing policy for it to run
@@ -68,6 +70,10 @@ kyverno:
   # the reports controller, aggregating them under its client rate limit (20/s, burst 50), could not renew its
   # leader Lease in time and restarted, again and again (the sandbox, 2026-10-28)
   reportsController:
+    # Named so Argo CD owns the field and restores it: the chart leaves it out, so the pre-delete hook (scale-to-zero,
+    # run when the Application is deleted) or a person scaling it down left it at zero, the background scans and
+    # reports stopped with no alert (the sandbox, 2026-12-01); one replica, its work is behind a leader Lease
+    replicas: 1
     extraArgs:
       allowedResults: fail,error,warn
       clientRateLimitQPS: 50

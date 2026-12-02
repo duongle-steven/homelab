@@ -10,6 +10,8 @@ skip:
   - scripts/render-all
   # just dev's check for a stopped sandbox (test/offline/preflight_test.go)
   - scripts/sandbox-stopped
+  # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
+  - scripts/sandbox-remove-namespaces
   - docs/**
   - "**/*.md"
   - mkdocs.yml
@@ -124,10 +126,14 @@ core:
     - platform/generated-secrets
     - platform/infra-secrets
     - platform/kanidm
+    # Enforce from production's first deploy (12b-3a), so every run is under it: an operator's pod breaking restricted
+    # fails its controller's FailedCreate in any run, not only one with the policy specs
+    - system/kyverno
     # A small static page: the egress, Gateway, mesh, policy and Trivy specs' sample workload
     - apps/excalidraw.yaml
   # sso's specs also carry their app's label
-  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan]
+  # TestSupplyChain checks Kyverno's verify-lab-image against an image in zot (supply-chain is also the ci group's)
+  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain]
 deployGroups:
   # MeshMetrics and MeshPrometheusTargetsUp read Prometheus
   metrics:
@@ -138,14 +144,10 @@ deployGroups:
     needs: [metrics]
     # Rotation checks Grafana after rotating its admin password; the secrets specs read Grafana's Secrets
     labels: [logs, security-logs, traces, kiali, grafana, rotation, secrets]
-  # TestSupplyChain checks Kyverno's verify-lab-image against an image in zot
-  policy:
-    components: [system/kyverno]
-    labels: [policy, supply-chain]
   # PolicyAlerts reads Kyverno's alerts from Prometheus (kube-state-metrics' reports) and Loki's ruler (its events)
   policy-alerts:
     components: []
-    needs: [policy, observability]
+    needs: [observability]
     labels: [policy-alerts]
   # Blocky; DNS reads its targets and rules from Prometheus
   dns:

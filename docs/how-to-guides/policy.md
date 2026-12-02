@@ -30,9 +30,9 @@ node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully
 back: never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
 (`docs/how-to-guides/security-logs.md`). **Deleting** Kyverno (its Application, or its namespace) is not a graceful
 stop: its webhook configurations, which it made itself and Argo CD does not track, stay behind and refuse every pod
-outside those four namespaces until Kyverno is back. `just dev` deletes them when it removes the sandbox's `policy`
-group (seen on the sandbox, 2026-12-01); anywhere else, with the admin kubeconfig and only while Kyverno is really
-gone: `kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno`.
+outside those four namespaces until Kyverno is back (seen on the sandbox, 2026-12-01, which now keeps Kyverno in its
+core). Then, with the admin kubeconfig and only while Kyverno is really gone:
+`kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno`.
 
 - **`KyvernoAdmissionUnavailable`** (critical, at night too): no admission replica is available for 2 minutes. Check
   `kubectl -n kyverno get pods`; new pods start by themselves once one is ready.
