@@ -25,7 +25,9 @@ password plus TOTP in.
   `homelab-users`, `homelab-budget`, `homelab-documents`, `homelab-files`) `accountPolicy.credentialTypeMinimum: passkey`, in every
   environment, no values switch. Kanidm applies the strictest minimum across a person's groups, and a person in none of them reaches
   no app. `idm_all_persons` (built in, not kaniop's) keeps Kanidm's default. `admin` and `idm_admin` are service accounts with a
-  password, untouched: they stay reachable only from inside the cluster (`scripts/onboard-user`'s port-forward).
+  password, untouched: they sign in wherever Kanidm answers (the LAN and the tailnet), so their passwords stay a way past the
+  passkeys; their passwords live only in Secret `kanidm/kanidm-admin-passwords`, and closing that door is tracked in
+  `docs/superpowers/deferred-minors.md` (before step 13 publishes Kanidm).
 - **The tests' passkey.** `enrol` registers a passkey through Kanidm's credential update API (`passkeyinit`, then `passkeyfinish` with an
   attestation a Go software authenticator makes: `github.com/descope/virtualwebauthn` v1.0.5, which signs ES256 with `none`
   attestation, sets the user-verified flag and keeps its key as PKCS8, the form Chrome's `addCredential` takes). Should it fall short,

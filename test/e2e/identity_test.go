@@ -62,12 +62,13 @@ var _ = Describe("IdentityDeniedNeedsLogin", Label("sandbox", "testbed", "identi
 	waitForIdentity()
 
 	It("does not show a failed login as a refusal", func(ctx SpecContext) {
-		ensureCredentials(ctx, "dev-outsider")
-
-		// A passkey Kanidm never registered
-		code, page, _ := browserAuthorize(ctx, "dev-outsider", identity.NewPasskey())
+		// The registered credential's id with another key: the authenticator answers, and Kanidm refuses the signature
+		wrong := ensureCredentials(ctx, "dev-outsider")
+		wrong.PrivateKey = identity.NewPasskey().PrivateKey
+		code, page, _ := browserAuthorize(ctx, "dev-outsider", wrong)
 
 		Expect(code).To(BeEmpty())
+		Expect(page).To(ContainSubstring("invalid webauthn authentication"), "Kanidm must refuse the signature itself")
 		Expect(page).NotTo(ContainSubstring("Access Denied"))
 	}, SpecTimeout(15*time.Minute))
 })
@@ -106,6 +107,9 @@ var _ = Describe("IdentityPasskeyPolicy", Label("sandbox", "testbed", "identity"
 
 	for _, account := range []string{"dev-admin", "dev-viewer"} {
 		It("refuses a password to "+account, func(ctx SpecContext) {
+			// On a sandbox built before passkeys, the account's password and TOTP go first: Kanidm reports those as
+			// removable, not as refused
+			ensureCredentials(ctx, account)
 			s, state := session(ctx, account)
 			Expect(state).To(Equal("PolicyDeny"))
 			status, raw := kanidmPostStatus(ctx, "/v1/credential/_update", []any{map[string]string{"password": randomPassword()}, s}, "")
