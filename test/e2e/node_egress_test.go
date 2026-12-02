@@ -34,6 +34,16 @@ func blockedEgress() []string {
 	return config.Network.BlockedEgress
 }
 
+// probeCommand connects to the probe on port and prints curl's exit status ("exit=N"): a shell command for the node (ssh)
+// and the pod (kubectl exec), which return its output whatever curl did
+func probeCommand(probe, port string) string {
+	return "curl -s --connect-timeout 5 -o /dev/null http://" + net.JoinHostPort(probe, port) + "/; echo exit=$?"
+}
+
+// probeDropped reports whether the probe timed out connecting (curl's 28), which a DROP produces: a refusal (7), no
+// route or an answer means the packet reached somewhere
+func probeDropped(out string) bool { return strings.Contains(out, "exit=28") }
+
 // NodeEgressFamily (G5, docs/superpowers/specs/2026-12-02-family-egress-design.md): the nodes and the pods they forward
 // reach nothing on the family network, the first address of the first blocked range (the ISP modem), while the
 // workstation, on the router's LAN but no node, still reaches it and the nodes still reach the internet
@@ -41,7 +51,7 @@ var _ = Describe("NodeEgressFamily", Label("production", "proof"), Ordered, Cont
 	var names []string
 	var ips map[string]string
 	var cidrs []string
-	var probe string
+	var probe, port string
 	BeforeAll(func() {
 		cidrs = blockedEgress()
 		if len(cidrs) == 0 {
@@ -53,13 +63,14 @@ var _ = Describe("NodeEgressFamily", Label("production", "proof"), Ordered, Cont
 		names, ips = metalHosts()
 	})
 
-	// The control: without it a probe address that answers nobody would pass every check below
+	// The control, and the port the checks below probe: without it a probe address that answers nobody would pass them
 	It("is reachable from the workstation", func(ctx SpecContext) {
 		var errs []string
-		for _, port := range []string{"80", "443"} {
-			conn, err := net.DialTimeout("tcp", net.JoinHostPort(probe, port), 5*time.Second)
+		for _, p := range []string{"80", "443"} {
+			conn, err := net.DialTimeout("tcp", net.JoinHostPort(probe, p), 5*time.Second)
 			if err == nil {
 				conn.Close()
+				port = p
 				return
 			}
 			errs = append(errs, err.Error())
@@ -69,8 +80,9 @@ var _ = Describe("NodeEgressFamily", Label("production", "proof"), Ordered, Cont
 
 	It("is dropped from every node", func(ctx SpecContext) {
 		for _, name := range names {
-			out, err := testbedSSH(ctx, ips[name], "curl -s --connect-timeout 5 -o /dev/null http://"+probe+"/")
-			Expect(err).To(HaveOccurred(), "%s reaches %s: %s", name, probe, out)
+			Expect(port).NotTo(BeEmpty(), "no control")
+			out, _ := testbedSSH(ctx, ips[name], probeCommand(probe, port))
+			Expect(probeDropped(out)).To(BeTrue(), "%s reaches %s:%s: %s", name, probe, port, out)
 			chain, err := testbedSSH(ctx, ips[name], "iptables -t raw -S homelab-egress")
 			Expect(err).NotTo(HaveOccurred(), chain)
 			for _, cidr := range cidrs {
@@ -92,6 +104,7 @@ var _ = Describe("NodeEgressFamily", Label("production", "proof"), Ordered, Cont
 	}, SpecTimeout(5*time.Minute))
 
 	It("is dropped from a pod on every node", func(ctx SpecContext) {
+		Expect(port).NotTo(BeEmpty(), "no control")
 		Expect(kube.CreateNamespace(ctx, nodeEgressNamespace)).To(Succeed())
 		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, nodeEgressNamespace) }, NodeTimeout(2*time.Minute))
 		for _, name := range names {
@@ -116,8 +129,8 @@ spec:
 			// The pod has egress at all, so the drop below is the rule's
 			out, err = kube.Kubectl(ctx, nodeEgressNamespace, "exec", pod, "--", "curl", "-sI", "--max-time", "10", "-o", "/dev/null", "https://cloudflare.com")
 			Expect(err).NotTo(HaveOccurred(), "%s's pod to the internet: %s", name, out)
-			out, err = kube.Kubectl(ctx, nodeEgressNamespace, "exec", pod, "--", "curl", "-s", "--connect-timeout", "5", "-o", "/dev/null", "http://"+probe+"/")
-			Expect(err).To(HaveOccurred(), "%s's pod reaches %s: %s", name, probe, out)
+			out, _ = kube.Kubectl(ctx, nodeEgressNamespace, "exec", pod, "--", "sh", "-c", probeCommand(probe, port))
+			Expect(probeDropped(out)).To(BeTrue(), "%s's pod reaches %s:%s: %s", name, probe, port, out)
 		}
 	}, SpecTimeout(15*time.Minute))
 })

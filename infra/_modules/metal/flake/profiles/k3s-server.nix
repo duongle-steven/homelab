@@ -12,7 +12,14 @@
 let
   gatewayAPI = "v1.7.0";
   # The family network (config.json's network.blocked_egress, G5): docs/superpowers/specs/2026-12-02-family-egress-design.md
-  blockedEgress = network.blocked_egress or [ ];
+  # Each entry an IPv4 CIDR, or the evaluation fails: iptables refusing one under the firewall's sh -e would stop it
+  # before it hooks INPUT, leaving every port open
+  blockedEgress = map (
+    cidr:
+    lib.throwIfNot (
+      builtins.match "(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}/(3[0-2]|[12]?[0-9])" cidr != null
+    ) "config.json's network.blocked_egress: ${cidr} is not an IPv4 CIDR" cidr
+  ) (network.blocked_egress or [ ]);
 in
 {
   assertions = [

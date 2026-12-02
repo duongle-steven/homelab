@@ -693,6 +693,31 @@ func TestMetalFamilyEgress(t *testing.T) {
 	}
 }
 
+// A blocked range that is not an IPv4 CIDR fails the evaluation: at boot iptables would reject it under sh -e before
+// the firewall hooks INPUT, leaving every node port open (the final review)
+func TestMetalFamilyEgressRejectsBadCIDR(t *testing.T) {
+	metalEval(t)
+	dir := t.TempDir()
+	out, err := exec.Command("cp", "-r", filepath.Join(repo.Root(), metalFlake)+"/.", dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	for _, bad := range []string{"192.168.1.0/33", "fd00::/8", "192.168.1.0", "192.168.1.0/24 -j ACCEPT"} {
+		for name, body := range map[string]string{
+			"hosts.json": `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11"}}`,
+			"cluster.json": `{"init_host": "node-a", "vip": "10.0.0.10", "network": {"prefix_length": 24, "gateway": "10.0.0.1",
+				"blocked_egress": ["` + bad + `"]}, "service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"},
+				"domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`,
+			"authorized_keys": "ssh-ed25519 AAAAfixture fixture\n",
+		} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+		}
+		out, err := exec.Command("nix", "eval", "--raw", "--no-write-lock-file",
+			"path:"+dir+"#nixosConfigurations.node-a.config.networking.firewall.extraCommands").CombinedOutput()
+		if assert.Error(t, err, "%s evaluated: %s", bad, out) {
+			assert.Contains(t, string(out), "network.blocked_egress", bad)
+		}
+	}
+}
+
 // SSH signs in by key only, said explicitly: today only the absence of passwords stops a password sign-in
 func TestMetalSSHKeysOnly(t *testing.T) {
 	for name, n := range metalEval(t) {
