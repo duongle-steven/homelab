@@ -85,6 +85,32 @@ deploy` does) so the first credential is not cut off by a cold build. An interru
 run `terragrunt force-unlock <ID>` in the unit with the ID OpenTofu prints. The sandbox's state stays in
 `.state/sandbox/` (git-ignored, readable by the user only). Both are encrypted.
 
+### Tailscale
+
+`infra/production/tailscale` sets the tailnet's policy, settings and DNS
+([the design](../../superpowers/specs/2026-12-02-tailnet-opentofu-design.md)); `just infra deploy production` fails
+without its OAuth client, since a tailnet left on Tailscale's allow-all default is what the unit removes.
+
+1. Create the tailnet: sign in at [login.tailscale.com](https://login.tailscale.com) with an account that has a passkey
+   (it becomes the tailnet's owner). The free Personal plan takes six users.
+2. **Settings → Trust credentials → OAuth client** with the scopes `policy_file`, `dns` and `feature_settings`, write
+   access, and nothing else: no `auth_keys` or `devices` (the client cannot add a device). An OAuth client belongs to
+   the tailnet, not to a person, and does not expire.
+3. Write it where `.envrc` loads it, readable by you only:
+
+    ```sh
+    sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/tailscale.env' <<'ENV'
+    export TAILSCALE_OAUTH_CLIENT_ID=<client id>
+    export TAILSCALE_OAUTH_CLIENT_SECRET=<client secret>
+    ENV
+    direnv allow
+    ```
+
+The first apply replaces Tailscale's default policy (nothing to import); from then on the admin console refuses policy
+edits, and the next plan shows any change made behind git's back. The router has no auth key: it logs in once through
+the link in its log ([VPN setup](../../getting-started/vpn-setup.md)). Rotate the client by hand
+(`lab secrets rotate tailscale.oauth-client` prints the steps): a new one works beside the old.
+
 ### ntfy
 
 Nothing to create: ntfy runs in the cluster ([alerts](../../how-to-guides/alerts.md)); iOS notifications go through

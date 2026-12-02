@@ -161,6 +161,13 @@ order: Tailscale with an ACL to it; a share-only proxy (immich-public-proxy) or 
 identity (GitHub/Google OIDC, or a second public Kanidm no household app trusts). The list above stays the fallback if
 Kanidm must ever be published.
 
+12b-3a *(user, 2026-12-02)*: the tailnet's policy is in git (`infra/production/tailscale`,
+`docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md`): members reach the LAN Gateway's VIP (80, 443), Blocky's
+(53) and their own devices, nothing else, so one person's device taken over no longer reaches the others'; user and
+device approval are on, and the router logs in through its link with no auth key anywhere (an OAuth client limited to
+the policy, DNS and settings cannot add a device). "Tailscale with an ACL to it" for an outsider is then a grant of its
+own, reviewed like any change.
+
 ### G4. The VPS (step 13, E4)
 
 The first machine with a public address, and the WireGuard hub that routes back into the home.
@@ -182,6 +189,10 @@ Recorded in Ideas, decided with the UPS or step 13's hardware.
 (`docs/superpowers/specs/2026-12-02-family-egress-design.md`): a compromised pod or unprivileged process on a node no longer reaches the
 family's devices. The Archer C64 cannot filter by destination subnet, so root on a node, and any other device on the Archer, still can:
 segmentation stays the final control, before real production.
+
+The tailnet does not widen it *(12b-3a, 2026-12-02)*: its policy lets a member reach only the Gateway's and Blocky's
+VIPs on the LAN, never a node or a family device, and the router accepts no connection itself
+(`docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md`).
 
 ### G6. The workstation is the strongest admin path (E7)
 
