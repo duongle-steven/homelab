@@ -28,11 +28,12 @@ controllers:
           TS_KUBE_SECRET: tailscale
           # The LAN Gateway and Blocky (the tailnet's DNS: docs/how-to-guides/lan-dns.md)
           TS_ROUTES: '{{ with .Values.global.addresses.gatewayVIP }}{{ . }}/32{{ end }}{{ with .Values.global.addresses.dnsVIP }},{{ . }}/32{{ end }}'
-          TS_AUTHKEY:
-            valueFrom:
-              secretKeyRef:
-                name: tailscale-auth
-                key: TS_AUTHKEY
+          # No auth key (docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md): with no node key in Secret
+          # tailscale (a new install), the log prints a login link an admin opens once, and the pod waits for it. The tag
+          # makes a device whose key never expires and whose routes the tailnet's policy approves (infra/_modules/tailscale)
+          TS_AUTH_ONCE: true
+          TS_EXTRA_ARGS: --advertise-tags=tag:homelab-router
+          TS_BOOT_TIMEOUT: 24h
         securityContext:
           capabilities:
             add:
@@ -59,20 +60,6 @@ rbac:
         identifier: tailscale
       subjects:
         - identifier: tailscale
-externalSecrets:
-  auth:
-    forceRename: tailscale-auth
-    # secret/tailscale/auth-key in OpenBao (property auth-key), written in step 13 (Headscale)
-    secretStoreRef:
-      kind: SecretStore
-      name: openbao
-    data:
-      - secretKey: TS_AUTHKEY
-        remoteRef:
-          key: tailscale/auth-key
-          property: auth-key
-    target:
-      deletionPolicy: Retain
 rawResources:
   # Outside the mesh (a router): only its direct-connection port (peers fall back to DERP relays without it)
   network-policy:

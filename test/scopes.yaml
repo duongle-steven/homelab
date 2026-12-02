@@ -349,6 +349,7 @@ groups:
       - infra/production/**
       - infra/_modules/cloudflare/**
       - infra/_modules/backup/**
+      - infra/_modules/tailscale/**
       # The nodes (testbed and production; just testbed proves them), but for the API server's audit policy and the
       # seccomp profiles, which the sandbox's k3d node uses too (a group above)
       - infra/_modules/metal/*.tf
