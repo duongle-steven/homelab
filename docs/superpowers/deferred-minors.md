@@ -252,4 +252,3 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | passkeys (final review) | With no Secret entry, `ensureCredentials` still waits for kaniop's `TokenCreated` event, which expires (an hour of events): use `issueResetToken` for both paths | any |
 | passkeys (final review) | The sign count follows the workstation's clock: a clock stepped back between runs (WSL after the host sleeps) presents a lower count; keep the last count in the Secret | any |
 | passkeys (final review) | `test/offline/kanidm_test.go` pipes `render-chart` into `yq` without pipefail: a failed render passes the `members` check (the first check still fails) | any |
-| passkeys (final review) | The spec says `newBrowser` adds the authenticator and `none` attestation; the code adds it in `kanidmLogin` and makes packed self-attestation | any |
