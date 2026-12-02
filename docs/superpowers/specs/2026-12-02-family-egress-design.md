@@ -38,9 +38,11 @@ but a node can open one to any family device.
 - The nodes need nothing on that network: they resolve over DoT to public resolvers and route through the Archer (`192.168.0.1`), not
   to the modem's address.
 - Tests: an offline test that the rendered node configuration has the rule for production's CIDR and none where `blocked_egress` is
-  absent; an e2e spec `NodeEgressFamily` (production, beside `NodePorts`) that a connection from a node and from a `hostNetwork` pod
-  to an address in the blocked range fails, while the same node still reaches the internet. Whether the testbed proves it too (with a
-  range of its own its VMs can otherwise reach) is the builder's call.
+  absent; an e2e spec `NodeEgressFamily` (production only) that a connection to the blocked range's first address (the modem) fails
+  from every node (`OUTPUT`, which `hostNetwork` pods share) and from a pod in a namespace without egress policies (`PREROUTING`),
+  while the workstation, on the Archer's LAN but no node, reaches it (the control) and every node still reaches the internet.
+  *(Claude's call: a plain pod instead of a `hostNetwork` one, which Pod Security and Kyverno would refuse without an exception, and it
+  takes the node's own path; the testbed has no family network, so it sets no range and the spec runs on production only.)*
 - Docs: `docs/reference/architecture/networking.md`, the threat model's G5 (what this closes and what it does not), and the 12b-3a line
   in `CLAUDE.md`.
 
