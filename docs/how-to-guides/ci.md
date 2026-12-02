@@ -52,6 +52,10 @@ What to do about a finding:
 Trivy keeps its databases in `~/.cache/trivy` and downloads them again when they are older than its refresh period.
 GitHub Actions restores them from a cache per job, keyed by day.
 
+`scripts/render-chart` downloads a chart only when it is missing: a component's into its `charts/`, app-template into `~/.cache/homelab/charts`.
+Each download is tried three times, 10 and then 30 seconds apart.
+GitHub Actions restores these charts from a cache per job, keyed by every `Chart.yaml` and Argo CD's values, so an unchanged chart is never fetched again.
+
 ## A failed run
 
 Open the failed job in the pull request's checks: its last step is the `scripts/ci-check` command, which reproduces

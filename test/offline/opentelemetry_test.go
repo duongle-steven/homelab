@@ -159,9 +159,9 @@ func TestToolsExportTraces(t *testing.T) {
 }
 
 // The render cache keys on every environment variable the render scripts read: a variable they read that the cache
-// does not know would answer a test with another test's render
+// does not know would answer a test with another test's render. HOME and XDG_CACHE_HOME only place the downloaded charts
 func TestRenderCacheKnowsTheRenderEnv(t *testing.T) {
-	cmd := exec.Command("sh", "-c", `grep -ohE '\$\{?[A-Z][A-Z0-9_]{3,}' scripts/render-chart scripts/env-values | tr -d '${' | sort -u`)
+	cmd := exec.Command("sh", "-c", `grep -ohE '\$\{?[A-Z][A-Z0-9_]{3,}' scripts/render-chart scripts/env-values | tr -d '${' | grep -vxE 'HOME|XDG_CACHE_HOME' | sort -u`)
 	cmd.Dir = repo.Root()
 	out, err := cmd.Output()
 	if assert.NoError(t, err) {
