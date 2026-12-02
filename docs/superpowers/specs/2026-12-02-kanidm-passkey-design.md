@@ -27,8 +27,9 @@ password plus TOTP in.
   no app. `idm_all_persons` (built in, not kaniop's) keeps Kanidm's default. `admin` and `idm_admin` are service accounts with a
   password, untouched: they stay reachable only from inside the cluster (`scripts/onboard-user`'s port-forward).
 - **The tests' passkey.** `enrol` registers a passkey through Kanidm's credential update API (`passkeyinit`, then `passkeyfinish` with an
-  attestation a Go software authenticator makes; *Claude's call:* `github.com/descope/virtualwebauthn` or the same few lines written
-  in `test/internal/identity`, whichever is smaller). The stored credentials (Secret `kanidm/identity-test-credentials`) hold the
+  attestation a Go software authenticator makes: `github.com/descope/virtualwebauthn` v1.0.5, which signs ES256 with `none`
+  attestation, sets the user-verified flag and keeps its key as PKCS8, the form Chrome's `addCredential` takes). Should it fall short,
+  a repository of our own for that authenticator is fine *(user, 2026-12-02)*. The stored credentials (Secret `kanidm/identity-test-credentials`) hold the
   credential id and its private key instead of a password and a TOTP secret.
 - **The browser.** `newBrowser` adds a CDP virtual authenticator (`WebAuthn.enable`, `addVirtualAuthenticator`: CTAP2, internal
   transport, resident keys, user verification on and verified); the login loads the account's key with `WebAuthn.addCredential` and
