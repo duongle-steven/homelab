@@ -85,6 +85,22 @@ func TestKyvernoEnforce(t *testing.T) {
 
 // Only Argo CD's application controller (from git) and an admin kubeconfig (system:masters, until G6 brings OIDC)
 // create or change a PolicyException; the expression's behaviour is proven on the sandbox (test/e2e, PolicyEnforce)
+// Every Kyverno controller names its replicas, so Argo CD owns the field and puts it back: the chart's pre-delete hook
+// (scale-to-zero, run by Argo CD when the Application is deleted) or a person scaling a controller down otherwise
+// leaves it at zero, and a reports controller at zero stops the background scans and the reports with no alert (the
+// sandbox, 2026-12-01, when Kyverno moved into its core)
+func TestKyvernoControllersReplicas(t *testing.T) {
+	for _, env := range []string{"", "dev"} {
+		t.Run("env="+env, func(t *testing.T) {
+			deployments := render.Yq(t, "system/kyverno", env, `select(.kind == "Deployment") | .metadata.name + " " + (.spec.replicas // "unset")`)
+			require.Contains(t, deployments, "kyverno-reports-controller")
+			for _, line := range strings.Split(deployments, "\n") {
+				assert.NotContains(t, line, "unset", "%s names its replicas", strings.Fields(line)[0])
+			}
+		})
+	}
+}
+
 func TestPolicyExceptionAdmission(t *testing.T) {
 	controller := render.Yq(t, "system/argocd", "", `select(.kind == "ServiceAccount" and (.metadata.name | test("application-controller$"))) | .metadata.name`)
 	require.Equal(t, "argocd-application-controller", controller, "the controller's service account, matched by name below")
