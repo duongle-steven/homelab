@@ -21,8 +21,24 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 				"-o", "jsonpath={.items[*].report.summary.criticalCount}")
 			return err == nil && strings.TrimSpace(out) != ""
 		}
-		Eventually(ctx, func() bool { return reported("excalidraw") }).WithTimeout(45*time.Minute).WithPolling(30*time.Second).
-			Should(BeTrue(), "no vulnerability report for excalidraw")
+		// The operator sometimes drops a workload it lists at start (below): excalidraw touched once after 10
+		// minutes without a report (its ReplicaSets, which the operator scans), so the update event queues the scan (a just
+		// dev-fresh failed here on it, 14g)
+		firstWait, excalidrawTouched := time.Now(), false
+		Eventually(ctx, func() bool {
+			if reported("excalidraw") {
+				return true
+			}
+			if !excalidrawTouched && time.Since(firstWait) > 10*time.Minute {
+				excalidrawTouched = true
+				GinkgoWriter.Printf("excalidraw has had no report for 10 minutes: touching its ReplicaSets\n")
+				if out, err := kube.Kubectl(ctx, "excalidraw", "annotate", "replicaset", "--all",
+					fmt.Sprint("homelab/trivy-rescan=", time.Now().Unix()), "--overwrite"); err != nil {
+					GinkgoWriter.Printf("touching excalidraw failed: %v %s\n", err, out)
+				}
+			}
+			return false
+		}).WithTimeout(45*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), "no vulnerability report for excalidraw")
 
 		// A run cut by a timeout skips its cleanup: its old alpine would fail this spec and Policy
 		leftovers, err := kube.Kubectl(ctx, "trivy-operator", "get", "namespaces", "-o", "name")

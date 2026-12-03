@@ -2,13 +2,17 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/kube"
+	"github.com/duongle-steven/homelab/test/internal/repo"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -16,9 +20,49 @@ import (
 // Production's hardware (step 12b-1). The specs labelled hardware-proof power nodes off: a routine run against
 // production (just test e2e --env production, no --labels) leaves them out, so they run only when asked by label
 
-// wakeOnLAN sends a magic packet for mac from the workstation's own address on the nodes' /24, to that subnet's
-// broadcast and to the limited broadcast. Unbound, the packets left WSL (mirrored networking) by another interface
-// (Docker's bridges) and woke nothing; bound to the LAN address, as nixie binds its own, they wake the node (12b-1)
+// wakeNetwork is the nodes' network from config.json (an address and its prefix_length) and the workstation's address
+// on it: without one, Wake-on-LAN cannot reach a node that was powered off
+func wakeNetwork(ips map[string]string) (local net.IP, network *net.IPNet, err error) {
+	raw, err := os.ReadFile(filepath.Join(repo.Root(), "infra", metalEnv(), "cluster", "config.json"))
+	if err != nil {
+		return nil, nil, err
+	}
+	var config struct {
+		Network struct {
+			PrefixLength int `json:"prefix_length"`
+		} `json:"network"`
+	}
+	if err := json.Unmarshal(raw, &config); err != nil {
+		return nil, nil, err
+	}
+	if config.Network.PrefixLength <= 0 || config.Network.PrefixLength > 32 {
+		return nil, nil, fmt.Errorf("config.json's network.prefix_length %d", config.Network.PrefixLength)
+	}
+	mask := net.CIDRMask(config.Network.PrefixLength, 32)
+	for _, ip := range ips {
+		if v4 := net.ParseIP(ip).To4(); v4 != nil {
+			network = &net.IPNet{IP: v4.Mask(mask), Mask: mask}
+		}
+	}
+	if network == nil {
+		return nil, nil, fmt.Errorf("no node address")
+	}
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, addr := range addrs {
+		if n, ok := addr.(*net.IPNet); ok {
+			if v4 := n.IP.To4(); v4 != nil && network.Contains(v4) {
+				return v4, network, nil
+			}
+		}
+	}
+	return nil, nil, fmt.Errorf("this machine has no address on %s: Wake-on-LAN cannot reach the nodes", network)
+}
+
+// wakeOnLAN sends mac's magic packet to the nodes' network's broadcast address and the limited broadcast, from the
+// workstation's address on that network
 func wakeOnLAN(mac string, ips map[string]string) error {
 	hw, err := net.ParseMAC(mac)
 	if err != nil {
@@ -31,20 +75,14 @@ func wakeOnLAN(mac string, ips map[string]string) error {
 	for range 16 {
 		packet = append(packet, hw...)
 	}
-	var subnet net.IP
-	for _, ip := range ips {
-		if v4 := net.ParseIP(ip).To4(); v4 != nil {
-			subnet = v4.Mask(net.CIDRMask(24, 32))
-		}
-	}
-	if subnet == nil {
-		return fmt.Errorf("no node address to wake %s on", mac)
-	}
-	local, err := localAddressIn(subnet)
+	local, network, err := wakeNetwork(ips)
 	if err != nil {
 		return err
 	}
-	broadcast := net.IPv4(subnet[0], subnet[1], subnet[2], 255)
+	broadcast := make(net.IP, 4)
+	for i := range broadcast {
+		broadcast[i] = network.IP.To4()[i] | ^network.Mask[i]
+	}
 	sent := 0
 	for _, target := range []net.IP{broadcast, net.IPv4bcast} {
 		conn, err := net.DialUDP("udp4", &net.UDPAddr{IP: local}, &net.UDPAddr{IP: target, Port: 9})
@@ -61,22 +99,6 @@ func wakeOnLAN(mac string, ips map[string]string) error {
 		return fmt.Errorf("no Wake-on-LAN packet for %s went out from %s", mac, local)
 	}
 	return nil
-}
-
-// localAddressIn is the workstation's IPv4 address on subnet (a /24), from its interfaces
-func localAddressIn(subnet net.IP) (net.IP, error) {
-	addrs, err := net.InterfaceAddrs()
-	if err != nil {
-		return nil, err
-	}
-	for _, addr := range addrs {
-		if n, ok := addr.(*net.IPNet); ok {
-			if v4 := n.IP.To4(); v4 != nil && v4.Mask(net.CIDRMask(24, 32)).Equal(subnet) {
-				return v4, nil
-			}
-		}
-	}
-	return nil, fmt.Errorf("this machine has no address on %s/24: Wake-on-LAN cannot reach the nodes", subnet)
 }
 
 func bootID(ctx context.Context, node string) string {
@@ -153,6 +175,9 @@ var _ = Describe("ProductionVIPMoves", Label("production", "hardware-proof"), Se
 		macs := metalMACs()
 		Expect(ips).To(HaveKey(holder))
 		booted := bootID(ctx, holder)
+		// Wake-on-LAN must be able to reach it before it goes off, or the node stays off (the 12b-1 review)
+		_, _, err := wakeNetwork(ips)
+		Expect(err).NotTo(HaveOccurred(), "not powering %s off", holder)
 		GinkgoWriter.Printf("%s holds the VIP: powering it off\n", holder)
 		// The session ends with the machine: its error is expected
 		_, _ = testbedSSH(ctx, ips[holder], "systemctl poweroff")

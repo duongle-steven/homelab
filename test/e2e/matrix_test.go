@@ -92,6 +92,14 @@ var _ = Describe("Matrix", Label("sandbox", "matrix"), func() {
 		Expect(getJSON(ctx, "POST", base+"/_matrix/client/v3/createRoom", nil, "", "",
 			map[string]any{"preset": "private_chat"}, &room, auth...)).To(Equal(http.StatusOK))
 		Expect(room.RoomID).NotTo(BeEmpty())
+		// Left and forgotten afterwards: otherwise every run adds a room to dev-admin's account in the daily volume (the
+		// Matrix review). Best effort: the room's history is the server's to purge
+		DeferCleanup(func(ctx SpecContext) {
+			for _, action := range []string{"leave", "forget"} {
+				_, _ = getJSONE(ctx, "POST", base+"/_matrix/client/v3/rooms/"+url.PathEscape(room.RoomID)+"/"+action, nil, "", "",
+					map[string]any{}, nil, auth...)
+			}
+		}, NodeTimeout(time.Minute))
 		marker := fmt.Sprint("matrix-", time.Now().UnixNano())
 		txn := fmt.Sprint(time.Now().UnixNano())
 		Expect(getJSON(ctx, "PUT", base+"/_matrix/client/v3/rooms/"+url.PathEscape(room.RoomID)+"/send/m.room.message/"+txn, nil, "", "",

@@ -38,16 +38,17 @@ func waitForEgressPolicies(ctx context.Context, namespace string) {
 	}).WithTimeout(30*time.Minute).WithPolling(10*time.Second).Should(Succeed(), "no egress policies in %s", namespace)
 }
 
-// A namespace not in system/egress's internet table reaches neither the internet nor the nodes' other ports. The
-// internet probe uses an address, not a name, so a DNS failure cannot pass for a block
-var _ = Describe("EgressBlocksInternet", Label("sandbox", "testbed", "egress"), func() {
+// A namespace not in system/egress's internet table reaches neither the internet nor the nodes' other ports (the
+// sandbox only: the testbed runs no system/egress). The internet probe uses an address, not a name, so a DNS failure
+// cannot pass for a block
+var _ = Describe("EgressBlocksInternet", Label("sandbox", "egress"), func() {
 	It("blocks excalidraw from the internet", func(ctx SpecContext) {
 		waitForEgressPolicies(ctx, "excalidraw")
 		Expect(egressBlocked(ctx, "excalidraw", "https://1.1.1.1")).To(Equal("000"), "excalidraw reached the internet")
 	}, SpecTimeout(50*time.Minute))
 })
 
-var _ = Describe("EgressBlocksNodePorts", Label("sandbox", "testbed", "egress"), func() {
+var _ = Describe("EgressBlocksNodePorts", Label("sandbox", "egress"), func() {
 	It("blocks the kubelet, not the API server", func(ctx SpecContext) {
 		waitForEgressPolicies(ctx, "excalidraw")
 		node := gatewayAddress()
@@ -57,7 +58,7 @@ var _ = Describe("EgressBlocksNodePorts", Label("sandbox", "testbed", "egress"),
 })
 
 // A namespace in the table reaches the internet on its ports
-var _ = Describe("EgressAllowsListedNamespaces", Label("sandbox", "testbed", "egress"), func() {
+var _ = Describe("EgressAllowsListedNamespaces", Label("sandbox", "egress"), func() {
 	It("lets argocd reach the internet", func(ctx SpecContext) {
 		waitForEgressPolicies(ctx, "argocd")
 		Expect(egressCurl(ctx, "argocd", "https://github.com")).NotTo(Equal("000"), "argocd lost the internet")

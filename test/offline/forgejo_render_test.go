@@ -16,7 +16,7 @@ func TestForgejoDatabaseBeforeForgejo(t *testing.T) {
 	for _, env := range []string{"", "dev"} {
 		t.Run("env="+env, func(t *testing.T) {
 			wave := func(kind, name string) string {
-				cmd := exec.Command("sh", "-c", `scripts/render-chart platform/forgejo $1 | yq -N "$0"`,
+				cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/forgejo $1 | yq -N "$0"`,
 					`select(.kind == "`+kind+`" and .metadata.name == "`+name+`") | .metadata.annotations["argocd.argoproj.io/sync-wave"] // "0"`, env)
 				cmd.Dir = repo.Root()
 				// stdout only: helm may report a chart it pulled on stderr

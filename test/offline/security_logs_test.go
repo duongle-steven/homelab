@@ -180,6 +180,12 @@ func TestAuditPolicyRender(t *testing.T) {
 		{kyverno, sas, "update", "policies.kyverno.io", "policyexceptions", "Request"},
 		{"system:admin", admin, "get", "", "pods", "Metadata"},
 		{"system:admin", admin, "delete", "", "namespaces", "Request"},
+		// A person (an OIDC user, through the admin kubeconfig or not) writing a Secret or a ConfigMap: who and what,
+		// never the body (15c)
+		{"oidc:alice", []string{"homelab-admins", "system:authenticated"}, "create", "", "secrets", "Metadata"},
+		{"oidc:alice", []string{"homelab-admins", "system:authenticated"}, "update", "", "secrets", "Metadata"},
+		{"oidc:alice", []string{"homelab-admins", "system:authenticated"}, "patch", "", "configmaps", "Metadata"},
+		{"system:admin", admin, "delete", "", "secrets", "Metadata"},
 	} {
 		assert.Equal(t, c.want, level(policy.Rules, c.user, c.groups, c.verb, c.group, c.r), "%s %s %s/%s", c.user, c.verb, c.group, c.r)
 	}

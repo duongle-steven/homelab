@@ -50,7 +50,7 @@ func TestBlogReleaseDropsComingSoon(t *testing.T) {
 	release = regexp.MustCompile(`\$\{\{[^}]*\}\}`).ReplaceAllString(release, "registry.example.com/blog")
 	file := filepath.Join(t.TempDir(), "blog.yaml")
 	require.NoError(t, os.WriteFile(file, []byte(release), 0o644))
-	cmd := exec.Command("sh", "-c", `scripts/render-chart apps/blog.yaml "" -f "$0" | yq -o=json -I=0 'select(.kind == "Deployment") | .spec.template.spec'`, file)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart apps/blog.yaml "" -f "$0" | yq -o=json -I=0 'select(.kind == "Deployment") | .spec.template.spec'`, file)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

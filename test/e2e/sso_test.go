@@ -50,11 +50,20 @@ func waitForApp(ctx context.Context, target string) {
 
 // secretValue reads one key of a Secret without logging it.
 func secretValue(ctx context.Context, namespace, name, key string) string {
+	GinkgoHelper()
+	value, err := secretValueE(ctx, namespace, name, key)
+	Expect(err).To(Succeed())
+	return value
+}
+
+// secretValueE is secretValue returning its error, for a polled function (Eventually retries an error, not a failed
+// Expect)
+func secretValueE(ctx context.Context, namespace, name, key string) (string, error) {
 	var secret struct {
 		Data map[string][]byte `json:"data"`
 	}
-	Expect(kube.GetJSON(ctx, namespace, &secret, "secret", name)).To(Succeed())
-	return string(secret.Data[key])
+	err := kube.GetJSON(ctx, namespace, &secret, "secret", name)
+	return string(secret.Data[key]), err
 }
 
 func configMapValue(ctx context.Context, namespace, name, key string) string {
@@ -65,7 +74,7 @@ func configMapValue(ctx context.Context, namespace, name, key string) string {
 	return configMap.Data[key]
 }
 
-var _ = Describe("SSOGrafana", Label("sandbox", "testbed", "sso", "grafana"), func() {
+var _ = Describe("SSOGrafana", Label("sandbox", "sso", "grafana"), func() {
 	base := "https://" + grafanaHost
 	waitForIdentity()
 	waitForAppBeforeEach(base + "/api/health")
@@ -106,7 +115,7 @@ var _ = Describe("SSOGrafana", Label("sandbox", "testbed", "sso", "grafana"), fu
 	}, SpecTimeout(5*time.Minute))
 })
 
-var _ = Describe("SSOArgoCD", Label("sandbox", "testbed", "sso", "argocd"), func() {
+var _ = Describe("SSOArgoCD", Label("sandbox", "sso", "argocd"), func() {
 	base := "https://" + argocdHost
 	waitForIdentity()
 	waitForAppBeforeEach(base + "/api/version")
@@ -146,7 +155,7 @@ var _ = Describe("SSOArgoCD", Label("sandbox", "testbed", "sso", "argocd"), func
 	}, SpecTimeout(5*time.Minute))
 })
 
-var _ = Describe("SSOZot", Label("sandbox", "testbed", "sso", "zot"), func() {
+var _ = Describe("SSOZot", Label("sandbox", "sso", "zot"), func() {
 	base := "https://" + registryHost
 	upload := base + "/v2/sso-test/blobs/uploads/"
 	waitForIdentity()
@@ -195,7 +204,7 @@ var _ = Describe("SSOZot", Label("sandbox", "testbed", "sso", "zot"), func() {
 })
 
 // Ordered: dev-admin first, the first OpenID user becomes the server owner; each account is checked even when one fails
-var _ = Describe("SSOActualBudget", Ordered, ContinueOnFailure, Label("sandbox", "testbed", "sso", "actual-budget"), func() {
+var _ = Describe("SSOActualBudget", Ordered, ContinueOnFailure, Label("sandbox", "sso", "actual-budget"), func() {
 	base := "https://" + budgetHost
 	waitForIdentity()
 	waitForAppBeforeEach(base + "/account/login-methods")
@@ -231,7 +240,7 @@ var _ = Describe("SSOActualBudget", Ordered, ContinueOnFailure, Label("sandbox",
 	}
 })
 
-var _ = Describe("SSOPaperless", Label("sandbox", "testbed", "sso", "paperless"), func() {
+var _ = Describe("SSOPaperless", Label("sandbox", "sso", "paperless"), func() {
 	base := "https://" + paperlessHost
 	start := base + "/accounts/oidc/kanidm/login/?process=login"
 	waitForIdentity()
@@ -266,7 +275,7 @@ var _ = Describe("SSOPaperless", Label("sandbox", "testbed", "sso", "paperless")
 	}
 })
 
-var _ = Describe("SSOForgejo", Label("sandbox", "testbed", "sso", "forgejo"), func() {
+var _ = Describe("SSOForgejo", Label("sandbox", "sso", "forgejo"), func() {
 	base := "https://" + forgejoHost
 	start := base + "/user/oauth2/Kanidm"
 	waitForIdentity()
@@ -313,7 +322,7 @@ func forgejoPage(ctx context.Context, target string, cookies []*http.Cookie) (in
 	return resp.StatusCode, resp.Request.URL.Path, string(body)
 }
 
-var _ = Describe("SSOOpenCloud", Label("sandbox", "testbed", "sso", "opencloud"), func() {
+var _ = Describe("SSOOpenCloud", Label("sandbox", "sso", "opencloud"), func() {
 	base := "https://" + opencloudHost
 	waitForIdentity()
 	BeforeEach(func(ctx SpecContext) {

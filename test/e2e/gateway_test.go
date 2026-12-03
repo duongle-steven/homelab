@@ -91,7 +91,11 @@ var _ = Describe("GatewayNoIngress", Label("sandbox", "testbed", "gateway"), fun
 var _ = Describe("GatewayForgejoSSH", Label("sandbox", "testbed", "gateway", "forgejo"), func() {
 	It("serves Forgejo's SSH banner", func(ctx SpecContext) {
 		Eventually(ctx, func() bool {
-			conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(gatewayAddress(), "22"))
+			address, err := lookupGatewayAddress()
+			if err != nil {
+				return false
+			}
+			conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(address, "22"))
 			if err != nil {
 				return false
 			}

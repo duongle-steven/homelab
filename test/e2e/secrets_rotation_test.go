@@ -72,7 +72,10 @@ var _ = Describe("Rotation", Ordered, ContinueOnFailure, Serial, Label("sandbox"
 		Expect(read(next)).To(Equal(http.StatusOK))
 		Expect(read(old)).NotTo(Equal(http.StatusOK), "the old token still reads ops/homelab")
 		// Argo CD's credential follows (it reads ops/homelab in production)
-		Eventually(ctx, func() bool { return secretValue(ctx, "argocd", "argocd-repo-forgejo", "password") == next }).
+		Eventually(ctx, func() bool {
+			value, err := secretValueE(ctx, "argocd", "argocd-repo-forgejo", "password")
+			return err == nil && value == next
+		}).
 			WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), "argocd-repo-forgejo still holds the old token")
 		// lab infra forgejo sync keeps it
 		lab(ctx, "infra", "forgejo", "sync", "--env", labEnv)
@@ -97,7 +100,8 @@ var _ = Describe("Rotation", Ordered, ContinueOnFailure, Serial, Label("sandbox"
 		Expect(old == value).To(BeFalse(), "the value did not change")
 		Expect(generatedValue(ctx, "ci/generated/registry", "password") == value).To(BeTrue(), "ci's branch differs from zot's")
 		Eventually(ctx, func() bool {
-			return secretValue(ctx, "ci", "registry", "password") == value
+			current, err := secretValueE(ctx, "ci", "registry", "password")
+			return err == nil && current == value
 		}).WithTimeout(2*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), "Secret ci/registry does not hold the new value")
 	}, SpecTimeout(40*time.Minute))
 

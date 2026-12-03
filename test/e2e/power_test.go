@@ -208,7 +208,7 @@ func gatewayAnswers(ctx context.Context) bool {
 		return false
 	}
 	host := "probe." + suiteDomain
-	answer, err := exec.CommandContext(ctx, "curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "--resolve", host+":80:"+vip, "http://"+host+"/").Output()
+	answer, err := groupCommand(ctx, "curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "--resolve", host+":80:"+vip, "http://"+host+"/").Output()
 	return err == nil && string(answer) == "301"
 }
 
@@ -235,7 +235,7 @@ func cutEveryNode(ctx context.Context) {
 		go func() {
 			defer group.Done()
 			// Collected, not asserted: not the spec's goroutine
-			if out, err := exec.CommandContext(ctx, "virsh", "-c", "qemu:///system", "destroy", name).CombinedOutput(); err != nil {
+			if out, err := groupCommand(ctx, "virsh", "-c", "qemu:///system", "destroy", name).CombinedOutput(); err != nil {
 				failed[i] = fmt.Sprintf("virsh destroy %s: %v %s", name, err, out)
 			}
 		}()
@@ -251,7 +251,7 @@ func cutEveryNode(ctx context.Context) {
 var _ = Describe("PowerCutEveryNode", Label("testbed", "power", "cut-every-node"), func() {
 	It("recovers from a cut of every node", func(ctx SpecContext) {
 		powerHealthy(ctx, 30*time.Minute)
-		names, _ := metalHosts()
+		names, ips := metalHosts()
 		powerNamespaceReady(ctx)
 		probe := startPowerProbe(ctx)
 		booted := bootIDs(ctx)
@@ -264,10 +264,8 @@ var _ = Describe("PowerCutEveryNode", Label("testbed", "power", "cut-every-node"
 
 		recovery := powerRecovery{ctx, start}
 		recovery.nodesBack(booted, names...)
-		recovery.reached("every node a member of etcd", func() bool {
-			out, err := kube.Kubectl(ctx, "", "get", "nodes", "-o", `jsonpath={.items[*].metadata.annotations.etcd\.k3s\.cattle\.io/node-name}`)
-			return err == nil && len(strings.Fields(out)) == len(names)
-		})
+		// etcd's own answer: a node's annotation survives a cut, so it added only k3s being Ready (the 12a-3 review)
+		recovery.reached("every etcd member healthy", func() bool { return etcdHealthyMembers(ctx, ips[names[0]]) == len(names) })
 		recovery.reached("Ceph HEALTH_OK with every OSD up", func() bool { return cephAnswersHealthy(ctx, len(names)) })
 		Eventually(ctx, func() bool { return gatewayAnswers(ctx) }).WithTimeout(max(powerLimit-time.Since(start), time.Minute)).WithPolling(10*time.Second).
 			Should(BeTrue(), func() string {
@@ -301,7 +299,7 @@ func markerGone(ctx context.Context) bool {
 }
 
 func labCluster(ctx context.Context, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "scripts/lab", append([]string{"cluster"}, args...)...)
+	cmd := groupCommand(ctx, "scripts/lab", append([]string{"cluster"}, args...)...)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -470,5 +468,6 @@ var _ = Describe("PowerCutPostgres", Label("testbed", "power", "cut-postgres"), 
 		}).WithTimeout(45*time.Minute-time.Since(start)).WithPolling(15*time.Second).Should(BeTrue(), "the replicas did not return")
 		GinkgoWriter.Printf("two replicas streaming after %s\n", time.Since(start).Round(time.Second))
 		GinkgoWriter.Printf("primary %s before, %s after\n", primary, db.status("currentPrimary"))
-	}, SpecTimeout(120*time.Minute))
+		// Under the suite's 2 hours (just test e2e --timeout), so this spec's own timeout reports, not the suite's
+	}, SpecTimeout(110*time.Minute))
 })

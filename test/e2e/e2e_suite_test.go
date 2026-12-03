@@ -42,6 +42,7 @@ var _ = BeforeSuite(func(ctx SpecContext) {
 			waiting, err = argocd.Unsynced([]byte(out))
 		}
 		if err == nil && len(waiting) == 0 {
+			waitForMesh(ctx)
 			return
 		}
 		if err != nil {
@@ -55,6 +56,34 @@ var _ = BeforeSuite(func(ctx SpecContext) {
 		Expect(ctx.Err()).NotTo(HaveOccurred())
 	}
 }, NodeTimeout(45*time.Minute))
+
+// waitForMesh waits, at most 20 minutes, until every ztunnel is Ready and every pod has its sandbox: after a sandbox
+// restart Argo CD reports Healthy while the mesh is still deadlocked (the watchdog clears it in 5 to 14 minutes), and
+// the specs through the mesh would fail meanwhile (the 14f-2 review). Past the limit the specs run anyway
+func waitForMesh(ctx SpecContext) {
+	deadline := time.Now().Add(20 * time.Minute)
+	for {
+		ztunnel, err1 := kube.Kubectl(ctx, "istio-system", "get", "pods", "-l", "app=ztunnel", "-o",
+			`jsonpath={range .items[*]}{.status.containerStatuses[0].ready}{" "}{end}`)
+		pending, err2 := kube.Kubectl(ctx, "", "get", "pods", "--all-namespaces", "--field-selector", "status.phase=Pending", "-o",
+			`jsonpath={range .items[*]}{.metadata.namespace}/{.metadata.name} {.status.conditions[?(@.type=="PodReadyToStartContainers")].status}{"\n"}{end}`)
+		var sandboxless []string
+		for _, line := range strings.Split(pending, "\n") {
+			if f := strings.Fields(line); len(f) == 2 && f[1] == "False" {
+				sandboxless = append(sandboxless, f[0])
+			}
+		}
+		if err1 == nil && err2 == nil && ztunnel != "" && !strings.Contains(ztunnel, "false") && len(sandboxless) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			GinkgoWriter.Printf("the mesh has not settled after 20 minutes, running the specs anyway: ztunnel ready %q, pods without a sandbox %v\n", ztunnel, sandboxless)
+			return
+		}
+		sleep(ctx, 15*time.Second)
+		Expect(ctx.Err()).NotTo(HaveOccurred())
+	}
+}
 
 // refreshExternalSecrets makes every ExternalSecret read OpenBao again now and waits until each has: a group deployed
 // again (git, after just dev removed it) gets a new Forgejo whose users' tokens sync has just written, while the Secrets

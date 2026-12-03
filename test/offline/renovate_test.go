@@ -17,7 +17,7 @@ import (
 
 func renderRenovate(t *testing.T, expr string) string {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `scripts/render-chart platform/renovate | yq -N "$0"`, expr)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate | yq -N "$0"`, expr)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

@@ -17,10 +17,17 @@ import (
 type Credentials struct {
 	CredentialID string `json:"credentialId"` // base64url without padding
 	PrivateKey   string `json:"privateKey"`   // PKCS8, base64url without padding
+	// Pending: stored before Kanidm's commit, cleared after it; one still pending was never registered
+	Pending bool `json:"pending,omitempty"`
+	// SignCount is the last sign count a sign-in presented: the next is above it whatever the clock says
+	SignCount uint32 `json:"signCount,omitempty"`
 }
 
 // IsPasskey reports whether c holds a passkey; a sandbox built before passkeys stored a password and a TOTP secret
 func (c Credentials) IsPasskey() bool { return c.CredentialID != "" && c.PrivateKey != "" }
+
+// Usable reports whether c is a passkey Kanidm registered (its enrolment committed)
+func (c Credentials) Usable() bool { return c.IsPasskey() && !c.Pending }
 
 // NewPasskey makes a P-256 key and a random credential id
 func NewPasskey() Credentials {

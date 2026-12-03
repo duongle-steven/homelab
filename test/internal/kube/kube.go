@@ -48,7 +48,19 @@ func Delete(ctx context.Context, namespace, manifest string) error {
 
 // CreateNamespace creates a namespace.
 func CreateNamespace(ctx context.Context, name string) error {
+	// An aborted run's namespace still Terminating would refuse the create: wait it out first
+	if phase, err := run(ctx, "", "", "get", "namespace", name, "-o", "jsonpath={.status.phase}"); err == nil && phase == "Terminating" {
+		if err := WaitNamespaceGone(ctx, name); err != nil {
+			return err
+		}
+	}
 	_, err := run(ctx, "", "", "create", "namespace", name)
+	return err
+}
+
+// WaitNamespaceGone waits until a namespace is deleted (at once when there is none), for up to ten minutes
+func WaitNamespaceGone(ctx context.Context, name string) error {
+	_, err := run(ctx, "", "", "wait", "--for=delete", "namespace/"+name, "--timeout=10m")
 	return err
 }
 

@@ -3,7 +3,6 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -44,7 +43,7 @@ var _ = Describe("PublicScan", Label("sandbox", "public"), func() {
 		}
 		Expect(json.Unmarshal([]byte(lines[len(lines)-1]), &done)).To(Succeed(), lines[len(lines)-1])
 		Expect(done.PublicScan).To(Equal("done"))
-		out, err := exec.CommandContext(ctx, "yq", ".minTemplates", filepath.Join(repo.Root(), "system/public-scan/values.yaml")).Output()
+		out, err := groupCommand(ctx, "yq", ".minTemplates", filepath.Join(repo.Root(), "system/public-scan/values.yaml")).Output()
 		Expect(err).NotTo(HaveOccurred())
 		floor, err := strconv.Atoi(strings.TrimSpace(string(out)))
 		Expect(err).NotTo(HaveOccurred())

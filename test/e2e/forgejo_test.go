@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -19,7 +18,7 @@ import (
 // lab runs the CLI from cli/ (as the justfile does) and returns its combined output.
 func lab(ctx context.Context, args ...string) string {
 	GinkgoHelper()
-	cmd := exec.CommandContext(ctx, "go", append([]string{"run", "./cmd/lab"}, args...)...)
+	cmd := groupCommand(ctx, "go", append([]string{"run", "./cmd/lab"}, args...)...)
 	cmd.Dir = filepath.Join(repo.Root(), "cli")
 	out, err := cmd.CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), "lab %v:\n%s", args, out)
@@ -36,7 +35,7 @@ func forgejoGit(ctx context.Context, dir, user, secret string, args ...string) (
 	Expect(os.WriteFile(askpass, []byte("#!/bin/sh\ncase \"$1\" in Username*) echo \"$GIT_USER\" ;; *) echo \"$GIT_SECRET\" ;; esac\n"), 0o700)).To(Succeed())
 	full := append([]string{"-C", dir, "-c", "credential.helper=", "-c", "http.sslCAInfo=" + ca,
 		"-c", "http.curloptResolve=" + forgejoHost + ":443:" + gatewayAddress()}, args...)
-	cmd := exec.CommandContext(ctx, "git", full...)
+	cmd := groupCommand(ctx, "git", full...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="+askpass, "GIT_USER="+user, "GIT_SECRET="+secret,
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
 	out, err := cmd.CombinedOutput()
@@ -68,9 +67,9 @@ var _ = Describe("ForgejoDeploy", Label("sandbox", "testbed", "forgejo", "deploy
 		clone := GinkgoT().TempDir()
 		out, err := forgejoGit(ctx, clone, "argocd", argocd, "clone", "--quiet", "https://"+forgejoHost+"/ops/homelab.git", ".")
 		Expect(err).NotTo(HaveOccurred(), out)
-		tree, err := exec.CommandContext(ctx, "git", "-C", clone, "rev-parse", "HEAD^{tree}").Output()
+		tree, err := groupCommand(ctx, "git", "-C", clone, "rev-parse", "HEAD^{tree}").Output()
 		Expect(err).NotTo(HaveOccurred())
-		head, err := exec.CommandContext(ctx, "git", "-C", repo.Root(), "rev-parse", "HEAD^{tree}").Output()
+		head, err := groupCommand(ctx, "git", "-C", repo.Root(), "rev-parse", "HEAD^{tree}").Output()
 		Expect(err).NotTo(HaveOccurred())
 		Expect(strings.TrimSpace(string(tree))).To(Equal(strings.TrimSpace(string(head))))
 

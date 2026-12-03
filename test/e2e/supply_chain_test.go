@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -23,7 +22,7 @@ import (
 // cosign runs the cosign CLI with the given environment; secrets go on stdin, never in arguments
 func cosign(ctx context.Context, env []string, stdin string, args ...string) string {
 	GinkgoHelper()
-	cmd := exec.CommandContext(ctx, "cosign", args...)
+	cmd := groupCommand(ctx, "cosign", args...)
 	// cosign resolves the environment's hosts to 127.0.0.1, where only the workstation's localhost proxy listens (not
 	// GitHub Actions'): it goes through gatewayProxy, which dials them like the specs' own clients
 	proxy := "http://" + gatewayProxy()
@@ -151,6 +150,11 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 			Should(BeTrue(), "no report of the test policy for the unsigned pod")
 		unsignedResult := result("unsigned")
 		Expect(strings.HasPrefix(unsignedResult, "fail")).To(BeTrue(), unsignedResult)
+		// The signed pod's report exists before its silence counts: 30 s with no report at all proved nothing (15e)
+		Eventually(ctx, func() string {
+			out, _ := kube.Kubectl(ctx, namespace, "get", "policyreports.wgpolicyk8s.io", "-o", `jsonpath={.items[?(@.scope.name=="signed")].metadata.name}`)
+			return out
+		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).ShouldNot(BeEmpty(), "no PolicyReport for the signed pod")
 		Consistently(ctx, func() string { return result("signed") }).WithTimeout(30*time.Second).WithPolling(5*time.Second).
 			Should(BeEmpty(), "the signed pod has a result")
 	}, SpecTimeout(40*time.Minute))

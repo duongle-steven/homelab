@@ -106,7 +106,12 @@ var _ = Describe("NodeEgressFamily", Label("production", "proof"), Ordered, Cont
 	It("is dropped from a pod on every node", func(ctx SpecContext) {
 		Expect(port).NotTo(BeEmpty(), "no control")
 		Expect(kube.CreateNamespace(ctx, nodeEgressNamespace)).To(Succeed())
-		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, nodeEgressNamespace) }, NodeTimeout(2*time.Minute))
+		// Gone before the spec ends: a just testbed right after stops at testbed-leftovers on a namespace still
+		// terminating (the G2 testbed proof)
+		DeferCleanup(func(ctx SpecContext) {
+			_ = kube.DeleteNamespace(ctx, nodeEgressNamespace)
+			_ = kube.WaitNamespaceGone(ctx, nodeEgressNamespace)
+		}, NodeTimeout(11*time.Minute))
 		for _, name := range names {
 			Expect(kube.Apply(ctx, nodeEgressNamespace, fmt.Sprintf(`apiVersion: v1
 kind: Pod

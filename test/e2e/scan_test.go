@@ -3,7 +3,6 @@ package e2e
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -109,8 +108,13 @@ metadata:
 		var problems []string
 		for _, node := range nodes {
 			job := "job/bench-" + node
-			// Its checks read the k3s journal once each: on a testbed up for a day a Job took over 4 minutes
-			_, _ = kube.Kubectl(ctx, scanBenchNamespace, "wait", job, "--for=jsonpath={.status.conditions[?(@.status==\"True\")].type}=Complete", "--timeout=10m")
+			// Its checks read the k3s journal once each: on a testbed up for a day a Job took over 4 minutes. Done when it
+			// succeeded or failed, whatever its conditions' order: a failed Job does not hold the wait to its end
+			for deadline := time.Now().Add(10 * time.Minute); time.Now().Before(deadline) && ctx.Err() == nil; time.Sleep(10 * time.Second) {
+				if out, _ := kube.Kubectl(ctx, scanBenchNamespace, "get", job, "-o", "jsonpath={.status.succeeded}{.status.failed}"); out != "" {
+					break
+				}
+			}
 			if done, err := kube.Kubectl(ctx, scanBenchNamespace, "get", job, "-o", "jsonpath={.status.succeeded}"); err != nil || done != "1" {
 				problems = append(problems, node+": kube-bench did not complete")
 				continue
@@ -143,7 +147,7 @@ var _ = Describe("ScanKubescape", Label("sandbox", "scan"), func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		file := filepath.Join(GinkgoT().TempDir(), "report.json")
-		out, err := exec.CommandContext(ctx, "kubescape", "scan", "framework", "allcontrols", "--keep-local", "--format", "json", "--output", file).CombinedOutput()
+		out, err := groupCommand(ctx, "kubescape", "scan", "framework", "allcontrols", "--keep-local", "--format", "json", "--output", file).CombinedOutput()
 		Expect(err).NotTo(HaveOccurred(), "kubescape failed: its last lines: %s", scanTail(out))
 		report, err := os.ReadFile(file)
 		Expect(err).NotTo(HaveOccurred())

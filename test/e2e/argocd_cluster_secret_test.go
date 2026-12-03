@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"slices"
 	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/kube"
@@ -42,10 +43,14 @@ var _ = Describe("ArgoCDClusterSecret", Label("sandbox", "testbed", "argocd"), f
 			RepoURL        string `json:"repoURL"`
 			TargetRevision string `json:"targetRevision"`
 		}
+		type owner struct {
+			Kind string `json:"kind"`
+		}
 		var apps struct {
 			Items []struct {
 				Metadata struct {
-					Name string `json:"name"`
+					Name            string  `json:"name"`
+					OwnerReferences []owner `json:"ownerReferences"`
 				} `json:"metadata"`
 				Spec struct {
 					Source  *source  `json:"source"`
@@ -57,6 +62,10 @@ var _ = Describe("ArgoCDClusterSecret", Label("sandbox", "testbed", "argocd"), f
 		Expect(apps.Items).NotTo(BeEmpty())
 		var wrong []string
 		for _, app := range apps.Items {
+			// The ApplicationSets' Applications only: one a failed run left behind (forgejo-sync-probe) is not theirs
+			if !slices.ContainsFunc(app.Metadata.OwnerReferences, func(o owner) bool { return o.Kind == "ApplicationSet" }) {
+				continue
+			}
 			sources := app.Spec.Sources
 			if app.Spec.Source != nil {
 				sources = append(sources, *app.Spec.Source)

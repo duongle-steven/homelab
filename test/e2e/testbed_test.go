@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -74,20 +73,20 @@ func readMetalHosts() map[string]metalHost {
 }
 
 func testbedSSH(ctx context.Context, ip, command string) (string, error) {
-	out, err := exec.CommandContext(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "root@"+ip, command).CombinedOutput()
+	out, err := groupCommand(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "root@"+ip, command).CombinedOutput()
 	return strings.TrimSpace(string(out)), err
 }
 
 func virsh(ctx context.Context, args ...string) string {
 	GinkgoHelper()
-	out, err := exec.CommandContext(ctx, "virsh", append([]string{"-c", "qemu:///system"}, args...)...).CombinedOutput()
+	out, err := groupCommand(ctx, "virsh", append([]string{"-c", "qemu:///system"}, args...)...).CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), string(out))
 	return strings.TrimSpace(string(out))
 }
 
 // domstate reports a VM's state without failing the spec: it runs inside Eventually's condition
 func domstate(ctx context.Context, name string) string {
-	out, _ := exec.CommandContext(ctx, "virsh", "-c", "qemu:///system", "domstate", name).Output()
+	out, _ := groupCommand(ctx, "virsh", "-c", "qemu:///system", "domstate", name).Output()
 	return strings.TrimSpace(string(out))
 }
 
@@ -103,7 +102,7 @@ func waitNodeReady(ctx context.Context, node string, wait time.Duration) {
 // testbedList is the root ApplicationSet's directory list for the testbed
 func testbedList(ctx context.Context) []string {
 	GinkgoHelper()
-	listed, err := exec.CommandContext(ctx, "yq", `.argocd-apps.applicationsets.root.generators | .. | select(has("directories")) | .directories[].path`,
+	listed, err := groupCommand(ctx, "yq", `.argocd-apps.applicationsets.root.generators | .. | select(has("directories")) | .directories[].path`,
 		filepath.Join(repo.Root(), "system/argocd/values-testbed.yaml")).Output()
 	Expect(err).NotTo(HaveOccurred())
 	return strings.Fields(string(listed))
@@ -113,7 +112,7 @@ func testbedList(ctx context.Context) []string {
 // healthy. Without this a change Argo CD has not reached yet, or a sync that failed, would be marked as proved
 var _ = Describe("TestbedSynced", Label("testbed", "proof"), func() {
 	It("synced this commit", func(ctx SpecContext) {
-		head, err := exec.CommandContext(ctx, "git", "-C", repo.Root(), "rev-parse", "HEAD").Output()
+		head, err := groupCommand(ctx, "git", "-C", repo.Root(), "rev-parse", "HEAD").Output()
 		Expect(err).NotTo(HaveOccurred())
 		commit := strings.TrimSpace(string(head))
 		var want []string
@@ -176,7 +175,7 @@ stringData: {value: %s}
 `, name, value))).To(Succeed())
 
 		tls := "/var/lib/rancher/k3s/server/tls/etcd"
-		raw, err := exec.CommandContext(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "root@"+ips[names[0]],
+		raw, err := groupCommand(ctx, "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "root@"+ips[names[0]],
 			fmt.Sprintf("etcdctl --endpoints https://127.0.0.1:2379 --cacert %[1]s/server-ca.crt --cert %[1]s/server-client.crt --key %[1]s/server-client.key get /registry/secrets/kube-system/%[2]s --print-value-only", tls, name)).Output()
 		Expect(err).NotTo(HaveOccurred())
 		Expect(clusterscan.SecretIsEncrypted(raw, value)).To(Succeed())
@@ -396,13 +395,13 @@ func testbedMeshWorks(ctx context.Context) {
 	host := "probe." + suiteDomain
 	var answer, issuer []byte
 	Eventually(ctx, func() bool {
-		answer, err = exec.CommandContext(ctx, "curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "--resolve", host+":80:"+vip, "http://"+host+"/").CombinedOutput()
+		answer, err = groupCommand(ctx, "curl", "-sk", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}", "--resolve", host+":80:"+vip, "http://"+host+"/").CombinedOutput()
 		return err == nil && string(answer) == "301"
 	}).WithTimeout(10*time.Minute).WithPolling(10*time.Second).Should(BeTrue(), func() string {
 		return fmt.Sprintf("port 80 at the VIP: %s", answer)
 	})
 	Eventually(ctx, func() bool {
-		issuer, err = exec.CommandContext(ctx, "sh", "-c", fmt.Sprintf(`curl -skv -m 10 -o /dev/null --resolve %s:443:%s https://%s/ 2>&1 | grep -i 'issuer:'`, host, vip, host)).CombinedOutput()
+		issuer, err = groupCommand(ctx, "sh", "-c", fmt.Sprintf(`curl -skv -m 10 -o /dev/null --resolve %s:443:%s https://%s/ 2>&1 | grep -i 'issuer:'`, host, vip, host)).CombinedOutput()
 		return err == nil && strings.Contains(string(issuer), "homelab-dev-ca")
 	}).WithTimeout(10*time.Minute).WithPolling(10*time.Second).Should(BeTrue(), func() string {
 		return fmt.Sprintf("the certificate at the VIP: %s", issuer)
@@ -413,7 +412,7 @@ func testbedMeshWorks(ctx context.Context) {
 // returns the namespace; it is deleted when the spec ends
 func applyTestbedPostgres(ctx context.Context) string {
 	GinkgoHelper()
-	out, err := exec.CommandContext(ctx, "yq", ".database.cnpg.image", filepath.Join(repo.Root(), "platform/forgejo/values.yaml")).Output()
+	out, err := groupCommand(ctx, "yq", ".database.cnpg.image", filepath.Join(repo.Root(), "platform/forgejo/values.yaml")).Output()
 	Expect(err).NotTo(HaveOccurred())
 	image := strings.TrimSpace(string(out))
 	ns := fmt.Sprintf("testbed-postgres-%d", time.Now().Unix())
@@ -561,3 +560,10 @@ buildah --storage-driver vfs build --isolation chroot -t probe . && echo BUILT`)
 		Expect(logs).To(ContainSubstring("BUILT"))
 	}, SpecTimeout(20*time.Minute))
 })
+
+// etcdHealthyMembers is how many of etcd's members answer healthy, asked from the node at ip (etcdctl on the node)
+func etcdHealthyMembers(ctx context.Context, ip string) int {
+	tls := "/var/lib/rancher/k3s/server/tls/etcd"
+	out, _ := testbedSSH(ctx, ip, fmt.Sprintf("etcdctl --endpoints https://127.0.0.1:2379 --cacert %[1]s/server-ca.crt --cert %[1]s/server-client.crt --key %[1]s/server-client.key endpoint health --cluster 2>&1", tls))
+	return strings.Count(out, "is healthy")
+}

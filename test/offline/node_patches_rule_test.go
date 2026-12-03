@@ -1,10 +1,15 @@
 package offline
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/duongle-steven/homelab/test/internal/render"
+	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // node-exporter reads the nodes' metric files (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md) under
@@ -47,4 +52,19 @@ or on(nodename)
 	failed := rules("", `select(.alert == "NodeStoreVerifyFailed") | .annotations.description`)
 	assert.Contains(t, failed, "journalctl -u nix-store-verify")
 	assert.Contains(t, failed, "nix-store --repair-path")
+}
+
+// The rules evaluated, not only compared as strings: promtool runs them on fixtures/node-patches-rule-tests.yaml (a
+// current node, a stale one, one with no file; a store check failed and one never run), annotations aside (the G11
+// review)
+func TestNodePatchesRuleUnits(t *testing.T) {
+	dir := t.TempDir()
+	spec := render.Yq(t, "system/monitoring-system", "", `select(.kind == "PrometheusRule" and .metadata.name == "node-patches") | .spec | del(.groups[].rules[].annotations)`)
+	require.NotEmpty(t, spec)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(spec), 0o600))
+	tests, err := os.ReadFile(filepath.Join(repo.Root(), "test/offline/fixtures/node-patches-rule-tests.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
+	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
+	require.NoError(t, err, "promtool test rules:\n%s", out)
 }

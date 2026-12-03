@@ -13,7 +13,7 @@ import (
 
 func renderGenerated(t *testing.T, env, expr string) string {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `scripts/render-chart platform/generated-secrets "$1" | yq -N -o=json -I=0 "$0"`, expr, env)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/generated-secrets "$1" | yq -N -o=json -I=0 "$0"`, expr, env)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

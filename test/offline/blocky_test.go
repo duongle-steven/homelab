@@ -90,6 +90,11 @@ func TestBlockyLANHosts(t *testing.T) {
 		"the hosts on Gateway gateway: add a new LAN app's host to system/blocky/values.yaml's app-template.blocky.lanHosts")
 	for _, public := range hosts["public"] {
 		assert.NotContains(t, blockyLANHosts(t), public, "a public app's name goes upstream")
+		// customDNS answers every name below a mapped one too: a public host under a LAN host would get the LAN
+		// Gateway's address (the LAN DNS review)
+		for _, lan := range blockyLANHosts(t) {
+			assert.False(t, strings.HasSuffix(public, "."+lan), "public host %s is under LAN host %s, which Blocky answers", public, lan)
+		}
 	}
 }
 
