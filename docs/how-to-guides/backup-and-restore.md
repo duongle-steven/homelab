@@ -125,6 +125,39 @@ After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kani
      [Backstage](backstage.md)).
 7. Run `lab backup enable`. Daily copies start again, and the prune job keeps the newest 30.
 
+## Off-site mirror to Backblaze B2 (threat model G9)
+
+The R2 token Velero holds is write-only, but whoever holds the Cloudflare account could still delete every backup, and
+R2's object lock is not used. `system/backup-mirror` copies the R2 backup bucket, once a day (`rclone sync`), into a
+Backblaze B2 bucket under a 14-day compliance Object Lock, written by a key that can list, read, write and hide but
+**not delete a version** (no `deleteFiles`). A blob gone from R2 is hidden on B2, and the bucket lifecycle prunes a
+hidden version after about 45 days — so the bucket stays bounded while every live blob is kept. Neither a compromised
+cluster nor a Cloudflare-account takeover can remove the copy: within the window (about `max(lock 14 days, lifecycle
+45 days)`) every version is still there.
+
+The B2 account has **no payment method**, so its caps are hard-locked at the free tier: a runaway cannot incur a
+charge, and `403 transaction_cap_exceeded` is a daily cap that resets at 00:00 UTC, never an account ban. The free
+10 GB ceiling is the only limit; `BackupMirrorStale` fires if a day's mirror has not succeeded, `BackupMirrorFailed`
+if the last run failed. Set the account and its management key up as
+[External resources](../installation/production/external-resources.md#backblaze-b2) describes.
+
+### Recover from the mirror
+
+Use this when R2's backups were deleted or corrupted (an attack, a mistake). Configure an rclone `b2` remote with a key
+that can list and read the mirror bucket (the restricted mirror key, or the management key from `b2.env`), and pick a
+time `T` just before the loss.
+
+1. Reconstruct the bucket as it was at `T` into a scratch location (an empty bucket or local disk), reading every
+   version present then — the hidden/deleted markers an attacker left are seen through:
+
+    ```sh
+    rclone copy "b2,version_at='2026-12-03T08:00:00Z':homelab-production-backup-mirror" ./restored
+    ```
+
+2. Put `./restored` where Velero reads (upload it to the R2 backup bucket, or point a read-only Velero
+   `BackupStorageLocation` at it), then run `lab backup restore` as in the whole-cluster restore above. The spike proved
+   a `version_at` copy verifies 100% (`kopia snapshot verify`) and restores identically.
+
 ## The sandbox
 
 The sandbox runs the same path:

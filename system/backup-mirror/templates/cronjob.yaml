@@ -1,0 +1,58 @@
+{{- if .Values.enabled }}
+# The daily mirror (files/sync.sh): rclone sync R2 -> B2. A failed run is a failed Job (BackupMirrorFailed); no success
+# for staleHours fires BackupMirrorStale.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-mirror
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: {{ .Values.global.timezone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          annotations:
+            # The script reaches the pod only through this ConfigMap
+            checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: mirror
+              image: {{ .Values.image | quote }}
+              command: [sh, /etc/backup-mirror/sync.sh]
+              env:
+                - {name: HOME, value: /tmp}
+                - {name: SOURCE, value: {{ .Values.source | quote }}}
+                - {name: DESTINATION, value: {{ .Values.destination | quote }}}
+                - {name: RCLONE_CONFIG, value: /etc/rclone/rclone.conf}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 50m, memory: 256Mi}
+              volumeMounts:
+                - {name: config, mountPath: /etc/backup-mirror, readOnly: true}
+                - {name: rclone, mountPath: /etc/rclone, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: config
+              configMap: {name: backup-mirror}
+            - name: rclone
+              secret: {secretName: backup-mirror-rclone}
+            - name: tmp
+              emptyDir: {sizeLimit: 1Gi}
+{{- end }}

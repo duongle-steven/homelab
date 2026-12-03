@@ -332,6 +332,44 @@
     a leak: new repositories (new password, new prefix) while the old ones age out, by hand
   paths: [velero/encryption]
 
+# The off-site backup mirror to B2 (threat model G9). Both tokens live in one OpenBao secret (the mirror's rclone
+# config); replacing either re-applies infra/production/backup and pushes the regenerated config.
+- name: backup-mirror.b2-key
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: >-
+    one apply replaces the restricted B2 mirror key; a failed mirror is retried by the next day's run, and the mirror
+    is a secondary copy (R2 stays primary)
+  period: 2160h
+  paths: [backup-mirror/rclone]
+  readers:
+    - {namespace: backup-mirror, externalSecrets: [backup-mirror-rclone], workloads: [{kind: CronJob, name: backup-mirror}]}
+  settings: {unit: infra/production/backup, resource: b2_application_key.mirror}
+
+- name: backup-mirror.r2-read
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: one apply replaces the read-only R2 token the mirror reads with; a failed mirror is retried by the next day's run
+  period: 2160h
+  paths: [backup-mirror/rclone]
+  readers:
+    - {namespace: backup-mirror, externalSecrets: [backup-mirror-rclone], workloads: [{kind: CronJob, name: backup-mirror}]}
+  settings: {unit: infra/production/backup, resource: cloudflare_account_token.backup_read}
+
+- name: b2.management
+  # On the workstation only (~/.config/homelab/b2.env): it never reaches state or the cluster
+  workstation: true
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: a B2 account holds several application keys, so the new one works beside the old
+  steps: >-
+    Create a B2 application key with the capabilities to manage buckets, keys, lifecycle and retention, write it to
+    ~/.config/homelab/b2.env, run just infra deploy production, then delete the old key
+    (docs/installation/production/external-resources.md)
+
 - name: velero.s3
   envs: [sandbox]
   kind: generated

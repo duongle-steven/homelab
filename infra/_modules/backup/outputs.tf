@@ -15,6 +15,23 @@ output "secrets" {
     "velero/encryption" = {
       password = random_password.repository.result
     }
+    # The mirror job's rclone config (threat model G9): the read-only R2 source and the restricted B2 destination. One
+    # OpenBao secret, mounted read-only into system/backup-mirror's CronJob.
+    "backup-mirror/rclone" = {
+      "rclone.conf" = <<-EOT
+        [r2]
+        type = s3
+        provider = Cloudflare
+        access_key_id = ${cloudflare_account_token.backup_read.id}
+        secret_access_key = ${sha256(cloudflare_account_token.backup_read.value)}
+        endpoint = https://${local.account_id}.r2.cloudflarestorage.com
+
+        [b2]
+        type = b2
+        account = ${b2_application_key.mirror.application_key_id}
+        key = ${b2_application_key.mirror.application_key}
+      EOT
+    }
   }
 }
 

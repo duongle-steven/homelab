@@ -52,6 +52,22 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   annotations:
+    argocd/app-name: backup-mirror
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=backup-mirror
+    backstage.io/kubernetes-namespace: backup-mirror
+  description: A daily mirror of the off-site backups into a locked Backblaze B2 bucket (threat model G9)
+  name: backup-mirror
+  title: Backup mirror
+spec:
+  lifecycle: production
+  owner: group:default/homelab-admins
+  system: homelab-system
+  type: platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  annotations:
     argocd/app-name: blocky
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=blocky
     backstage.io/kubernetes-namespace: blocky

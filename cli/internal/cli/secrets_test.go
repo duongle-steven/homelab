@@ -190,9 +190,12 @@ func TestSecretsListDueWorkstation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// OpenTofu's and Forgejo's tokens (workstation entries), never the CronJob's (ntfy's token is overdue but not listed)
+	// OpenTofu's and Forgejo's tokens (workstation entries), never the CronJob's (ntfy's token is overdue but not listed).
+	// The B2 mirror's two OpenTofu tokens (threat model G9) have no rotation record here, so they list as never rotated.
 	want := "due: forgejo.deploy-token (since " + time.Now().Add(-5*24*time.Hour).Local().Format(time.DateOnly) + "): lab secrets rotate forgejo.deploy-token\n" +
-		"due: cloudflare.cert-manager (since " + time.Now().Add(-10*24*time.Hour).Local().Format(time.DateOnly) + "): lab secrets rotate cloudflare.cert-manager\n"
+		"due: cloudflare.cert-manager (since " + time.Now().Add(-10*24*time.Hour).Local().Format(time.DateOnly) + "): lab secrets rotate cloudflare.cert-manager\n" +
+		"due: backup-mirror.b2-key (never rotated): lab secrets rotate backup-mirror.b2-key\n" +
+		"due: backup-mirror.r2-read (never rotated): lab secrets rotate backup-mirror.r2-read\n"
 	if out != want {
 		t.Fatalf("out = %q, want %q", out, want)
 	}

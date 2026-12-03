@@ -17,3 +17,7 @@ secrets:
     properties: [cloud]
   - path: velero/encryption
     properties: [password]
+  # The off-site backup mirror's rclone config (infra/_modules/backup, threat model G9): the read-only R2 source and
+  # the restricted B2 destination remotes, read by system/backup-mirror's ExternalSecret
+  - path: backup-mirror/rclone
+    properties: [rclone.conf]
