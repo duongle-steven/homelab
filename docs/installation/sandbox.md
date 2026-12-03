@@ -49,7 +49,7 @@ export KUBECONFIG=$PWD/infra/sandbox/kubeconfig.yaml  # from the repository root
 
 On Windows with WSL, open these from the Windows browser.
 
-Everything goes through the Gateway `istio-system/gateway` (Istio), which ServiceLB serves on the k3d node; a localhost proxy (`homelab-dev-proxy`, recreated by `just dev`) forwards `127.0.0.1:80/443/22` to it, because Windows cannot reach ports Docker publishes under WSL mirrored networking. The tests connect to the node directly. The Argo CD CLI works through it with `--grpc-web`.
+Everything goes through the Gateway `istio-system/gateway` (Istio), which ServiceLB serves on the k3d node; a localhost proxy (`homelab-dev-proxy`, recreated when the node's address changes) forwards `127.0.0.1:80/443/22` to it, because Windows cannot reach ports Docker publishes under WSL mirrored networking. The tests connect to the node directly. The Argo CD CLI works through it with `--grpc-web`.
 
 Certificates are issued by a local CA that is recreated with the cluster. To remove the browser warning, export it and import it into your trust store (on Windows: double-click `homelab-dev-ca.crt` → Install Certificate → Local Machine → Trusted Root Certification Authorities):
 

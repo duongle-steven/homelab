@@ -20,11 +20,19 @@ epoch() {
 
 # Nodes with a pod whose sandbox has not existed for more than the limit (PodReadyToStartContainers False: not a pod
 # Pending in an init container or an image pull) and whose sandbox istio-cni failed to add within the limit. Two list
-# calls, whatever the number of events: after a power cut there are hundreds, and the Job has 50 s
+# calls, whatever the number of events: after a power cut there are hundreds, and the Job has 50 s. An event recorded
+# with only eventTime (no lastTimestamp) is read by it, without its fraction (BusyBox parses whole seconds)
+events=$(kubectl get events -A --field-selector reason=FailedCreatePodSandBox -o jsonpath='{range .items[*]}{.involvedObject.namespace}/{.involvedObject.name} {.lastTimestamp},{.eventTime} {.message}{"\n"}{end}') || {
+	echo "cannot list FailedCreatePodSandBox events: only ztunnel's readiness is checked this run"
+	events=
+}
 failed_pods=$(
-	kubectl get events -A --field-selector reason=FailedCreatePodSandBox -o jsonpath='{range .items[*]}{.involvedObject.namespace}/{.involvedObject.name} {.lastTimestamp} {.message}{"\n"}{end}' |
+	printf '%s\n' "$events" |
 		while read -r pod seen message; do
 			case "$message" in *'type="istio-cni"'*'failed (add)'*) ;; *) continue ;; esac
+			# "lastTimestamp,eventTime": the first one set (kubectl prints an unset one as null)
+			case "${seen%%,*}" in '' | null | '<nil>') seen=${seen#*,} ;; *) seen=${seen%%,*} ;; esac
+			case "$seen" in *.*) seen="${seen%%.*}Z" ;; esac
 			seen=$(epoch "$seen" 2>/dev/null) || continue
 			[ $((now - seen)) -le "$limit" ] && echo "$pod"
 		done | sort -u
@@ -69,9 +77,11 @@ kubectl -n istio-system get pods -l app=ztunnel -o jsonpath='{range .items[*]}{.
 		fi
 		if [ "$cni_since" -gt "$since" ]; then
 			echo "$node: $why for more than ${limit}s after istio-cni's restart, restarting istio-cni $1 and ztunnel $ztunnel"
-			kubectl -n istio-system delete pod "$1" "$ztunnel" --wait=false
+			kubectl -n istio-system delete pod "$1" "$ztunnel" --wait=false --ignore-not-found ||
+				echo "$node: could not delete istio-cni $1 and ztunnel $ztunnel"
 		else
 			echo "$node: $why for more than ${limit}s, restarting istio-cni $1"
-			kubectl -n istio-system delete pod "$1" --wait=false
+			kubectl -n istio-system delete pod "$1" --wait=false --ignore-not-found ||
+				echo "$node: could not delete istio-cni $1"
 		fi
 	done

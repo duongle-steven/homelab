@@ -65,4 +65,6 @@ without losing a post.
 
 Change the version and its sha256 in `ci/blog`'s `Containerfile` (Hugo's release lists checksums; for the theme, hash
 the archive of the new commit), and in `backstage/templates/hugo-site/skeleton/` so a new site starts current.
-`apps/blog.yaml`'s base image (the "coming soon" server) follows `static-web-server`'s version too.
+`apps/blog.yaml`'s base image (the "coming soon" server) follows `static-web-server`'s version too. GitHub does not
+promise an archive's bytes stay the same: if a build fails on the theme's checksum with no change of yours (Buildah's
+`ADD --checksum` fails closed), download the same commit's archive again and compare its sha256 before changing it.

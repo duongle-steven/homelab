@@ -27,6 +27,8 @@ TailnetRouter` checks it is approved and running, tagged, and routing both VIPs.
 
 To add a person, [invite them](https://tailscale.com/kb/1371/invite-users), then approve their user and each of their
 devices in the admin console (user and device approval are on): a new sign-in adds nothing until an admin approves it.
+Phones, Windows and macOS use the router's routes by default; a Linux device needs `sudo tailscale set --accept-routes`
+once, or the VIPs stay unreachable.
 
 ## Wireguard (requires port-forwarding)
 

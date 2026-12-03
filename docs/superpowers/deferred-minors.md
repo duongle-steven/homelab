@@ -7,28 +7,19 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | From | Minor | When |
 |---|---|---|
 | #30 (7a) | `infra/_modules/k3d` destroy ignores a failed `k3d cluster delete` | any |
-| #30 (7a) | `docs/installation/sandbox.md` says `just dev` recreates the proxy; it is recreated only when the node address changes | any |
 | #30 (7a) | `infra/_modules/argocd/bootstrap.sh`: the Forgejo check and its `yq \| kubectl` pipes run without pipefail | any |
 | #30 (7a) | `just infra check` does not run `tofu validate` per module | any |
-| #30 (7a) | `scripts/get-status`, `argocd-admin-password`, `onboard-user` default to production's kubeconfig | any |
 | #31 (7b) | Argo CD's `argocd-notifications-cm` keeps the chart default `argocdUrl: https://argocd.example.com` | any |
 | #31 (7b) | woodpecker's and zot's config changes do not roll their pods (the woodpecker chart passes `podAnnotations` without `tpl`; Secrets ESO refreshes never would); 11b's rotations restart them explicitly, other changes still need a restart by hand | any (Reloader) |
-| #31 (7b) | `scripts/check-env-config`'s untemplated-global check knows only four keys | any |
 | 8b | `infra/_modules/secrets/wait-namespace.sh` names OpenBao and `platform/openbao` (copied) instead of `infra-secrets` | any |
 | 8b | `apply-secrets.sh`'s kubectl errors are hidden (OpenTofu suppresses output when `MANIFEST` is sensitive) | any |
 | 8b | Losing `secrets/tfstate.json` on R2 (or the state passphrase) silently creates a new WireGuard key, which `Replace` pushes over OpenBao's (11a's backups hold volumes, not OpenTofu's state; 11b never rotates it) | 13 |
-| 8b | Removing an `infra-secrets` entry leaves its Secret in the namespace; the docs' removal steps omit `kubectl delete secret` | any |
 | 8b | `external-dns/cloudflare#zone_id` is pushed but never read (no `--zone-id-filter`) | any |
-| 9 | `docs/installation/sandbox.md` still says the sandbox has no Loki; CLAUDE.md's "production-only allows … only rendered" bullet still lists Loki | any |
 | 9 | Production's first Alloy start reads every current pod log from the start: Loki refuses lines older than 7 days and may answer 429 to the burst (default `ingestion_rate_mb` 4) | 12 (Nodes) |
 | 9 (chat) | `system/rook-ceph` pins Rook 1.13.5 (latest v1.21.0): upgrade when Ceph first runs | 12 (Nodes) |
 | mesh watchdog | `cni-watchdog.sh` keeps restarting istio-cni, then istio-cni and ztunnel, every few minutes on a node stuck for another reason (a broken istio-cni after a bump), with no alert of its own: the pods' own alerts fire | 12b-3b (alert once production shows their rate) |
-| mesh watchdog | A failed `kubectl delete` (one of the two pods already gone) ends the run under `set -e` and skips the later nodes: `--ignore-not-found` and a logged failure | any |
-| mesh watchdog | A failed `kubectl get events` turns the second signal off without a log line | any |
-| mesh watchdog | Events with only `eventTime` (no `lastTimestamp`, if the kubelet changes recorders) are skipped: fall back to `eventTime` without its fraction (BusyBox `date -D`) | any |
 | dev shell cleanup | `metal/roles/pxe_server/templates/dnsmasq.conf.j2` uses `ansible.netcommon.ipmath`, which nixpkgs' Ansible does not ship (it moved to `ansible.utils`): `metal/` fails before and after the cleanup | 12 (replaces `metal/`) |
 | 10e | `TestNodeRestart` once took about 23 minutes (more than its 20): the watchdog had to restart istio-cni three times; a rerun passed in 10 | 12 (nodes) |
-| 11a | A whole-cluster restore takes the manual apps from their own pushes, another moment than OpenBao's: since 11b rotates generated secrets, a manual app restored from before a rotation holds the old value (rotate it again after such a restore) | any |
 | 11b | `workload.WaitReady`: StatefulSets with `OnDelete` or a partitioned update never meet `CurrentRevision == UpdateRevision` (none in the repo), and a swallowed `Get` error leaves a timeout without its cause | any |
 | 11b | lab's image is pinned by hand after a release: a release that changes the catalog and the CronJob's access together runs the old catalog until the digest is set; the GHCR package must be public | 12 (production) |
 | 11c | `just dev-clean` is not idempotent: a second destroy of an already-clean sandbox fails (`argocd` reads `cluster`'s outputs, which no longer exist), so `just dev-fresh` stops there; `just dev --full` does the same on an empty sandbox | any |
@@ -39,7 +30,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 15a | The root `Dockerfile` (upstream's docs image) uses unpinned tags (`python:3.13-slim`, `nginx:1.27-alpine`); nothing here deploys it: pin or remove it | any |
 | 15a | `.trivyignore.yaml`'s 90-day expiry for CVEs is a convention, not checked | any |
 | 14e | `deployedNamespaces` counts every namespace as present after a failed list without saying so: print one line | any |
-| 14e | `just dev` counts a failed `git diff` (unknown base, shallow clone) as "changed" and deploys both optional apps silently: warn | any |
 | 14e | `infra/_modules/argocd`'s hash covers `system/argocd` only: a change to `set-sandbox-apps.sh` (or `set-revision.sh`) does not re-run the bootstrap | any |
 | 15b | The Gateways (`gateway-istio`, `public-istio`) run without a seccomp profile (Istio generates their Deployments; excused): set it through the Gateways' `parametersRef` | 15b-2 |
 | 15c | `AuditLogsMissing` fires only when every audit stream is silent: one server node whose Alloy or audit file stopped goes unseen (alert per `node`) | 12a |
@@ -65,7 +55,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 12a-2 | `labEnv` returns `testbed`, which `env.Load` refuses: matters once the list names Forgejo | when it does |
 | 12a-2 | `just infra deploy production --break-glass … --skip-proof …` ignores the skip without recording its reason | any |
 | 12a-2 | `scripts/mark-proof` finds its repository with `gh repo view`, `verify` with `seed_repository`: a checkout whose `gh` default is another fork marks there | 16 (portability) |
-| 12a-2 | Comments and docs that still say `values-dev.yaml` for what moved to `values-local.yaml` (`system/velero`, `system/kiali`, `set-backup-endpoint.sh`, `secrets-management.md`, `supply-chain.md`) | any |
 | 12a-3 | `lab cluster upgrade`: a drain that fails leaves the node cordoned with its mon evicted, and the next run waits for a healthy cluster before draining, so it never starts until someone runs `kubectl uncordon` | any |
 | 12a-3 | k3s stops itself once in a while right after a boot under load (a nil pointer in Flannel 0.28.4's `watchVXLANDevice`; `unable to initialize network policy controller: error getting node subnet`); systemd restarts it and the recovery goes on: check again with the next k3s | 12b |
 | 12a-3 | `lab cluster shutdown`: when ssh fails for one node the others still go off, etcd loses quorum, and a rerun fails at its first `kubectl` saying the nodes are up and to run `lab cluster startup`, which cannot work either; the first error names the node, to power off by hand | 12b |
@@ -105,7 +94,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 15g | The `Falco` spec runs its probe at once: right after `just dev` syncs a change to the rules, Falco may reload them (kubelet updates the ConfigMap within about a minute) after the probe ran, so the spec fails once; it could wait for the rendered rules in the pod first | any |
 | 15h | `woodpecker-localhost-seccomp` matches pod CREATE only: an ephemeral container (`pods/ephemeralcontainers`, `kubectl debug`) added to a running pod in `woodpecker` may name a `Localhost` profile unchecked; it needs the `pods/ephemeralcontainers` subresource in its rules, and only people who may update that subresource can try | any |
 | 12b-1 | `lab cluster upgrade` on production ran only with nothing to change: its first real upgrade (drain, `nixos-rebuild`, Ceph healthy) on the hardware comes with 12b-2's first node change | 12b-2 |
-| 12b-1 | `scripts/metal-nixie` counts `"machine_id_hash": ""` as recorded while nixie treats it as unrecorded, and a missing `jq` falls through to a confusing message instead of failing | any |
 | 12b-1 | `ProductionVIPMoves` powers its node off before checking it can wake it (no workstation address in the nodes' /24 leaves the node off), and assumes a /24 rather than `config.json`'s `prefix_length` | any |
 | 12b-1 | `just test e2e --env production --labels <broad filter>` (e.g. `production`, `!kiali`) still selects `hardware-proof`: only the empty filter excludes it | 12b-2 |
 | 12b-1 | `metalEnv()` treats any `ENV` other than `testbed` as production, and the production recipe leaves `ENV` as the shell has it: export `ENV=production` and fail on anything else | any |
@@ -139,7 +127,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | Backstage-1 (final review) | Goal 2's catalog links to Argo CD and Grafana and the relations between components (an app's database) are not generated; the spec's "each host Homepage links answers" has no spec | Backstage-2 |
 | Backstage-1 (final review) | `@backstage/plugin-proxy-backend` is installed with no proxy configured; Argo CD's account `backstage` has no `passwordMtime`, so sessions from before a rotation stay valid up to 24 h; check Kanidm names can never hold the `.` identity.ts refuses | Backstage-2 |
 | App delivery | No production DNS for `auth.<domain>` from pods: Kargo's API reads Kanidm's issuer through it, like the other OIDC apps (LAN DNS step) | LAN DNS |
-| sandbox-groups | `scripts/warm-image-cache` fills the caches with every component's images, not only the deployed groups' (a fresh `just dev` pulls about 100 images, most never run) | any |
 | sandbox-groups (final review) | `system/argocd/values-seed.yaml` still disables Argo CD's metrics for "no Prometheus CRDs yet"; `system/crds` now installs them before Argo CD | 12b-3 |
 | App delivery (final review) | After a rollback the Stage's auto-promotion hold stops the app's releases until a person promotes: nothing alerts on a hold older than a few hours (the blog step left it: the hold needs a person anyway, and production's first weeks show whether one is missed) | 12b-3 |
 | App delivery (final review) | A Kargo admin can approve Freight for `production` directly, skipping `verify` (the threat model says so) | 15b-2 |
@@ -149,11 +136,8 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | blog | a fresh sandbox's suite start waits its whole 20 minutes: `openbao-snapshots` (WaitForFirstConsumer) stays Pending until its CronJob first runs at :55, and Argo CD counts OpenBao Progressing meanwhile | any |
 | blog (final review) | `static-site-responds` uses curl's URL globbing (`[`/`{` in an asset's name) and accepts a 3xx as an answer (the guide says 2xx): `--globoff` and a `%{http_code}` check | any |
 | blog (final review) | `Blog`'s last spec can pass on a reused sandbox before the new version is released (an older site already on www, an older AnalysisRun): wait for the stable pod template's image | any |
-| blog (final review) | Nothing drives a changed theme hash through the golden path (Buildah's `ADD --checksum` fails closed); GitHub's archive bytes are not promised stable: the guide could say to re-hash | any |
-| blog (final review) | A site created under another name than `blog` names a Kubernetes namespace that does not exist: its README could say it is not deployed | any |
 | blog (ci-check) | `TestProofGateFindsAMarkPastTheCap` failed once on its temp dir's cleanup (`.git/objects` not empty: a background `git gc` from its many commits, likely); passes alone: `gc.auto=0` in `proofRepo` would remove the race | any |
 | istio-cni k3s name | The nodes' stopgap `k3s-name-for-istio`: file the istio/istio issue and pull request matching `k3s-server` and `k3s-agent` (drafted 2026-11-25), write their numbers into the unit's comment and CLAUDE.md, and remove the unit once an Istio release matches `k3s-server` | when Istio releases the fix |
-| istio-cni k3s name (final review) | The spec's Goal 1 still says "a loop that never execs"; the unit waits on a background sleep (the Task 1 ruling): reword it | any |
 | istio-cni k3s name (final review) | `NodeMeshAgents` counts ready DaemonSet pods, not updated ones (`updatedNumberScheduled`): during a rollout old pods pass it | any |
 | testbed capacity (final review) | `lab crds generate` runs four `scripts/render-chart` at once, sharing Helm's repository cache: a race is only masked by the three tries; serialise or give each its own cache if CI flakes | any |
 | testbed load (2026-11-26) | rook-ceph-cluster's chart documents `monitoring.metricsDisabled` but never renders it into the CephCluster: the testbed keeps the prometheus module and the exporters it does not read; report it upstream or render the field ourselves | any |
@@ -199,7 +183,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | tailnet (final review) | `infra/_modules/tailscale`'s `tagOwners` names `autogroup:admin` only: a Personal tailnet's Owner may use any tag by role, but add `autogroup:owner` (or say why it is covered) once the first login shows which | 12b-3b |
 | tailnet (final review) | `just infra deploy production --force` (the CRD and node-roll runs in CLAUDE.md's checklist) now also needs `tailscale.env`, since `run --all` includes the unit: say so in `docs/installation/production/external-resources.md` | 12b-3b |
 | tailnet (final review) | `apps/tailscale.yaml`'s comment says the tag makes a key that never expires: only once the admin may use the tag (the `tagOwners` row above) | 12b-3b |
-| tailnet (final review) | Linux members need `tailscale set --accept-routes` to use the VIPs; `docs/getting-started/vpn-setup.md` does not say so (predates this step) | any |
 | G9 (final review) | `scripts/check-secret-stores` does not flag a non-generated ExternalSecret read whose OpenBao key has no matching `platform/infra-secrets` push (only `generated/` reads are gated); this hid the G9 Critical. All infra pushes go through infra-secrets' `values.yaml`, so the check can safely require every non-generated infra read to have a push | any |
 | G9 (final review) | `infra/_modules/backup`'s rclone `r2` remote sets no `region`; R2 tolerates missing/`auto`, but add `region = auto` before the first real apply | 12b-3b |
 | G9 (final review) | `system/backup-mirror`'s CronJob sets `activeDeadlineSeconds: 3600` and no memory limit; fine for a free-tier (<10 GB) set, revisit if the backup set grows | 12b-3b (right-sizing) |

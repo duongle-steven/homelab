@@ -81,8 +81,6 @@ def domain_literals():
 # Components that still name the production domain, and why (listed in CLAUDE.md's production checklist)
 EXEMPT = {
 }
-# Globals we pass to every chart (system/argocd ApplicationSets): no subchart may define them in its own global
-OUR_GLOBALS = {"addresses", "baseDomain", "timezone", "seedRepository"}
 LITERALS = {"0.0.0.0/0", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16"}
 IPV4 = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(/\d{1,2})?(?![\d.])")
 
@@ -95,6 +93,22 @@ def render(target, env):
             return [d for d in yaml.load_all(out.stdout, Loader=Loader) if d]
         time.sleep(5)
     sys.exit(f"render failed: {target} {env}\n{out.stderr}")
+
+
+def our_globals():
+    """The globals system/argocd's ApplicationSets pass to the charts, in every environment: no subchart may define
+    them in its own global, and none may reach a render untemplated"""
+    keys = set()
+    for env in ("prod", "dev", "seed"):
+        for doc in render("system/argocd", env):
+            if doc.get("kind") == "ApplicationSet":
+                spec = doc["spec"]["template"]["spec"]
+                for source in [spec["source"]] if spec.get("source") else spec.get("sources") or []:
+                    helm = source.get("helm", {})
+                    keys |= set((helm.get("valuesObject", {}).get("global") or {}).keys())
+                    keys |= {p["name"].removeprefix("global.") for p in helm.get("parameters") or []
+                             if p["name"].startswith("global.")}
+    return keys
 
 
 def targets():
@@ -128,6 +142,7 @@ def exempt(target, match, prefix, node_network):
 
 def main():
     failures = []
+    globals_ = our_globals()
     for env, path in CONFIG.items():
         with open(path) as f:
             config = json.load(f)
@@ -160,7 +175,7 @@ def main():
             if other in text and target not in EXEMPT:
                 failures.append(f"{target} ({env}): renders {other}")
             # Istio's injector ConfigMap holds Go templates of its own: look only for ours
-            if any(f"Values.global.{key}" in text for key in OUR_GLOBALS):
+            if any(f"Values.global.{key}" in text for key in globals_):
                 failures.append(f"{target} ({env}): renders an untemplated .Values.global reference")
             # Istio has its own global.network (a network name): our values must not take its keys
             for (kind, name), dumped in objects.items():
@@ -239,7 +254,7 @@ def main():
     for chart in sorted(glob.glob("system/*/charts/*.tgz") + glob.glob("platform/*/charts/*.tgz") + glob.glob("apps/*/charts/*.tgz")):
         out = subprocess.run(["helm", "show", "values", chart], capture_output=True, text=True).stdout
         own = set(((yaml.load(out, Loader=Loader) or {}).get("global") or {}).keys())
-        for key in sorted(own & OUR_GLOBALS):
+        for key in sorted(own & globals_):
             failures.append(f"{chart}: its global.{key} collides with ours")
     for failure in failures:
         print(failure)

@@ -1,6 +1,7 @@
 #!/bin/sh
 
-export KUBECONFIG="${KUBECONFIG:-./infra/production/kubeconfig.yaml}"
+# The environment is named, never assumed: ENV=sandbox|testbed|production, or KUBECONFIG
+export KUBECONFIG="${KUBECONFIG:-$(dirname "$0")/../infra/${ENV:?set ENV=sandbox, testbed or production (or KUBECONFIG)}/kubeconfig.yaml}"
 # One line per route hostname: the address of the Gateway the route is attached to
 # (public DNS points hosts on the Gateway public at the Cloudflare Tunnel instead)
 kubectl get gateways,httproutes --all-namespaces --output json | jq -r '

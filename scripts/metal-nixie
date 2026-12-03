@@ -8,12 +8,16 @@
 set -eu
 hosts=$1
 shift
-if [ "$(jq '[.[] | select(.machine_id_hash | not)] | length' "$hosts")" -eq 0 ]; then
+command -v jq >/dev/null || { echo "metal-nixie: jq is required (run it in the dev shell)" >&2; exit 1; }
+# Unrecorded as nixie sees it: no machine_id_hash, null or empty
+unrecorded='select((.machine_id_hash // "") == "")'
+count=$(jq "[.[] | $unrecorded] | length" "$hosts")
+if [ "$count" -eq 0 ]; then
 	echo "metal-nixie: every host in $hosts is recorded: nothing to install"
 	exit 0
 fi
 if [ -z "${HOMELAB_PXE_ADDRESS:-}" ]; then
-	echo "metal-nixie: hosts to install ($(jq -r '[to_entries[] | select(.value.machine_id_hash | not) | .key] | join(", ")' "$hosts")): set HOMELAB_PXE_ADDRESS to this machine's LAN address" >&2
+	echo "metal-nixie: hosts to install ($(jq -r "[to_entries[] | .value as \$host | .key | select(\$host | $unrecorded)] | join(\", \")" "$hosts")): set HOMELAB_PXE_ADDRESS to this machine's LAN address" >&2
 	exit 1
 fi
 sudo -v

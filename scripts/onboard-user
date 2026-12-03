@@ -28,7 +28,8 @@ for access in "$@"; do
     esac
 done
 
-export KUBECONFIG="${KUBECONFIG:-./infra/production/kubeconfig.yaml}"
+# The environment is named, never assumed: ENV=sandbox|testbed|production, or KUBECONFIG
+export KUBECONFIG="${KUBECONFIG:-$(dirname "$0")/../infra/${ENV:?set ENV=sandbox, testbed or production (or KUBECONFIG)}/kubeconfig.yaml}"
 host="$(kubectl get kanidm --namespace kanidm kanidm --output jsonpath='{.spec.domain}')"
 url="https://${host}"
 
