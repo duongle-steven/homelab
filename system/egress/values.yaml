@@ -27,6 +27,7 @@ internet:
   argo-rollouts: [{port: 443}]  # GitHub: the Gateway API plugin, downloaded at start
   backstage: [{port: 443}]  # GitHub: the sandbox's catalog and TechDocs (production reads Forgejo in the cluster)
   blocky: [{port: 853}, {port: 443}]  # DoT and DoH upstreams, the blocklists (never 53: the ISP modem intercepts it)
+  backup-mirror: [{port: 443}]  # R2 (read) and B2 (write): the daily off-site backup mirror (production; threat model G9)
 
 # Not granted (add a line when you use them): Actual Budget's bank sync (GoCardless/SimpleFIN, 443), paperless's mail
 # fetching (IMAP, 993), Grafana's update and news checks (443; it only logs errors)

@@ -342,6 +342,7 @@ groups:
       - apps/tailscale.yaml
       - apps/wireguard.yaml
       - platform/renovate/**
+      - system/backup-mirror/**
       - system/cloudflared/**
       - system/external-dns/**
       - system/rook-ceph/**
