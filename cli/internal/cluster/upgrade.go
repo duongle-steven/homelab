@@ -26,14 +26,22 @@ type upgrader interface {
 	ready(context.Context, host) error
 	// healthy: every node Ready and, once a CephCluster exists, every mon and OSD running and Ceph HEALTH_OK
 	healthy(context.Context) error
+	// settled: healthy, and every node's load at most twice its CPUs, both held for settleFor without a break
+	settled(context.Context) error
 	uncordon(context.Context, host) error
 }
 
+// settleFor is how long the cluster must stay healthy and unloaded before the first drain of a run: nodes just woken
+// (the testbed's stopped VMs, k3s activating at a load of 10 to 19) are Ready and healthy long before they can take a
+// drain (the LAN DNS step's testbed runs failed three times)
+const settleFor = 3 * time.Minute
+
 // Upgrade rebuilds the installed nodes in place from the node flake at flakeDir, one at a time (the initializer
 // first): a node already on its system is skipped; for the others the cluster must be healthy first (a degraded
-// cluster is never made worse), then the node is drained, rebuilt, waited for and uncordoned, and the cluster must be
-// healthy again before the next (a node's Ceph mon and OSD run only on it, so they come back
-// only once it is uncordoned). It stops at the first failure; a node that fails before its uncordon stays cordoned.
+// cluster is never made worse; before the run's first drain it must also have settled), then the node is drained,
+// rebuilt, waited for and uncordoned, and the cluster must be healthy again before the next (a node's Ceph mon and OSD
+// run only on it, so they come back only once it is uncordoned). It stops at the first failure; a failed drain
+// uncordons the node again, and a node that fails later, before its uncordon, stays cordoned.
 func Upgrade(ctx context.Context, environment, flakeDir string, progress io.Writer) error {
 	cfg, err := loadConfig(environment)
 	if err != nil {
@@ -51,6 +59,7 @@ func Upgrade(ctx context.Context, environment, flakeDir string, progress io.Writ
 }
 
 func upgrade(ctx context.Context, cfg config, nodes upgrader, progress io.Writer) error {
+	drained := false
 	for i, node := range append([]host{cfg.seed}, cfg.joiners...) {
 		current, err := nodes.isCurrent(ctx, node)
 		if err != nil {
@@ -85,12 +94,30 @@ func upgrade(ctx context.Context, cfg config, nodes upgrader, progress io.Writer
 			return fmt.Errorf("%s: flannel backend changes from %s to %s: k3s needs every node switched at once; reinstall the cluster (docs/installation/production/deployment.md)", node.name, running, wanted)
 		}
 		_, _ = fmt.Fprintf(progress, "%s: upgrading\n", node.name)
+		gate := struct {
+			name string
+			run  func() error
+		}{"wait for a healthy cluster before draining", func() error { return nodes.healthy(ctx) }}
+		if !drained {
+			gate.name, gate.run = "wait for a settled cluster before the first drain", func() error { return nodes.settled(ctx) }
+		}
+		drained = true
 		for _, step := range []struct {
 			name string
 			run  func() error
 		}{
-			{"wait for a healthy cluster before draining", func() error { return nodes.healthy(ctx) }},
-			{"drain", func() error { return nodes.drain(ctx, node) }},
+			gate,
+			{"drain", func() error {
+				err := nodes.drain(ctx, node)
+				if err == nil {
+					return nil
+				}
+				// Left cordoned, its pinned Ceph mon cannot schedule and the next run's health gate refuses for good
+				if uerr := nodes.uncordon(ctx, node); uerr != nil {
+					return fmt.Errorf("%w; uncordoning it failed too: %v (kubectl uncordon %s)", err, uerr, node.name)
+				}
+				return fmt.Errorf("%w (uncordoned it again)", err)
+			}},
 			{"rebuild", func() error { return nodes.rebuild(ctx, node) }},
 			{"wait for Ready", func() error { return nodes.ready(ctx, node) }},
 			{"uncordon", func() error { return nodes.uncordon(ctx, node) }},
@@ -272,6 +299,54 @@ func (c commands) healthy(ctx context.Context) error {
 		}
 		return nil
 	})
+}
+
+func (c commands) settled(ctx context.Context) error {
+	var since time.Time
+	return poll(ctx, 30*time.Minute, func() error {
+		err := c.healthy(ctx)
+		if err == nil {
+			err = c.unloaded(ctx)
+		}
+		if err != nil {
+			since = time.Time{}
+			return err
+		}
+		if since.IsZero() {
+			since = time.Now()
+		}
+		if held := time.Since(since); held < settleFor {
+			return fmt.Errorf("healthy and unloaded for %s of %s", held.Round(time.Second), settleFor)
+		}
+		return nil
+	})
+}
+
+// unloaded: every node's one-minute load average at most twice its CPUs
+func (c commands) unloaded(ctx context.Context) error {
+	nodes, err := c.kubectl(ctx, "get", "nodes", "-o", `jsonpath={range .items[*]}{.metadata.name} {.status.addresses[?(@.type=="InternalIP")].address}{"\n"}{end}`)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(nodes, "\n") {
+		var name, address string
+		if _, err := fmt.Sscan(line, &name, &address); err != nil {
+			return fmt.Errorf("node list %q: %w", line, err)
+		}
+		out, err := c.output(ctx, "ssh", "-o", "BatchMode=yes", "root@"+address, "cut -d' ' -f1 /proc/loadavg; nproc")
+		if err != nil {
+			return err
+		}
+		var load float64
+		var cpus int
+		if _, err := fmt.Sscan(out, &load, &cpus); err != nil {
+			return fmt.Errorf("%s: load %q: %w", name, out, err)
+		}
+		if load > float64(2*cpus) {
+			return fmt.Errorf("%s's load is %.1f on %d CPUs", name, load, cpus)
+		}
+	}
+	return nil
 }
 
 func (c commands) uncordon(ctx context.Context, node host) error {

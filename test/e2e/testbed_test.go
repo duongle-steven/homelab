@@ -24,13 +24,17 @@ import (
 // The testbed's specs (label testbed) run against its three NixOS VMs (just testbed: ENV=testbed); those labelled
 // production too run against production's machines (step 12b-1)
 
-// metalEnv is the environment whose nodes the specs reach: testbed (ENV=testbed) or production (ENV empty: just test
-// e2e --env production)
+// metalEnv is the environment whose nodes the specs reach: testbed or production (ENV, from just test e2e --env); any
+// other fails the spec
 func metalEnv() string {
-	if suiteEnv() == "testbed" {
-		return "testbed"
+	GinkgoHelper()
+	switch env := suiteEnv(); env {
+	case "testbed", "production":
+		return env
+	default:
+		Fail(fmt.Sprintf("ENV=%q: the nodes' specs run on the testbed or production (just test e2e --env)", env))
+		return ""
 	}
-	return "production"
 }
 
 // metalHosts reads the nodes' names and addresses (infra/<env>/metal/hosts.json), sorted by name
@@ -525,7 +529,7 @@ var _ = Describe("TestbedSeccomp", Label("testbed", "production", "proof"), func
 		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, namespace) }, NodeTimeout(5*time.Minute))
 		// Its probes run as root in a user namespace (Buildah's steps): on production, where Kyverno refuses, an
 		// exception from the admin kubeconfig (the testbed runs no Kyverno, so the kind is absent there)
-		if suiteEnv() == "" {
+		if suiteEnv() == "production" {
 			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict")...)
 		}
 		run := func(name, image, profile, command string) (string, string) {

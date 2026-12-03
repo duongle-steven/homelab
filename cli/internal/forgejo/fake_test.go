@@ -430,6 +430,11 @@ func (t *fakeTeam) edit(body map[string]any) {
 	}
 }
 
+// pullRequestGroup is what Forgejo adds to a hook created with event pull_request
+var pullRequestGroup = []string{"pull_request_assign", "pull_request_label", "pull_request_milestone", "pull_request_comment",
+	"pull_request_review_approved", "pull_request_review_rejected", "pull_request_review_comment", "pull_request_sync",
+	"pull_request_review_request"}
+
 func (h *fakeHook) edit(body map[string]any) {
 	if kind, ok := body["type"].(string); ok {
 		h.kind = kind
@@ -442,6 +447,10 @@ func (h *fakeHook) edit(body map[string]any) {
 		h.events = nil
 		for _, e := range events {
 			h.events = append(h.events, e.(string))
+			// Forgejo expands pull_request into its group, and returns the group
+			if e == "pull_request" {
+				h.events = append(h.events, pullRequestGroup...)
+			}
 		}
 	}
 	if active, ok := body["active"].(bool); ok {

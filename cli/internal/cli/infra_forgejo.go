@@ -156,6 +156,8 @@ func newInfraForgejoCmd() *cobra.Command {
 	push.Flags().String("break-glass", "", "production only, when GitHub is down: skip verify's GitHub checks for this reason (docs/how-to-guides/deploy-to-forgejo.md)")
 	for _, c := range []*cobra.Command{verify, push} {
 		c.Flags().String("skip-proof", "", "release without release_proof's environment proving what it changes, for this reason (recorded as the commit's status; docs/installation/testbed.md)")
+		// A break-glass deploy checks no proof, and GitHub, down, could not record a skip's reason: refused, never ignored
+		c.MarkFlagsMutuallyExclusive("break-glass", "skip-proof")
 	}
 	group.AddCommand(verify, sync, push)
 	return group

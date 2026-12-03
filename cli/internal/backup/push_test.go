@@ -130,3 +130,29 @@ func TestParseCredentials(t *testing.T) {
 		t.Fatalf("an incomplete file must fail without echoing it: %v", err)
 	}
 }
+
+// Right after a pod starts its kubelet has no volume figures yet: the labelled claim is asked for again until it shows
+func TestVolumeBytesWaitsForTheFirstFigures(t *testing.T) {
+	previous, poll := volumeStatsWait, volumeStatsPoll
+	volumeStatsWait, volumeStatsPoll = time.Second, time.Millisecond
+	t.Cleanup(func() { volumeStatsWait, volumeStatsPoll = previous, poll })
+	c, _ := fakeClient()
+	ctx := context.Background()
+	if _, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").Create(ctx, pvc("ntfy", "ntfy", "daily"), metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Kube.CoreV1().Nodes().Create(ctx, &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "node-a"}}, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	c.StatsSummary = func(context.Context, string) ([]byte, error) {
+		if calls++; calls < 3 {
+			return summary(t, map[string]int64{}), nil
+		}
+		return summary(t, map[string]int64{"ntfy/ntfy": 42}), nil
+	}
+	got, err := c.VolumeBytes(ctx, "ntfy")
+	if err != nil || got != 42 || calls != 3 {
+		t.Fatalf("VolumeBytes = %d, %v after %d summaries", got, err, calls)
+	}
+}

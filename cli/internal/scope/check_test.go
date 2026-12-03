@@ -87,3 +87,31 @@ func TestCheckAloneSpecNotListed(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A group's filter must select a sandbox spec: one that selects only testbed or production specs runs nothing but
+// smoke in the sandbox (the 14f-2 review)
+func TestCheckGroupSelectsNoSandboxSpec(t *testing.T) {
+	c := checkConfig()
+	c.Labels = append(c.Labels, "ceph")
+	c.Groups = append(c.Groups, Group{Paths: []string{"system/rook-ceph/**"}, Tests: "proof"})
+	got := c.Check(nil, testSpecs())
+	want := []string{`labels: "ceph" labels no spec`, `group 6: "proof" selects no sandbox spec`}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q", got)
+	}
+}
+
+// Every sandbox spec a group selects is in full too: a group's spec missing from full would never run in the release's
+// whole suite (SupplyChain and TrivyOperator were, 15e)
+func TestCheckGroupSpecNotInFull(t *testing.T) {
+	c := checkConfig()
+	c.Full = "smoke || identity || node-restart || backup-restore"
+	got := c.Check(nil, testSpecs())
+	want := []string{
+		`group 2: "logs" selects LogsPodLines, which full does not`,
+		`group 2: "logs" selects SecurityLogsK3sExec, which full does not`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q", got)
+	}
+}

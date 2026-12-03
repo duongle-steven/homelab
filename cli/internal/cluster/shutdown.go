@@ -31,6 +31,9 @@ type marker struct {
 	CronJobs []string          // namespace/name of those this shutdown suspended
 	Boots    map[string]string // each node's boot ID: startup waits for a majority on a new boot
 	NoOut    bool              // this shutdown set Ceph's noout
+	// StartupBegan is when cluster-startup first ran after it (Unix seconds, written by the nodes): noout's 30 minutes
+	// count from it. A shutdown run again clears it
+	StartupBegan string
 }
 
 func (m marker) data() map[string]string {
@@ -47,7 +50,19 @@ func (m marker) data() map[string]string {
 	if m.NoOut {
 		data["noout"] = "true"
 	}
+	if m.StartupBegan != "" {
+		data["startupBegan"] = m.StartupBegan
+	}
 	return data
+}
+
+// patch is data as a merge patch: the optional keys the marker does not hold are null, so the merge removes them
+func (m marker) patch() map[string]any {
+	patch := map[string]any{"noout": nil, "startupBegan": nil}
+	for key, value := range m.data() {
+		patch[key] = value
+	}
+	return patch
 }
 
 func parseMarker(data map[string]string) (marker, error) {
@@ -55,7 +70,7 @@ func parseMarker(data map[string]string) (marker, error) {
 	if err != nil {
 		return marker{}, fmt.Errorf("marker's replicas: %w", err)
 	}
-	m := marker{Replicas: replicas, CronJobs: strings.Fields(data["cronjobs"]), NoOut: data["noout"] != ""}
+	m := marker{Replicas: replicas, CronJobs: strings.Fields(data["cronjobs"]), NoOut: data["noout"] != "", StartupBegan: data["startupBegan"]}
 	for _, line := range strings.Fields(data["boots"]) {
 		node, id, _ := strings.Cut(line, "=")
 		if m.Boots == nil {
@@ -113,7 +128,14 @@ func stopWorkloads(ctx context.Context, cluster stopper, jobWait time.Duration, 
 	if err != nil {
 		return err
 	}
-	// A run after a partial one sees what that one changed: its marker is still the truth
+	// A run after a partial one sees what that one changed: its marker is still the truth, but not a startup's begin
+	// (an interrupted startup's: the next boot counts noout's time from its own start)
+	if found && saved.StartupBegan != "" {
+		saved.StartupBegan = ""
+		if err := cluster.writeMarker(ctx, saved); err != nil {
+			return err
+		}
+	}
 	if !found {
 		if saved.Replicas, err = cluster.controllerReplicas(ctx); err != nil {
 			return err
@@ -201,7 +223,7 @@ func (c clusterPower) readMarker(ctx context.Context) (marker, bool, error) {
 }
 
 func (c clusterPower) writeMarker(ctx context.Context, m marker) error {
-	patch, err := json.Marshal(map[string]any{"data": m.data()})
+	patch, err := json.Marshal(map[string]any{"data": m.patch()})
 	if err != nil {
 		return err
 	}

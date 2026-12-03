@@ -210,3 +210,14 @@ func TestPushCommitBreakGlass(t *testing.T) {
 		t.Fatalf("a dirty checkout: %v", err)
 	}
 }
+
+// --break-glass checks no proof and GitHub, down, could not record --skip-proof's reason: the two are refused together
+// instead of the skip being ignored (12a-2)
+func TestBreakGlassRefusesSkipProof(t *testing.T) {
+	for _, sub := range []string{"verify", "push"} {
+		_, err := runLab(t, "", false, "infra", "forgejo", sub, "--break-glass=GitHub outage", "--skip-proof=no testbed")
+		if err == nil || !strings.Contains(err.Error(), "break-glass") || !strings.Contains(err.Error(), "skip-proof") {
+			t.Errorf("%s: err = %v, want both flags refused together", sub, err)
+		}
+	}
+}

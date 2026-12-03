@@ -34,5 +34,5 @@ func testbedGatewayVIP() (string, error) {
 	return config.ServiceVIPs.Gateway, err
 }
 
-// suiteEnv is ENV as just test e2e sets it: dev (the sandbox), testbed, or empty (production)
+// suiteEnv is ENV as just test e2e sets it: dev (the sandbox), testbed or production
 func suiteEnv() string { return os.Getenv("ENV") }

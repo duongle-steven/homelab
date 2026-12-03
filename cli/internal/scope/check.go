@@ -12,7 +12,7 @@ import (
 
 // Check lists what the map misses: components with a tracked file that no group or skip knows (it would run the
 // whole suite), labels outside labels: (in a filter or on a spec) or on no spec, filters that select no spec, and alone
-// labels or alone specs that do not meet.
+// labels or alone specs that do not meet, and groups that select no sandbox spec or one full does not.
 func (c Config) Check(tracked []string, specs []Spec) []string {
 	problems := c.CheckGroups(specs)
 	uncovered := map[string]bool{}
@@ -72,11 +72,34 @@ func (c Config) Check(tracked []string, specs []Spec) []string {
 			problems = append(problems, fmt.Sprintf("alone: %q labels no spec labelled alone", label))
 		}
 	}
+	full, fullErr := types.ParseLabelFilter(c.Full)
 	for i, g := range c.Groups {
 		if g.Tests == FullKeyword || g.Tests == "" {
 			continue
 		}
-		check(fmt.Sprintf("group %d", i+1), g.Tests)
+		where := fmt.Sprintf("group %d", i+1)
+		before := len(problems)
+		check(where, g.Tests)
+		if len(problems) > before {
+			continue
+		}
+		// In the sandbox a group runs its sandbox specs only, and each of them must be in full too, or the release's
+		// whole suite never runs it
+		selected := types.MustParseLabelFilter(g.Tests)
+		var inSandbox []Spec
+		for _, s := range specs {
+			if selected(s.Labels) && slices.Contains(s.Labels, sandbox) {
+				inSandbox = append(inSandbox, s)
+			}
+		}
+		if len(inSandbox) == 0 {
+			problems = append(problems, fmt.Sprintf("%s: %q selects no sandbox spec", where, g.Tests))
+		}
+		for _, s := range inSandbox {
+			if fullErr == nil && !full(s.Labels) {
+				problems = append(problems, fmt.Sprintf("%s: %q selects %s, which full does not", where, g.Tests, s.Name))
+			}
+		}
 	}
 	return problems
 }

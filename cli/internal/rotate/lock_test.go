@@ -91,3 +91,15 @@ func TestLockReleaseRetriesThenGivesUp(t *testing.T) {
 		t.Fatalf("release took %s", elapsed)
 	}
 }
+
+// A held lock names the force-unlock that ends it, with its environment: without --env, lab picks production and the
+// holder check refuses the sandbox's lock (11c)
+func TestHeldLockSuggestsForceUnlockWithEnv(t *testing.T) {
+	kube := fake.NewClientset()
+	locker := &LeaseLocker{Kube: kube, Namespace: "secrets-rotation", Env: "sandbox"}
+	lockFor(t, locker, "steven@workstation/1")
+	_, _, err := locker.Lock(context.Background(), Entry{Name: "grafana.admin"}, "steven@workstation/2", time.Hour)
+	if err == nil || !strings.Contains(err.Error(), "lab secrets force-unlock grafana.admin steven@workstation/1 --env sandbox") {
+		t.Fatalf("err = %v, want the force-unlock with --env sandbox", err)
+	}
+}
