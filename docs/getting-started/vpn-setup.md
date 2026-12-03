@@ -6,16 +6,27 @@ WireGuard but keep Tailscale as a backup for when the WireGuard server is down.
 
 ## Tailscale (requires third-party account)
 
-The auth key will come from Headscale (roadmap step 13), which replaces Tailscale's service; until then
-`apps/tailscale.yaml` waits for `secret/tailscale/auth-key` in OpenBao. To use Tailscale's service before that, write a
-key from the [admin console](https://login.tailscale.com/admin/authkeys) with the admin role
-([emergency access](../concepts/secrets-management.md#emergency-access)):
-`bao kv put secret/tailscale/auth-key auth-key=-` (the key on stdin).
+The tailnet's policy, settings and DNS come from OpenTofu (`infra/production/tailscale`,
+[external resources](../installation/production/external-resources.md#tailscale)); Headscale replaces Tailscale's
+service in roadmap step 13. Members reach the LAN Gateway (80, 443), Blocky (53) and their own devices, nothing else.
 
-Finally, [enable subnet routes](https://tailscale.com/kb/1019/subnets#step-3-enable-subnet-routes-from-the-admin-console) for `homelab-router`
-from the [admin console](https://login.tailscale.com/admin/machines).
+The router (`apps/tailscale.yaml`, `homelab-router`) has no auth key. After an install (or when its Secret `tailscale`,
+which holds its node key, is gone) it prints a login link and waits for it, up to a day:
 
-You can now connect to your homelab via Tailscale and [invite user to your Tailscale network](https://tailscale.com/kb/1371/invite-users).
+```sh
+kubectl -n tailscale logs deploy/tailscale | grep -m1 https://login.tailscale.com/
+```
+
+Open the link signed in as an admin of the tailnet, then approve `homelab-router` under
+[Machines](https://login.tailscale.com/admin/machines): device approval is on, and until it is approved the router
+passes no traffic, so the LAN apps' names and the Gateway are gone from the tailnet (names outside the domain still
+resolve through Mullvad, so it looks half-working). The router advertises `tag:homelab-router`, so it joins as a
+tagged device (its key never expires) and the policy approves its two routes by itself. A reinstalled cluster's router
+is a new device: remove the old, offline `homelab-router` in the admin console. `just test e2e --env production --focus
+TailnetRouter` checks it is approved and running, tagged, and routing both VIPs.
+
+To add a person, [invite them](https://tailscale.com/kb/1371/invite-users), then approve their user and each of their
+devices in the admin console (user and device approval are on): a new sign-in adds nothing until an admin approves it.
 
 ## Wireguard (requires port-forwarding)
 

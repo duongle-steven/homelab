@@ -21,18 +21,19 @@ Gateway's VIP, blocks ads, trackers and malware (Hagezi Pro), and sends every ot
 The nodes never ask Blocky: a node that needed the cluster's DNS to start the cluster would never boot. The ISP's
 modem intercepts every UDP/53 query leaving the LAN; TCP 853 (DoT) and 443 (DoH) pass it.
 
-## The tailnet (Tailscale's admin console)
+## The tailnet (OpenTofu)
 
-Until step 13 moves this into Headscale's config, set it by hand in Tailscale's admin console, **DNS**:
+`infra/production/tailscale` sets the tailnet's DNS (until step 13 moves it into Headscale's config):
 
-1. **Nameservers → Add nameserver → Custom**: `192.168.0.4`, **Restrict to domain** `hoangduong.dev` (split DNS).
-2. **Global nameservers**: `192.168.0.4` and Mullvad's `194.242.2.4` (Tailscale sends it over DoH,
+1. Split DNS: the domain (`hoangduong.dev`) to Blocky's VIP `192.168.0.4`.
+2. Global nameservers: `192.168.0.4` and Mullvad's `194.242.2.4` (Tailscale sends it over DoH,
    `base.dns.mullvad.net`: ads, trackers, malware). AdGuard DNS is not used here: Tailscale knows no DoH address for
    it, so it would go out as plain UDP/53, which the modem intercepts exactly when Blocky is down.
-3. **Override local DNS**: on.
+3. MagicDNS and override local DNS: on.
 
-`apps/tailscale` advertises Blocky's VIP beside the Gateway's, so tailnet devices reach it; approve the new route in
-the admin console (**Machines → homelab-router → Edit route settings**).
+`apps/tailscale` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
+router's tag: only the router itself is approved by hand, once per install
+([VPN setup](../getting-started/vpn-setup.md#tailscale-requires-third-party-account)).
 
 On each device, "Use Tailscale DNS" stays on. On Android, Private DNS is **Automatic** (a hostname there bypasses
 Tailscale's DNS, and the LAN apps' names stop resolving); on iOS, remove any DNS profile.

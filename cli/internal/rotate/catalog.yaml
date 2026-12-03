@@ -416,6 +416,18 @@
   reason: it is in every peer; replacing it means changing every device by hand
   paths: [wireguard/private-key]
 
+- name: tailscale.oauth-client
+  # On the workstation only (~/.config/homelab/tailscale.env): it never reaches state or the cluster
+  workstation: true
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: a tailnet holds several OAuth clients, so the new one works beside the old
+  steps: >-
+    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, write
+    it to ~/.config/homelab/tailscale.env, run just infra deploy production, then delete the old client
+    (docs/installation/production/external-resources.md)
+
 - name: state.passphrase
   kind: script
   class: 1
