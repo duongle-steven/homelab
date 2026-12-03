@@ -24,6 +24,14 @@ func TestBackupMirror(t *testing.T) {
 	assert.Contains(t, alerts, "BackupMirrorFailed")
 }
 
+// platform/infra-secrets pushes the OpenTofu-made rclone config to OpenBao, or the ExternalSecret above never resolves
+// and the mirror never runs (the key is an infra path, which check-secret-stores does not gate for a missing push).
+func TestBackupMirrorInfraSecretPushed(t *testing.T) {
+	assert.Equal(t, "backup-mirror/rclone", render.Yq(t, "platform/infra-secrets", "",
+		`select(.kind == "PushSecret" and .metadata.name == "backup-mirror.rclone") | .spec.data[0].match.remoteRef.remoteKey`),
+		"infra-secrets pushes backup-mirror/rclone to OpenBao")
+}
+
 // The component is production-only: the sandbox render has no workload (it never deploys there; Argo CD also excludes it).
 func TestBackupMirrorSandboxEmpty(t *testing.T) {
 	assert.Empty(t, render.Yq(t, "system/backup-mirror", "dev", `select(.kind == "CronJob") | .metadata.name`),
