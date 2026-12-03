@@ -390,3 +390,30 @@ spec:
     - name: main
       image: quay.io:443/buildah/stable:v1
   hostUsers: false
+---
+# A build that kubectl debug gave an ephemeral container asking the Buildah profile: never allowed
+apiVersion: v1
+kind: Pod
+metadata:
+  name: build-debug
+  namespace: ci
+  labels:
+    workflows.argoproj.io/workflow: ci-x
+    homelab/ci-step: build
+spec:
+  initContainers:
+    - name: init
+      image: quay.io/argoproj/argoexec:v4.1.6
+  containers:
+    - name: wait
+      image: quay.io/argoproj/argoexec:v4.1.6
+    - name: main
+      image: quay.io/buildah/stable:v1.43.5
+  ephemeralContainers:
+    - name: debugger
+      image: quay.io/buildah/stable:v1.43.5
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: homelab/buildah.json
+  hostUsers: false

@@ -277,3 +277,47 @@ func TestPublicScanReportUnreadable(t *testing.T) {
 	assert.Contains(t, string(out), "could not be read")
 	assert.Contains(t, string(out), "draw.example.org")
 }
+
+// runPublicScan runs scan.sh in its image against two names of one local server, with nuclei replaced by stub
+func runPublicScan(t *testing.T, stub string) (string, error) {
+	t.Helper()
+	_, _, _, image := publicScanValues(t, "")
+	script, err := filepath.Abs(repo.Root() + "/system/public-scan/files/scan.sh")
+	require.NoError(t, err)
+	tarball := publicScanTarball(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/templates.tar.gz" {
+			_, _ = w.Write(tarball)
+			return
+		}
+		fmt.Fprint(w, "app")
+	}))
+	defer server.Close()
+	port := strings.TrimPrefix(server.URL, "http://127.0.0.1:")
+	sum := sha256.Sum256(tarball)
+	out, err := exec.Command("docker", "run", "--quiet", "--rm", "--network", "host", "--entrypoint", "sh",
+		"-e", "PUBLIC_SCAN_SCHEME=http", "-e", "PUBLIC_SCAN_DOMAIN=", "-e", "PUBLIC_SCAN_TARGETS=/tmp/targets",
+		"-e", "PUBLIC_SCAN_TEMPLATES_URL="+server.URL+"/templates.tar.gz", "-e", "PUBLIC_SCAN_TEMPLATES_VERSION=test",
+		"-e", "PUBLIC_SCAN_TEMPLATES_SHA256="+hex.EncodeToString(sum[:]), "-e", "PUBLIC_SCAN_RATE=1",
+		"-e", "PUBLIC_SCAN_MIN_TEMPLATES=1", "-e", "STUB="+stub, "-e", "PORT="+port, "-v", script+":/scan.sh:ro", image,
+		"-c", `mkdir /tmp/bin && printf '%s' "$STUB" > /tmp/bin/nuclei && chmod +x /tmp/bin/nuclei && printf '127.0.0.1:%s -\nlocalhost:%s -\n' "$PORT" "$PORT" > /tmp/targets && PATH=/tmp/bin:$PATH sh /scan.sh`).CombinedOutput()
+	return string(out), err
+}
+
+// The run's last line reports the fewest templates any host loaded, not the last host's count (15f)
+func TestPublicScanReportsTheFewestTemplates(t *testing.T) {
+	stub := "#!/bin/sh\ncase \"$*\" in *127.0.0.1*) n=20000 ;; *) n=19990 ;; esac\necho \"Templates loaded for current scan: $n\" >&2\n"
+	out, err := runPublicScan(t, stub)
+	require.NoError(t, err, out)
+	assert.Contains(t, out, `{"public_scan":"done","templates":19990}`)
+}
+
+// A nuclei that fails says why in the run's log: its own [FTL] and [ERR] lines, not its progress (15f)
+func TestPublicScanKeepsNucleisErrors(t *testing.T) {
+	stub := "#!/bin/sh\necho '[INF] progress' >&2\necho '[FTL] Could not create runner: no templates' >&2\nexit 1\n"
+	out, err := runPublicScan(t, stub)
+	assert.Error(t, err, out)
+	assert.Contains(t, out, "nuclei failed on 127.0.0.1:")
+	assert.Contains(t, out, "[FTL] Could not create runner: no templates")
+	assert.NotContains(t, out, "[INF] progress")
+}

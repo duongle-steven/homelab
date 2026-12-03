@@ -78,9 +78,14 @@ func TestCollectorAgentRender(t *testing.T) {
 		for _, pipeline := range []string{"logs/pods", "logs/k3s-audit"} {
 			assert.Contains(t, agent(config+`.service.pipelines["`+pipeline+`"].processors[]`), "transform/trim", env, pipeline)
 		}
-		// A request stays under Loki's burst: the batch processor's default of 8192 lines made 13MB requests that Loki
-		// refused forever (429), the backlog grew and the agent was OOM-killed in a loop (the sandbox, 2026-11-15)
-		assert.Equal(t, "1000 1000", agent(config+`.processors.batch | (.send_batch_size | tostring) + " " + (.send_batch_max_size | tostring)`), env)
+		// A request stays under Loki's burst (16MB): the batch processor's default of 8192 lines made 13MB requests that
+		// Loki refused forever (429), the backlog grew and the agent was OOM-killed in a loop (the sandbox, 2026-11-15).
+		// Batched by bytes in the exporter, behind the queue on the node: no batch processor holds lines the readers
+		// already saved their positions past (lost on an OOM kill)
+		assert.Equal(t, "bytes 8000000", agent(config+`.exporters["otlphttp/loki"].sending_queue.batch | .sizer + " " + (.max_size | tostring)`), env)
+		assert.Equal(t, "file_storage", agent(config+`.exporters["otlphttp/loki"].sending_queue.storage`), env)
+		assert.Empty(t, agent(config+`.processors.batch // ""`), env)
+		assert.NotContains(t, agent(config+`.service.pipelines[].processors[]?`), "batch", env)
 		// The readers pause a file instead of dropping lines when the pipeline refuses (memory_limiter): their offsets
 		// would otherwise move past lines nothing sent (the final review)
 		for _, receiver := range []string{"filelog/pods", "filelog/audit"} {

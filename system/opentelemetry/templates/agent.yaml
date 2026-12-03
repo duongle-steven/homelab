@@ -9,6 +9,9 @@ kind: OpenTelemetryCollector
 metadata:
   name: agent
   namespace: {{ .Release.Namespace }}
+  annotations:
+    # After the Operator (wave 0), so a stuck Operator ends its wave's sync instead of holding the Collectors' (G1)
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   mode: daemonset
   {{- with .Values.agent.resources }}
@@ -107,12 +110,13 @@ spec:
           max_elapsed_time: 0
     connectors:
       # OpenBao's audit device (platform/openbao) writes JSON requests and responses to its stdout: those records
-      # alone move to their own pipeline; OpenBao's other output stays an ordinary pod log
+      # alone move to their own pipeline (the openbao container's: not the snapshot Jobs'); OpenBao's other output stays an
+      # ordinary pod log
       routing/openbao:
         default_pipelines: [logs/loki]
         table:
           - context: log
-            condition: 'resource.attributes["k8s.namespace.name"] == "openbao" and IsMatch(body, "^\\{.*\"type\":\"(request|response)\"")'
+            condition: 'resource.attributes["k8s.namespace.name"] == "openbao" and resource.attributes["k8s.container.name"] == "openbao" and IsMatch(body, "^\\{.*\"type\":\"(request|response)\"")'
             pipelines: [logs/openbao-audit]
     processors:
       memory_limiter:
@@ -168,17 +172,21 @@ spec:
               # One stream per node (service.instance.id is one of Loki's index labels): with one stream for every
               # server, Loki would refuse a node's backlog as too far behind another's after an outage
               - set(attributes["service.instance.id"], "${env:K8S_NODE_NAME}")
-      # A request stays under Loki's burst (system/loki: 16MB): the default of 8192 lines made 13MB requests Loki
-      # refused forever, the backlog grew and the agent was OOM-killed in a loop (the sandbox, 2026-11-15)
-      batch:
-        send_batch_size: 1000
-        send_batch_max_size: 1000
     exporters:
       otlphttp/loki:
         endpoint: http://loki.loki:3100/otlp
         sending_queue:
           enabled: true
           storage: file_storage
+          # Batched here, behind the queue on the node: a batch processor ahead of it held lines the readers had
+          # already saved their positions past, lost on an OOM kill. By bytes, under Loki's burst (system/loki: 16MB):
+          # 8192 lines once made 13MB requests Loki refused forever, the backlog grew and the agent was OOM-killed in a
+          # loop (the sandbox, 2026-11-15), and 1000 audit events of up to 100KB could too
+          batch:
+            flush_timeout: 1s
+            sizer: bytes
+            min_size: 1000000
+            max_size: 8000000
         # Never give up while Loki is down: the queue on the node holds the lines
         retry_on_failure:
           enabled: true
@@ -192,15 +200,14 @@ spec:
           exporters: [routing/openbao]
         logs/loki:
           receivers: [routing/openbao]
-          processors: [batch]
           exporters: [otlphttp/loki]
         logs/openbao-audit:
           receivers: [routing/openbao]
-          processors: [transform/openbao-audit, batch]
+          processors: [transform/openbao-audit]
           exporters: [otlphttp/loki]
         logs/k3s-audit:
           receivers: [filelog/audit]
-          processors: [memory_limiter, transform/trim, transform/k3s-audit, batch]
+          processors: [memory_limiter, transform/trim, transform/k3s-audit]
           exporters: [otlphttp/loki]
 ---
 # What k8sattributes reads: pods and namespaces, and the ReplicaSets that name a pod's Deployment

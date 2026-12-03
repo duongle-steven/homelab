@@ -281,7 +281,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (namespace, image_repository, image_tag, severity) (trivy_vulnerability_id{fixed_version!=\"\"} unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\"))",
+          "expr": "count by (namespace, image_repository, image_tag, severity) (count by (namespace, image_repository, image_tag, severity, vuln_id) (trivy_vulnerability_id{fixed_version!=\"\"} unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\")))",
           "instant": true,
           "format": "table",
           "legendFormat": "with a fix"
@@ -292,7 +292,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count by (namespace, image_repository, image_tag, severity) (trivy_vulnerability_id{fixed_version=\"\"} unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\"))",
+          "expr": "count by (namespace, image_repository, image_tag, severity) (count by (namespace, image_repository, image_tag, severity, vuln_id) (trivy_vulnerability_id{fixed_version=\"\"} unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\")))",
           "instant": true,
           "format": "table",
           "legendFormat": "no fix"
@@ -338,7 +338,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, image_repository, image_tag) (trivy_image_exposedsecrets unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\")) > 0",
+          "expr": "max by (namespace, image_repository, image_tag) (trivy_image_exposedsecrets unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, \"resource_name\", \"$1\", \"replicaset\", \"(.+)\")) > 0",
           "instant": true,
           "format": "table",
           "legendFormat": "secrets"
@@ -442,6 +442,60 @@
         "showTime": true,
         "wrapLogMessage": true,
         "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Policy (Kyverno)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Policy reports' failures by owner (PolicyReportFail alerts on new ones)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 47
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (namespace, owner_kind, owner_name, policy, rule, result) (kyverno:policy_result:owner{result=~\"fail|error\"})",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            }
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
       }
     }
   ]

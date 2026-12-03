@@ -197,10 +197,16 @@ kube-prometheus-stack:
             group_by:
               - alertname
               - user
-          # Runtime detection: a process doing this at night is worth waking for, whatever its severity
+          # Runtime detection: a process doing this at night is worth waking for, whatever its severity. One group per
+          # rule and namespace, like the audit route: different rules in one namespace, or events without a namespace,
+          # never share a notification
           - receiver: ntfy
             matchers:
               - source="falco"
+            group_by:
+              - alertname
+              - rule
+              - namespace
           # Kyverno's policy alerts (system/kyverno, system/loki): a short-lived pod's alert resolves within minutes, so
           # muted at night it would never be sent (G1, docs/superpowers/specs/2026-11-27-policy-report-alert-design.md)
           - receiver: ntfy

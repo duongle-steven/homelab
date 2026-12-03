@@ -18,7 +18,8 @@ func TestEtcdRules(t *testing.T) {
 		assert.Equal(t, `histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="kube-etcd"}[10m])) > 0.010`,
 			rules(`select(.alert == "EtcdSlowDisk") | .expr | trim`))
 		assert.Equal(t, "1h", rules(`select(.alert == "EtcdSlowDisk") | .for`))
-		assert.Equal(t, `increase(etcd_server_leader_changes_seen_total{job="kube-etcd"}[1h]) > 3`,
+		// One alert for the cluster, not one per member
+		assert.Equal(t, `max without (instance, pod) (increase(etcd_server_leader_changes_seen_total{job="kube-etcd"}[1h])) > 3`,
 			rules(`select(.alert == "EtcdLeaderChanges") | .expr | trim`))
 		assert.Equal(t, "warning\nwarning", rules(".labels.severity"))
 		assert.Contains(t, rules(`select(.alert == "EtcdSlowDisk") | .annotations.description`), "homelab-1")

@@ -99,10 +99,19 @@ argo-cd:
         enabled: false
   dex:
     enabled: false
+  # Nothing sends Argo CD's notifications (Prometheus alerts on its metrics): no controller, and no ConfigMap holding the
+  # chart's example.com URL
+  notifications:
+    enabled: false
   controller:
     metrics: *metrics
   repoServer:
     metrics: *metrics
+    # A fetch whose connection goes idle ends after a minute under 1 KB/s instead of hanging: one orphaned
+    # git remote-https held the repo server 27 minutes and every Application went Unknown (10f)
+    env:
+      - {name: GIT_HTTP_LOW_SPEED_LIMIT, value: "1000"}
+      - {name: GIT_HTTP_LOW_SPEED_TIME, value: "60"}
   redis:
     metrics: *metrics
     # Docker Hub instead of the chart's ecr-public.aws.com mirror, which GitHub Actions runners failed to pull from

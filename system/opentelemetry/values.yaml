@@ -21,6 +21,8 @@ opentelemetry-operator:
     failurePolicy: Ignore
     pods:
       failurePolicy: Ignore
+    # Its pod webhook sees every pod's creation: with its node powered off, each waits the timeout before Ignore applies
+    timeoutSeconds: 3
   securityContext:
     runAsGroup: 65532
     runAsNonRoot: true

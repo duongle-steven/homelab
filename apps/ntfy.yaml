@@ -118,6 +118,9 @@ configMaps:
 externalSecrets:
   auth:
     forceRename: ntfy-auth
+    # On a fresh cluster this can run before platform/generated-secrets pushed ntfy's values: ESO then has no Secret to
+    # give and waits for the next refresh, ntfy for its Secret (12a-1). Five minutes, not an hour
+    refreshInterval: 5m
     secretStoreRef:
       kind: SecretStore
       name: openbao

@@ -77,7 +77,7 @@ echo "$PUBLIC_SCAN_TEMPLATES_SHA256  $work/templates.tar.gz" | sha256sum -c -s |
 mkdir -p "$templates"
 tar -xzf "$work/templates.tar.gz" -C "$templates" --strip-components 1
 
-loaded=0
+loaded=
 while read -r label accepted; do
 	[ -n "$label" ] || continue
 	# Each host again right before its scan: the hosts before it took hours
@@ -91,6 +91,8 @@ while read -r label accepted; do
 	# stdin from /dev/null: nuclei reads targets from a stdin that is not a terminal, which would eat the loop's lines
 	nuclei "$@" </dev/null >/dev/null 2>"$work/nuclei.err" || {
 		echo "public-scan: nuclei failed on $(host "$label")" >&2
+		# Its own errors say why (they name templates and hosts, never what a response held)
+		grep -E '\[(FTL|ERR)\]' "$work/nuclei.err" | tail -n 20 >&2 || true
 		exit 1
 	}
 	count=$(sed -n 's/.*Templates loaded for current scan: \([0-9]*\).*/\1/p' "$work/nuclei.err" | tail -n 1)
@@ -101,6 +103,7 @@ while read -r label accepted; do
 	# And after it: a host Cloudflare began challenging mid-scan answered nuclei with challenges only
 	preflight "$label" || exit 1
 	[ ! -f "$work/found.jsonl" ] || report "$label" "$work/found.jsonl" || exit 1
-	loaded=$count
+	# The fewest any host loaded (an accepted id excluded on one host loads fewer there)
+	if [ -z "$loaded" ] || [ "$count" -lt "$loaded" ]; then loaded=$count; fi
 done <"$PUBLIC_SCAN_TARGETS"
-echo "{\"public_scan\":\"done\",\"templates\":$loaded}"
+echo "{\"public_scan\":\"done\",\"templates\":${loaded:-0}}"

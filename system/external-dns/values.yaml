@@ -14,6 +14,12 @@ external-dns:
         secretKeyRef:
           name: cloudflare-api-token
           key: value
+    # --zone-id-filter (every flag reads EXTERNAL_DNS_<FLAG>): only the homelab's zone, whatever else the token sees
+    - name: EXTERNAL_DNS_ZONE_ID_FILTER
+      valueFrom:
+        secretKeyRef:
+          name: cloudflare-api-token
+          key: zone_id
   extraArgs:
     - --annotation-filter=external-dns.kubernetes.io/exclude notin (true)
     # Only the public Gateway's routes: the LAN apps' names stay out of public DNS, Blocky answers them on the LAN and

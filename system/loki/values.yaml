@@ -91,7 +91,8 @@ loki:
     enabled: false
   test:
     enabled: false
-  # Loads rules from ConfigMaps and Secrets of every namespace: no ruler here
+  # The chart's sidecar would load rules from ConfigMaps and Secrets of every namespace: the ruler reads only ours
+  # (the audit rules mounted above)
   sidecar:
     rules:
       enabled: false
