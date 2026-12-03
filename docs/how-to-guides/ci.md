@@ -5,7 +5,7 @@ Every pull request into `dev` or `master`, and every push to them, runs the basi
 
 | Job | Command |
 |---|---|
-| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `workflows` | `scripts/ci-check <job>` |
+| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `workflows`, `code` | `scripts/ci-check <job>` |
 | `checks` | succeeds only when every job above did: the one status the ruleset requires |
 
 Run them all locally before a commit (the basic checks), in the dev shell:
@@ -24,8 +24,8 @@ move to labels (`test/offline/fixtures/e2e-selection.json`).
 
 ## Detection (step 15a)
 
-Four jobs look for what a change brings that should not reach `dev`. Kubernetes manifests (privileged, root, RBAC)
-are Kyverno's (step 15b), not these jobs'.
+These jobs look for what a change brings that should not reach `dev`. Kubernetes manifests (privileged, root, RBAC)
+are Kyverno's (step 15b), not these jobs'. `code` (Go SAST) is a later step, listed here with the other scanners.
 
 | Job | Fails on | Scans |
 |---|---|---|
@@ -33,6 +33,7 @@ are Kyverno's (step 15b), not these jobs'.
 | `iac` | a HIGH or CRITICAL Trivy finding | every Dockerfile and OpenTofu (`infra/`), from the root |
 | `images` | a CRITICAL vulnerability that has a fix | the images new in the renders of the charts and app files the change touches |
 | `workflows` | any weakness zizmor finds offline (template injection, dangerous triggers, unpinned actions, credentials left in the checkout) | `.github/` |
+| `code` | a govulncheck vulnerability reached outside the Go standard library, or a gosec finding | govulncheck on `cli/` and `test/`; gosec on `cli/` |
 
 GitHub's secret scanning and push protection are on as well (the repository is public): a push holding a known
 provider's token is refused before any job runs.
@@ -48,6 +49,11 @@ What to do about a finding:
   its rule's `ignore` as `<file>:<line>` with the reason on the same line.
 - **A Dockerfile or OpenTofu finding:** fix it, or add it to `.trivyignore.yaml` under `misconfigurations` with the
   file's path from the root and a `statement`.
+- **A `code` finding:** for govulncheck, a reachable non-stdlib vulnerability is fixed by bumping the dependency
+  (`go get <dep>@<fixed>` then `go mod tidy` in that module); a reported stdlib one is cleared by a newer Go
+  toolchain (Renovate's weekly `flake.lock` bump), and is meanwhile covered by Trivy on the built images. For gosec,
+  fix the code if the finding is real, or accept it at the site with `//#nosec G### -- <reason>` (gosec's tag carries
+  the `#`); a rule that is noise by design across the CLI is excluded on the invocation in `scripts/ci-check`.
 
 Trivy keeps its databases in `~/.cache/trivy` and downloads them again when they are older than its refresh period.
 GitHub Actions restores them from a cache per job, keyed by day.
