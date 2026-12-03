@@ -1,6 +1,7 @@
 package rotate
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -36,6 +37,9 @@ type LeaseLocker struct {
 	// ReleaseFor is how long the release keeps trying while the API server does not answer (default two minutes, the
 	// API server's restart after a power cut); past it the Lease is left to expire
 	ReleaseFor time.Duration
+	// Env is the environment the locks are in, named in the force-unlock a held lock suggests (its holder check refuses
+	// another cluster's lock)
+	Env string
 }
 
 // Lease is who holds an entry's lock: since when, its last renewal and when it expires without one
@@ -65,8 +69,8 @@ func (l *LeaseLocker) Lock(ctx context.Context, e Entry, holder string, ttl time
 	default:
 		if by, until, ok := held(lease, now.Time); ok {
 			return nil, nil, fmt.Errorf("%s is being rotated by %s (Lease %s/%s): wait for it, or, if that run died, for "+
-				"its lock to expire at %s, or end it now with lab secrets force-unlock %s %s", e.Name, by, l.Namespace, name,
-				until.Local().Format(time.DateTime), e.Name, by)
+				"its lock to expire at %s, or end it now with lab secrets force-unlock %s %s --env %s", e.Name, by, l.Namespace, name,
+				until.Local().Format(time.DateTime), e.Name, by, cmp.Or(l.Env, "<env>"))
 		}
 		lease.Spec = spec
 		// The resourceVersion of the expired Lease we read: a run taking it at the same time gets a conflict

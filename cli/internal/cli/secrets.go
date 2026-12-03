@@ -350,10 +350,10 @@ var newRotation = func(cmd *cobra.Command, entries []rotate.Entry) (*rotation, e
 			},
 			Store: rotate.OpenBaoRecords{Store: store},
 			// The CronJob's namespace (Task 9), which a person's run reaches too
-			Lock:     &rotate.LeaseLocker{Kube: kube, Namespace: "secrets-rotation", Out: cmd.OutOrStdout()},
+			Lock:     &rotate.LeaseLocker{Kube: kube, Namespace: "secrets-rotation", Out: cmd.OutOrStdout(), Env: rotationEnv(cmd)},
 			Backups:  b.Runs,
 			Idle:     func(ctx context.Context, what string) (bool, error) { return idle(ctx, kube, dyn, pods, what) },
-			Deployed: deployedNamespaces(cmd.Context(), kube),
+			Deployed: deployedNamespaces(cmd.Context(), kube, cmd.ErrOrStderr()),
 			Out:      cmd.OutOrStdout(),
 			Poll:     15 * time.Second,
 			Wait:     30 * time.Minute,
@@ -650,14 +650,16 @@ func printList(ctx context.Context, out io.Writer, r *rotate.Rotator, now time.T
 }
 
 // deployedNamespaces reports whether a namespace exists, reading them once, on first use (only --all asks: the
-// CronJob's role cannot list namespaces). A failed read counts every namespace as present: the entry rotates
-func deployedNamespaces(ctx context.Context, kube kubernetes.Interface) func(string) bool {
+// CronJob's role cannot list namespaces). A failed read counts every namespace as present, said once on out: the entry
+// rotates
+func deployedNamespaces(ctx context.Context, kube kubernetes.Interface, out io.Writer) func(string) bool {
 	var once sync.Once
 	var names map[string]bool
 	return func(namespace string) bool {
 		once.Do(func() {
 			list, err := kube.CoreV1().Namespaces().List(ctx, metav1.ListOptions{})
 			if err != nil {
+				_, _ = fmt.Fprintf(out, "cannot list the namespaces (%v): every entry counts as deployed\n", err)
 				return
 			}
 			names = map[string]bool{}

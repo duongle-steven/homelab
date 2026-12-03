@@ -30,7 +30,7 @@ check:
 # infrastructure, Forgejo's org ops, the push of this commit to ops/homelab, then the bootstrap again (the switch to
 # Forgejo on a first install). --force applies the infrastructure only and deploys nothing (a state migration).
 # --break-glass <reason> deploys while GitHub is down: verify checks a clean checkout that fast-forwards Forgejo instead
-# (docs/how-to-guides/deploy-to-forgejo.md); never with --force. --skip-proof <reason> releases what release_proof's
+# (docs/how-to-guides/deploy-to-forgejo.md); never with --force or --skip-proof. --skip-proof <reason> releases what release_proof's
 # environment has not proved (verify's gate), the reason recorded as the commit's status (docs/installation/testbed.md).
 # Building lab first keeps a cold Go build out of credential_process, which the AWS SDK times out after a minute.
 # verify and push name the commit the deploy started from, refusing another (a git pull during the apply). The deploy
@@ -49,6 +49,9 @@ deploy env $force="" $break_glass="" $skip_proof="":
     deploy_commit=$(git rev-parse HEAD)
     if [ -n "$break_glass" ] && { [ -n "$force" ] || [ "{{ env }}" != production ]; }; then
         echo "--break-glass deploys production and cannot be combined with --force" >&2; exit 1
+    fi
+    if [ -n "$break_glass" ] && [ -n "$skip_proof" ]; then
+        echo "--break-glass checks no proof, and GitHub, down, could not record --skip-proof's reason: drop --skip-proof" >&2; exit 1
     fi
     case "${HOMELAB_GITHUB_APP_KEY:-}" in
     "" | /*) ;;

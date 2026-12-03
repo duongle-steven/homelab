@@ -240,10 +240,22 @@ func deploymentRolledOut(d *appsv1.Deployment) bool {
 	return s.ObservedGeneration >= d.Generation && s.UpdatedReplicas == want && s.ReadyReplicas == want && s.AvailableReplicas == want && s.Replicas == want
 }
 
+// statefulSetRolledOut as kubectl rollout status reads it: with OnDelete nothing rolls until a pod is deleted, so its
+// replicas ready is all there is to wait for; with a partition only the pods at or above it are updated, and the
+// revisions never meet
 func statefulSetRolledOut(st *appsv1.StatefulSet) bool {
 	want := ptr.Deref(st.Spec.Replicas, 1)
 	s := st.Status
-	return s.ObservedGeneration >= st.Generation && s.UpdatedReplicas == want && s.ReadyReplicas == want && s.CurrentRevision == s.UpdateRevision
+	if s.ObservedGeneration < st.Generation || s.ReadyReplicas != want {
+		return false
+	}
+	if st.Spec.UpdateStrategy.Type == appsv1.OnDeleteStatefulSetStrategyType {
+		return true
+	}
+	if r := st.Spec.UpdateStrategy.RollingUpdate; r != nil && ptr.Deref(r.Partition, 0) > 0 {
+		return s.UpdatedReplicas >= want-ptr.Deref(r.Partition, 0)
+	}
+	return s.UpdatedReplicas == want && s.CurrentRevision == s.UpdateRevision
 }
 
 // RestartCrashLooping deletes the namespace's crash-looping pods that are not in restarted yet, and adds them to it.

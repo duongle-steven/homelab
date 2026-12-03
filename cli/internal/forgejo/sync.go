@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
@@ -533,7 +535,7 @@ func ensureCIWebhook(ctx context.Context, c *sdk.Client, tokens Tokens) error {
 	} else {
 		hook := ours[0]
 		id = hook.ID
-		right := hook.Type == string(sdk.HookTypeForgejo) && hook.Active && reflect.DeepEqual(hook.Events, events) &&
+		right := hook.Type == string(sdk.HookTypeForgejo) && hook.Active && ciHookEvents(hook.Events) &&
 			hook.Config["content_type"] == "json" && applied["id"] == fmt.Sprint(id) && applied["header_sha256"] == hash
 		if right {
 			return nil
@@ -544,6 +546,18 @@ func ensureCIWebhook(ctx context.Context, c *sdk.Client, tokens Tokens) error {
 		}
 	}
 	return tokens.Write(ctx, WebhookAppliedPath, map[string]string{"id": fmt.Sprint(id), "header_sha256": hash})
+}
+
+// ciHookEvents reports whether a hook's events are the ones ensureCIWebhook sets as Forgejo returns them: it expands
+// pull_request into its whole group (assign, label, review, sync…), so the list is compared as that group and push,
+// with pull_request_sync (a pushed pull request's synchronized) required and nothing outside them
+func ciHookEvents(events []string) bool {
+	for _, e := range events {
+		if e != "push" && e != "pull_request" && !strings.HasPrefix(e, "pull_request_") {
+			return false
+		}
+	}
+	return slices.Contains(events, "push") && slices.Contains(events, "pull_request") && slices.Contains(events, "pull_request_sync")
 }
 
 // webhookSecret waits for platform/generated-secrets to push the webhook's secret (a first install), until ctx ends

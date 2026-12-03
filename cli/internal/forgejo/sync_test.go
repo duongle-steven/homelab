@@ -297,9 +297,18 @@ func TestSyncCIWebhook(t *testing.T) {
 		return list
 	}
 	hooks := ours()
+	expanded := append([]string{"push", "pull_request"}, pullRequestGroup...)
 	if len(hooks) != 1 || hooks[0].org != CIOrg || hooks[0].kind != "forgejo" || !hooks[0].active || hooks[0].contentType != "json" ||
-		!reflect.DeepEqual(hooks[0].events, []string{"push", "pull_request"}) || hooks[0].header != "Bearer webhook-secret" {
+		!reflect.DeepEqual(hooks[0].events, expanded) || hooks[0].header != "Bearer webhook-secret" {
 		t.Fatalf("hooks %+v", hooks)
+	}
+	// A sync with nothing changed leaves the hook alone, though Forgejo returns pull_request's whole group
+	hooks[0].header = "untouched"
+	if err := Sync(context.Background(), ep, f.admin, tokens); err != nil {
+		t.Fatal(err)
+	}
+	if hooks := ours(); hooks[0].header != "untouched" {
+		t.Fatal("a sync with nothing changed rewrote the hook")
 	}
 	if f.hooks[500].header != "kept" {
 		t.Fatal("another hook was changed")
@@ -319,7 +328,7 @@ func TestSyncCIWebhook(t *testing.T) {
 	if err := Sync(context.Background(), ep, f.admin, tokens); err != nil {
 		t.Fatal(err)
 	}
-	if hooks := ours(); len(hooks) != 1 || !reflect.DeepEqual(hooks[0].events, []string{"push", "pull_request"}) || hooks[0].header != "Bearer rotated" {
+	if hooks := ours(); len(hooks) != 1 || !reflect.DeepEqual(hooks[0].events, expanded) || hooks[0].header != "Bearer rotated" {
 		t.Fatalf("after a change in Forgejo: %+v", hooks)
 	}
 }

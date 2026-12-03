@@ -282,3 +282,33 @@ func TestWaitReadyNamesTheWorkload(t *testing.T) {
 		t.Fatalf("err = %v, want it to name Deployment velero/s3 and why", err)
 	}
 }
+
+// A StatefulSet rolls out as kubectl rollout status reads it: OnDelete and a partition never meet the revisions
+func TestStatefulSetRolledOut(t *testing.T) {
+	set := func(strategy appsv1.StatefulSetUpdateStrategy, ready, updated int32, current, update string) *appsv1.StatefulSet {
+		return &appsv1.StatefulSet{
+			Spec:   appsv1.StatefulSetSpec{Replicas: ptr.To[int32](3), UpdateStrategy: strategy},
+			Status: appsv1.StatefulSetStatus{ReadyReplicas: ready, UpdatedReplicas: updated, CurrentRevision: current, UpdateRevision: update},
+		}
+	}
+	rolling := appsv1.StatefulSetUpdateStrategy{Type: appsv1.RollingUpdateStatefulSetStrategyType}
+	onDelete := appsv1.StatefulSetUpdateStrategy{Type: appsv1.OnDeleteStatefulSetStrategyType}
+	partition := appsv1.StatefulSetUpdateStrategy{Type: appsv1.RollingUpdateStatefulSetStrategyType,
+		RollingUpdate: &appsv1.RollingUpdateStatefulSetStrategy{Partition: ptr.To[int32](2)}}
+	for _, c := range []struct {
+		name string
+		set  *appsv1.StatefulSet
+		want bool
+	}{
+		{"rolled", set(rolling, 3, 3, "b", "b"), true},
+		{"rolling", set(rolling, 3, 2, "a", "b"), false},
+		{"on delete, ready", set(onDelete, 3, 0, "a", "b"), true},
+		{"on delete, not ready", set(onDelete, 2, 0, "a", "b"), false},
+		{"partition reached", set(partition, 3, 1, "a", "b"), true},
+		{"partition not reached", set(partition, 3, 0, "a", "b"), false},
+	} {
+		if got := statefulSetRolledOut(c.set); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

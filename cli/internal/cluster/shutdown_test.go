@@ -117,6 +117,31 @@ func TestShutdownAgainKeepsTheMarker(t *testing.T) {
 	}
 }
 
+// A startup interrupted after it began leaves startupBegan in the marker: a shutdown run again clears it, or the next
+// boot would count noout's 30 minutes from the earlier start and give a slow OSD none (12a-3)
+func TestShutdownAgainClearsStartupBegan(t *testing.T) {
+	f := &fakeStopper{saved: &marker{Replicas: 2, Boots: map[string]string{"homelab-1": "first"}, StartupBegan: "1700000000"}}
+	if err := shutdown(t.Context(), f, time.Minute, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if f.saved.StartupBegan != "" || f.saved.Replicas != 2 {
+		t.Fatalf("marker %+v, want startupBegan cleared and the rest kept", *f.saved)
+	}
+}
+
+// writeMarker merges into the ConfigMap: a key the marker no longer holds is sent as null, so the merge removes it
+func TestMarkerPatchRemovesUnsetKeys(t *testing.T) {
+	patch := marker{Replicas: 1}.patch()
+	for _, key := range []string{"noout", "startupBegan"} {
+		if v, ok := patch[key]; !ok || v != nil {
+			t.Errorf("patch[%q] = %v, %v: want null", key, v, ok)
+		}
+	}
+	if patch["replicas"] != "1" {
+		t.Errorf("patch = %v", patch)
+	}
+}
+
 func TestShutdownJobWaitIsBounded(t *testing.T) {
 	f := &fakeStopper{replicas: 1, jobs: []string{"backup/long"}}
 	var progress bytes.Buffer
@@ -168,7 +193,7 @@ func TestShutdownFailureSaysStartup(t *testing.T) {
 }
 
 func TestMarkerRoundTrip(t *testing.T) {
-	m := marker{Replicas: 2, CronJobs: []string{"a/b", "c/d"}, Boots: map[string]string{"homelab-1": "x", "homelab-2": "y"}, NoOut: true}
+	m := marker{Replicas: 2, CronJobs: []string{"a/b", "c/d"}, Boots: map[string]string{"homelab-1": "x", "homelab-2": "y"}, NoOut: true, StartupBegan: "1700000000"}
 	got, err := parseMarker(m.data())
 	if err != nil {
 		t.Fatal(err)

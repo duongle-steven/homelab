@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/utils/ptr"
 )
 
@@ -319,9 +320,25 @@ func TestSecretsForceUnlockRefusesAnotherHolder(t *testing.T) {
 }
 
 func TestDeployedNamespaces(t *testing.T) {
-	deployed := deployedNamespaces(context.Background(), fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ntfy"}}))
+	deployed := deployedNamespaces(context.Background(), fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ntfy"}}), io.Discard)
 	if !deployed("ntfy") || deployed("paperless") {
 		t.Fatal("deployedNamespaces does not follow the cluster's namespaces")
+	}
+}
+
+// A failed list counts every namespace as present, and says so once
+func TestDeployedNamespacesListFails(t *testing.T) {
+	kube := fake.NewClientset()
+	kube.PrependReactor("list", "namespaces", func(k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, errors.New("forbidden")
+	})
+	var out strings.Builder
+	deployed := deployedNamespaces(context.Background(), kube, &out)
+	if !deployed("ntfy") || !deployed("paperless") {
+		t.Fatal("a failed list must count every namespace as present")
+	}
+	if strings.Count(out.String(), "cannot list the namespaces") != 1 {
+		t.Fatalf("out = %q, want one line", out.String())
 	}
 }
 

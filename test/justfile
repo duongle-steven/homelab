@@ -20,7 +20,7 @@ e2e env="" $labels="" $focus="" $verbose="":
     case "{{ env }}" in
     sandbox) export ENV=dev INSECURE_SKIP_VERIFY=1 ;;
     testbed) export ENV=testbed INSECURE_SKIP_VERIFY=1 ;;
-    production) ;;
+    production) export ENV=production ;;
     *) echo "just test e2e: --env sandbox, testbed or production" >&2; exit 1 ;;
     esac
     export KUBECONFIG="{{ root }}/infra/{{ env }}/kubeconfig.yaml" KUBE_CONFIG_PATH="{{ root }}/infra/{{ env }}/kubeconfig.yaml"
