@@ -85,3 +85,49 @@ resource "libvirt_domain" "node" {
     consoles    = [{ target = { type = "serial", port = 0 } }]
   }
 }
+
+# The nodes pull through the sandbox's caches (config.json's registry_mirrors,
+# docs/superpowers/specs/2026-12-03-testbed-registry-cache-design.md). The VMs reach the workstation only on the
+# bridge's address, and WSL reaches no port Docker publishes (infra/_modules/k3d), so a host-network socat (as the
+# sandbox's localhost proxy) listens there on each mirror's port and forwards to the cache's own address on the k3d
+# network, which the k3d module pins. A cache that does not exist gets no listener: the connection is refused and
+# containerd pulls from the registry itself
+locals {
+  cache_proxy = "homelab-testbed-cache-proxy"
+  # registry => port, and the k3d registry serving it (infra/_modules/k3d names them homelab-cache-<registry>)
+  mirror_caches = { for host, endpoint in var.registry_mirrors : host => {
+    port      = regex(":([0-9]+)$", endpoint)[0]
+    container = "k3d-homelab-cache-${replace(host, ".", "-")}"
+  } }
+}
+
+resource "terraform_data" "cache_proxy" {
+  count            = length(local.mirror_caches) > 0 ? 1 : 0
+  depends_on       = [libvirt_network.testbed]
+  triggers_replace = [var.network.gateway, local.mirror_caches, timestamp()]
+  input            = { name = local.cache_proxy }
+
+  provisioner "local-exec" {
+    command = <<-EOT
+      set -eu
+      docker rm -f ${local.cache_proxy} >/dev/null 2>&1 || true
+      forwards=""
+%{for host, cache in local.mirror_caches~}
+      ip=$(docker inspect -f '{{with index .NetworkSettings.Networks "k3d-homelab-dev"}}{{.IPAddress}}{{end}}' ${cache.container} 2>/dev/null || true)
+      if [ -n "$ip" ]; then
+        forwards="$forwards socat TCP-LISTEN:${cache.port},bind=${var.network.gateway},fork,reuseaddr TCP:$ip:5000 &"
+      else
+        echo "no cache for ${host} (${cache.container}): the testbed pulls it directly"
+      fi
+%{endfor~}
+      [ -n "$forwards" ] || { echo "no sandbox cache to forward"; exit 0; }
+      docker run -d --name ${local.cache_proxy} --network host --restart unless-stopped \
+        --entrypoint sh alpine/socat:1.8.1.3 -c "$forwards wait" >/dev/null
+    EOT
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "docker rm -f ${self.input.name} >/dev/null 2>&1 || true"
+  }
+}

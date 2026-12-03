@@ -31,3 +31,9 @@ variable "disk_gib" {
   default     = 100
   description = "Each VM's disk, a sparse raw file: disko's 64G system partition, the rest Ceph's OSD"
 }
+
+variable "registry_mirrors" {
+  type        = map(string)
+  default     = {}
+  description = "config.json's registry_mirrors (registry => http://<bridge>:<port>): each port is forwarded from the bridge to the sandbox's cache published on 127.0.0.1"
+}

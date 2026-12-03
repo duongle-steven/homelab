@@ -14,5 +14,12 @@
   "domain": "192-168-100-2.nip.io",
   "zone": "192-168-100-2.nip.io",
   "timezone": "Asia/Ho_Chi_Minh",
-  "seed_repository": "https://github.com/duongle-steven/homelab"
+  "seed_repository": "https://github.com/duongle-steven/homelab",
+  "registry_mirrors": {
+    "docker.io": "http://192.168.100.1:5101",
+    "ghcr.io": "http://192.168.100.1:5102",
+    "quay.io": "http://192.168.100.1:5103",
+    "registry.k8s.io": "http://192.168.100.1:5104",
+    "code.forgejo.org": "http://192.168.100.1:5105"
+  }
 }
