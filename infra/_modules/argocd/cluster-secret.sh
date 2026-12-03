@@ -10,8 +10,8 @@
 # platform or all, resolve-stage.sh's answer; the label homelab/stage gates whatever deploys an app, step 12b-2)
 set -eu
 : "${REPOSITORY:?REPOSITORY is required}" "${BRANCH:?BRANCH is required}" "${STAGE:?STAGE is required}"
-# shellcheck disable=SC2086 # one group per word
-groups=$(printf '%s\n' ${SANDBOX_GROUPS:-} | sort -u | jq -R . | jq -s .)
+# shellcheck disable=SC2086 # one group per word, never a glob
+groups=$(set -f; printf '%s\n' ${SANDBOX_GROUPS:-} | sort -u | jq -R . | jq -s .)
 jq -n --arg repository "$REPOSITORY" --arg revision "${REVISION:-$BRANCH}" --arg backup "${BACKUP_S3_URL:-}" \
 	--arg stage "$STAGE" --argjson groups "$groups" '{
   apiVersion: "v1",

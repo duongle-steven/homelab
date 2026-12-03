@@ -359,7 +359,14 @@ func TestMetalDefaults(t *testing.T) {
 	cp := exec.Command("cp", "-r", filepath.Join(repo.Root(), metalFlake)+"/.", dir)
 	out, err := cp.CombinedOutput()
 	require.NoError(t, err, string(out))
-	// No network.blocked_egress (the testbed), and an empty one: no egress rule either way
+	// No network.blocked_egress (the testbed), and an empty one: no egress rule either way, only the removal of a chain
+	// an earlier list left (a nixos-rebuild switch keeps the old rules otherwise)
+	cleanup := []string{
+		"iptables -t raw -D OUTPUT -j homelab-egress 2>/dev/null || true",
+		"iptables -t raw -D PREROUTING -j homelab-egress 2>/dev/null || true",
+		"iptables -t raw -F homelab-egress 2>/dev/null || true",
+		"iptables -t raw -X homelab-egress 2>/dev/null || true",
+	}
 	for _, blocked := range []string{"", `, "blocked_egress": []`} {
 		for name, body := range map[string]string{
 			"hosts.json": `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11"}}`,
@@ -381,7 +388,13 @@ func TestMetalDefaults(t *testing.T) {
 		require.NoError(t, json.Unmarshal(got, &node))
 		assert.Equal(t, "/dev/sda", node.Disk, blocked)
 		assert.Equal(t, metalResolvers, node.DNS, blocked)
-		assert.NotContains(t, node.Extra, "homelab-egress", blocked)
+		var egress []string
+		for _, line := range strings.Split(node.Extra, "\n") {
+			if strings.Contains(line, "homelab-egress") {
+				egress = append(egress, line)
+			}
+		}
+		assert.Equal(t, cleanup, egress, blocked)
 	}
 }
 

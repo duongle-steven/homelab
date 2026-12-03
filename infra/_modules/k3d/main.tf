@@ -118,10 +118,12 @@ resource "terraform_data" "cluster" {
         --registry-config "${local.registries_file}"
       # Docker gives a restarted container any free address (a WSL restart restarts them all), and k3s's etcd then
       # refuses to start: its member address is the old one. Each container on the network keeps the address it has
-      # now, made static while it is stopped
+      # now, made static while it is stopped. GitHub Actions' runners never restart them: not there (tens of seconds)
       net=k3d-${var.name}
+      [ -n "$${GITHUB_ACTIONS:-}" ] ||
       for c in $(docker ps -a --filter network=$net --format '{{.Names}}'); do
-        [ "$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAMConfig}}" "$c")" = "<nil>" ] || continue
+        # A static address shows in IPAMConfig.IPv4Address; a dynamic one leaves it empty
+        [ -z "$(docker inspect -f "{{with (index .NetworkSettings.Networks \"$net\").IPAMConfig}}{{.IPv4Address}}{{end}}" "$c")" ] || continue
         ip=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$c")
         case $ip in *.*.*.*) ;; *) continue ;; esac # a stopped container has none ("invalid IP")
         docker stop "$c" >/dev/null
@@ -135,8 +137,9 @@ resource "terraform_data" "cluster" {
   }
 
   provisioner "local-exec" {
-    when    = destroy
-    command = "k3d cluster delete ${self.input.name}; rm -f '${self.input.kubeconfig}'"
+    when = destroy
+    # A cluster already gone is not an error; a delete that fails is, so the state keeps it
+    command = "if k3d cluster list ${self.input.name} >/dev/null 2>&1; then k3d cluster delete ${self.input.name}; fi && rm -f '${self.input.kubeconfig}'"
   }
 }
 

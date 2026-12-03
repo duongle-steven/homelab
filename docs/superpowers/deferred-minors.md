@@ -6,13 +6,8 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 
 | From | Minor | When |
 |---|---|---|
-| #30 (7a) | `infra/_modules/k3d` destroy ignores a failed `k3d cluster delete` | any |
-| #30 (7a) | `infra/_modules/argocd/bootstrap.sh`: the Forgejo check and its `yq \| kubectl` pipes run without pipefail | any |
-| #30 (7a) | `just infra check` does not run `tofu validate` per module | any |
 | #31 (7b) | Argo CD's `argocd-notifications-cm` keeps the chart default `argocdUrl: https://argocd.example.com` | any |
 | #31 (7b) | woodpecker's and zot's config changes do not roll their pods (the woodpecker chart passes `podAnnotations` without `tpl`; Secrets ESO refreshes never would); 11b's rotations restart them explicitly, other changes still need a restart by hand | any (Reloader) |
-| 8b | `infra/_modules/secrets/wait-namespace.sh` names OpenBao and `platform/openbao` (copied) instead of `infra-secrets` | any |
-| 8b | `apply-secrets.sh`'s kubectl errors are hidden (OpenTofu suppresses output when `MANIFEST` is sensitive) | any |
 | 8b | Losing `secrets/tfstate.json` on R2 (or the state passphrase) silently creates a new WireGuard key, which `Replace` pushes over OpenBao's (11a's backups hold volumes, not OpenTofu's state; 11b never rotates it) | 13 |
 | 8b | `external-dns/cloudflare#zone_id` is pushed but never read (no `--zone-id-filter`) | any |
 | 9 | Production's first Alloy start reads every current pod log from the start: Loki refuses lines older than 7 days and may answer 429 to the burst (default `ingestion_rate_mb` 4) | 12 (Nodes) |
@@ -22,7 +17,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 10e | `TestNodeRestart` once took about 23 minutes (more than its 20): the watchdog had to restart istio-cni three times; a rerun passed in 10 | 12 (nodes) |
 | 11b | `workload.WaitReady`: StatefulSets with `OnDelete` or a partitioned update never meet `CurrentRevision == UpdateRevision` (none in the repo), and a swallowed `Get` error leaves a timeout without its cause | any |
 | 11b | lab's image is pinned by hand after a release: a release that changes the catalog and the CronJob's access together runs the old catalog until the digest is set; the GHCR package must be public | 12 (production) |
-| 11c | `just dev-clean` is not idempotent: a second destroy of an already-clean sandbox fails (`argocd` reads `cluster`'s outputs, which no longer exist), so `just dev-fresh` stops there; `just dev --full` does the same on an empty sandbox | any |
 | 11c | The prune ClusterRole may delete any `VolumeSnapshot`, the hourly restore points included (RBAC cannot select by label; a ValidatingAdmissionPolicy limiting it to `velero.io/backup-name` would) | 15 (security) |
 | 11c | A cut after Velero set a snapshot's content to `Retain` may leave the storage snapshot when prune deletes the `VolumeSnapshot` (both classes delete by default; unchecked on Ceph) | 12 (nodes) |
 | 11c | The "being rotated by" error suggests `lab secrets force-unlock <name> <holder>` without `--env` (the holder check refuses a wrong cluster's lock) | any |
@@ -30,7 +24,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 15a | The root `Dockerfile` (upstream's docs image) uses unpinned tags (`python:3.13-slim`, `nginx:1.27-alpine`); nothing here deploys it: pin or remove it | any |
 | 15a | `.trivyignore.yaml`'s 90-day expiry for CVEs is a convention, not checked | any |
 | 14e | `deployedNamespaces` counts every namespace as present after a failed list without saying so: print one line | any |
-| 14e | `infra/_modules/argocd`'s hash covers `system/argocd` only: a change to `set-sandbox-apps.sh` (or `set-revision.sh`) does not re-run the bootstrap | any |
 | 15b | The Gateways (`gateway-istio`, `public-istio`) run without a seccomp profile (Istio generates their Deployments; excused): set it through the Gateways' `parametersRef` | 15b-2 |
 | 15c | `AuditLogsMissing` fires only when every audit stream is silent: one server node whose Alloy or audit file stopped goes unseen (alert per `node`) | 12a |
 | 15c | `OpenBaoConfigChanged` misses identity groups and entities, `sys/mounts` and a raft snapshot restore | any |
@@ -38,8 +31,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 15c | `TestAuditPolicyRender` does not assert the level of a person's Secret or ConfigMap writes | any |
 | 15c | `system/loki/values.yaml`'s sidecar comment says "no ruler here", stale since the ruler loads rules | any |
 | 15c | Alloy reads only the current `audit.log`, not its rotated files: Alloy down while the log rotates loses the tail | 12b-3b (the OpenTelemetry Collector's filelog reads the nodes now: check rotated files there) |
-| sandbox-memory | `infra/_modules/k3d/main.tf` detects a dynamic address by Docker printing `<nil>` for `IPAMConfig`; another output would skip every container silently (test `.IPAMConfig.IPv4Address` instead) | any |
-| sandbox-memory | `infra/_modules/k3d/main.tf` restarts the k3d containers to pin their addresses in GitHub Actions too, where nothing restarts them (tens of seconds) | any |
 | 15e | `.trivyignore.yaml` and `system/trivy-operator/values.yaml`'s ignore file are kept in step by hand: assert the same ids and dates in `TestTrivyOperatorRender` | any |
 | 15e | `TestWorkflowsCheck`'s reason check accepts an empty `#` and does not look at `rules: <audit>: disable:` | any |
 | 15e | `TestSupplyChain` proves the signed pod by 30 s without a `fail`: wait for its PolicyReport to exist first | any |
@@ -80,9 +71,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | 14f-2 | A global `Expect` inside an `Eventually` body (`gatewayAddress`, `kubectlJSON`, `woodpeckerRequest`, `bao`, …) fails at once instead of retrying a transient error (as `require` did) | any |
 | 14g | `ArgoCDClusterSecret` checks every Application in `argocd`: one a failed run left behind (`forgejo-sync-probe`) fails it; narrow it to those the ApplicationSets own | any |
 | 14g | Forgejo's URL is in `infra/production/argocd/terragrunt.hcl` and `system/argocd-config/templates/forgejo-repository.yaml`, with no test that they agree | any |
-| 14g | A production `config.json` without `seed_repository` fails as "REPOSITORY is required" (a precondition in `main.tf` would name it) | any |
-| 14g | `cluster-secret.sh` splits `OPTIONAL_APPS` unquoted without `set -f` | any |
-| 14g | `infra/_modules/argocd`'s `triggers_replace` takes `optional_apps` unsorted: the same apps in another order run the bootstrap again | any |
 | 14g | `TrivyOperator`'s first wait (a report for excalidraw, 45 minutes) lacks the touch-once its later wait has: the operator dropping excalidraw at start failed `just dev-fresh` | any |
 | 14g | The `SSO*` specs carry label `testbed`, whose layers run no Kanidm: `just test e2e --env testbed --labels argocd` (or `sso`) times out on them | any |
 | 14f-2 | The `BeforeSuite` waits only for Argo CD to settle: after a sandbox restart Argo CD can report Healthy while the mesh is still deadlocked (the watchdog clears it in 5 to 14 minutes), so the specs through the mesh fail; it could also wait for ztunnel and every managed pod Ready, as `NodeRestart` does | any |
@@ -151,9 +139,7 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | G11 (testbed proof) | The testbed has no registry cache: every `just testbed-fresh` pulls every image again, and a slow quay.io (Ceph's 1.5 GB image timing out on 2026-11-27) fails `TestbedSynced` and `TestbedCeph`; mirror through the sandbox's `homelab-cache-*` registries over the bridge | any |
 | G11 (final review) | A node reinstalled under the same name keeps its old `kube_node_created`, so `NodeStoreVerifyMissing` fires an hour after the reinstall until its first Sunday check: gate on `node_boot_time_seconds`, or run `systemctl start nix-store-verify` after a reinstall | 12b-3 |
 | G11 (final review) | `TestNodePatchesRules` compares the expressions as strings: add a promtool rule unit test (a node with no file, a stale input, `kube_node_info{node}` joined to `node_uname_info{nodename}`); promtool is not in the dev shell | any |
-| G11 (final review) | `node-patches.nix`'s hour `3 + 2 * nodeIndex` passes 23 from the eleventh host: wrap it or assert the host count | any |
 | G11 (final review) | `NodePatches` checks only `nixpkgs`'s value against the lock, `nixpkgs-unstable`'s line only for presence | any |
-| G11 (final review) | `nix-store-verify.sh` leaves its `mktemp` file in `/var/lib/node-exporter` if `cat` or `chmod` fails (no `.prom` suffix, so node-exporter ignores it): add it to the trap | any |
 | G11 (final review) | Whether Renovate's nix manager also opens digest pull requests for the nodes' flake inputs outside `renovate/lock-file-maintenance-nodes` (those would carry `sandbox`): read the first real run's log | 12b-3 |
 | G1 (policy alert) | A fresh sandbox's `system/opentelemetry` synced its operator's `Issuer` and `Certificate` while cert-manager's webhook did not answer; the operator waited for the Secret, its collectors stayed Progressing in the same wave and Argo CD's operation never ended (no retry): put the collectors in a later wave than the operator, so the failed wave ends the operation and the retry applies the Certificate | any |
 | G1 (policy alert) | kube-vip's `PolicyException` (`system/kyverno`'s `kubeSystemExceptions`) is read from its manifest: no Kyverno has judged kube-vip; check production's first reports, then set its seccomp profile and `allowPrivilegeEscalation: false` in `infra/_modules/metal` (a node roll) and narrow the exception | 15b-2 |
@@ -172,7 +158,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | Kyverno Enforce (final review) | `TestArgoCDSourceRepos` reads only `.spec.template.spec.sources[].repoURL` (not a `templatePatch`'s or a singular `source`), matches patterns by prefix where Argo CD's glob stops at `/`, and names the seed repository instead of reading `config.json` | 16 |
 | Kyverno Enforce (user question, 2026-12-01) | A pod's label or annotation changed by hand (a Service's selector pointed at another pod) is checked by no policy (none ever judged metadata) and Argo CD does not put a pod's labels back; only RBAC (`patch pods`) guards it, and 15c's audit log records it without an alert: consider a Loki alert on a person patching a pod, or a policy letting only controllers change selector labels | 15c / G1 |
 | sandbox Kyverno core (2026-12-02) | Deleting Kyverno's Application runs its chart's pre-delete hook `scale-to-zero` (seen when the sandbox moved Kyverno into its core), which removes its webhooks like a graceful stop: `docs/how-to-guides/policy.md` says deleting the Application leaves them, which held only with its namespace deleted at once (2026-12-01); check which, and whether production should keep that hook (`webhooksCleanup`) at all | 12b-3b |
-| family egress (final review) | Emptying or removing `network.blocked_egress` emits no rule at all, so a `nixos-rebuild switch` keeps the old `homelab-egress` chain, its DROPs and both jumps until a reboot (fail-closed): flush the chain when the list is empty | any |
 | family egress (final review) | The `raw` table sees a packet before kube-proxy's DNAT, so a Service whose EndpointSlice names a family address is reached through its ClusterIP (writing EndpointSlices takes git, Argo CD or cluster-admin since CVE-2021-25740): a `mangle POSTROUTING` DROP would close it; the docs say "every packet" | G5 |
 | family egress (final review) | `NodeEgressFamily` and `NodePorts` create their namespace with `kube.CreateNamespace`, which fails while an aborted run's namespace is still Terminating | any |
 | passkeys (final review) | `admin` and `idm_admin` sign in with a password wherever Kanidm answers (LAN, tailnet): a phished or guessed password passes the passkeys; give them a passkey, or let only the cluster reach `/v1/auth` for them (an AuthorizationPolicy), and say which in G3; with it, Forgejo's browser password login off (`ENABLE_INTERNAL_SIGNIN=false`, `ALLOW_ONLY_EXTERNAL_REGISTRATION=true`, upstream c5b6bac2), checking that `lab infra forgejo sync` and users `deploy`/`argocd` still work *(user, 2026-12-02)* | G3 / 13 |

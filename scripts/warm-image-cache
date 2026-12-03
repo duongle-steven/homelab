@@ -72,9 +72,9 @@ else
   sed -n -e 's|^\(docker.io/istio/\)pilot:|\1proxyv2:|p' \
     -e 's|^\(quay.io/prometheus-operator/\)prometheus-operator:|\1prometheus-config-reloader:|p' "$work/images" >"$work/operators"
   cat "$work/operators" >>"$work/images"
-  # The tests' own pods
-  grep -rohE --include='*.go' -- '--image=[^" ]+' test | sed 's/^--image=//' >>"$work/images" || true
-  grep -rohE --include='*.go' '(docker\.io|ghcr\.io|quay\.io|registry\.k8s\.io|code\.forgejo\.org)/[a-z0-9._/-]+:[A-Za-z0-9._-]+' test >>"$work/images" || true
+  # The tests' own pods (the cluster specs only: test/offline's fixtures name images that do not exist)
+  grep -rohE --include='*.go' -- '--image=[^" ]+' test/e2e test/internal | sed 's/^--image=//' >>"$work/images" || true
+  grep -rohE --include='*.go' '(docker\.io|ghcr\.io|quay\.io|registry\.k8s\.io|code\.forgejo\.org)/[a-z0-9._/-]+:[A-Za-z0-9._-]+' test/e2e test/internal >>"$work/images" || true
   # k3s's own (pause, CoreDNS, metrics-server, ServiceLB), from its release's list
   k3s=$(sed -n 's|^image: rancher/k3s:v\(.*\)-\(k3s[0-9]*\)$|v\1+\2|p' infra/_modules/k3d/k3d.yaml)
   if curl -fsSL --retry 3 "https://github.com/k3s-io/k3s/releases/download/$(echo "$k3s" | sed 's/+/%2B/')/k3s-images.txt" -o "$work/k3s"; then

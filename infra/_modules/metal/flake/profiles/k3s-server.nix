@@ -77,15 +77,24 @@ in
       # the pods they forward (PREROUTING): the raw table runs before every chain kube-proxy, flannel and the network
       # policy controller add, so none of their accepts passes such a packet first. DROP, since raw cannot reject; the
       # chain is refilled at each reload and each jump added once. Root on a node, or another device on the router,
-      # still reaches it: segmentation (G5) closes that
-      ++ lib.optionals (blockedEgress != [ ]) (
-        [
-          "iptables -t raw -N homelab-egress 2>/dev/null || true"
-          "iptables -t raw -F homelab-egress"
-          "iptables -t raw -C OUTPUT -j homelab-egress 2>/dev/null || iptables -t raw -I OUTPUT 1 -j homelab-egress"
-          "iptables -t raw -C PREROUTING -j homelab-egress 2>/dev/null || iptables -t raw -I PREROUTING 1 -j homelab-egress"
-        ]
-        ++ map (cidr: "iptables -t raw -A homelab-egress -d ${cidr} -j DROP") blockedEgress
+      # still reaches it: segmentation (G5) closes that. An emptied list removes the jumps and the chain at the next
+      # reload, not only at a reboot
+      ++ (
+        if blockedEgress != [ ] then
+          [
+            "iptables -t raw -N homelab-egress 2>/dev/null || true"
+            "iptables -t raw -F homelab-egress"
+            "iptables -t raw -C OUTPUT -j homelab-egress 2>/dev/null || iptables -t raw -I OUTPUT 1 -j homelab-egress"
+            "iptables -t raw -C PREROUTING -j homelab-egress 2>/dev/null || iptables -t raw -I PREROUTING 1 -j homelab-egress"
+          ]
+          ++ map (cidr: "iptables -t raw -A homelab-egress -d ${cidr} -j DROP") blockedEgress
+        else
+          [
+            "iptables -t raw -D OUTPUT -j homelab-egress 2>/dev/null || true"
+            "iptables -t raw -D PREROUTING -j homelab-egress 2>/dev/null || true"
+            "iptables -t raw -F homelab-egress 2>/dev/null || true"
+            "iptables -t raw -X homelab-egress 2>/dev/null || true"
+          ]
       )
     );
   };
