@@ -257,9 +257,15 @@ and `kopia.repository` alone keeps snapshots, verify and restore working, resist
 overwrites, and survives the deletion of every unlocked blob (`kopia index recover` rebuilt the indexes); but a
 simulation of 60 daily backups showed maintenance deleting packs 0-12 days old every day (short-pack compaction), so a
 14-day lock would fail Velero's maintenance Job daily. *Decision (user):* the Kopia bucket stays unlocked, and a daily
-`rclone copy --immutable` (add only, never delete or overwrite) fills a second bucket locked 14 days with a lifecycle
-of about 45 days (12b-3a). Its job reads the main bucket, accepted: a foothold in the cluster already holds its live
-data. Cloudflare account takeover stays G6's (passkeys) and a copy outside Cloudflare's (the NAS, real production).
+`rclone sync` fills a second Backblaze B2 bucket locked 14 days (compliance) with a lifecycle of about 45 days. The
+sync's key can hide but not delete a version (no `deleteFiles`): a blob gone from the main bucket is hidden on B2 and
+the lifecycle prunes it about 45 days later, so the mirror stays bounded while recovery with `rclone copy version_at`
+reconstructs any point in the window. Its job reads the main bucket, accepted: a foothold in the cluster already holds
+its live data. Cloudflare account takeover stays G6's (passkeys) and a copy outside Cloudflare's (the NAS, real
+production). *Done 2026-12-03 (`docs/superpowers/specs/2026-12-03-backup-mirror-design.md`, `system/backup-mirror`): a
+free card-less B2 account (its caps locked at the free tier, so no charge or runaway is possible), the bucket, lock,
+lifecycle and the restricted key through OpenTofu in `infra/_modules/backup`, the daily CronJob with `BackupMirrorStale`
+and `BackupMirrorFailed`.*
 
 ### G10. Matrix if it leaves the LAN
 

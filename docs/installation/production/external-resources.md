@@ -111,6 +111,32 @@ edits, and the next plan shows any change made behind git's back. The router has
 the link in its log ([VPN setup](../../getting-started/vpn-setup.md)). Rotate the client by hand
 (`lab secrets rotate tailscale.oauth-client` prints the steps): a new one works beside the old.
 
+### Backblaze B2
+
+`infra/production/backup` creates the off-site backup mirror's bucket, its lock, lifecycle and the restricted key
+([the design](../../superpowers/specs/2026-12-03-backup-mirror-design.md)); `just infra deploy production` reads a B2
+management key from the environment.
+
+1. Create a Backblaze account and **do not add a payment method**: with no card B2 keeps the account's caps locked at
+   the free tier, so the mirror can never incur a charge or run away (a `403 transaction_cap_exceeded` is a daily cap
+   that resets, not a ban). The free tier gives 10 GB of storage, which the mirror stays under.
+2. **Account → Application Keys → Add a New Application Key**: a key that can create and manage buckets, keys,
+   lifecycle and retention (not restricted to one bucket). This is the management key; OpenTofu uses it to make the
+   bucket and the restricted mirror key. The mirror key it creates (no `deleteFiles`) is the only one the cluster ever
+   holds.
+3. Write it where `.envrc` loads it, readable by you only:
+
+    ```sh
+    sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/b2.env' <<'ENV'
+    export B2_APPLICATION_KEY_ID=<keyID>
+    export B2_APPLICATION_KEY=<applicationKey>
+    ENV
+    direnv allow
+    ```
+
+Rotate the management key by hand (`lab secrets rotate b2.management` prints the steps): a B2 account holds several
+keys, so the new one works beside the old.
+
 ### ntfy
 
 Nothing to create: ntfy runs in the cluster ([alerts](../../how-to-guides/alerts.md)); iOS notifications go through
