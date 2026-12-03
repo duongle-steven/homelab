@@ -25,7 +25,7 @@ func TestBackupMirror(t *testing.T) {
 }
 
 // platform/infra-secrets pushes the OpenTofu-made rclone config to OpenBao, or the ExternalSecret above never resolves
-// and the mirror never runs (the key is an infra path, which check-secret-stores does not gate for a missing push).
+// and the mirror never runs (check-secret-stores gates it too since the deferred-minors triage).
 func TestBackupMirrorInfraSecretPushed(t *testing.T) {
 	assert.Equal(t, "backup-mirror/rclone", render.Yq(t, "platform/infra-secrets", "",
 		`select(.kind == "PushSecret" and .metadata.name == "backup-mirror.rclone") | .spec.data[0].match.remoteRef.remoteKey`),

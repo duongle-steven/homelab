@@ -21,8 +21,9 @@ flowchart LR
 - `lab infra forgejo sync` keeps org `ci`'s webhook (push and pull request events) pointing at the EventSource, with
   `Authorization: Bearer` and the secret at `secret/ci/generated/webhook`; the EventSource refuses anything else, and
   only Forgejo's pods may reach it (namespace `ci`'s `allow`).
-- The Sensor starts the template `pipeline` on a push to a branch (not its deletion) and on a pull request opened,
-  updated or reopened. Tags and other events start nothing.
+- The Sensor starts the template `pipeline` on a push to the default branch (not its deletion) and on a pull request
+  opened, updated or reopened. A push to another branch builds through its pull request only (once, under one status);
+  tags and other events start nothing.
 - Each run has its own volume, deleted with it. Steps: clone the commit as `ci-bot`, read `.ci.yaml`, build with
   Buildah; on a push to the default branch also push `registry.<domain>/<image>:<commit>` to zot, make an SPDX SBOM,
   sign the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role

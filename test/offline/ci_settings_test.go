@@ -97,4 +97,13 @@ func TestCISettings(t *testing.T) {
 		_, err := run(t, ciYAML, []string{"Dockerfile"})
 		assert.Error(t, err, name)
 	}
+
+	// sign.sh writes the paths into its provenance's JSON: a quote there would fail the attestation after the image was
+	// signed, so paths hold plain characters only, even when the file exists (10f)
+	for name, f := range map[string]string{"quote": `we"b/Containerfile`, "space": "we b/Containerfile", "backslash": `we\b/Containerfile`} {
+		_, err := run(t, "containerfile: '"+f+"'\n", []string{f})
+		if assert.Error(t, err, name) {
+			assert.Contains(t, string(err.(*exec.ExitError).Stderr), "has a character other than", name)
+		}
+	}
 }

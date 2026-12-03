@@ -1,6 +1,7 @@
 {{- /*
-Which of Forgejo's events start the golden path: a push to a branch that is not its deletion (after all zeros), and a
-pull request opened, updated or reopened; tags, deletions and every other event start nothing. Each creates a
+Which of Forgejo's events start the golden path: a push to the default branch that is not its deletion (after all
+zeros), and a pull request opened, updated or reopened; pushes to other branches (a pull request's synchronized builds
+them once, under its own status), tags, deletions and every other event start nothing. Each creates a
 Workflow of the template pipeline (templates/pipeline.yaml) with what Forgejo's JSON says; the controller refuses
 anything else (Strict template referencing, platform/argo-workflows)
 */ -}}
@@ -48,17 +49,24 @@ spec:
       eventName: forgejo
       filters:
         data:
-          - {path: header.X-Forgejo-Event.0, type: string, value: [push]}
-          - {path: body.ref, type: string, value: ["refs/heads/.+"]}
+          # Values are regular expressions: anchored, so a word only matches itself
+          - {path: header.X-Forgejo-Event.0, type: string, value: ["^push$"]}
           # A branch's deletion is a push whose after is all zeros
-          - {path: body.after, type: string, value: ["0000000000000000000000000000000000000000"], comparator: "!="}
+          - {path: body.after, type: string, value: ["^0000000000000000000000000000000000000000$"], comparator: "!="}
+        # The default branch only: a branch with an open pull request would otherwise build twice, both runs posting
+        # ci/pipeline on one commit (the last to end wins)
+        exprs:
+          - expr: ref == "refs/heads/" + branch
+            fields:
+              - {name: ref, path: body.ref}
+              - {name: branch, path: body.repository.default_branch}
     - name: pull-request
       eventSourceName: forgejo
       eventName: forgejo
       filters:
         data:
-          - {path: header.X-Forgejo-Event.0, type: string, value: [pull_request]}
-          - {path: body.action, type: string, value: [opened, synchronized, reopened]}
+          - {path: header.X-Forgejo-Event.0, type: string, value: ["^pull_request$"]}
+          - {path: body.action, type: string, value: ["^(opened|synchronized|reopened)$"]}
   triggers:
     - template:
         name: push

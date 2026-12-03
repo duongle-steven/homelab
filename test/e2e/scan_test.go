@@ -149,6 +149,13 @@ var _ = Describe("ScanKubescape", Label("sandbox", "scan"), func() {
 		Expect(err).NotTo(HaveOccurred())
 		undecided, err := clusterscan.UndecidedKubescape(report, accepted)
 		Expect(err).NotTo(HaveOccurred())
+		// Accepted entries no finding used here: reported, not failed (one may be the testbed's only); remove those
+		// no environment uses, or they could accept a regression later
+		unused, err := clusterscan.UnusedKubescape(report, accepted)
+		Expect(err).NotTo(HaveOccurred())
+		if len(unused) > 0 {
+			AddReportEntry("kubescape: accepted entries no finding used", strings.Join(unused, "\n"))
+		}
 		Expect(undecided).To(BeEmpty(), "undecided, fix or accept in .cluster-scan-accepted.yaml")
 	}, SpecTimeout(30*time.Minute))
 })

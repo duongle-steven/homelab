@@ -36,11 +36,13 @@ exceptions() {
 # below theirs (0 when unset; below 0 when the render has none). Argo CD applies the kinds it does not know last in a
 # wave, so pods admitted before their exception would keep a false fail until the next background scan
 # (docs/superpowers/specs/2026-11-27-policy-report-alert-design.md). An exception for a namespace none of the render's
-# workloads is in (k3s's own, in kube-system) excuses nothing this sync makes
+# workloads is in (k3s's own, in kube-system) excuses nothing this sync makes. Production's renders and the sandbox's
+# both: a workload only values-dev.yaml or values-local.yaml renders has its own waves
 waves() {
 	wave='(.metadata.annotations["argocd.argoproj.io/sync-wave"] // "0")'
 	ns='(.metadata.namespace // "'"${3:-default}"'")'
-	pods="select($workloads or .kind == \"Rollout\")"
+	# A hook (Argo CD's or Helm's) runs before the waves, wherever its own wave says: it sets no wave's minimum
+	pods="select(($workloads or .kind == \"Rollout\") and (.metadata.annotations[\"argocd.argoproj.io/hook\"] // .metadata.annotations[\"helm.sh/hook\"] // \"\") == \"\")"
 	min=$(yq -N "$pods | $wave" "$1" | sort -n | head -n 1)
 	spaces=" $(yq -N "$pods | $ns" "$1" | sort -u | tr '\n' ' ')"
 	yq -N "select(.kind == \"PolicyException\") | $ns + \" \" + .metadata.name + \" \" + $wave" "$1" |
@@ -74,6 +76,8 @@ else
 			if [ "$env" = prod ]; then
 				exceptions "$work/render" "$ns"
 				waves "$work/render" "$t" "$ns"
+			else
+				waves "$work/render" "$t (dev)" "$ns"
 			fi
 		done
 		find "$work/$env" -empty -delete

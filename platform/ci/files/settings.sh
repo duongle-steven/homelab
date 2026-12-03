@@ -39,6 +39,11 @@ if [ -e "$SRC/.ci.yaml" ]; then
 	done
 fi
 
+# Plain path characters only: sign.sh writes them into its provenance's JSON, which a quote would break after the
+# image was signed (an image without its attestation)
+for path in "$context" "$containerfile"; do
+	[ -z "$path" ] || echo "$path" | grep -Eq '^[A-Za-z0-9._/-]+$' || fail "path $path has a character other than A-Z, a-z, 0-9, ., _, / or -"
+done
 inside "$context" || fail "context $context leaves the repository"
 [ -d "$SRC/$context" ] || fail "context $context is not a directory"
 if [ -n "$containerfile" ]; then

@@ -22,6 +22,9 @@ const MinResources = 500
 // A resource the sandbox always has and kubescape always reports on
 const KnownResource = "istio-system/DaemonSet/ztunnel"
 
+// A finding every cluster has (cluster-admin's own binding): a report without it did not run its controls
+const KnownFinding = "C-0185 /ClusterRoleBinding/cluster-admin"
+
 // Accepted only by resource, so a new workload that may do these fails the target: the spec's thirteen (cluster-admin,
 // wildcards, impersonation, bind and escalate, privileged, host path, network and PID, capabilities, credentials in
 // configuration), then who may read every Secret, exec, create pods or volumes, port-forward or reach the kubelets'
@@ -147,9 +150,9 @@ func ResourceKey(resourceID string) string {
 	return strings.Join(fields[len(fields)-3:], "/")
 }
 
-// UndecidedKubescape returns "<control> <resource>" for each failure nobody decided on. It refuses a report that did
-// not see the cluster: too few resources, or a known one missing
-func UndecidedKubescape(report []byte, accepted Accepted) ([]string, error) {
+// kubescapeFailures reads a report's failures as "<control> <resource>", refusing one that did not see the cluster:
+// too few resources, the known resource missing, or the known finding missing (its controls did not run)
+func kubescapeFailures(report []byte) ([][2]string, error) {
 	var parsed struct {
 		SummaryDetails struct {
 			ResourceCounters struct {
@@ -176,34 +179,98 @@ func UndecidedKubescape(report []byte, accepted Accepted) ([]string, error) {
 	if seen := counters.Passed + counters.Failed + counters.Skipped + counters.Excluded; seen < MinResources {
 		return nil, fmt.Errorf("kubescape report: saw %d resources, fewer than %d", seen, MinResources)
 	}
-	known := false
-	undecided := []string{}
+	known, finding := false, false
+	var failures [][2]string
 	for _, result := range parsed.Results {
 		resource := ResourceKey(result.ResourceID)
 		known = known || resource == KnownResource
 		for _, control := range result.Controls {
-			if control.Status.Status != "failed" {
-				continue
+			if control.Status.Status == "failed" {
+				failures = append(failures, [2]string{control.ControlID, resource})
+				finding = finding || control.ControlID+" "+resource == KnownFinding
 			}
-			if slices.ContainsFunc(accepted.Kubescape.Controls, func(c Control) bool { return c.ID == control.ControlID }) {
-				continue
-			}
-			if slices.ContainsFunc(accepted.Kubescape.Resources, func(r Resource) bool {
-				return slices.Contains(r.IDs, control.ControlID) && slices.ContainsFunc(r.Resources, func(pattern string) bool {
-					matched, _ := path.Match(pattern, resource)
-					return matched
-				})
-			}) {
-				continue
-			}
-			undecided = append(undecided, control.ControlID+" "+resource)
 		}
 	}
 	if !known {
 		return nil, fmt.Errorf("kubescape report: %s is not in the results", KnownResource)
 	}
+	if !finding {
+		return nil, fmt.Errorf("kubescape report: %s is not among its findings: its controls did not run", KnownFinding)
+	}
+	return failures, nil
+}
+
+// decide reports which accepted entry, if any, covers a failure: "control <id>" or "resources <ids> <pattern>"
+func decide(accepted Accepted, control, resource string) string {
+	if slices.ContainsFunc(accepted.Kubescape.Controls, func(c Control) bool { return c.ID == control }) {
+		return "control " + control
+	}
+	for _, r := range accepted.Kubescape.Resources {
+		if !slices.Contains(r.IDs, control) {
+			continue
+		}
+		for _, pattern := range r.Resources {
+			if matched, _ := path.Match(pattern, resource); matched {
+				return fmt.Sprintf("resources %v %s", r.IDs, pattern)
+			}
+		}
+	}
+	return ""
+}
+
+// UndecidedKubescape returns "<control> <resource>" for each failure nobody decided on. It refuses a report that did
+// not see the cluster (kubescapeFailures)
+func UndecidedKubescape(report []byte, accepted Accepted) ([]string, error) {
+	failures, err := kubescapeFailures(report)
+	if err != nil {
+		return nil, err
+	}
+	undecided := []string{}
+	for _, f := range failures {
+		if decide(accepted, f[0], f[1]) == "" {
+			undecided = append(undecided, f[0]+" "+f[1])
+		}
+	}
 	slices.Sort(undecided)
 	return slices.Compact(undecided), nil
+}
+
+// UnusedKubescape returns the accepted entries no failure of the report used ("control <id>", "resources <ids>
+// <pattern>"): left there, one could accept a regression later. An entry used on another environment shows here too
+func UnusedKubescape(report []byte, accepted Accepted) ([]string, error) {
+	failures, err := kubescapeFailures(report)
+	if err != nil {
+		return nil, err
+	}
+	used := map[string]bool{}
+	for _, f := range failures {
+		// Every entry that covers it counts as used, not only the first
+		if slices.ContainsFunc(accepted.Kubescape.Controls, func(c Control) bool { return c.ID == f[0] }) {
+			used["control "+f[0]] = true
+		}
+		for _, r := range accepted.Kubescape.Resources {
+			for _, pattern := range r.Resources {
+				if matched, _ := path.Match(pattern, f[1]); matched && slices.Contains(r.IDs, f[0]) {
+					used[fmt.Sprintf("resources %v %s", r.IDs, pattern)] = true
+				}
+			}
+		}
+	}
+	unused := []string{}
+	for _, c := range accepted.Kubescape.Controls {
+		if !used["control "+c.ID] {
+			unused = append(unused, "control "+c.ID)
+		}
+	}
+	for _, r := range accepted.Kubescape.Resources {
+		for _, pattern := range r.Resources {
+			if key := fmt.Sprintf("resources %v %s", r.IDs, pattern); !used[key] {
+				unused = append(unused, key)
+			}
+		}
+	}
+	slices.Sort(unused)
+	return slices.Compact(unused), nil
 }
 
 // SecretIsEncrypted checks a Secret's raw value in etcd: k3s's provider prefix, and no trace of the plain value
