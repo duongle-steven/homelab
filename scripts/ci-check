@@ -4,7 +4,7 @@
 # changed since $BASE (default origin/dev; lab test charts).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-checks='render go cli infra docs mesh backup-groups rotation-catalog catalog crds backstage env-config secret-stores lint leaks iac images policy workflows'
+checks='render go cli infra docs mesh backup-groups rotation-catalog catalog crds backstage env-config secret-stores lint leaks iac images policy workflows code'
 
 check() {
 	case "$1" in
@@ -45,6 +45,35 @@ check() {
 		images) BASE="${BASE:-origin/dev}" scripts/check-images ;;
 		policy) scripts/check-policy ;;
 		workflows) scripts/check-workflows ;;
+		# Go SAST: reachable known-vulnerable dependencies (both modules) and dangerous code patterns (cli/).
+		# govulncheck in JSON mode exits 0 even when it finds vulnerabilities (a non-zero exit is a real tool
+		# error, which must fail the check), so we read its findings. A call-level finding (trace[0].function
+		# set) means the vulnerable symbol is actually reached; we fail only when such a symbol is OUTSIDE the
+		# Go standard library. A stdlib vulnerability tracks the Go toolchain nixpkgs ships, which a required
+		# check cannot chase without blocking every pull request, and it is already caught in the built images
+		# by Trivy (the images check and the Trivy Operator); stdlib findings are printed, not failed.
+		# gosec runs on cli/ only (the privileged code); its noisy-by-design rules for an ops CLI are excluded
+		# (G304/G703 read files, G204 runs subprocesses from our own config, G101 flags secret names and
+		# paths, G118/G122 are minor/theoretical), leaving the permission and real-finding rules live; the few
+		# correct-by-design permissions are accepted at the site with //#nosec G### -- <reason>.
+		code)
+			for mod in cli test; do
+				json=$(cd "$mod" && govulncheck -format json ./...) ||
+					{ echo "govulncheck failed in $mod/ (see above)" >&2; exit 1; }
+				# jq classifies each reachable finding (trace[0].function set) as "stdlib" or "outside" and is the
+				# terminal command of the substitution, so a jq parse error is a non-zero exit that fails the check
+				# closed rather than silently yielding no findings (a sort at the end of the pipe would mask it).
+				reached=$(printf '%s\n' "$json" | jq -r 'select(.finding).finding | select(.trace[0].function != null)
+					| (if .trace[0].module == "stdlib" then "stdlib" else "outside" end)
+					+ " " + .osv + " " + .trace[0].module + " " + (.trace[0].package // "")') ||
+					{ echo "jq failed to parse govulncheck JSON in $mod/" >&2; exit 1; }
+				printf '%s\n' "$reached" | sed -n "s|^stdlib |  $mod/: stdlib vulnerability (reported, not failed): |p" | sort -u
+				outside=$(printf '%s\n' "$reached" | sed -n 's|^outside ||p' | sort -u)
+				[ -z "$outside" ] ||
+					{ printf '%s/: reachable vulnerability outside the stdlib (bump the dependency):\n%s\n' "$mod" "$outside" >&2; exit 1; }
+			done
+			(cd cli && gosec -exclude-generated -exclude=G101,G118,G122,G204,G304,G703 \
+				-nosec-require-rules -nosec-require-justification -quiet ./...) ;;
 		*) echo "ci-check: unknown check $1 (one of: $checks, all)" >&2; exit 2 ;;
 	esac
 }

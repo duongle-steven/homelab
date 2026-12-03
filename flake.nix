@@ -47,6 +47,8 @@
             unstable.cosign # TestSupplyChain (3.1.4 is not packaged yet)
             unstable.zizmor # scripts/check-workflows (nixos-26.05 ships 1.25.2)
             unstable.trivy # scripts/check-iac and check-images (0.76.1 is not packaged yet)
+            unstable.gosec # scripts/ci-check code (nixos-26.05 ships 2.26.1)
+            unstable.govulncheck # scripts/ci-check code (nixos-26.05 ships 1.3.0)
             qrencode
             renovate # renovate-config-validator (scripts/lint)
             shellcheck

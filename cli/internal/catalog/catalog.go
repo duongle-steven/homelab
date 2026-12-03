@@ -99,10 +99,10 @@ func Write(root string) error {
 	}
 	for path, content := range files {
 		full := filepath.Join(root, path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil { //#nosec G301 -- a repository directory for generated catalog files, world-readable like the rest of the tree
 			return err
 		}
-		if err := os.WriteFile(full, content, 0o644); err != nil {
+		if err := os.WriteFile(full, content, 0o644); err != nil { //#nosec G306 -- generated catalog/homepage files are public data committed to git, not a secret
 			return err
 		}
 	}

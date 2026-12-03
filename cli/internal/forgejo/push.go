@@ -19,7 +19,7 @@ func (ep Endpoint) git(ctx context.Context, dir, token string, args ...string) (
 	cleanup := func() { _ = os.RemoveAll(temp) }
 	askpass := filepath.Join(temp, "askpass")
 	script := "#!/bin/sh\ncase \"$1\" in\n  Username*) echo deploy ;;\n  *) printf '%s\\n' \"$LAB_FORGEJO_TOKEN\" ;;\nesac\n"
-	if err := os.WriteFile(askpass, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(askpass, []byte(script), 0o700); err != nil { //#nosec G306 -- an askpass script that must be executable; the token is passed in the environment, not written to the file
 		cleanup()
 		return nil, nil, err
 	}
