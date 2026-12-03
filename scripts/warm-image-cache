@@ -3,8 +3,9 @@
 # pulls dozens of images at once, and on a slow link the cache's own token request to the registry then times out
 # (registry:3 waits 15 seconds, not configurable): it answers 500 for what it does not hold yet, the node pulls that
 # image directly and the cache never gets it. One at a time the link is free, and the build then pulls from disk.
-# Images: every component and app the sandbox syncs (system/argocd/values-dev.yaml, rendered as Argo CD does), the
-# Gateways' proxy istiod picks, k3s's own and the tests'. After the tests, --node adds what the node holds that the
+# Images: every component and app the sandbox syncs (system/argocd/values-dev.yaml, rendered as Argo CD does) except
+# those of the deploy groups this run leaves out (HOMELAB_SANDBOX_GROUPS, as just dev passes it; unset: every group),
+# the Gateways' proxy istiod picks, k3s's own and the tests'. After the tests, --node adds what the node holds that the
 # caches miss (an image no list foresaw, pulled directly this time), so the next build finds it. An image the cache
 # holds already is skipped (a new release is another tag: it is fetched, and the old one expires on its own, a week
 # after the cache first fetched it). Skipped when the caches do not exist (the cluster unit creates them; GitHub
@@ -47,6 +48,14 @@ else
   # Rendered images, as written in the manifests (bare names are Docker Hub's)
   components=$(yq '.. | select(tag == "!!map" and has("path")) | .path | select(test("^(system|platform|apps)/") and (test("\.json$") | not))' \
     system/argocd/values-dev.yaml | sort -u)
+  # The components of the deploy groups left out (test/scopes.yaml deployGroups) are not deployed: their images wait
+  if [ -n "${HOMELAB_SANDBOX_GROUPS+set}" ]; then
+    for group in $(yq '.deployGroups | keys | .[]' test/scopes.yaml); do
+      case " $HOMELAB_SANDBOX_GROUPS " in *" $group "*) continue ;; esac
+      yq ".deployGroups.$group.components[]" test/scopes.yaml
+    done >"$work/left-out"
+    components=$(printf '%s\n' "$components" | grep -vxF -f "$work/left-out" || true)
+  fi
   # A chart download fails now and then on a slow link: three tries
   for component in system/argocd $components; do
     for try in 1 2 3; do

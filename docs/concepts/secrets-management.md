@@ -175,13 +175,15 @@ Tailscale has no auth key: the router logs in once through the link in its log, 
 the workstation (`infra/production/tailscale`). OpenTofu's Cloudflare login (`cf auth login`) never reaches the cluster.
 
 - Adding one: produce it in OpenTofu (an input of the unit, or a resource in the module), add its path and properties
-  to `platform/infra-secrets/values.yaml` (and `values-dev.yaml` if the sandbox has it), and read it from its namespace.
+  to `platform/infra-secrets/values.yaml` (and `values-local.yaml` if the sandbox and the testbed have it), and read it from its namespace.
   `scripts/check-secret-stores` refuses a push nobody reads.
 - Rotating one: change it in OpenTofu (for a Cloudflare token, `terragrunt apply -replace=cloudflare_account_token.cert_manager`
   in `infra/production/cloudflare`), run `just infra deploy production`, then
   `kubectl -n infra-secrets annotate pushsecret <namespace>.<name> force-sync=$(date +%s) --overwrite` or wait an hour,
   and restart the consumer.
-- Removing one: delete its entry, then its OpenBao value with the admin role (`bao kv metadata delete …`).
+- Removing one: delete its entry and its OpenTofu output, then its Secret, which OpenTofu applies but never prunes
+  (`kubectl -n infra-secrets delete secret <namespace>.<name>`), and its OpenBao value with the admin role
+  (`bao kv metadata delete …`).
 
 Please see the official documentation for more information:
 

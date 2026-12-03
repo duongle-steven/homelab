@@ -51,8 +51,8 @@ deploy of this commit (it is not on `master` yet).
 ## Goals
 
 1. The unit (*Claude's call* on the details):
-   - an executable named `k3s` built from a store symlink to bash, running a loop that never `exec`s (an `exec` would
-     rename the process);
+   - an executable named `k3s` built from a store symlink to bash that never `exec`s (an `exec` would rename the
+     process): it waits on a background sleep (Task 1's ruling; an earlier draft said a loop);
    - `User=root` with no capabilities (`CapabilityBoundingSet=` empty), no network (`PrivateNetwork`), a read-only
      system (`ProtectSystem=strict`), `NoNewPrivileges`, and a small memory limit: it only needs to exist;
    - `WantedBy=multi-user.target` and ordered before `k3s.service`, so it is there before istio-cni starts;

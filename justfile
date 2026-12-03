@@ -58,7 +58,7 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
     # A running sandbox gets the commit's CRDs before Argo CD can see the commit (infra/_modules/argocd/apply-crds.sh)
     if kubectl --request-timeout=10s get namespace argocd >/dev/null 2>&1; then infra/_modules/argocd/apply-crds.sh "$PWD" dev; fi
     if [ -z "$revision" ]; then {{ just }} sandbox-push; fi
-    scripts/warm-image-cache
+    HOMELAB_SANDBOX_GROUPS="$groups" scripts/warm-image-cache
     (cd infra/sandbox && HOMELAB_SANDBOX_REVISION="$([ -z "$revision" ] || git rev-parse HEAD)" HOMELAB_SANDBOX_GROUPS="$groups" {{ terragrunt_apply }})
     # A group left out: its Applications go with the cluster Secret's label, its namespaces (a component's or an app's
     # name) here, with the finalizers their own controllers can no longer remove

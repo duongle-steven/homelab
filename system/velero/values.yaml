@@ -93,6 +93,6 @@ kubectlImage: alpine/kubectl:1.37.1@sha256:8c72f6f732ce7ef11cdb1bea25faa4f4a5218
 credentials:
   cloud: {key: velero/repository, property: cloud}
   password: {key: velero/encryption, property: password}
-# The sandbox's S3 server (values-dev.yaml)
+# The sandbox's and the testbed's S3 server (values-local.yaml)
 devS3:
   enabled: false

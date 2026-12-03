@@ -21,7 +21,7 @@ Trivy server in namespace `trivy-operator` keeps the vulnerability database (fro
 about 80 MB to download, 1.77 GB unpacked) on its own 4Gi volume, never backed up, so a new pod downloads it only when
 it is stale (on an emptyDir every new pod wrote it again); the scan Jobs ask it. The scans
 pull the images from their registries (egress 443). In the sandbox one Job runs at a time, with memory limits
-(`values-dev.yaml`). Measured there: a scan Job peaks under 80Mi (the server does the work), the server at about
+(`values-local.yaml`, the testbed too). Measured there: a scan Job peaks under 80Mi (the server does the work), the server at about
 100Mi, the operator at about 160Mi.
 
 The server answers `/healthz` only once its database is in place, and the chart's liveness probe (10 failures 10s apart,
@@ -75,7 +75,7 @@ under `trivy.ignoreFile.vulnerabilities`, and the same entry in `.trivyignore.ya
   every scan Job). `.trivyignore.yaml` keeps the bare date.
 - Trivy ignores by id: one entry hides that CVE in every image. Name every image it covers in the statement.
 - The operator reads Trivy's settings only at start: `TestTrivyOperatorRender` prints the new value of the pod
-  annotation `homelab/trivy-config` (in `values.yaml` and `values-dev.yaml`), which restarts it when Argo CD syncs.
+  annotation `homelab/trivy-config` (in `values.yaml` and `values-local.yaml`), which restarts it when Argo CD syncs.
 - An expired entry no longer applies: the finding is reported and alerts again.
 - The operator applies the ignore file only to new scans, and rescans a report once it is a day old
   (`OPERATOR_SCANNER_REPORT_TTL`): to clear an alert now, delete the workload's reports and it is scanned again

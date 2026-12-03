@@ -14,7 +14,7 @@ Save the following files to a safe location like a password manager (if you're u
 
 - ArgoCD:
     - Username: `admin`
-    - Password: run `./scripts/argocd-admin-password`
+    - Password: run `ENV=production ./scripts/argocd-admin-password`
 - Forgejo (people log in with Kanidm; `forgejo_admin` works only while the Forgejo pod keeps running: it does not start while Kanidm is unreachable, so bring Kanidm back first after an outage):
     - Username: `forgejo_admin`
     - Password: OpenBao `secret/forgejo/generated/admin` (`password`), read with [the admin role](../concepts/secrets-management.md#reading-a-generated-value)

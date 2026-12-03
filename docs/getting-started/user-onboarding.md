@@ -28,7 +28,7 @@
     Add the person to one of the three role groups (`admins`, `editors` or `users`), and optionally to the access groups `budget`, `documents` and `files`:
 
     ```sh
-    ./scripts/onboard-user johndoe "John Doe" "johndoe@example.com" users budget files
+    ENV=production ./scripts/onboard-user johndoe "John Doe" "johndoe@example.com" users budget files
     ```
 
     The script prints the `idm_admin` password for the login prompt and ends with a credential reset link.
@@ -36,7 +36,7 @@
     (no password, no TOTP). Ask them to add a second passkey from the same link or later from Kanidm's profile page, on another device
     or a security key, so one lost device does not lock them out.
 
-    A person who lost every passkey gets a new link: `./scripts/onboard-user --reset johndoe`.
+    A person who lost every passkey gets a new link: `ENV=production ./scripts/onboard-user --reset johndoe`.
 
     The role group decides access to the admin tools: `admins` administer Grafana, Argo CD and the registry; `editors` edit Grafana dashboards, sync Argo CD apps and push images; `users` view and pull. In Forgejo, every role group gets an account on first login; `admins` are site admins.
 

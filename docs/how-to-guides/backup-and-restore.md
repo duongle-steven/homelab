@@ -119,7 +119,9 @@ After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kani
    - sign in through Kanidm (passwords and passkeys come back);
    - open Forgejo's repositories and issues; if a repository looks behind, run
      `kubectl -n forgejo exec deploy/forgejo -- forgejo doctor check --all --fix`;
-   - check that the other apps have their data;
+   - check that the other apps have their data; a manual app comes from its own newest push, another moment than
+     OpenBao's snapshot, so if one of its secrets was rotated between the two its volume holds the old value: rotate
+     it again (`lab secrets rotate <name>`, `lab secrets list` shows the dates);
    - confirm every Argo CD Application is Synced and Healthy;
    - register again in Backstage the repositories its template made (its database is not backed up:
      [Backstage](backstage.md)).
