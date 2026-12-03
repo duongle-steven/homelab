@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [render, go, cli, infra, docs, mesh, backup-groups, rotation-catalog, catalog, crds, backstage, env-config, secret-stores, lint, leaks, iac, images, policy, workflows]
+        check: [render, go, cli, infra, docs, mesh, backup-groups, rotation-catalog, catalog, crds, backstage, env-config, secret-stores, lint, leaks, iac, images, policy, workflows, code]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -54,7 +54,7 @@ jobs:
       # The pinned charts scripts/render-chart downloads (components' charts/, app-template's), one cache per job: a
       # chart host resetting a connection failed the basic checks twice, and an unchanged chart is never fetched again
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        if: ${{ !contains(fromJSON('["docs", "lint", "leaks", "iac", "workflows", "backstage"]'), matrix.check) }}
+        if: ${{ !contains(fromJSON('["docs", "lint", "leaks", "iac", "workflows", "backstage", "code"]'), matrix.check) }}
         with:
           path: |
             system/*/charts

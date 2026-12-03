@@ -256,10 +256,10 @@ func Write(root string) error {
 		return err
 	}
 	for _, env := range Environments {
-		if err := os.MkdirAll(filepath.Dir(path(root, env)), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path(root, env)), 0o755); err != nil { //#nosec G301 -- a repository directory for generated CRD lists, world-readable like the rest of the tree
 			return err
 		}
-		if err := os.WriteFile(path(root, env), content(lists[env]), 0o644); err != nil {
+		if err := os.WriteFile(path(root, env), content(lists[env]), 0o644); err != nil { //#nosec G306 -- generated CRD lists are public data committed to git, not a secret
 			return err
 		}
 	}
