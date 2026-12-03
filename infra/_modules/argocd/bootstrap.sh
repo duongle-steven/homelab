@@ -7,7 +7,10 @@
 # REVISION, BACKUP_S3_URL and SANDBOX_GROUPS:
 # what is not in git or known only now reaches the ApplicationSets through the cluster Secret, not a rewrite of the render
 set -eu
-kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+# /bin/sh has no pipefail everywhere (dash): what is piped into kubectl apply is produced first, so a failing producer
+# stops the bootstrap instead of applying nothing or half of it
+namespace=$(kubectl create namespace argocd --dry-run=client -o yaml)
+printf '%s\n' "$namespace" | kubectl apply -f - >/dev/null
 # shellcheck disable=SC2153 # VALUES and ENVIRONMENT come from OpenTofu (set -u fails when one is missing)
 values="$VALUES"
 # shellcheck disable=SC2153
@@ -47,11 +50,14 @@ apply() { kubectl apply --namespace argocd --server-side --field-manager argocd-
 current_stage=$(sh "$(dirname "$0")/current-stage.sh")
 STAGE=$(sh "$(dirname "$0")/resolve-stage.sh" "${REQUESTED_STAGE:-}" "$current_stage")
 export STAGE
-sh "$(dirname "$0")/cluster-secret.sh" | apply
+cluster_secret=$(sh "$(dirname "$0")/cluster-secret.sh")
+printf '%s\n' "$cluster_secret" | apply
 # The environment's CRDs (system/crds/environments, all of them in the sandbox) before any Application exists, so none
 # syncs ahead of a CRD it uses; Argo CD does not manage them (never pruned: deleting a CRD deletes its objects)
 sh "$(dirname "$0")/apply-crds.sh" "$CHART/../.." "$environment"
 # The ApplicationSets need Argo CD's CRDs established first
-yq 'select(.kind == "CustomResourceDefinition")' "$manifests" | apply
+crds=$(yq 'select(.kind == "CustomResourceDefinition")' "$manifests")
+printf '%s\n' "$crds" | apply
 kubectl wait --for condition=Established crd --all --timeout=120s >/dev/null
-yq 'select(.kind != "CustomResourceDefinition")' "$manifests" | apply
+rest=$(yq 'select(.kind != "CustomResourceDefinition")' "$manifests")
+printf '%s\n' "$rest" | apply

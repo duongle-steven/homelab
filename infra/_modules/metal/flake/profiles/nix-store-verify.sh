@@ -7,7 +7,8 @@ set -euo pipefail
 dir=${1:-/var/lib/node-exporter}
 mkdir -p "$dir"
 log=$(mktemp)
-trap 'rm -f "$log"' EXIT
+tmp=
+trap 'rm -f "$log" ${tmp:+"$tmp"}' EXIT
 success=1
 nix-store --verify --check-contents 2>&1 | tee "$log" || success=0
 # Some Nix versions report a modified path and still exit 0
@@ -16,6 +17,7 @@ if grep -q 'was modified!' "$log"; then
 fi
 # Written beside the final file, then renamed: a run cut off leaves no half-written result that reads as a success
 tmp=$(mktemp "$dir/.nix-store-verify.XXXXXX")
+# (the trap removes it if cat or chmod fails)
 cat > "$tmp" <<PROM
 # HELP node_nix_store_verify_success Whether the last nix-store --verify --check-contents found the store intact.
 # TYPE node_nix_store_verify_success gauge
@@ -26,4 +28,5 @@ node_nix_store_verify_last_run_seconds $(date +%s)
 PROM
 chmod 0644 "$tmp"
 mv "$tmp" "$dir/nix-store-verify.prom"
+tmp=
 [ "$success" = 1 ]

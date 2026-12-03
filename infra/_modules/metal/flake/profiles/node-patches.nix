@@ -41,7 +41,8 @@ in
 
   # The store checked weekly against its recorded hashes (nix-store-verify.sh), its result for node-exporter. It reads the
   # whole store on etcd's disk, so its reads are capped (cgroup io.max, which works under the NVMe disks' scheduler none,
-  # where the idle class does nothing). Each node on its own hour (03:30, 05:30, 07:30, by its place in hosts.json), with
+  # where the idle class does nothing). Each node on its own hour (03:30, 05:30, 07:30, by its place in hosts.json; past the
+# eleventh node the hours wrap around the day and share), with
   # no catch-up: after a power cut the nodes would check at once while Ceph and etcd recover. A missed Sunday waits a
   # week, which NodeStoreVerifyMissing's 15 days allows
   systemd.services.nix-store-verify = {
@@ -57,7 +58,7 @@ in
   systemd.timers.nix-store-verify = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
-      OnCalendar = "Sun *-*-* ${lib.fixedWidthNumber 2 (3 + 2 * nodeIndex)}:30:00";
+      OnCalendar = "Sun *-*-* ${lib.fixedWidthNumber 2 (lib.mod (3 + 2 * nodeIndex) 24)}:30:00";
     };
   };
 }

@@ -2,11 +2,12 @@ include "root" {
   path = find_in_parent_folders("root.hcl")
 }
 
-# A new cluster (its id changes) is bootstrapped again
+# A new cluster (its id changes) is bootstrapped again. destroy too: just dev-clean on a sandbox already removed finds
+# no cluster outputs, and its argocd state is empty (nothing to destroy)
 dependency "cluster" {
   config_path                             = "../cluster"
   mock_outputs                            = { cluster_id = "not-created-yet" }
-  mock_outputs_allowed_terraform_commands = ["validate", "plan"]
+  mock_outputs_allowed_terraform_commands = ["validate", "plan", "destroy"]
 }
 
 terraform {

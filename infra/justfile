@@ -6,12 +6,24 @@ root := parent_directory(source_directory())
 lab := env("HOMELAB_LAB", "go -C " + root + "/cli run ./cmd/lab")
 terragrunt := env("HOMELAB_TERRAGRUNT", "terragrunt")
 
-# Offline: HCL is valid and formatted (part of the basic checks); production's credentials are placeholders, no cf login
+# Offline: HCL is valid and formatted (part of the basic checks); production's credentials are placeholders, no cf login.
+# Each module also passes tofu validate (types, references, provider schemas), on a copy so no lock file or .terraform
+# is left in the tree (the providers download once, into the plugin cache when one is set)
 [doc("Offline HCL validation and formatting")]
 check:
+    #!/usr/bin/env bash
+    set -euo pipefail
     HOMELAB_CLOUDFLARE_OFFLINE=1 {{ terragrunt }} hcl validate
     tofu fmt -check -recursive .
     {{ terragrunt }} hcl fmt --check
+    # A copy of _modules whole: a module may source another (secrets uses kept-value)
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    cp -r _modules "$tmp/"
+    for m in "$tmp"/_modules/*/; do
+        tofu -chdir="$m" init -backend=false -input=false >/dev/null
+        tofu -chdir="$m" validate -no-color >/dev/null || { echo "tofu validate failed: _modules/$(basename "$m")" >&2; tofu -chdir="$m" validate; exit 1; }
+    done
 
 # Every unit of infra/<env>: Argo CD's bootstrap, OpenBao's key, OpenTofu's secrets (the sandbox's run in just dev).
 # Production deploys in the same command: the guards (origin/master, checks, the merged pull request's sandbox), the

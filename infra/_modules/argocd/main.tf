@@ -94,8 +94,10 @@ locals {
   files = sort(setunion(fileset(var.chart, "*.yaml"), fileset(var.chart, "templates/**")))
   # system/crds, which the bootstrap applies before Argo CD's ApplicationSets
   crds = "${var.chart}/../crds"
+  # and this module's own scripts, which run the bootstrap
   hash = sha1(join("", concat([for f in local.files : filesha1("${var.chart}/${f}")],
-  [for f in sort(fileset(local.crds, "**")) : filesha1("${local.crds}/${f}")])))
+    [for f in sort(fileset(local.crds, "**")) : filesha1("${local.crds}/${f}")],
+  [for f in sort(fileset(path.module, "*.sh")) : filesha1("${path.module}/${f}")])))
   environment = {
     KUBECONFIG      = var.kubeconfig
     CHART           = var.chart
@@ -103,7 +105,7 @@ locals {
     ENVIRONMENT     = data.external.values.result.environment
     REVISION        = var.revision
     BACKUP_S3_URL   = var.backup_s3_url
-    SANDBOX_GROUPS  = join(" ", var.sandbox_groups)
+    SANDBOX_GROUPS  = join(" ", sort(var.sandbox_groups))
     REPOSITORY      = data.external.values.result.repository
     BRANCH          = var.branch
     REQUESTED_STAGE = var.stage
@@ -113,9 +115,13 @@ locals {
 
 # It has no destroy-time action: destroying it leaves Argo CD running
 resource "terraform_data" "bootstrap" {
-  triggers_replace = [local.hash, data.external.values.result.values, var.cluster_id, data.external.values.result.repository, var.branch, var.revision, var.backup_s3_url, var.sandbox_groups, var.stage]
+  triggers_replace = [local.hash, data.external.values.result.values, var.cluster_id, data.external.values.result.repository, var.branch, var.revision, var.backup_s3_url, sort(distinct(var.sandbox_groups)), var.stage]
 
   lifecycle {
+    precondition {
+      condition     = var.seed == "" || var.seed_repository != ""
+      error_message = "the seed (production's first install) needs config.json's seed_repository"
+    }
     precondition {
       condition     = var.environment != "prod" || var.backup_s3_url != ""
       error_message = "production needs backup_s3_url: Velero's data mover dials AWS without it"
