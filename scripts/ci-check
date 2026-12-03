@@ -58,13 +58,17 @@ check() {
 		# correct-by-design permissions are accepted at the site with //#nosec G### -- <reason>.
 		code)
 			for mod in cli test; do
-				reached='select(.finding).finding | select(.trace[0].function != null)'
 				json=$(cd "$mod" && govulncheck -format json ./...) ||
 					{ echo "govulncheck failed in $mod/ (see above)" >&2; exit 1; }
-				printf '%s\n' "$json" | jq -r "$reached | select(.trace[0].module == \"stdlib\") | .osv" |
-					sort -u | sed "s|^|  $mod/: stdlib vulnerability (reported, not failed): |"
-				outside=$(printf '%s\n' "$json" | jq -r "$reached | select(.trace[0].module != \"stdlib\") |
-					\"\(.osv) \(.trace[0].module) \(.trace[0].package)\"" | sort -u)
+				# jq classifies each reachable finding (trace[0].function set) as "stdlib" or "outside" and is the
+				# terminal command of the substitution, so a jq parse error is a non-zero exit that fails the check
+				# closed rather than silently yielding no findings (a sort at the end of the pipe would mask it).
+				reached=$(printf '%s\n' "$json" | jq -r 'select(.finding).finding | select(.trace[0].function != null)
+					| (if .trace[0].module == "stdlib" then "stdlib" else "outside" end)
+					+ " " + .osv + " " + .trace[0].module + " " + (.trace[0].package // "")') ||
+					{ echo "jq failed to parse govulncheck JSON in $mod/" >&2; exit 1; }
+				printf '%s\n' "$reached" | sed -n "s|^stdlib |  $mod/: stdlib vulnerability (reported, not failed): |p" | sort -u
+				outside=$(printf '%s\n' "$reached" | sed -n 's|^outside ||p' | sort -u)
 				[ -z "$outside" ] ||
 					{ printf '%s/: reachable vulnerability outside the stdlib (bump the dependency):\n%s\n' "$mod" "$outside" >&2; exit 1; }
 			done
