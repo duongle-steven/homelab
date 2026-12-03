@@ -1,0 +1,17 @@
+# A daily rclone sync of the R2 off-site backup bucket into a locked Backblaze B2 bucket, so neither a compromised
+# cluster nor a Cloudflare-account takeover can delete the backups, recoverable to a point in time before an attack
+# (docs/superpowers/specs/2026-12-03-backup-mirror-design.md). Production only (values-dev.yaml turns it off).
+enabled: true
+# rclone, pinned (docker.io/rclone/rclone)
+image: docker.io/rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4de90ae19a64d5113c7d1938bd737a81e466
+# Daily at 05:30 in global.timezone, after Velero's off-site copy so it mirrors the freshest backup
+schedule: "30 5 * * *"
+# The buckets (infra/_modules/backup; production resource_prefix homelab-production): read the R2 source, write the B2 mirror
+source: homelab-production-backup
+destination: homelab-production-backup-mirror
+# No successful mirror for this long fires BackupMirrorStale (a daily run plus slack)
+staleHours: 30
+# The rclone config (remotes r2 and b2) in OpenBao, written by infra/production/secrets (infra/_modules/backup output secrets)
+credentials:
+  key: backup-mirror/rclone
+  property: rclone.conf

@@ -1,0 +1,40 @@
+{{- if .Values.enabled }}
+# The daily mirror failed (kubectl -n {{ .Release.Namespace }} logs job/... says why), or has not succeeded for
+# staleHours (the CronJob cannot start its pod, or every run fails)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backup-mirror
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: backup-mirror
+      rules:
+        - alert: BackupMirrorStale
+          # Never succeeded counts from the CronJob's creation: a new cluster is not overdue on its first day
+          expr: |
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"}) > {{ .Values.staleHours }} * 3600)
+            or (
+              absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"})
+              and on () (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"}) > {{ .Values.staleHours }} * 3600)
+            )
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: The off-site backup mirror to B2 is stale
+            description: >-
+              CronJob {{ .Release.Namespace }}/backup-mirror has not completed a run for {{ .Values.staleHours }} hours: its runs
+              fail, or its pod cannot start (docs/how-to-guides/backup-and-restore.md).
+        - alert: BackupMirrorFailed
+          expr: |
+            max by (job_name) (kube_job_status_failed{namespace="{{ .Release.Namespace }}"} > 0)
+            and on (job_name) topk by () (1, max by (job_name) (kube_job_created{namespace="{{ .Release.Namespace }}"}))
+          labels:
+            severity: warning
+          annotations:
+            summary: The off-site backup mirror to B2 failed
+            description: >-
+              Job {{ "{{" }} $labels.job_name {{ "}}" }} failed: kubectl -n {{ .Release.Namespace }} logs job/{{ "{{" }} $labels.job_name {{ "}}" }}
+              (docs/how-to-guides/backup-and-restore.md).
+{{- end }}
