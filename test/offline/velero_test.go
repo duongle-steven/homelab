@@ -1,7 +1,9 @@
 package offline
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -112,4 +114,46 @@ func TestCSIHostPathDataOnNodeDisk(t *testing.T) {
 	out, err := cmd.Output()
 	require.NoError(t, err, stderr.String())
 	assert.Equal(t, "/var/lib/rancher/k3s/storage/csi-hostpath", strings.TrimSpace(string(out)))
+}
+
+// exposerPod is the pod Velero's data mover creates for a DataUpload or DataDownload (v1.18's pkg/exposer): root, no
+// seccomp profile and no container securityContext, none of it configurable
+func exposerPod(name, group string) string {
+	return `apiVersion: v1
+kind: Pod
+metadata:
+  name: ` + name + `
+  namespace: velero
+  labels:
+    velero.io/exposer-pod-group: ` + group + `
+spec:
+  securityContext:
+    runAsUser: 0
+  containers:
+    - name: ` + name + `
+      image: velero/velero:v1.18.4
+      command: [/velero, data-mover, backup]
+`
+}
+
+// Kyverno refuses at admission (Enforce, 12b-3a): the data mover's backup and restore pods pass through their exception,
+// or every off-site copy and restore of a volume fails (the sandbox's Rotation scheduled, 2026-12-02: PartiallyFailed)
+func TestVeleroDataMoverPodsPassPolicy(t *testing.T) {
+	var docs []string
+	for _, name := range strings.Fields(renderVelero(t, "system/velero", "", `select(.kind == "PolicyException") | .metadata.name`)) {
+		docs = append(docs, renderVelero(t, "system/velero", "", `select(.kind == "PolicyException" and .metadata.name == "`+name+`")`))
+	}
+	exceptions := strings.Join(docs, "\n---\n")
+	workloads := exceptions + "\n---\n" + exposerPod("daily-1796246637-5snw8", "snapshot-exposer") + "---\n" +
+		exposerPod("restore-1796246637-x7k2p", "generic-restore-exposer")
+	file := filepath.Join(t.TempDir(), "workloads.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(workloads), 0o644))
+	out, err := runCheck(t, "check-policy", repo.Root(), "WORKLOADS="+file)
+	assert.NoError(t, err, out)
+
+	// Only the data mover's pods: the same pod without its label still fails
+	unlabelled := strings.Replace(exposerPod("daily-1796246637-5snw8", "snapshot-exposer"), "    velero.io/exposer-pod-group: snapshot-exposer\n", "    app: other\n", 1)
+	require.NoError(t, os.WriteFile(file, []byte(exceptions+"\n---\n"+unlabelled), 0o644))
+	out, err = runCheck(t, "check-policy", repo.Root(), "WORKLOADS="+file)
+	assert.Error(t, err, "an unlabelled root pod in velero passed:\n%s", out)
 }

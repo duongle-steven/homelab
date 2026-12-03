@@ -1093,3 +1093,30 @@ func TestRotateLeavesOutMissingReaders(t *testing.T) {
 		t.Fatalf("Switch saw readers %v, want zot and kargo", *seen)
 	}
 }
+
+// peopleSeen records whether a rotation's Revoke still knows people read the value
+type peopleSeen struct {
+	fakeMethod
+	seen *bool
+}
+
+func (m peopleSeen) Revoke(ctx context.Context, e Entry) error {
+	*m.seen = people(e)
+	return m.fakeMethod.Revoke(ctx, e)
+}
+
+// People are no namespace: leaving out missing readers kept them, or ntfy's phone token dropped the old token at once,
+// before anyone entered the new one (the sandbox's Rotation all, 2026-12-02)
+func TestRotateKeepsPeopleReaders(t *testing.T) {
+	e := Entry{Name: "ntfy.phone-token", Kind: KindGenerated, Readers: []Reader{{Namespace: "ntfy"}, {People: true}}}
+	r, calls, _ := rotator([]Entry{e}, nil)
+	seen := new(bool)
+	r.Methods[KindGenerated] = peopleSeen{fakeMethod: fakeMethod{calls: calls}, seen: seen}
+	r.Deployed = func(ns string) bool { return ns == "ntfy" }
+	if _, err := r.Run(context.Background(), r.Entries, Options{Env: "sandbox", Yes: true, SkipBackupCheck: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	if !*seen {
+		t.Fatal("Revoke no longer knows people read the value: the people reader was left out as a missing namespace")
+	}
+}

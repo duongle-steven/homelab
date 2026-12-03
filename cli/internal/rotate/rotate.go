@@ -289,11 +289,12 @@ func (r *Rotator) rotate(ctx context.Context, e Entry, o Options, holder string)
 		return Result{Name: e.Name, Outcome: "skipped: " + reason}
 	}
 	// A reader whose namespace does not exist reads nothing: left out of every phase (production never runs the
-	// sandbox's delivery-test, a sandbox run leaves groups out), where refreshing it would fail the entry half-rotated
+	// sandbox's delivery-test, a sandbox run leaves groups out), where refreshing it would fail the entry half-rotated.
+	// People are no namespace: they stay, so a rotation still waits for them before the old value goes
 	if r.Deployed != nil {
 		var present []Reader
 		for _, rd := range e.Readers {
-			if r.Deployed(rd.Namespace) {
+			if rd.People || r.Deployed(rd.Namespace) {
 				present = append(present, rd)
 			} else {
 				fmt.Fprintf(r.Out, "%s: namespace %s does not exist here, its readers are left out\n", e.Name, rd.Namespace)
