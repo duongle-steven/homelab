@@ -67,6 +67,15 @@ on `flake.nix`, never inside the lock's. Renovate's image has no Nix: with `bina
 pod's user; checked once with this image (2026-11-27: Nix 2.31.2, `nix flake update` moved nixpkgs from 2026-10-29 to
 2026-11-22), and `renovate --platform=local` showed the two lock branches apart.
 
+The sandbox's k3s (`rancher/k3s` in `infra/_modules/k3d/k3d.yaml`) gets a pull request of its own, `renovate/k3s`:
+it moves the Kubernetes version every test runs on. When its containerd changed (the release notes' table), regenerate
+the base of Buildah's seccomp profile as `infra/_modules/metal/flake/seccomp/README.md` says; either way the README names
+the new image, or `TestBuildahSeccompProfile` fails. The nodes' k3s comes from nixpkgs (`k3s_1_37`) through the nodes'
+lock, so the two can differ by a patch while nixpkgs catches up. A minor (a new Kubernetes) waits for approval on the
+Dependency Dashboard: approve it only once Istio supports that Kubernetes, nixpkgs has `k3s_1_<minor>` for the nodes
+(changed by hand in `profiles/k3s-server.nix`, in the same pull request) and the components' support matrices allow it
+(`docs/reference/kubernetes-upgrades.md`).
+
 A chart bump whose CRDs changed fails the basic check `crds` until someone regenerates `system/crds` on that pull
 request: check it out, run `scripts/vendor-crds <component>` (the component's directory name) and push the result
 (`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`).
