@@ -1,0 +1,38 @@
+#!/bin/sh
+# Removes the sandbox groups just dev leaves out before it deploys the new ones, so both sets never hold the node's
+# memory at once: the cluster Secret loses their labels homelab/group-<name> (the ApplicationSets then delete their
+# Applications), and once those Applications are gone their namespaces go (scripts/sandbox-remove-namespaces). Deleting
+# a namespace while its Application still matches would only see Argo CD create it again. The bootstrap that follows
+# writes the kept and new labels itself. A cluster without the Secret (a fresh build) only gets the namespace removal.
+# Usage: scripts/sandbox-drop-groups '<kept groups, space-separated>' <namespace>...
+# Env: KUBECONFIG, HOMELAB_NAMESPACE_WAIT (seconds, default 180, also for the Applications)
+set -eu
+kept=$1
+shift
+wait=${HOMELAB_NAMESPACE_WAIT:-180}
+if labels=$(kubectl --request-timeout=10s -n argocd get secret in-cluster -o json 2>/dev/null); then
+  drop=$(printf '%s' "$labels" | jq -r '.metadata.labels // {} | keys[] | select(startswith("homelab/group-")) | ltrimstr("homelab/group-")' |
+    while read -r g; do case " $kept " in *" $g "*) ;; *) printf 'homelab/group-%s- ' "$g" ;; esac; done)
+  if [ -n "$drop" ]; then
+    echo "sandbox-drop-groups: removing $drop" >&2
+    # shellcheck disable=SC2086 # one label per word
+    kubectl -n argocd label secret in-cluster $drop >/dev/null
+  fi
+  # The Applications deploying into a namespace that goes (Argo CD names its Applications' namespaces after their
+  # component or app file, like just dev names these)
+  left() {
+    json=$(kubectl -n argocd get applications.argoproj.io -o json)
+    printf '%s' "$json" | jq -r --arg ns " $* " '.items[] | select(.spec.destination.namespace as $d | $ns | contains(" " + $d + " ")) | .metadata.name'
+  }
+  deadline=$(($(date +%s) + wait))
+  while :; do
+    apps=$(left "$@")
+    [ -n "$apps" ] || break
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      echo "sandbox-drop-groups: these Applications are still there after ${wait}s: $(printf '%s' "$apps" | tr '\n' ' ')" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+fi
+exec scripts/sandbox-remove-namespaces "$@"

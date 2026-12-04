@@ -12,6 +12,7 @@ skip:
   - scripts/sandbox-stopped
   # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
   - scripts/sandbox-remove-namespaces
+  - scripts/sandbox-drop-groups
   - docs/**
   - "**/*.md"
   - mkdocs.yml

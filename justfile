@@ -57,16 +57,20 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
     echo "just dev: groups '$groups'"
     # A running sandbox gets the commit's CRDs before Argo CD can see the commit (infra/_modules/argocd/apply-crds.sh)
     if kubectl --request-timeout=10s get namespace argocd >/dev/null 2>&1; then infra/_modules/argocd/apply-crds.sh "$PWD" dev; fi
-    if [ -z "$revision" ]; then {{ just }} sandbox-push; fi
-    HOMELAB_SANDBOX_GROUPS="$groups" scripts/warm-image-cache
-    (cd infra/sandbox && HOMELAB_SANDBOX_REVISION="$([ -z "$revision" ] || git rev-parse HEAD)" HOMELAB_SANDBOX_GROUPS="$groups" {{ terragrunt_apply }})
-    # A group left out: its Applications go with the cluster Secret's label, its namespaces (a component's or an app's
-    # name) here, with the finalizers their own controllers can no longer remove
+    # A group left out goes before the new ones deploy, so the two sets never share the node's memory: its label leaves
+    # the cluster Secret (Argo CD deletes its Applications), then its namespaces (a component's or an app's name) go,
+    # with the finalizers their own controllers can no longer remove
     left=$(for g in $every; do
         case " $groups " in *" $g "*) continue ;; esac
         yq ".deployGroups.$g.components[]" test/scopes.yaml | sed 's|.*/||; s|\.yaml$||'
     done)
-    scripts/sandbox-remove-namespaces $left
+    scripts/sandbox-drop-groups "$groups" $left
+    if [ -z "$revision" ]; then {{ just }} sandbox-push; fi
+    HOMELAB_SANDBOX_GROUPS="$groups" scripts/warm-image-cache
+    (cd infra/sandbox && HOMELAB_SANDBOX_REVISION="$([ -z "$revision" ] || git rev-parse HEAD)" HOMELAB_SANDBOX_GROUPS="$groups" {{ terragrunt_apply }})
+    # The bootstrap writes the labels only when its inputs change: a run that failed after sandbox-drop-groups left its
+    # state with labels the Secret no longer has, so the chosen groups' labels are written here too
+    [ -z "$groups" ] || kubectl -n argocd label --overwrite secret in-cluster $(printf 'homelab/group-%s=true ' $groups) >/dev/null
     # The images only their groups run: lab's for the scheduled rotation, Backstage's
     case " $groups " in *" backup "*) scripts/build-lab-image ;; esac
     case " $groups " in *" backstage "*) scripts/build-backstage-image ;; esac
