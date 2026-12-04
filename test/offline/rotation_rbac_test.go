@@ -13,6 +13,7 @@ import (
 // reader that an environment never runs (production's delivery-test) or a sandbox run leaves out failed its whole sync
 // (the app delivery review)
 func TestRotationAccessLivesWithTheReader(t *testing.T) {
+	t.Parallel()
 	readers := strings.Fields(runIn(t, `yq '.rotationReaders | keys | .[]' system/secret-store/values.yaml`))
 	require.Contains(t, readers, "ntfy")
 	role := `select(.kind == "Role" and .metadata.name == "secrets-rotation") | .metadata.namespace`

@@ -13,6 +13,7 @@ import (
 // forgejo-db is synced before Forgejo: on a fresh install CloudNativePG's webhook may refuse the Cluster, and a
 // sync that applied the Deployment anyway waits forever for it without the Secret forgejo-db-app
 func TestForgejoDatabaseBeforeForgejo(t *testing.T) {
+	t.Parallel()
 	for _, env := range []string{"", "dev"} {
 		t.Run("env="+env, func(t *testing.T) {
 			wave := func(kind, name string) string {

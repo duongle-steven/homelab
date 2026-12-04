@@ -81,6 +81,7 @@ func productionConfig(t *testing.T) testenv.Config {
 // Every name served on the LAN Gateway is in Blocky's list, and nothing else: a public app's name answered with the
 // LAN Gateway's address would break it for every LAN and tailnet client
 func TestBlockyLANHosts(t *testing.T) {
+	t.Parallel()
 	config := productionConfig(t)
 	hosts := routeHosts(t, renderAll(t, "prod"), config.Domain)
 	require.NotEmpty(t, hosts["gateway"])

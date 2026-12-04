@@ -24,6 +24,7 @@ func renderKiali(t *testing.T, env, expr string) string {
 
 // docs/superpowers/specs/2026-10-27-kiali-design.md: read-only, admins only, on the LAN Gateway only, no volume
 func TestKialiRender(t *testing.T) {
+	t.Parallel()
 	for _, e := range []string{"", "dev"} {
 		t.Run("env="+e, func(t *testing.T) {
 			assert.Equal(t, "gateway", renderKiali(t, e, `[select(.kind == "HTTPRoute")] | map(.spec.parentRefs[].name) | join(",")`),

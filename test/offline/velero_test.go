@@ -139,6 +139,7 @@ spec:
 // Kyverno refuses at admission (Enforce, 12b-3a): the data mover's backup and restore pods pass through their exception,
 // or every off-site copy and restore of a volume fails (the sandbox's Rotation scheduled, 2026-12-02: PartiallyFailed)
 func TestVeleroDataMoverPodsPassPolicy(t *testing.T) {
+	t.Parallel()
 	var docs []string
 	for _, name := range strings.Fields(renderVelero(t, "system/velero", "", `select(.kind == "PolicyException") | .metadata.name`)) {
 		docs = append(docs, renderVelero(t, "system/velero", "", `select(.kind == "PolicyException" and .metadata.name == "`+name+`")`))

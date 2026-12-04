@@ -144,6 +144,7 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 // Renovate finds what this repository pins: every app file's images (but our own registry's), the app-template chart in each of the root
 // values files, and the flake's inputs (renovate --platform=local, extraction only: no network, no token)
 func TestRenovateManagers(t *testing.T) {
+	t.Parallel()
 	report := filepath.Join(t.TempDir(), "extract.json")
 	cmd := exec.Command("renovate", "--report-type=file", "--report-path="+report)
 	cmd.Dir = repo.Root()

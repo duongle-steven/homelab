@@ -48,6 +48,7 @@ spec:
 
 // policy runs Kyverno's policies (system/kyverno) on workloads and fails on any violation, naming it
 func TestCheckPolicy(t *testing.T) {
+	t.Parallel()
 	check := func(workloads string) (string, error) {
 		file := filepath.Join(t.TempDir(), "workloads.yaml")
 		if err := os.WriteFile(file, []byte(workloads), 0o644); err != nil {
@@ -120,6 +121,7 @@ spec:
 // does not know last in a wave, so pods admitted before their exception would keep a false fail until the next
 // background scan (docs/superpowers/specs/2026-11-27-policy-report-alert-design.md)
 func TestCheckPolicyExceptionWaves(t *testing.T) {
+	t.Parallel()
 	check := func(resources string) (string, error) {
 		file := filepath.Join(t.TempDir(), "workloads.yaml")
 		if err := os.WriteFile(file, []byte(resources), 0o644); err != nil {

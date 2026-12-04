@@ -24,6 +24,7 @@ func renderGenerated(t *testing.T, env, expr string) string {
 // missing destinations (IfNotExists) and never deletes; no ExternalSecret or Secret holds a copy that could differ
 // from OpenBao's value (ESO's CreatedOnce regenerates under a stale cache)
 func TestGeneratedSecrets(t *testing.T) {
+	t.Parallel()
 	values, err := exec.Command("yq", "-o=json", "-I=0", ".secrets + .extraSecrets", repo.Root()+"/platform/generated-secrets/values.yaml").Output()
 	require.NoError(t, err)
 	var entries []gensecrets.Entry

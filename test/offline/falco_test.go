@@ -32,6 +32,7 @@ func renderFalco(t *testing.T, env, expr string, args ...string) string {
 // docs/superpowers/specs/2026-11-10-runtime-detection-design.md: the modern eBPF driver, JSON events from warning up, no
 // download at runtime, no other component, the accepted rules mounted; the testbed renders no kind whose CRD it lacks
 func TestFalcoRender(t *testing.T) {
+	t.Parallel()
 	// The chart's appVersion from charts/, which the render below fetches once (no network after that)
 	render.Yq(t, "system/falco", "", ".kind")
 	appVersion := strings.TrimSpace(func() string {
