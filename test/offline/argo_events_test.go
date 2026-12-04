@@ -9,6 +9,7 @@ import (
 // Argo Events' controller (step 10f): no admission webhook (nothing in the API server's path depends on it), its pod
 // confined like every workload, its CRDs installed with it
 func TestArgoEventsRender(t *testing.T) {
+	t.Parallel()
 	for _, env := range []string{"", "dev"} {
 		render := func(expr string) string { return renderVelero(t, "platform/argo-events", env, expr) }
 		assert.Empty(t, render(`select(.kind == "ValidatingWebhookConfiguration") | .metadata.name`), env)

@@ -16,9 +16,13 @@ check() {
 				scripts/render-chart "$t" dev >/dev/null
 			done ;;
 		# The offline tests are test/offline and test/internal's packages (test/e2e holds the cluster tests, which go vet
-		# compiles). -count=1: the offline tests run scripts and just, whose files go test's cache does not see; -timeout 20m: they take close to go test's default 10 minutes on a busy workstation
+		# compiles). -count=1: the offline tests run scripts and just, whose files go test's cache does not see. The heaviest
+		# renders run in parallel (t.Parallel), four at a time (-parallel 4: each renders charts, and the workstation has
+		# 12 GB); the rest (OpenTofu's state, nix eval, the scripts) runs one after another. -timeout 40m: that took 8
+		# minutes on an idle workstation but 20 beside the testbed's VMs (2026-12-04), go test's default limit, and one
+		# after another 26 there
 		go) (cd test && unformatted=$(gofmt -l .) && { [ -z "$unformatted" ] || { echo "gofmt: $unformatted" >&2; exit 1; }; } &&
-			go vet ./... && go test -count=1 -timeout 20m ./offline/... ./internal/...) ;;
+			go vet ./... && go test -count=1 -timeout 40m -parallel 4 ./offline/... ./internal/...) ;;
 		cli) just cli::test cli::check ;;
 		infra) env -u HOMELAB_STATE_PASSPHRASE just infra check ;;
 		docs) mkdocs build --strict ;;

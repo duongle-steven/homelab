@@ -45,6 +45,7 @@ type metalNode struct {
 	ResolvConf       string              `json:"resolvConf"`
 	Hosts            map[string][]string `json:"hosts"`
 	TimeZone         string              `json:"timeZone"`
+	Timesyncd        string              `json:"timesyncd"`
 	Kernel           string              `json:"kernel"`
 	PoweroffDeadline struct {
 		WantedBy     []string `json:"wantedBy"`
@@ -139,6 +140,7 @@ func metalEval(t *testing.T) map[string]metalNode {
 			resolvConf = (c.config.environment.etc."k3s-resolv.conf" or { text = ""; }).text;
 			hosts = c.config.networking.hosts;
 			timeZone = c.config.time.timeZone;
+			timesyncd = c.config.services.timesyncd.extraConfig;
 			k3sName = let s = c.config.systemd.services.k3s-name-for-istio or null; in if s == null then {} else {
 				exec = s.serviceConfig.ExecStart; user = s.serviceConfig.User or ""; caps = s.serviceConfig.CapabilityBoundingSet;
 				network = s.serviceConfig.PrivateNetwork; restart = s.serviceConfig.Restart;
@@ -420,6 +422,14 @@ func TestProductionConfig(t *testing.T) {
 }
 
 // The nodes' time zone is the environment's (config.json), like every chart's
+// Ceph's monitors warn past 50 ms of skew, and timesyncd's default poll (up to 2048 s) let the testbed's VMs drift past
+// it between two polls: every node polls at least every 256 s
+func TestMetalTimeSyncPoll(t *testing.T) {
+	for name, node := range metalEval(t) {
+		assert.Contains(t, node.Timesyncd, "PollIntervalMaxSec=256", name)
+	}
+}
+
 func TestMetalTimeZone(t *testing.T) {
 	for name, node := range metalEval(t) {
 		assert.Equal(t, "Asia/Ho_Chi_Minh", node.TimeZone, name)

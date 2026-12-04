@@ -16,6 +16,7 @@ import (
 // docs/superpowers/specs/2026-11-20-sandbox-groups-design.md: every CRD comes from system/crds, generated from each
 // component's pinned chart; no component installs its own (Argo CD's stay with the bootstrap's system/argocd)
 func TestNoComponentShipsCRDs(t *testing.T) {
+	t.Parallel()
 	dirs, err := filepath.Glob(filepath.Join(repo.Root(), "system", "*", "Chart.yaml"))
 	require.NoError(t, err)
 	more, err := filepath.Glob(filepath.Join(repo.Root(), "platform", "*", "Chart.yaml"))
@@ -135,6 +136,7 @@ func TestNoCRDOrderWorkarounds(t *testing.T) {
 // Every kind a chart or app renders in any environment has its CRD in system/crds (or Argo CD's own, or is built in):
 // a CRD only one environment's values enable (trust-manager's Bundle, the sandbox's) is vendored too
 func TestEveryKindHasItsCRD(t *testing.T) {
+	t.Parallel()
 	served := map[string]bool{}
 	for _, chart := range []string{"system/crds", "system/argocd"} {
 		for _, gk := range strings.Fields(renderVelero(t, chart, "", `select(.kind == "CustomResourceDefinition") | .spec.group + "/" + .spec.names.kind`)) {
