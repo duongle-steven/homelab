@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/duongle-steven/homelab/test/internal/repo"
@@ -16,9 +17,9 @@ import (
 // The syscalls Buildah's chroot isolation needs beyond RuntimeDefault, each seen refused (seccomp/README.md)
 var buildahSeccompAdditions = []string{"mount", "pivot_root", "umount2", "unshare"}
 
-// buildahSeccompBase is the sha256 of the profile without its last entry, re-encoded with sorted keys: k3s 1.37.1's
-// containerd RuntimeDefault, unchanged. Regenerating the base (seccomp/README.md) is the only reason to change it
-const buildahSeccompBase = "46d672b3640ef25e3278dd04202c0821940e492e92e307edecc8433133291aa3"
+// buildahSeccompBase is the sha256 of the profile without its last entry, re-encoded with sorted keys: k3s 1.37.3's
+// containerd (v2.3.7) RuntimeDefault, unchanged. Regenerating the base (seccomp/README.md) is the only reason to change it
+const buildahSeccompBase = "31d8eeb0dfcd10af03256c579c1031ed9f2a5d22897c7099babb8598513a228a"
 
 // Buildah's Localhost profile (step 15h) is RuntimeDefault plus only what Buildah was seen to need
 func TestBuildahSeccompProfile(t *testing.T) {
@@ -71,8 +72,13 @@ func TestBuildahSeccompProfile(t *testing.T) {
 
 	readme, err := os.ReadFile(filepath.Join(dir, "README.md"))
 	require.NoError(t, err)
-	assert.Contains(t, string(readme), "k3s v1.37.1+k3s1")
-	assert.Contains(t, string(readme), "containerd v2.3.4-k3s1")
+	assert.Contains(t, string(readme), "containerd v2.3.7-k3s1")
+	// A bump of the sandbox's k3s reaches this README, which says whether its containerd changed the base
+	k3d, err := os.ReadFile(filepath.Join(repo.Root(), "infra", "_modules", "k3d", "k3d.yaml"))
+	require.NoError(t, err)
+	image := regexp.MustCompile(`(?m)^image: (rancher/k3s:\S+)$`).FindSubmatch(k3d)
+	require.NotNil(t, image, "k3d.yaml names the k3s image")
+	assert.Contains(t, string(readme), "`"+string(image[1])+"`", "README.md names the sandbox's k3s image")
 	for _, n := range buildahSeccompAdditions {
 		assert.Contains(t, string(readme), "`"+n+"`", "README.md says why %s is added", n)
 	}
