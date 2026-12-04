@@ -10,12 +10,15 @@ rook-ceph:
 rook-ceph-cluster:
   # Lighter than production where nothing on the testbed reads it (2026-11-26, docs/installation/testbed.md): settled,
   # Ceph took 0.9 of a core across the VMs. No dashboard, no device health (SMART on virtual disks), and the daemons'
-  # liveness probes (each a Python ceph call, 0.1-0.3 s of CPU) every 30 s instead of 10. The metrics stay: the chart
-  # does not render monitoring.metricsDisabled (docs/superpowers/deferred-minors.md)
-  monitoring:
-    enabled: false
-    createPrometheusRules: false
+  # liveness probes (each a Python ceph call, 0.1-0.3 s of CPU) every 30 s instead of 10, and no metrics (Rook then
+  # turns off the prometheus mgr module and the exporters). The chart renders only some of monitoring's keys, never
+  # metricsDisabled, and a monitoring under cephClusterSpec would be a second key: null drops the chart's block, and
+  # cephClusterSpec carries all of it
+  monitoring: null
   cephClusterSpec:
+    monitoring:
+      enabled: false
+      metricsDisabled: true
     dashboard:
       enabled: false
     cephConfig:
