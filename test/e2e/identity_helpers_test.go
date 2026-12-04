@@ -202,6 +202,21 @@ func adminToken(ctx context.Context) string {
 	return done.State.Success
 }
 
+// storeSignCount records the account's last sign count in its stored entry, and nothing else: a spec may sign in with
+// a credential it changed on purpose (IdentityDeniedNeedsLogin's wrong key), which must never replace the stored one
+func storeSignCount(ctx context.Context, account string, count uint32) {
+	stored, err := kube.Kubectl(ctx, "kanidm", "get", "secret", credentialsSecret, "-o", "jsonpath={.data."+account+"}")
+	if err != nil || stored == "" {
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(stored)
+	Expect(err).NotTo(HaveOccurred())
+	var c identity.Credentials
+	Expect(json.Unmarshal(raw, &c)).To(Succeed())
+	c.SignCount = max(c.SignCount, count)
+	storeCredentials(ctx, account, c)
+}
+
 // issueResetToken makes a new credential reset token for the account as idm_admin
 func issueResetToken(ctx context.Context, account string) string {
 	status, raw, _ := kanidmRequest(ctx, http.MethodGet, "/v1/person/"+account+"/_credential/_update_intent", nil, adminToken(ctx))
@@ -339,8 +354,7 @@ func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
 	// Above the last count this passkey presented, whatever the clock says (WSL's steps back after the host sleeps),
 	// and kept for the next sign-in
 	count := max(signCounter.Next(), c.SignCount+1)
-	c.SignCount = count
-	storeCredentials(ctx, account, c)
+	storeSignCount(ctx, account, count)
 	browserStep(ctx, "authenticator", account, chromedp.ActionFunc(func(ctx context.Context) error {
 		if err := webauthn.Enable().Do(ctx); err != nil {
 			return err
