@@ -46,6 +46,8 @@
         vip = cluster.vip;
         slowControlPlane = cluster.slow_control_plane or false;
         nodeIPs = nixpkgs.lib.mapAttrsToList (_: host: host.ip) hosts;
+        # Registry mirrors (config.json's registry_mirrors, the testbed's only): the sandbox's pull-through caches
+        registryMirrors = cluster.registry_mirrors or { };
       };
     };
     modules = [

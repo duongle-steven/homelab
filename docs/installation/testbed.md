@@ -293,8 +293,11 @@ was never enrolled without draining it.
   Production keeps the defaults, so a stall this environment rides out would be an election there
 - Ceph: one mgr, a 1.25 GiB OSD, no CephFS
 - UDP tunnel offload off on VMs (`vm-tunnel-offload`): their peers refused it (`bad gso`)
-- Certificates from the local CA, no Cloudflare or Telegram (`values-local.yaml`), no image cache, Argo CD's limits in
+- Certificates from the local CA, no Cloudflare or Telegram (`values-local.yaml`), Argo CD's limits in
   `values-testbed.yaml`
+- Images through the sandbox's pull-through caches (`registry_mirrors` in `infra/testbed/cluster/config.json`, forwarded
+  from the bridge to the caches' k3d addresses by `homelab-testbed-cache-proxy`), with a direct pull when a cache is not there; production pulls
+  directly ([the design](../superpowers/specs/2026-12-03-testbed-registry-cache-design.md))
 - No Kyverno and no monitoring operator: the `PolicyException`s and `PodMonitor`s of the charts it runs are off, listed as
   `not_run` in `infra/testbed/release-paths.yaml`, so a release changing only those needs no testbed run
 - ServiceLB is off on the nodes, as in production; the sandbox keeps it

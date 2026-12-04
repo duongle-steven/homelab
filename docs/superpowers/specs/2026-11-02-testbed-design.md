@@ -61,7 +61,8 @@ staging is local.
 - Keeps what the runs measured it needs: one install at a time, the installer reclaiming cache, raw disks with
   `cache=unsafe`, `slow_control_plane` (etcd heartbeat 500 ms, election 5 s, controller leases 60 s), `scripts/testbed-trust`
   waiting for SSH, `make testbed-clean` not asking the cluster, kernel 7.3 and AES256K keys.
-- No image cache *(user: few deploys, and closer to a real deploy)*: nodes pull from the registries. Add one only if a
+- No image cache *(user: few deploys, and closer to a real deploy)* (reversed 2026-12-03:
+  `docs/superpowers/specs/2026-12-03-testbed-registry-cache-design.md`): nodes pull from the registries. Add one only if a
   measurement shows pulls dominate.
 - Argo CD deploys it *(user)*, syncing GitHub branch `testbed`, which `make testbed` force-pushes, as the sandbox does.
   There is no Forgejo and no seed switch, so the testbed's seed machinery goes (`seeded`, `seed_environment`,
