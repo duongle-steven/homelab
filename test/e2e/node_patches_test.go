@@ -50,6 +50,8 @@ var _ = Describe("NodePatches", Label("testbed", "production", "proof"), Ordered
 		for _, name := range names {
 			prom, err := testbedSSH(ctx, ips[name], "cat /var/lib/node-exporter/nixpkgs.prom")
 			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, prom)
+			// testbedSSH trims the output: give the last line its newline back
+			prom += "\n"
 			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs"} `+locked+"\n"),
 				"%s runs another nixpkgs than this commit locks", name)
 			// Both inputs against this commit's lock: the unstable one (k3s, the kernel) ages too
