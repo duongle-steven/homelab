@@ -8,7 +8,8 @@ import (
 )
 
 // Forgejo's webhook into a Workflow (step 10f): the EventSource refuses a request without org ci's bearer secret, the
-// Sensor admits a branch push that is not a deletion and a pull request opened, updated or reopened, nothing else, and
+// Sensor admits a push to the default branch that is not a deletion and a pull request opened, updated or reopened,
+// nothing else (anchored), and
 // creates only Workflows of the golden path's template, through a ServiceAccount that may do nothing else
 func TestCIEventsRender(t *testing.T) {
 	for env, replicas := range map[string]string{"": "3", "dev": "1"} {
@@ -23,9 +24,12 @@ func TestCIEventsRender(t *testing.T) {
 		// Every filter of every dependency, as path=values (comparator)
 		filters := render(`select(.kind == "Sensor") | .spec.dependencies[] | .name + ": " + ([.filters.data[] | .path + "=" + (.value | join("|")) + " " + (.comparator // "=")] | join(", "))`)
 		assert.ElementsMatch(t, []string{
-			"push: header.X-Forgejo-Event.0=push =, body.ref=refs/heads/.+ =, body.after=0000000000000000000000000000000000000000 !=",
-			"pull-request: header.X-Forgejo-Event.0=pull_request =, body.action=opened|synchronized|reopened =",
+			"push: header.X-Forgejo-Event.0=^push$ =, body.after=^0000000000000000000000000000000000000000$ !=",
+			"pull-request: header.X-Forgejo-Event.0=^pull_request$ =, body.action=^(opened|synchronized|reopened)$ =",
 		}, strings.Split(filters, "\n"), env)
+		// A push builds only on the default branch: a branch's pull request builds it once (synchronized)
+		assert.Equal(t, `ref == "refs/heads/" + branch body.ref body.repository.default_branch`,
+			render(`select(.kind == "Sensor") | .spec.dependencies[] | select(.name == "push") | .filters.exprs[] | .expr + " " + ([.fields[].path] | join(" "))`), env)
 		assert.Equal(t, "pipeline\npipeline", render(`select(.kind == "Sensor") | .spec.triggers[].template.argoWorkflow.source.resource.spec.workflowTemplateRef.name`), env)
 		assert.Equal(t, "ci-sensor", render(`select(.kind == "Sensor") | .spec.template.serviceAccountName`), env)
 		// Argo Events' image runs as root unless told otherwise

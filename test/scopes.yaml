@@ -231,7 +231,6 @@ groups:
       - flake.lock
       - nix/**
       - .envrc
-      - Dockerfile
       - system/argocd/**
       - system/argocd-config/**
       - infra/_modules/argocd/**

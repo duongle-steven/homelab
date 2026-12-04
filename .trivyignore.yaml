@@ -1,9 +1,6 @@
 # Findings scripts/check-iac and check-images accept, each with its reason; a CVE also with expired_at at most 90 days
 # away, so it is looked at again (docs/how-to-guides/ci.md)
-misconfigurations:
-  - id: DS-0002
-    paths: [Dockerfile]
-    statement: upstream's docs image (mkdocs onto nginx); this repository does not deploy it
+misconfigurations: []
 vulnerabilities:
   - id: CVE-2026-77405
     statement: >-

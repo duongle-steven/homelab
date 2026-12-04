@@ -150,6 +150,13 @@ func TestCheckPolicyExceptionWaves(t *testing.T) {
 		out, err := check(good + "---\n" + other)
 		assert.NoError(t, err, out)
 	})
+	// A hook runs before every wave, wherever its own wave says: it sets no minimum (the G1 review)
+	t.Run("hook at an earlier wave", func(t *testing.T) {
+		hook := strings.Replace(good, "  namespace: fixture\n", "  namespace: fixture\n  annotations:\n    argocd.argoproj.io/hook: PreSync\n    argocd.argoproj.io/sync-wave: \"-5\"\n", 1)
+		hook = strings.Replace(hook, "name: good", "name: hook", 1)
+		out, err := check(good + "---\n" + hook + "---\n" + exception("-1"))
+		assert.NoError(t, err, out)
+	})
 	t.Run("exception alone", func(t *testing.T) {
 		out, err := check(exception("-1"))
 		assert.NoError(t, err, out)

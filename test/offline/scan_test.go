@@ -214,15 +214,39 @@ func TestScanKubescapeDecided(t *testing.T) {
 		"apps/v1/ns/DaemonSet/other":                    {"C-0057", "C-0057"},
 		"/ns/ServiceAccount/a/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/known": {"C-0185"},
 		"/ns/ServiceAccount/a/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/new":   {"C-0185"},
+		clusterAdmin: {"C-0185"},
 	}), accepted)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"C-0045 istio-system/DaemonSet/ztunnel", "C-0057 ns/DaemonSet/other", "C-0185 /ClusterRoleBinding/new"}, undecided)
+	assert.Equal(t, []string{"C-0045 istio-system/DaemonSet/ztunnel", "C-0057 ns/DaemonSet/other", "C-0185 /ClusterRoleBinding/cluster-admin", "C-0185 /ClusterRoleBinding/new"}, undecided)
 
 	_, err = clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources-1, map[string][]string{"apps/v1/istio-system/DaemonSet/ztunnel": {}}), accepted)
 	assert.ErrorContains(t, err, "resources")
 
 	_, err = clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{"apps/v1/ns/DaemonSet/other": {}}), accepted)
 	assert.ErrorContains(t, err, clusterscan.KnownResource)
+
+	// Its controls ran: the finding every cluster has (C-0185 on cluster-admin's binding) must be there
+	_, err = clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{"apps/v1/istio-system/DaemonSet/ztunnel": {}}), accepted)
+	assert.ErrorContains(t, err, clusterscan.KnownFinding)
+}
+
+// clusterAdmin is the finding every cluster has, which a report must carry (its controls ran)
+const clusterAdmin = "/Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin"
+
+// An accepted entry no finding uses is reported: left there silently, it could accept a regression later (15d)
+func TestScanKubescapeUnused(t *testing.T) {
+	accepted := clusterscan.Accepted{}
+	accepted.Kubescape.Controls = []clusterscan.Control{{ID: "C-0050", Reason: "noise"}, {ID: "C-0076", Reason: "gone"}}
+	accepted.Kubescape.Resources = []clusterscan.Resource{
+		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/cluster-admin", "/ClusterRoleBinding/old-*"}, Reason: "known"},
+		{IDs: []string{"C-0057"}, Resources: []string{"ns/DaemonSet/gone"}, Reason: "gone"},
+	}
+	unused, err := clusterscan.UnusedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{
+		"apps/v1/istio-system/DaemonSet/ztunnel": {"C-0050"},
+		clusterAdmin:                             {"C-0185"},
+	}), accepted)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"control C-0076", "resources [C-0057] ns/DaemonSet/gone", "resources [C-0185] /ClusterRoleBinding/old-*"}, unused)
 }
 
 func TestSecretIsEncrypted(t *testing.T) {

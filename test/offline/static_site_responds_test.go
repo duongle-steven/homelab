@@ -85,3 +85,41 @@ func TestStaticSiteRespondsChecksAssets(t *testing.T) {
 	assert.Error(t, err, "the coming soon page is never switched to")
 	assert.Contains(t, out, "coming soon")
 }
+
+// srcset's candidates and the url()s a stylesheet names (a font, a background) are assets too; a redirect is no answer
+// (the guide says 2xx) and a [ in a name is a character, not curl's range (the blog's review)
+func TestStaticSiteRespondsSrcsetCSSAndRedirects(t *testing.T) {
+	script := filepath.Join(repo.Root(), "system", "argo-rollouts", "files", "static-site-responds.sh")
+	page := `<!doctype html><html><head><link rel=stylesheet href=/css/a.css></head>
+<body><img src=/img/me.png srcset="/img/me-480.png 480w, /img/me-960.png 960w" alt><img src="/img/[1].png"></body></html>`
+	css := `@font-face{src:url("../fonts/f.woff2") format("woff2")}body{background:url(/img/bg.png)}a{background:url(data:image/png;base64,AA)}`
+	run := func(missing, redirect string) (string, error) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/":
+				_, _ = w.Write([]byte(page))
+			case missing:
+				http.NotFound(w, r)
+			case redirect:
+				http.Redirect(w, r, "/elsewhere", http.StatusFound)
+			case "/css/a.css":
+				_, _ = w.Write([]byte(css))
+			default:
+				_, _ = w.Write([]byte("ok"))
+			}
+		}))
+		defer srv.Close()
+		cmd := exec.Command("sh", script)
+		cmd.Env = []string{"URL=" + srv.URL + "/", "PATH=" + os.Getenv("PATH")}
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	out, err := run("", "")
+	assert.NoError(t, err, out)
+	for _, missing := range []string{"/img/me-960.png", "/fonts/f.woff2", "/img/bg.png", "/img/[1].png"} {
+		out, err := run(missing, "")
+		assert.Error(t, err, "%s missing: %s", missing, out)
+	}
+	out, err = run("", "/img/me-480.png")
+	assert.Error(t, err, "a redirect answered for an asset: %s", out)
+}
