@@ -27,7 +27,7 @@ controllers:
           TS_USERSPACE: false
           TS_KUBE_SECRET: tailscale
           # The LAN Gateway and Blocky (the tailnet's DNS: docs/how-to-guides/lan-dns.md)
-          TS_ROUTES: '{{ with .Values.global.addresses.gatewayVIP }}{{ . }}/32{{ end }}{{ with .Values.global.addresses.dnsVIP }},{{ . }}/32{{ end }}'
+          TS_ROUTES: '{{ $routes := list }}{{ with .Values.global.addresses.gatewayVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ with .Values.global.addresses.dnsVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ join "," $routes }}'
           # No auth key (docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md): with no node key in Secret
           # tailscale (a new install), the log prints a login link an admin opens once, and the pod waits for it. The tag
           # makes a device whose key never expires and whose routes the tailnet's policy approves (infra/_modules/tailscale)

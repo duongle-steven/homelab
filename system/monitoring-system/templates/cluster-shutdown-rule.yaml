@@ -19,5 +19,6 @@ spec:
           annotations:
             summary: A shutdown's marker is still there, so what it stopped may still be stopped
             description: >-
-              kube-system/cluster-shutdown is over two hours old. See journalctl -u cluster-startup on a node, or run
-              lab cluster startup (docs/how-to-guides/power.md).
+              kube-system/cluster-shutdown is over two hours old: the nodes' startup never finished, or a shutdown failed
+              and left the nodes up with what it stopped still stopped. See journalctl -u cluster-startup on a node, or
+              run lab cluster startup (docs/how-to-guides/power.md).

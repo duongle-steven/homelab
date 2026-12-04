@@ -8,6 +8,9 @@ kind: OpenTelemetryCollector
 metadata:
   name: gateway
   namespace: {{ .Release.Namespace }}
+  annotations:
+    # After the Operator (wave 0), as the agent
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   mode: deployment
   replicas: 1

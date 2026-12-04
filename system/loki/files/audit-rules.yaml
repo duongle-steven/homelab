@@ -93,13 +93,13 @@ groups:
       # at every fresh start
       - alert: OpenBaoConfigChanged
         expr: |
-          sum by (user, path, operation) (count_over_time({service_name="openbao-audit"} | json type="type", path="request.path", operation="request.operation", user="auth.display_name", error="error" | __error__="" | type="response" | operation=~"create|update|delete" | path=~"sys/(policy|policies/acl|auth|audit)(/.*)?|auth/[^/]+/(role/.*|config)" | error="" | user!="root" [5m])) > 0
+          sum by (user, path, operation) (count_over_time({service_name="openbao-audit"} | json type="type", path="request.path", operation="request.operation", user="auth.display_name", error="error" | __error__="" | type="response" | operation=~"create|update|delete" | path=~"sys/(policy|policies/acl|auth|audit|mounts)(/.*)?|sys/storage/raft/snapshot(-force)?|identity/(entity|entity-alias|group|group-alias)(/.*)?|auth/[^/]+/(role/.*|config)" | error="" | user!="root" [5m])) > 0
         labels:
           severity: critical
           source: audit
         annotations:
-          summary: 'OpenBao: {{ $labels.user }} did {{ $labels.operation }} on {{ $labels.path }} (a policy, an auth method or an audit device)'
-          description: 'Explore (Loki): {service_name="openbao-audit"} | json | request_path=~"sys/(policy|policies|auth|audit).*|auth/.+/(role|config).*"'
+          summary: 'OpenBao: {{ $labels.user }} did {{ $labels.operation }} on {{ $labels.path }} (a policy, an auth method, an audit device, a secrets engine, an identity or a raft snapshot restore)'
+          description: 'Explore (Loki): {service_name="openbao-audit"} | json | request_path=~"sys/(policy|policies|auth|audit|mounts).*|sys/storage/raft/snapshot.*|identity/.*|auth/.+/(role|config).*"'
   - name: audit-missing
     rules:
       # An audit trail that stops silently is worse than none

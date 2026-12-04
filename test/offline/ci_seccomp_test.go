@@ -31,6 +31,8 @@ func TestCISeccompPolicies(t *testing.T) {
 			"ValidatingAdmissionPolicyBinding ci-localhost-seccomp -",
 		}, lines(kinds), "env=%q", env)
 		assert.Equal(t, "Deny", render.Yq(t, "platform/ci", env, `select(.kind == "ValidatingAdmissionPolicyBinding" and .metadata.name == "ci-localhost-seccomp") | .spec.validationActions[]`))
+		// kubectl debug's ephemeral containers come as an update of pods/ephemeralcontainers
+		assert.Equal(t, "UPDATE", render.Yq(t, "platform/ci", env, `select(.kind == "ValidatingAdmissionPolicy" and .metadata.name == "ci-localhost-seccomp") | .spec.matchConstraints.resourceRules[] | select(.resources[0] == "pods/ephemeralcontainers") | .operations[0]`))
 		for _, kind := range []string{"MutatingAdmissionPolicyBinding", "ValidatingAdmissionPolicyBinding"} {
 			assert.Equal(t, "ci", render.Yq(t, "platform/ci", env,
 				`select(.kind == "`+kind+`" and (.metadata.name | test("seccomp"))) | .spec.matchResources.namespaceSelector.matchLabels["kubernetes.io/metadata.name"]`), kind)
@@ -73,7 +75,7 @@ func TestCISeccompPolicies(t *testing.T) {
 	}
 	sort.Strings(profiled)
 	// The mutation sets it on builds that name no profile; the ones asking keep what they asked
-	assert.Equal(t, []string{"alpine-asks", "build", "build-asks", "build-digest", "build-tag-digest", "host-users-asks",
+	assert.Equal(t, []string{"alpine-asks", "build", "build-asks", "build-debug", "build-digest", "build-tag-digest", "host-users-asks",
 		"no-label-asks", "sidecar-asks", "stable-evil-asks"}, profiled)
 
 	final := filepath.Join(work, "final.yaml")
@@ -90,8 +92,9 @@ func TestCISeccompPolicies(t *testing.T) {
 		denied = append(denied, m[1])
 	}
 	sort.Strings(denied)
-	assert.Equal(t, []string{"alpine-asks", "build-other-profile", "host-users-asks", "no-label-asks", "sidecar-asks",
+	assert.Equal(t, []string{"alpine-asks", "build-debug", "build-other-profile", "host-users-asks", "no-label-asks", "sidecar-asks",
 		"stable-evil-asks"}, denied, out)
+	assert.Contains(t, out, "an ephemeral container may not use a Localhost seccomp profile")
 	assert.Contains(t, out, "only the golden path's Buildah step may use a Localhost seccomp profile (homelab/buildah.json)")
 }
 

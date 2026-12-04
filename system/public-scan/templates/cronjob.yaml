@@ -51,6 +51,8 @@ spec:
                 capabilities: {drop: [ALL]}
               resources:
                 requests: {cpu: 50m, memory: 256Mi}
+                # A runaway nuclei stops here, not on the node (an OOM kill fails the run: PublicScanFailed)
+                limits: {memory: 1Gi}
               volumeMounts:
                 - {name: config, mountPath: /etc/public-scan, readOnly: true}
                 - {name: tmp, mountPath: /tmp}

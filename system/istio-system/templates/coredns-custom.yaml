@@ -16,6 +16,8 @@ data:
   {{ .Values.global.baseDomain }}.server: |
     {{ .Values.global.baseDomain }}:53 {
       errors
+      # Its queries in CoreDNS's metrics too, as the main block's (one listener: CoreDNS shares :9153 between blocks)
+      prometheus :9153
       cache 30
       forward . {{ .Values.global.addresses.dnsVIP | required "global.addresses.dnsVIP: Blocky's VIP" }}
     }
