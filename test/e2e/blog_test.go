@@ -97,10 +97,17 @@ var _ = Describe("Blog", Label("sandbox", "blog"), Ordered, ContinueOnFailure, f
 		var hash string
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, blogApp, "get", "rollouts.argoproj.io", blogApp, "-o",
-				`jsonpath={.status.phase} {.status.stableRS} {.status.currentPodHash} {.spec.template.spec.containers[0].image}`)
+				`jsonpath={.status.phase} {.status.stableRS} {.status.currentPodHash}`)
 			fields := strings.Fields(out)
-			if len(fields) != 4 || fields[1] != fields[2] || !strings.Contains(fields[3], site) {
+			if len(fields) != 3 || fields[1] != fields[2] {
 				return out
+			}
+			// The Rollout points at the Deployment (workloadRef) and has no template of its own: the stable ReplicaSet
+			// holds the image
+			image, _ := kube.Kubectl(ctx, blogApp, "get", "replicasets", "-l", "rollouts-pod-template-hash="+fields[2],
+				"-o", "jsonpath={.items[0].spec.template.spec.containers[0].image}")
+			if !strings.Contains(image, site) {
+				return out + " " + image
 			}
 			hash = fields[2]
 			return fields[0]
