@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,7 +16,7 @@ import (
 
 // labE runs lab like lab() but returns its error, for the refusals
 func labE(ctx context.Context, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "go", append([]string{"run", "./cmd/lab"}, args...)...)
+	cmd := groupCommand(ctx, "go", append([]string{"run", "./cmd/lab"}, args...)...)
 	cmd.Dir = filepath.Join(repo.Root(), "cli")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -39,7 +38,10 @@ func waitBackup(ctx context.Context, name string) {
 		var b struct {
 			Status struct{ Phase string } `json:"status"`
 		}
-		kubectlJSON(ctx, &b, "-n", "velero", "get", "backups.velero.io", name)
+		// g, not the global Expect: a transient API error is retried
+		raw, err := kube.Kubectl(ctx, "velero", "get", "backups.velero.io", name, "-o", "json")
+		g.Expect(err).NotTo(HaveOccurred(), raw)
+		g.Expect(json.Unmarshal([]byte(raw), &b)).To(Succeed())
 		// A failed backup stops the wait at once
 		Expect([]string{"Failed", "PartiallyFailed", "FailedValidation"}).NotTo(ContainElement(b.Status.Phase), "backup %s", name)
 		g.Expect(b.Status.Phase).To(Equal("Completed"))

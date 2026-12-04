@@ -30,10 +30,11 @@ var _ = Describe("NodeMeshAgents", Label("testbed", "production", "proof"), func
 		for _, ds := range []string{"istio-cni-node", "ztunnel"} {
 			Eventually(ctx, func() string {
 				out, _ := kube.Kubectl(ctx, "istio-system", "get", "daemonset", ds,
-					"-o", "jsonpath={.status.desiredNumberScheduled} {.status.numberReady}")
+					"-o", "jsonpath={.status.desiredNumberScheduled} {.status.updatedNumberScheduled} {.status.numberReady}")
 				return out
 			}).WithTimeout(15*time.Minute).WithPolling(15*time.Second).
-				Should(Equal(strconv.Itoa(len(names))+" "+strconv.Itoa(len(names))), "%s: desired and ready on every node", ds)
+				// Updated too: during a rollout the old pods are ready and would pass
+				Should(Equal(strings.Repeat(strconv.Itoa(len(names))+" ", 2)+strconv.Itoa(len(names))), "%s: desired, updated and ready on every node", ds)
 		}
 	}, SpecTimeout(20*time.Minute))
 })

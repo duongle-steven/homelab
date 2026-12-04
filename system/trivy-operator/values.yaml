@@ -5,7 +5,7 @@ trivy-operator:
   # The hash of Trivy's ConfigMap (trivy-operator-trivy-config): the operator reads it only at start, the chart's own
   # checksum covers only trivy-operator-config. TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 480d0708bc98be63
+    homelab/trivy-config: 1d349f72f59469cb
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -63,6 +63,11 @@ trivy-operator:
     ignoreFileName: .trivyignore.yaml
     ignoreFile:
       vulnerabilities:
+        - id: CVE-2026-135736
+          statement: >-
+            ffmpeg 8.1.2 (fixed in 8.1.4) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: the public scan's
+            templates make HTTP requests and decode no media. Bump with nuclei
+          expired_at: "2027-01-31T00:00:00Z"
         - id: CVE-2026-111497
           statement: >-
             brotli-libs 1.2.0 (fixed in 1.2.1) in excalidraw/excalidraw (the latest digest, unchanged since 2026-05)

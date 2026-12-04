@@ -9,6 +9,9 @@ import (
 
 // Unsynced lists the Applications in `kubectl get applications -o json` that are still coming: not Synced, or Synced
 // but Progressing or Missing (as "name sync/health", sorted). A Degraded one counts as settled: it fails its own specs.
+// So does one Progressing only on PersistentVolumeClaims: a claim bound on first use (WaitForFirstConsumer) stays
+// Pending until a pod mounts it, and OpenBao's snapshot claim waited for its CronJob's first run each fresh sandbox
+// (the blog's run: the suite's whole 20 minutes)
 func Unsynced(raw []byte) ([]string, error) {
 	var apps struct {
 		Items []struct {
@@ -22,6 +25,12 @@ func Unsynced(raw []byte) ([]string, error) {
 				Health struct {
 					Status string `json:"status"`
 				} `json:"health"`
+				Resources []struct {
+					Kind   string `json:"kind"`
+					Health *struct {
+						Status string `json:"status"`
+					} `json:"health"`
+				} `json:"resources"`
 			} `json:"status"`
 		} `json:"items"`
 	}
@@ -34,6 +43,17 @@ func Unsynced(raw []byte) ([]string, error) {
 	var waiting []string
 	for _, a := range apps.Items {
 		sync, health := a.Status.Sync.Status, a.Status.Health.Status
+		if sync == "Synced" && health == "Progressing" {
+			onlyClaims := true
+			for _, r := range a.Status.Resources {
+				if r.Health != nil && r.Health.Status == "Progressing" && r.Kind != "PersistentVolumeClaim" {
+					onlyClaims = false
+				}
+			}
+			if onlyClaims {
+				continue
+			}
+		}
 		if sync != "Synced" || health == "Progressing" || health == "Missing" || health == "" {
 			waiting = append(waiting, fmt.Sprintf("%s %s/%s", a.Metadata.Name, sync, health))
 		}

@@ -14,7 +14,7 @@ import (
 // their SecretStore and ExternalSecrets, and Argo CD waited forever for workloads that needed those Secrets (zot, and
 // step 10e's CI)
 func TestExternalSecretsWebhookIgnoredWhileDown(t *testing.T) {
-	cmd := exec.Command("sh", "-c", `scripts/render-chart platform/external-secrets | yq -N 'select(.kind == "ValidatingWebhookConfiguration") | .webhooks[] | .name + " " + .failurePolicy'`)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/external-secrets | yq -N 'select(.kind == "ValidatingWebhookConfiguration") | .webhooks[] | .name + " " + .failurePolicy'`)
 	cmd.Dir = repo.Root()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

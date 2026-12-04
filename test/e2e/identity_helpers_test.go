@@ -14,8 +14,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -58,7 +56,7 @@ var lookupGatewayAddress = sync.OnceValues(func() (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", testenv.K3dNode).Output()
+	out, err := groupCommand(ctx, "docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", testenv.K3dNode).Output()
 	if err != nil {
 		return "", fmt.Errorf("docker inspect %s: %w (is the sandbox running?)", testenv.K3dNode, err)
 	}
@@ -106,7 +104,9 @@ func randomPassword() string {
 	return b.String()
 }
 
-// ensureCredentials returns stored credentials, or enrols new ones with the reset token kaniop published.
+// ensureCredentials returns stored credentials, or enrols new ones with a reset token idm_admin issues: for a first
+// enrolment too, since kaniop's TokenCreated event (its reset link) expires with an hour of events (the passkeys
+// review). An entry still pending (its commit failed), or a password and TOTP from before passkeys, is enrolled again
 func ensureCredentials(ctx context.Context, account string) identity.Credentials {
 	stored, err := kube.Kubectl(ctx, "kanidm", "get", "secret", credentialsSecret, "-o", "jsonpath={.data."+account+"}")
 	if err == nil && stored != "" {
@@ -114,14 +114,11 @@ func ensureCredentials(ctx context.Context, account string) identity.Credentials
 		Expect(err).NotTo(HaveOccurred())
 		var c identity.Credentials
 		Expect(json.Unmarshal(raw, &c)).To(Succeed())
-		if c.IsPasskey() {
+		if c.Usable() {
 			return c
 		}
-		// A sandbox built before passkeys stored a password and a TOTP; kaniop's reset link was for the first enrolment
-		return enrol(ctx, account, issueResetToken(ctx, account), func(c identity.Credentials) { storeCredentials(ctx, account, c) })
 	}
-
-	return enrol(ctx, account, resetToken(ctx, account), func(c identity.Credentials) { storeCredentials(ctx, account, c) })
+	return enrol(ctx, account, issueResetToken(ctx, account), func(c identity.Credentials) { storeCredentials(ctx, account, c) })
 }
 
 func storeCredentials(ctx context.Context, account string, c identity.Credentials) {
@@ -136,28 +133,6 @@ func storeCredentials(ctx context.Context, account string, c identity.Credential
 	// The patch carries credentials: an error names the command, not its output
 	_, err = kube.Kubectl(ctx, "kanidm", "patch", "secret", credentialsSecret, "--type", "merge", "-p", string(patch))
 	Expect(err != nil).To(BeFalse(), "kubectl patch secret %s failed", credentialsSecret)
-}
-
-var resetTokenPattern = regexp.MustCompile(`/ui/reset\?token=([A-Za-z0-9_-]+)`)
-
-// resetToken reads the newest credential reset link kaniop published for the account.
-func resetToken(ctx context.Context, account string) string {
-	var token string
-	Eventually(ctx, func() bool {
-		out, err := kube.Kubectl(ctx, "kanidm", "get", "events",
-			"--field-selector", "involvedObject.name="+account+",reason=TokenCreated",
-			"--sort-by", ".lastTimestamp", "-o", "jsonpath={range .items[*]}{.message}{\"\\n\"}{end}")
-		if err != nil {
-			return false
-		}
-		matches := resetTokenPattern.FindAllStringSubmatch(out, -1)
-		if len(matches) == 0 {
-			return false
-		}
-		token = matches[len(matches)-1][1]
-		return true
-	}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(BeTrue(), "no TokenCreated event for %s", account)
-	return token
 }
 
 func kanidmPost(ctx context.Context, path string, body any, out any) {
@@ -227,6 +202,21 @@ func adminToken(ctx context.Context) string {
 	return done.State.Success
 }
 
+// storeSignCount records the account's last sign count in its stored entry, and nothing else: a spec may sign in with
+// a credential it changed on purpose (IdentityDeniedNeedsLogin's wrong key), which must never replace the stored one
+func storeSignCount(ctx context.Context, account string, count uint32) {
+	stored, err := kube.Kubectl(ctx, "kanidm", "get", "secret", credentialsSecret, "-o", "jsonpath={.data."+account+"}")
+	if err != nil || stored == "" {
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(stored)
+	Expect(err).NotTo(HaveOccurred())
+	var c identity.Credentials
+	Expect(json.Unmarshal(raw, &c)).To(Succeed())
+	c.SignCount = max(c.SignCount, count)
+	storeCredentials(ctx, account, c)
+}
+
 // issueResetToken makes a new credential reset token for the account as idm_admin
 func issueResetToken(ctx context.Context, account string) string {
 	status, raw, _ := kanidmRequest(ctx, http.MethodGet, "/v1/person/"+account+"/_credential/_update_intent", nil, adminToken(ctx))
@@ -262,8 +252,10 @@ func (s cuStatus) state() string {
 }
 
 // enrol replaces the account's credentials with a passkey through Kanidm's credential update API (Kanidm requires one
-// for every homelab group). store runs before the commit: if storing fails, the account keeps its old credentials and
-// the next run enrols again, instead of leaving a passkey nobody holds.
+// for every homelab group). store runs before the commit, marked pending: if storing fails, the account keeps its old
+// credentials and the next run enrols again, instead of leaving a passkey nobody holds; if the commit fails, the
+// pending entry makes the next run enrol again, instead of signing in with a passkey Kanidm never registered. After
+// the commit it is stored again, no longer pending.
 func enrol(ctx context.Context, account, token string, store func(identity.Credentials)) identity.Credentials {
 	var exchanged []json.RawMessage
 	kanidmPost(ctx, "/v1/credential/_exchange_intent", token, &exchanged)
@@ -298,8 +290,11 @@ func enrol(ctx context.Context, account, token string, store func(identity.Crede
 	finished := update(map[string][]any{"passkeyfinish": {"test-passkey", json.RawMessage(attestation)}})
 	Expect(finished.state()).To(Equal("None"), "passkey not accepted: %s", finished.MfaRegState)
 
+	c.Pending = true
 	store(c)
 	kanidmPost(ctx, "/v1/credential/_commit", session, nil)
+	c.Pending = false
+	store(c)
 	return c
 }
 
@@ -356,6 +351,10 @@ func sendKeys(selector, keys string) chromedp.ActionFunc {
 // kanidmLogin completes Kanidm's login form, which the browser must already show, with the account's passkey: Chrome's
 // virtual authenticator holds it and answers Kanidm's WebAuthn request by itself, user present and verified.
 func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
+	// Above the last count this passkey presented, whatever the clock says (WSL's steps back after the host sleeps),
+	// and kept for the next sign-in
+	count := max(signCounter.Next(), c.SignCount+1)
+	storeSignCount(ctx, account, count)
 	browserStep(ctx, "authenticator", account, chromedp.ActionFunc(func(ctx context.Context) error {
 		if err := webauthn.Enable().Do(ctx); err != nil {
 			return err
@@ -384,7 +383,7 @@ func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
 			CredentialID: base64.StdEncoding.EncodeToString(credentialID),
 			RpID:         strings.TrimPrefix(kanidmURL, "https://"),
 			PrivateKey:   base64.StdEncoding.EncodeToString(key),
-			SignCount:    int64(signCounter.Next()),
+			SignCount:    int64(count),
 		}).Do(ctx)
 	}))
 	// For an account with only a passkey, Kanidm 1.11 starts WebAuthn as soon as the username is in: no further field

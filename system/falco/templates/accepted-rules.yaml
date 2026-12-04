@@ -16,9 +16,9 @@ data:
     - rule: {{ required "accepted: every entry names its rule" .rule | quote }}
       exceptions:
         - name: {{ required "accepted: every entry has a name" .name | quote }}
-          fields: {{ toJson .fields }}
-          comps: {{ toJson .comps }}
-          values: {{ toJson .values }}
+          fields: {{ required "accepted: every entry lists its fields" .fields | toJson }}
+          comps: {{ required "accepted: every entry lists its comps" .comps | toJson }}
+          values: {{ required "accepted: every entry lists its values" .values | toJson }}
       override:
         exceptions: append
 {{- else }}

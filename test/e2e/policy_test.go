@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -202,7 +201,7 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		}
 		privileged := `{"apiVersion":"v1","kind":"Pod","metadata":{"name":"privileged","namespace":"excalidraw"},` +
 			`"spec":{"containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","securityContext":{"privileged":true}}]}}`
-		cmd := exec.CommandContext(ctx, "kubectl", "create", "--dry-run=server", "-f", "-")
+		cmd := groupCommand(ctx, "kubectl", "create", "--dry-run=server", "-f", "-")
 		cmd.Stdin = strings.NewReader(privileged)
 		out, err := cmd.CombinedOutput()
 		Expect(err).To(HaveOccurred(), "a privileged pod was admitted in excalidraw:\n%s", out)

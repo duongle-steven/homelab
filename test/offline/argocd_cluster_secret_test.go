@@ -95,7 +95,7 @@ esac`})
 // as JSON, one per line
 func renderAppSets(t *testing.T, env string) map[string]map[string]any {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `scripts/render-chart system/argocd "$0" | yq -o=json -I=0 'select(.kind == "ApplicationSet")'`, env)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart system/argocd "$0" | yq -o=json -I=0 'select(.kind == "ApplicationSet")'`, env)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))

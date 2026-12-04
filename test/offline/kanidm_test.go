@@ -13,7 +13,7 @@ import (
 // renderKanidm renders platform/kanidm for env ("" or dev) and runs a yq expression on it
 func renderKanidm(t *testing.T, env, expr string) string {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `scripts/render-chart platform/kanidm $1 | yq -N "$0"`, expr, env)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/kanidm $1 | yq -N "$0"`, expr, env)
 	cmd.Dir = repo.Root()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

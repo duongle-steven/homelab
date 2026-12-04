@@ -101,6 +101,25 @@ var _ = Describe("Falco", Label("sandbox", "falco"), func() {
 			}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(BeNumerically(">", 0), "Prometheus has no %s", query)
 		}
 
+		// The rules a just dev just synced reach the pods within about a minute (the kubelet's ConfigMap sync) and Falco
+		// then reloads them: probed before, a changed rule would fail this once (the 15g review). Every pod holds the
+		// ConfigMap's files first, then Falco gets a moment to reload
+		var rendered struct {
+			Data map[string]string `json:"data"`
+		}
+		Expect(kube.GetJSON(ctx, "falco", &rendered, "configmap", "falco-accepted-rules")).To(Succeed())
+		pods, err := kube.Kubectl(ctx, "falco", "get", "pods", "-l", "app.kubernetes.io/name=falco", "-o", "jsonpath={.items[*].metadata.name}")
+		Expect(err).NotTo(HaveOccurred(), pods)
+		for _, pod := range strings.Fields(pods) {
+			for file, want := range rendered.Data {
+				Eventually(ctx, func() string {
+					got, _ := kube.Kubectl(ctx, "falco", "exec", pod, "-c", "falco", "--", "cat", "/etc/falco/rules.d/"+file)
+					return got
+				}).WithTimeout(3*time.Minute).WithPolling(10*time.Second).Should(Equal(strings.TrimRight(want, "\n")), "%s: %s", pod, file)
+			}
+		}
+		sleep(ctx, 15*time.Second)
+
 		namespace := falcoProbe(ctx)
 		query := fmt.Sprintf(`{k8s_namespace_name="falco"} |= %q`, namespace)
 		var rules map[string]string

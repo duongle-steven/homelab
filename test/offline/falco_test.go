@@ -32,8 +32,10 @@ func renderFalco(t *testing.T, env, expr string, args ...string) string {
 // docs/superpowers/specs/2026-11-10-runtime-detection-design.md: the modern eBPF driver, JSON events from warning up, no
 // download at runtime, no other component, the accepted rules mounted; the testbed renders no kind whose CRD it lacks
 func TestFalcoRender(t *testing.T) {
+	// The chart's appVersion from charts/, which the render below fetches once (no network after that)
+	render.Yq(t, "system/falco", "", ".kind")
 	appVersion := strings.TrimSpace(func() string {
-		cmd := exec.Command("sh", "-c", `yq '.dependencies[0] | .repository + " " + .version' system/falco/Chart.yaml | { read -r repo version; helm show chart falco --repo "$repo" --version "$version"; } | yq .appVersion`)
+		cmd := exec.Command("bash", "-o", "pipefail", "-c", `helm show chart system/falco/charts/falco-"$(yq '.dependencies[0].version' system/falco/Chart.yaml)".tgz | yq .appVersion`)
 		cmd.Dir = repo.Root()
 		out, err := cmd.Output()
 		require.NoError(t, err)
@@ -130,6 +132,49 @@ func TestFalcoAccepted(t *testing.T) {
 	assert.Equal(t, map[string]string{"exceptions": "append"}, rules[0].Override)
 	assert.Contains(t, rendered, "# a fixture")
 	assert.NotContains(t, rendered, "enabled: false")
+
+	// values-dev.yaml and values-local.yaml add to acceptedWorkstation only: an accepted of theirs would replace
+	// production's list (Helm replaces lists)
+	for _, file := range []string{"values-local.yaml", "values-dev.yaml"} {
+		raw, err := os.ReadFile(filepath.Join(repo.Root(), "system/falco", file))
+		if os.IsNotExist(err) {
+			continue
+		}
+		require.NoError(t, err)
+		var values map[string]any
+		require.NoError(t, yaml.Unmarshal(raw, &values))
+		assert.NotContains(t, values, "accepted", "%s: use acceptedWorkstation, accepted replaces production's", file)
+	}
+
+	// The real entries, rendered as Falco reads them: as many comps as fields, and each values tuple as long, an "in"
+	// taking a list (the vendored Buildah entry's nested list)
+	for _, env := range []string{"", "dev"} {
+		rendered := renderFalco(t, env, `select(.kind == "ConfigMap" and .metadata.name == "falco-accepted-rules") | .data["zz-accepted.yaml"]`)
+		var rules []struct {
+			Exceptions []struct {
+				Name   string `yaml:"name"`
+				Fields []any  `yaml:"fields"`
+				Comps  []any  `yaml:"comps"`
+				Values []any  `yaml:"values"`
+			} `yaml:"exceptions"`
+		}
+		require.NoError(t, yaml.Unmarshal([]byte(rendered), &rules), rendered)
+		for _, rule := range rules {
+			for _, e := range rule.Exceptions {
+				require.Len(t, e.Comps, len(e.Fields), "env=%q %s: comps", env, e.Name)
+				require.NotEmpty(t, e.Values, "env=%q %s: values", env, e.Name)
+				for _, tuple := range e.Values {
+					values, ok := tuple.([]any)
+					require.True(t, ok, "env=%q %s: a values entry is a list", env, e.Name)
+					require.Len(t, values, len(e.Fields), "env=%q %s: one value per field", env, e.Name)
+					for i, comp := range e.Comps {
+						_, list := values[i].([]any)
+						assert.Equal(t, comp == "in", list, "env=%q %s: field %v (%v) and its value %v", env, e.Name, e.Fields[i], comp, values[i])
+					}
+				}
+			}
+		}
+	}
 }
 
 // Falco's events alert through Loki's ruler, grouped by rule and namespace: critical and above as critical, error as

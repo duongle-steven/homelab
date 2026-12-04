@@ -45,6 +45,8 @@ const proofValuesFixture = `argocd-apps:
 func newProofRepo(t *testing.T) *proofRepo {
 	r := &proofRepo{t: t, dir: t.TempDir()}
 	r.git("init", "-q", "-b", "master")
+	// No background gc after the many commits: it raced the temp directory's cleanup once (.git/objects not empty)
+	r.git("config", "gc.auto", "0")
 	r.write(map[string]string{
 		"infra/testbed/release-paths.yaml":  "paths:\n  - infra/**\n  - system/argocd/**\n",
 		"system/argocd/values-testbed.yaml": proofValuesFixture,

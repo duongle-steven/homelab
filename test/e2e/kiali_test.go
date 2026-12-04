@@ -14,11 +14,16 @@ import (
 var kialiHost = "kiali." + suiteDomain
 
 // An admin signs in through Kanidm and sees the mesh; Kiali refuses to change anything; nobody else gets in
-var _ = Describe("SSOKiali", Label("sandbox", "testbed", "sso", "kiali"), func() {
+var _ = Describe("SSOKiali", Label("sandbox", "sso", "kiali"), func() {
 	base := "https://" + kialiHost + "/kiali"
 	start := base + "/api/auth/openid_redirect"
 	waitForIdentity()
 	waitForAppBeforeEach(base + "/healthz")
+
+	// An anonymous visitor gets nothing: the API answers 401 without a session (the 14d review checked it by hand)
+	It("anonymous", func(ctx SpecContext) {
+		Expect(getJSON(ctx, "GET", base+"/api/namespaces", nil, "", "", nil, nil)).To(Equal(http.StatusUnauthorized))
+	}, SpecTimeout(5*time.Minute))
 
 	It("dev-admin", func(ctx SpecContext) {
 		cookies := appLogin(ctx, "dev-admin", ensureCredentials(ctx, "dev-admin"), start, kialiHost)

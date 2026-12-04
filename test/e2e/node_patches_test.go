@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -18,10 +17,10 @@ import (
 var _ = Describe("NodeTextfileMetrics", Label("sandbox", "monitoring"), func() {
 	It("scrapes a metric file on the node", func(ctx SpecContext) {
 		write := "mkdir -p /var/lib/node-exporter && echo 'node_homelab_textfile_probe 1' > /var/lib/node-exporter/probe.prom"
-		out, err := exec.CommandContext(ctx, "docker", "exec", testenv.K3dNode, "sh", "-c", write).CombinedOutput()
+		out, err := groupCommand(ctx, "docker", "exec", testenv.K3dNode, "sh", "-c", write).CombinedOutput()
 		Expect(err).NotTo(HaveOccurred(), string(out))
 		DeferCleanup(func(ctx SpecContext) {
-			_ = exec.CommandContext(ctx, "docker", "exec", testenv.K3dNode, "rm", "-f", "/var/lib/node-exporter/probe.prom").Run()
+			_ = groupCommand(ctx, "docker", "exec", testenv.K3dNode, "rm", "-f", "/var/lib/node-exporter/probe.prom").Run()
 		})
 		Eventually(ctx, func() int {
 			metrics, err := prometheusQuery(ctx, "node_homelab_textfile_probe")
@@ -41,16 +40,23 @@ var _ = Describe("NodePatches", Label("testbed", "production", "proof"), Ordered
 	BeforeAll(func() { names, ips = metalHosts() })
 
 	It("publishes its nixpkgs' age and checks its store weekly", func(ctx SpecContext) {
-		out, err := exec.CommandContext(ctx, "jq", "-r", `.nodes[.nodes.root.inputs.nixpkgs].locked.lastModified`,
-			filepath.Join(repo.Root(), "infra/_modules/metal/flake/flake.lock")).CombinedOutput()
-		Expect(err).NotTo(HaveOccurred(), string(out))
-		locked := strings.TrimSpace(string(out))
+		lockedOf := func(input string) string {
+			out, err := groupCommand(ctx, "jq", "-r", `.nodes[.nodes.root.inputs["`+input+`"]].locked.lastModified`,
+				filepath.Join(repo.Root(), "infra/_modules/metal/flake/flake.lock")).CombinedOutput()
+			Expect(err).NotTo(HaveOccurred(), string(out))
+			return strings.TrimSpace(string(out))
+		}
+		locked, unstable := lockedOf("nixpkgs"), lockedOf("nixpkgs-unstable")
 		for _, name := range names {
 			prom, err := testbedSSH(ctx, ips[name], "cat /var/lib/node-exporter/nixpkgs.prom")
 			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, prom)
+			// testbedSSH trims the output: give the last line its newline back
+			prom += "\n"
 			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs"} `+locked+"\n"),
 				"%s runs another nixpkgs than this commit locks", name)
-			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs-unstable"} `), name)
+			// Both inputs against this commit's lock: the unstable one (k3s, the kernel) ages too
+			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs-unstable"} `+unstable+"\n"),
+				"%s runs another nixpkgs-unstable than this commit locks", name)
 			enabled, err := testbedSSH(ctx, ips[name], "systemctl is-enabled nix-store-verify.timer")
 			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, enabled)
 			Expect(enabled).To(Equal("enabled"), name)

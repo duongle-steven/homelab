@@ -2,6 +2,11 @@
 # away, so it is looked at again (docs/how-to-guides/ci.md)
 misconfigurations: []
 vulnerabilities:
+  - id: CVE-2026-135736
+    statement: >-
+      ffmpeg 8.1.2 (fixed in 8.1.4) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: the public scan's
+      templates make HTTP requests and decode no media. Bump with nuclei
+    expired_at: 2027-01-31
   - id: CVE-2026-77405
     statement: >-
       rabbitmq/amqp091-go v1.11.0 (fixed in 1.13.0) in quay.io/argoproj/argo-events v1.9.11, the latest: only its AMQP

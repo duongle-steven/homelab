@@ -1,0 +1,57 @@
+# promtool test rules for system/monitoring-system's node-patches rules (TestNodePatchesRuleUnits): three Ready nodes,
+# one current, one stale and one publishing nothing; time() is the evaluation time from 0
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x180'
+      - series: 'node_uname_info{instance="n2:9100", nodename="homelab-2"}'
+        values: '1x180'
+      - series: 'kube_node_info{node="homelab-1"}'
+        values: '1x180'
+      - series: 'kube_node_info{node="homelab-2"}'
+        values: '1x180'
+      - series: 'kube_node_info{node="homelab-3"}'
+        values: '1x180'
+      # homelab-1: a day old; homelab-2: 20 days old (in seconds before time 0)
+      - series: 'node_nixpkgs_last_modified_seconds{instance="n1:9100", input="nixpkgs"}'
+        values: '-86400x180'
+      - series: 'node_nixpkgs_last_modified_seconds{instance="n2:9100", input="nixpkgs"}'
+        values: '-1728000x180'
+      # The store check: homelab-1 passed and ran an hour ago; homelab-2 failed 20 days ago
+      - series: 'node_nix_store_verify_success{instance="n1:9100"}'
+        values: '1x180'
+      - series: 'node_nix_store_verify_last_run_seconds{instance="n1:9100"}'
+        values: '0x180'
+      - series: 'node_nix_store_verify_success{instance="n2:9100"}'
+        values: '0x180'
+      - series: 'node_nix_store_verify_last_run_seconds{instance="n2:9100"}'
+        values: '-1728000x180'
+      # homelab-3 joined 20 days ago and never checked its store; a node created now would not alert
+      - series: 'kube_node_created{node="homelab-3"}'
+        values: '-1728000x180'
+      - series: 'kube_node_created{node="homelab-1"}'
+        values: '-1728000x180'
+      - series: 'kube_node_created{node="homelab-2"}'
+        values: '-1728000x180'
+    alert_rule_test:
+      # Stale packages, or no age published at all (homelab-3), after the rule's hour
+      - eval_time: 30m
+        alertname: NodePackagesStale
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: NodePackagesStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "n2:9100", input: nixpkgs, nodename: homelab-2}
+          - exp_labels: {severity: warning, node: homelab-3, nodename: homelab-3}
+      - eval_time: 5m
+        alertname: NodeStoreVerifyFailed
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "n2:9100", nodename: homelab-2}
+      - eval_time: 2h
+        alertname: NodeStoreVerifyMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "n2:9100", nodename: homelab-2}
+          - exp_labels: {severity: warning, node: homelab-3, nodename: homelab-3}

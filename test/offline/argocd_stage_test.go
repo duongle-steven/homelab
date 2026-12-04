@@ -68,6 +68,10 @@ func TestStageGatesApps(t *testing.T) {
 			return lines(render.Yq(t, "system/argocd", env, `select(.kind == "ApplicationSet") | `+expr))
 		}
 		apps := yq(`select(.metadata.name == "apps") | .. | select(has("clusters")) | .clusters.selector.matchLabels["homelab/stage"] // "missing"`)
+		// Not empty: with no cluster generator rendered the loop below would pass on nothing (the 12b-2 review)
+		if env != "testbed" {
+			assert.NotEmpty(t, apps, "env=%q: the apps ApplicationSet renders no cluster generator", env)
+		}
 		for _, stage := range apps {
 			assert.Equal(t, "all", stage, "env=%q: the apps ApplicationSet's cluster generator", env)
 		}

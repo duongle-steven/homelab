@@ -13,7 +13,7 @@ import (
 // renderKiali renders system/kiali for env ("" or dev) and runs a yq expression on it
 func renderKiali(t *testing.T, env, expr string) string {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `scripts/render-chart system/kiali $1 | yq -N "$0"`, expr, env)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart system/kiali $1 | yq -N "$0"`, expr, env)
 	cmd.Dir = repo.Root()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

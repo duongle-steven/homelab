@@ -14,7 +14,7 @@ import (
 // Application argocd, and its resources finalizer deleted part of Argo CD before the bootstrap could release it
 func TestArgoCDRootPreservesResources(t *testing.T) {
 	for _, env := range []string{"", "dev"} {
-		cmd := exec.Command("sh", "-c", `scripts/render-chart system/argocd "$0" | yq 'select(.kind == "ApplicationSet" and .metadata.name == "root") | .spec.syncPolicy.preserveResourcesOnDeletion'`, env)
+		cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart system/argocd "$0" | yq 'select(.kind == "ApplicationSet" and .metadata.name == "root") | .spec.syncPolicy.preserveResourcesOnDeletion'`, env)
 		cmd.Dir = repo.Root()
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, string(out))
@@ -26,7 +26,7 @@ func TestArgoCDRootPreservesResources(t *testing.T) {
 // bootstrap renders system/argocd without them, so the chart's own ServiceMonitors would never be applied
 func TestArgoCDServiceMonitors(t *testing.T) {
 	render := func(chart string) string {
-		cmd := exec.Command("sh", "-c", `scripts/render-chart "$0" dev`, chart)
+		cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart "$0" dev`, chart)
 		cmd.Dir = repo.Root()
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, string(out))

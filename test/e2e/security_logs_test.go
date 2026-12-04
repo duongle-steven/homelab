@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -269,7 +268,7 @@ var _ = Describe("SecurityLogsLargeChange", Label("sandbox", "testbed", "securit
 		})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(len(role)).To(BeNumerically(">", 256*1024))
-		cmd := exec.CommandContext(ctx, "kubectl", "create", "-f", "-")
+		cmd := groupCommand(ctx, "kubectl", "create", "-f", "-")
 		cmd.Stdin = strings.NewReader(string(role))
 		out, err := cmd.CombinedOutput()
 		Expect(err).NotTo(HaveOccurred(), "%s", out)

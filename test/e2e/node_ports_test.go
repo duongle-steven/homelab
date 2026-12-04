@@ -37,6 +37,35 @@ var _ = Describe("NodePorts", Label("testbed", "production", "proof"), Ordered, 
 				Expect(err).To(HaveOccurred(), "%s: %s answers the LAN", name, port)
 			}
 		}
+		// The positive control: the same ports answer another node, so a timeout above is the firewall, not a daemon
+		// that is down (the G2 review)
+		for i, name := range names {
+			from := names[(i+1)%len(names)]
+			if from == name {
+				continue
+			}
+			for _, port := range []string{"2379", "2380", "10250"} {
+				out, err := testbedSSH(ctx, ips[from], fmt.Sprintf("timeout 5 bash -c '</dev/tcp/%s/%s' && echo open", ips[name], port))
+				Expect(err).NotTo(HaveOccurred(), "%s from %s: %s: %s", name, from, port, out)
+				Expect(out).To(ContainSubstring("open"), "%s: %s does not answer the node %s", name, port, from)
+			}
+		}
+	}, SpecTimeout(5*time.Minute))
+
+	// Every accept the nodes add names a source or a port: one with neither would open everything (the G2 review).
+	// NixOS's own (loopback, established connections, ICMP) aside
+	It("accepts nothing without a source or a port", func(ctx SpecContext) {
+		for _, name := range names {
+			rules, err := testbedSSH(ctx, ips[name], "iptables -S nixos-fw")
+			Expect(err).NotTo(HaveOccurred(), rules)
+			for _, line := range strings.Split(rules, "\n") {
+				if !strings.Contains(line, "-j nixos-fw-accept") || strings.Contains(line, "-i lo ") ||
+					strings.Contains(line, "--ctstate") || strings.Contains(line, "-p icmp") {
+					continue
+				}
+				Expect(strings.Contains(line, " -s ") || strings.Contains(line, "--dport")).To(BeTrue(), "%s: %s", name, line)
+			}
+		}
 	}, SpecTimeout(5*time.Minute))
 
 	// A UDP drop cannot be seen from outside: the node's rules say it. flannel's WireGuard (G12) on 51820, VXLAN's
@@ -94,11 +123,8 @@ var _ = Describe("NodePorts", Label("testbed", "production", "proof"), Ordered, 
 	}, SpecTimeout(5*time.Minute))
 
 	It("keeps every etcd member healthy", func(ctx SpecContext) {
-		tls := "/var/lib/rancher/k3s/server/tls/etcd"
-		Eventually(ctx, func() int {
-			out, _ := testbedSSH(ctx, ips[names[0]], fmt.Sprintf("etcdctl --endpoints https://127.0.0.1:2379 --cacert %[1]s/server-ca.crt --cert %[1]s/server-client.crt --key %[1]s/server-client.key endpoint health --cluster 2>&1", tls))
-			return strings.Count(out, "is healthy")
-		}).WithTimeout(2*time.Minute).WithPolling(10*time.Second).Should(Equal(len(names)), "etcd's members through 2379 and 2380")
+		Eventually(ctx, func() int { return etcdHealthyMembers(ctx, ips[names[0]]) }).
+			WithTimeout(2*time.Minute).WithPolling(10*time.Second).Should(Equal(len(names)), "etcd's members through 2379 and 2380")
 	}, SpecTimeout(5*time.Minute))
 
 	// The API server reaches every kubelet (logs, exec), and a pod reaches its own node's kubelet and another's
@@ -106,7 +132,12 @@ var _ = Describe("NodePorts", Label("testbed", "production", "proof"), Ordered, 
 	// pod network's rule (the G2 review)
 	It("lets the API server and the pods reach every kubelet", func(ctx SpecContext) {
 		Expect(kube.CreateNamespace(ctx, nodePortsNamespace)).To(Succeed())
-		DeferCleanup(func(ctx SpecContext) { _ = kube.DeleteNamespace(ctx, nodePortsNamespace) }, NodeTimeout(2*time.Minute))
+		// Gone before the spec ends: a just testbed right after stops at testbed-leftovers on a namespace still
+		// terminating (the G2 testbed proof)
+		DeferCleanup(func(ctx SpecContext) {
+			_ = kube.DeleteNamespace(ctx, nodePortsNamespace)
+			_ = kube.WaitNamespaceGone(ctx, nodePortsNamespace)
+		}, NodeTimeout(11*time.Minute))
 		for _, name := range names {
 			Expect(kube.Apply(ctx, nodePortsNamespace, fmt.Sprintf(`apiVersion: v1
 kind: Pod

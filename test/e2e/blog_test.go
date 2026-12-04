@@ -92,17 +92,27 @@ var _ = Describe("Blog", Label("sandbox", "blog"), Ordered, ContinueOnFailure, f
 	}, SpecTimeout(45*time.Minute))
 
 	It("serves the site on www after the blue-green switch", func(ctx SpecContext) {
+		// This run's image, stable: on a reused sandbox an older site already on www (and its older AnalysisRun) would
+		// pass before the new version is released (the blog's review)
+		var hash string
 		Eventually(ctx, func() string {
-			out, _ := kube.Kubectl(ctx, blogApp, "get", "rollouts.argoproj.io", blogApp, "-o", "jsonpath={.status.phase}")
-			return strings.TrimSpace(out)
-		}).WithTimeout(15*time.Minute).WithPolling(15*time.Second).Should(Equal("Healthy"), "the Rollout did not settle on the site")
+			out, _ := kube.Kubectl(ctx, blogApp, "get", "rollouts.argoproj.io", blogApp, "-o",
+				`jsonpath={.status.phase} {.status.stableRS} {.status.currentPodHash} {.spec.template.spec.containers[0].image}`)
+			fields := strings.Fields(out)
+			if len(fields) != 4 || fields[1] != fields[2] || !strings.Contains(fields[3], site) {
+				return out
+			}
+			hash = fields[2]
+			return fields[0]
+		}).WithTimeout(15*time.Minute).WithPolling(15*time.Second).Should(Equal("Healthy"), "the Rollout did not settle on this run's site (%.12s)", site)
 		Eventually(ctx, func() string {
 			_, body := blogPage(ctx)
 			return body
 		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(And(ContainSubstring("Your name"), Not(ContainSubstring("Coming soon"))),
 			"www does not serve the template's profile page")
-		// The preview check ran and passed before the switch
-		out, err := kube.Kubectl(ctx, blogApp, "get", "analysisruns.argoproj.io", "-o", `jsonpath={range .items[*]}{.spec.metrics[0].name} {.status.phase}{"\n"}{end}`)
+		// The preview check ran and passed before this version's switch
+		out, err := kube.Kubectl(ctx, blogApp, "get", "analysisruns.argoproj.io", "-l", "rollouts-pod-template-hash="+hash,
+			"-o", `jsonpath={range .items[*]}{.spec.metrics[0].name} {.status.phase}{"\n"}{end}`)
 		Expect(err).NotTo(HaveOccurred(), out)
 		Expect(out).To(ContainSubstring("assets Successful"))
 	}, SpecTimeout(25*time.Minute))

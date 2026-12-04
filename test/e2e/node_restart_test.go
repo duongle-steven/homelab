@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -138,7 +137,7 @@ func healthyHosts(ctx context.Context) map[string]string {
 // docker runs the docker CLI on the sandbox's node (restart, kill, start) and fails the spec on an error
 func docker(ctx context.Context, verb string) {
 	GinkgoHelper()
-	out, err := exec.CommandContext(ctx, "docker", verb, testenv.K3dNode).CombinedOutput()
+	out, err := groupCommand(ctx, "docker", verb, testenv.K3dNode).CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), "docker %s %s: %s", verb, testenv.K3dNode, out)
 }
 

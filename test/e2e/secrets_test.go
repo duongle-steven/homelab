@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -32,9 +31,12 @@ func baoAudience(ctx context.Context, audience, role, namespace, account string,
 		tokenArgs = append(tokenArgs, "--audience="+audience)
 	}
 	token, err := kube.Kubectl(ctx, namespace, tokenArgs...)
-	Expect(err).NotTo(HaveOccurred(), "kubectl create token %s/%s", namespace, account)
+	// An error, not an Expect: callers poll this inside Eventually, which retries an error but not a failed Expect
+	if err != nil {
+		return "", fmt.Errorf("kubectl create token %s/%s: %w", namespace, account, err)
+	}
 	script := `BAO_TOKEN="$(bao write -field=token auth/kubernetes/login role="$0" jwt=-)" && export BAO_TOKEN && exec bao "$@"`
-	cmd := exec.CommandContext(ctx, "kubectl", append([]string{"-n", "openbao", "exec", "-i", "openbao-0", "-c", "openbao", "--",
+	cmd := groupCommand(ctx, "kubectl", append([]string{"-n", "openbao", "exec", "-i", "openbao-0", "-c", "openbao", "--",
 		"sh", "-c", script, role}, args...)...)
 	cmd.Stdin = strings.NewReader(token)
 	out, err := cmd.CombinedOutput()
@@ -57,7 +59,7 @@ func baoValueE(ctx context.Context, path, property string) (string, error) {
 	script := "kubectl -n openbao create token openbao-admin --audience=openbao --duration=10m | kubectl -n openbao exec -i openbao-0 -c openbao -- " +
 		"sh -c 'export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=admin jwt=-) && bao kv get -field=" + property + " secret/" + path + "; s=$?; bao token revoke -self >/dev/null 2>&1; exit $s'"
 	var stdout, stderr strings.Builder
-	cmd := exec.CommandContext(ctx, "sh", "-c", script)
+	cmd := groupCommand(ctx, "sh", "-c", script)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("secret/%s#%s: %w: %s", path, property, err, strings.TrimSpace(stderr.String()))
@@ -74,7 +76,7 @@ func permanentBaoError(err error) bool {
 // waitForUnsealed waits until OpenBao's pod answers, initialised and unsealed
 func waitForUnsealed(ctx context.Context) {
 	Eventually(ctx, func() bool {
-		cmd := exec.CommandContext(ctx, "kubectl", "-n", "openbao", "exec", "openbao-0", "-c", "openbao", "--",
+		cmd := groupCommand(ctx, "kubectl", "-n", "openbao", "exec", "openbao-0", "-c", "openbao", "--",
 			"bao", "status", "-format=json")
 		out, err := cmd.Output()
 		if err != nil {
@@ -306,7 +308,7 @@ var _ = Describe("SecretsGeneratedOnlyInOpenBao", Label("sandbox", "testbed", "s
 		// Every destination of every entry holds a value under the entry's key (values.yaml and the extras testbed and
 		// the sandbox share)
 		for _, file := range []string{"values.yaml", "values-local.yaml"} {
-			out, err := exec.CommandContext(ctx, "yq", "-o=json", "-I=0", "(.secrets // []) + (.extraSecrets // [])", filepath.Join(repo.Root(), "platform/generated-secrets", file)).Output()
+			out, err := groupCommand(ctx, "yq", "-o=json", "-I=0", "(.secrets // []) + (.extraSecrets // [])", filepath.Join(repo.Root(), "platform/generated-secrets", file)).Output()
 			Expect(err).NotTo(HaveOccurred(), file)
 			var entries []gensecrets.Entry
 			Expect(json.Unmarshal(out, &entries)).To(Succeed(), file)
@@ -391,7 +393,7 @@ func baoPut(ctx context.Context, path, value string, del bool) {
 	}
 	script := "kubectl -n openbao create token openbao-admin --audience=openbao --duration=10m | kubectl -n openbao exec -i openbao-0 -c openbao -- " +
 		"sh -c 'export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=admin jwt=-) && " + op + "; s=$?; bao token revoke -self >/dev/null 2>&1; exit $s'"
-	out, err := exec.CommandContext(ctx, "sh", "-c", script).CombinedOutput()
+	out, err := groupCommand(ctx, "sh", "-c", script).CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), "secret/%s: %s", path, out)
 }
 
@@ -401,7 +403,7 @@ func baoPutStdin(ctx context.Context, path, key, value string) {
 	token, err := kube.Kubectl(ctx, "openbao", "create", "token", "openbao-admin", "--duration=10m", "--audience=openbao")
 	Expect(err).NotTo(HaveOccurred(), "kubectl create token openbao/openbao-admin")
 	script := `read -r jwt; read -r v; BAO_TOKEN="$(echo "$jwt" | bao write -field=token auth/kubernetes/login role=admin jwt=-)" && export BAO_TOKEN && printf %s "$v" | bao kv put "$0" "$1=-" >/dev/null`
-	cmd := exec.CommandContext(ctx, "kubectl", "-n", "openbao", "exec", "-i", "openbao-0", "-c", "openbao", "--", "sh", "-c", script, "secret/"+path, key)
+	cmd := groupCommand(ctx, "kubectl", "-n", "openbao", "exec", "-i", "openbao-0", "-c", "openbao", "--", "sh", "-c", script, "secret/"+path, key)
 	cmd.Stdin = strings.NewReader(token + "\n" + value + "\n")
 	out, err := cmd.CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), string(out))
