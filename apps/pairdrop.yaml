@@ -66,7 +66,7 @@ rawResources:
         matchConditions:
           - name: pairdrop
             expression: "object.metadata.namespace == 'pairdrop' && object.metadata.name.startsWith('pairdrop')"
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "PairDrop"

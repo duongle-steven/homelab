@@ -60,7 +60,7 @@ func TestDeliveredAppsReadReleases(t *testing.T) {
 		for _, c := range []struct {
 			file, dir string
 			delivered bool
-		}{{"blog.yaml", "apps", true}, {"homepage.yaml", "apps", false}, {"delivery-test.yaml", "test/fixtures/apps", true}} {
+		}{{"blog.yaml", "apps", true}, {"glance.yaml", "apps", false}, {"delivery-test.yaml", "test/fixtures/apps", true}} {
 			params := map[string]any{
 				"path":     map[string]any{"filename": c.file, "path": c.dir},
 				"metadata": map[string]any{"annotations": map[string]any{"repository": "https://github.com/x/homelab", "revision": "abc"}},

@@ -14,7 +14,7 @@ dependencies:
   - name: ztunnel
     version: 1.32.0
     repository: https://blob.istio.io/istio-release/charts
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Istio"
   homelab/description: "The Gateways and the ambient mesh (strict mTLS)"

@@ -232,9 +232,9 @@ deployGroups:
     memory: 110Mi
     components: [apps/opencloud.yaml]
     labels: [opencloud]
-  homepage:
+  glance:
     memory: 110Mi
-    components: [apps/homepage.yaml]
+    components: [apps/glance.yaml]
   pairdrop:
     memory: 40Mi
     components: [apps/pairdrop.yaml]
@@ -362,7 +362,7 @@ groups:
   - paths:
       - apps/blog.yaml
       - apps/excalidraw.yaml
-      - apps/homepage.yaml
+      - apps/glance.yaml
       - apps/jellyfin.yaml
       - apps/pairdrop.yaml
       - apps/speedtest.yaml

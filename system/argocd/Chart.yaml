@@ -8,7 +8,7 @@ dependencies:
   - name: argocd-apps
     version: 2.0.6
     repository: https://argoproj.github.io/argo-helm
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Argo CD"
   homelab/description: "Continuous deployment from git"

@@ -191,7 +191,7 @@ rawResources:
         matchConditions:
           - name: jellyfin
             expression: "object.metadata.namespace == 'jellyfin' && object.metadata.name.startsWith('jellyfin')"
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "Jellyfin"
@@ -219,7 +219,7 @@ homelab:
     group: Management
     icon: sonarr.svg
   - route: jellyseerr
-    name: "Jellyseerr"
+    name: "Seerr"
     description: "Request media"
     group: Popular
     icon: jellyseerr.svg

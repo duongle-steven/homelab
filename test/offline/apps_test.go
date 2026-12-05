@@ -16,7 +16,7 @@ func TestSmokeAppsForEnv(t *testing.T) {
 		{Name: "grafana", Namespace: "grafana"},
 		{Name: "zot", Namespace: "zot"},
 		{Name: "actualbudget", Namespace: "actualbudget"},
-		{Name: "homepage", Namespace: "homepage"},
+		{Name: "glance", Namespace: "glance"},
 		{Name: "pairdrop", Namespace: "pairdrop"},
 		{Name: "speedtest", Namespace: "speedtest"},
 		{Name: "forgejo", Namespace: "forgejo"},

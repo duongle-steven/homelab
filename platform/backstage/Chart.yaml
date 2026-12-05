@@ -5,7 +5,7 @@ dependencies:
   - name: backstage
     version: 2.10.2
     repository: https://backstage.github.io/charts
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Backstage"
   homelab/description: "The developer portal: the homelab's catalog, its docs and repository templates"

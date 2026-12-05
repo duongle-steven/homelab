@@ -1,0 +1,361 @@
+# The family's start page (docs/superpowers/specs/2026-12-05-glance-design.md): the apps' links and status, generated
+# by lab catalog generate, and a few outside feeds. Pod Security restricted (system/kyverno) with no exception: Glance
+# only reads its config, so it runs as nobody on a read-only root filesystem
+defaultPodOptions:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+controllers:
+  main:
+    defaultContainerOptionsStrategy: merge
+    defaultContainerOptions:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+    containers:
+      main:
+        image:
+          repository: docker.io/glanceapp/glance
+          tag: v0.8.8
+        env:
+          # The sandbox CA (global.devCA) beside the image's own, for the monitor's calls to the apps; unset in production
+          SSL_CERT_DIR: '{{ if .Values.global.devCA }}/etc/ssl/certs:/etc/homelab-dev-ca{{ end }}'
+        probes:
+          liveness: &probe
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/healthz
+                port: 8080
+          readiness: *probe
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+service:
+  main:
+    ports:
+      http:
+        port: 8080
+        protocol: HTTP
+route:
+  main:
+    hostnames:
+      - home.{{ .Values.global.baseDomain }}
+    parentRefs:
+      - name: gateway
+        namespace: istio-system
+        sectionName: https
+persistence:
+  config:
+    enabled: true
+    type: configMap
+    identifier: config
+    globalMounts:
+      - path: /app/config
+        readOnly: true
+  # The weather's city (${secret:location}): OpenBao glance/weather, given to OpenTofu and never in git
+  weather:
+    enabled: true
+    type: secret
+    name: glance-weather
+    globalMounts:
+      - path: /run/secrets
+        readOnly: true
+  dev-ca:
+    # The sandbox CA from trust-manager; absent in production, so the volume is optional
+    type: custom
+    volumeSpec:
+      configMap:
+        name: homelab-dev-ca
+        optional: true
+    globalMounts:
+      - path: /etc/homelab-dev-ca
+        readOnly: true
+configMaps:
+  config:
+    enabled: true
+    data:
+      # Never the widgets extension, html, iframe or custom-api: they put unescaped content in the page
+      # (TestGlanceNoRawHTMLWidgets)
+      glance.yml: |
+        pages:
+          - name: Home
+            columns:
+              - size: small
+                widgets:
+                  - type: weather
+                    location: ${secret:location}
+                    units: metric
+                    hour-format: 24h
+                  - type: markets
+                    markets:
+                      - symbol: XAU=X
+                        name: Gold (USD/oz)
+                      - symbol: USDVND=X
+                        name: USD/VND
+              - size: full
+                widgets:
+                  - type: search
+                    search-engine: google
+                    new-tab: true
+                  - $include: services.yml
+                  - type: bookmarks
+                    title: Links
+                    groups:
+                      - links:
+                          - title: Documentation
+                            url: https://github.com/duongle-steven/homelab
+                            icon: di:github.svg
+                          - title: Public homelab repository
+                            url: https://github.com/khuedoan/homelab
+                            icon: di:github.svg
+                          - title: Cloudflare
+                            url: https://dash.cloudflare.com
+                            icon: di:cloudflare.svg
+                          {{- with .Values.global.addresses.router }}
+                          - title: Router
+                            url: https://{{ . }}
+                            icon: di:router.svg
+                          {{- end }}
+          - name: News
+            columns:
+              - size: full
+                widgets:
+                  - type: rss
+                    title: Tin tức
+                    limit: 20
+                    collapse-after: 10
+                    cache: 30m
+                    feeds:
+                      - url: https://vnexpress.net/rss/tin-moi-nhat.rss
+                        title: VnExpress
+                      - url: https://tuoitre.vn/rss/tin-moi-nhat.rss
+                        title: Tuổi Trẻ
+              - size: full
+                widgets:
+                  - type: hacker-news
+                    sort-by: top
+                  - type: lobsters
+                    sort-by: hot
+      services.yml: |
+        # Generated by lab catalog generate from each app's and component's description: do not edit
+        - type: bookmarks
+          title: Services
+          groups:
+            - title: Popular
+              links:
+                - title: Jellyfin
+                  url: https://jellyfin.{{ .Values.global.baseDomain }}
+                  icon: di:jellyfin.svg
+                  description: Media system (movies, music, etc.)
+                - title: Matrix
+                  url: https://chat.{{ .Values.global.baseDomain }}
+                  icon: di:element.svg
+                  description: Chat client
+                - title: OpenCloud
+                  url: https://drive.{{ .Values.global.baseDomain }}
+                  icon: di:open-cloud.svg
+                  description: File storage and sharing
+                - title: Paperless
+                  url: https://paperless.{{ .Values.global.baseDomain }}
+                  icon: di:paperless.svg
+                  description: Document management system
+                - title: Seerr
+                  url: https://jellyseerr.{{ .Values.global.baseDomain }}
+                  icon: di:jellyseerr.svg
+                  description: Request media
+            - title: Management
+              links:
+                - title: Kanidm
+                  url: https://auth.{{ .Values.global.baseDomain }}
+                  icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+                  description: Identity management
+                - title: Prowlarr
+                  url: https://prowlarr.{{ .Values.global.baseDomain }}
+                  icon: di:prowlarr.svg
+                  description: Indexer manager
+                - title: Radarr
+                  url: https://radarr.{{ .Values.global.baseDomain }}
+                  icon: di:radarr.svg
+                  description: Movie manager
+                - title: Sonarr
+                  url: https://sonarr.{{ .Values.global.baseDomain }}
+                  icon: di:sonarr.svg
+                  description: TV show manager
+                - title: Transmission
+                  url: https://transmission.{{ .Values.global.baseDomain }}
+                  icon: di:transmission.svg
+                  description: Bittorrent client
+            - title: Development
+              links:
+                - title: Argo CD
+                  url: https://argocd.{{ .Values.global.baseDomain }}
+                  icon: di:argocd.svg
+                  description: Continuous deployment from git
+                - title: Argo Workflows
+                  url: https://ci.{{ .Values.global.baseDomain }}
+                  icon: di:argocd.svg
+                  description: Continuous integration
+                - title: Backstage
+                  url: https://backstage.{{ .Values.global.baseDomain }}
+                  icon: di:backstage.svg
+                  description: 'The developer portal: the homelab''s catalog, its docs and repository templates'
+                - title: Forgejo
+                  url: https://git.{{ .Values.global.baseDomain }}
+                  icon: di:forgejo.svg
+                  description: Git forge
+                - title: Grafana
+                  url: https://grafana.{{ .Values.global.baseDomain }}
+                  icon: di:grafana.svg
+                  description: Observability dashboards
+                - title: Kargo
+                  url: https://kargo.{{ .Values.global.baseDomain }}
+                  icon: di:argocd.svg
+                  description: Promotes our apps' versions
+                - title: Registry
+                  url: https://registry.{{ .Values.global.baseDomain }}
+                  icon: di:docker.svg
+                  description: Container registry
+            - title: Utilities
+              links:
+                - title: Excalidraw
+                  url: https://draw.{{ .Values.global.baseDomain }}
+                  icon: di:excalidraw.svg
+                  description: Virtual whiteboard
+                - title: Speedtest
+                  url: https://speedtest.{{ .Values.global.baseDomain }}
+                  icon: di:openspeedtest.png
+                  description: Internal network speed test
+        - type: monitor
+          title: Status
+          cache: 1m
+          sites:
+            - title: Jellyfin
+              url: https://jellyfin.{{ .Values.global.baseDomain }}
+              icon: di:jellyfin.svg
+              alt-status-codes: [401, 403]
+            - title: Matrix
+              url: https://chat.{{ .Values.global.baseDomain }}
+              icon: di:element.svg
+              alt-status-codes: [401, 403]
+            - title: OpenCloud
+              url: https://drive.{{ .Values.global.baseDomain }}
+              icon: di:open-cloud.svg
+              alt-status-codes: [401, 403]
+            - title: Paperless
+              url: https://paperless.{{ .Values.global.baseDomain }}
+              icon: di:paperless.svg
+              alt-status-codes: [401, 403]
+            - title: Seerr
+              url: https://jellyseerr.{{ .Values.global.baseDomain }}
+              icon: di:jellyseerr.svg
+              alt-status-codes: [401, 403]
+            - title: Kanidm
+              url: https://auth.{{ .Values.global.baseDomain }}
+              icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+              alt-status-codes: [401, 403]
+            - title: Prowlarr
+              url: https://prowlarr.{{ .Values.global.baseDomain }}
+              icon: di:prowlarr.svg
+              alt-status-codes: [401, 403]
+            - title: Radarr
+              url: https://radarr.{{ .Values.global.baseDomain }}
+              icon: di:radarr.svg
+              alt-status-codes: [401, 403]
+            - title: Sonarr
+              url: https://sonarr.{{ .Values.global.baseDomain }}
+              icon: di:sonarr.svg
+              alt-status-codes: [401, 403]
+            - title: Transmission
+              url: https://transmission.{{ .Values.global.baseDomain }}
+              icon: di:transmission.svg
+              alt-status-codes: [401, 403]
+            - title: Argo CD
+              url: https://argocd.{{ .Values.global.baseDomain }}
+              icon: di:argocd.svg
+              alt-status-codes: [401, 403]
+            - title: Argo Workflows
+              url: https://ci.{{ .Values.global.baseDomain }}
+              icon: di:argocd.svg
+              alt-status-codes: [401, 403]
+            - title: Backstage
+              url: https://backstage.{{ .Values.global.baseDomain }}
+              icon: di:backstage.svg
+              alt-status-codes: [401, 403]
+            - title: Forgejo
+              url: https://git.{{ .Values.global.baseDomain }}
+              icon: di:forgejo.svg
+              alt-status-codes: [401, 403]
+            - title: Grafana
+              url: https://grafana.{{ .Values.global.baseDomain }}
+              icon: di:grafana.svg
+              alt-status-codes: [401, 403]
+            - title: Kargo
+              url: https://kargo.{{ .Values.global.baseDomain }}
+              icon: di:argocd.svg
+              alt-status-codes: [401, 403]
+            - title: Registry
+              url: https://registry.{{ .Values.global.baseDomain }}
+              icon: di:docker.svg
+              alt-status-codes: [401, 403]
+            - title: Excalidraw
+              url: https://draw.{{ .Values.global.baseDomain }}
+              icon: di:excalidraw.svg
+              alt-status-codes: [401, 403]
+            - title: Speedtest
+              url: https://speedtest.{{ .Values.global.baseDomain }}
+              icon: di:openspeedtest.png
+              alt-status-codes: [401, 403]
+rawResources:
+  # The weather's city from OpenBao (platform/infra-secrets pushes OpenTofu's value)
+  weather:
+    forceRename: glance-weather
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      spec:
+        secretStoreRef:
+          kind: SecretStore
+          name: openbao
+        target:
+          name: glance-weather
+        data:
+          - secretKey: location
+            remoteRef:
+              key: glance/weather
+              property: location
+  # Under the mesh-wide deny-all (system/istio-system): who may call into this namespace
+  authorization-policy:
+    forceRename: allow
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      spec:
+        action: ALLOW
+        rules:
+          # Pods in this namespace call each other freely
+          - from:
+              - source:
+                  namespaces: ['{{ .Release.Namespace }}']
+          # the LAN Gateway
+          - from:
+              - source:
+                  principals: ['cluster.local/ns/istio-system/sa/gateway-istio']
+            to:
+              - operation:
+                  ports: ["8080"]
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+homelab:
+  - route: main
+    name: "Glance"
+    description: "The family's start page"

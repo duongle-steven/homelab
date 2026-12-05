@@ -29,7 +29,7 @@ check() {
 		mesh) scripts/check-mesh-policies ;;
 		backup-groups) scripts/check-backup-groups ;;
 		rotation-catalog) go -C cli run ./cmd/lab secrets check --root "$PWD" ;;
-		# Backstage's catalog and homepage's services, generated from each app's and component's description
+		# Backstage's catalog and Glance's bookmarks, generated from each app's and component's description
 		catalog) go -C cli run ./cmd/lab catalog check ;;
 		# system/crds against the components' charts: a bumped chart needs scripts/vendor-crds <component>; and each
 		# environment's list of the CRDs it applies (system/crds/environments): lab crds generate after a change

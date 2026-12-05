@@ -5,7 +5,7 @@ dependencies:
   - name: kargo
     version: 1.12.6
     repository: oci://ghcr.io/akuity/kargo-charts
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Kargo"
   homelab/description: "Promotes our apps' versions"
