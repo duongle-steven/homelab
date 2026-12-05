@@ -295,3 +295,26 @@ func TestChartsCommandSkipsDeletedChart(t *testing.T) {
 		t.Fatalf("out = %q, err = %v", out, err)
 	}
 }
+
+// --memory: an estimate on stderr within the budget, a warning with the runs that fit over it
+func TestCommandGroupsMemory(t *testing.T) {
+	dir := repo(t)
+	measured := strings.Replace(testMap, "deployGroups:\n  metrics:\n", "memory:\n  budget: 3Gi\n  core: 1Gi\n"+
+		"deployGroups:\n  metrics:\n    memory: 1Gi\n", 1)
+	measured = strings.Replace(measured, "    needs: [metrics]\n", "    needs: [metrics]\n    memory: 512Mi\n", 1)
+	write(t, dir, "test/scopes.yaml", measured)
+	out, err := lab(t, "--tests", "logs", "--groups", "--memory")
+	if err != nil || !strings.Contains(out, "need about 2.5Gi of the sandbox's 3.0Gi") || strings.Contains(out, "WARNING") {
+		t.Fatalf("within the budget: %v %q", err, out)
+	}
+	write(t, dir, "test/scopes.yaml", strings.Replace(measured, "budget: 3Gi", "budget: 2Gi", 1))
+	out, err = lab(t, "--tests", "logs", "--groups", "--memory")
+	if err != nil || !strings.Contains(out, "WARNING: the core and groups need about 2.5Gi, over the sandbox's 2.0Gi") ||
+		!strings.Contains(out, "just dev --tests 'logs'  # metrics observability, about 2.5Gi, still over") {
+		t.Fatalf("over the budget: %v %q", err, out)
+	}
+	// Without --memory, only the groups
+	if out, err := lab(t, "--tests", "logs", "--groups"); err != nil || out != "metrics\nobservability\n" {
+		t.Fatalf("without --memory: %v %q", err, out)
+	}
+}

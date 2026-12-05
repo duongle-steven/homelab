@@ -23,6 +23,8 @@ type DeployGroup struct {
 	Components []string `yaml:"components"`
 	Needs      []string `yaml:"needs"`
 	Labels     []string `yaml:"labels"`
+	// The pods' working sets on the sandbox, an estimate (memory.go)
+	Memory string `yaml:"memory"`
 }
 
 // GroupsFor returns the sorted groups a run deploys: those serving a label of any sandbox spec filter selects ("" selects
@@ -148,6 +150,7 @@ func (c Config) CheckGroups(specs []Spec) []string {
 	for _, l := range keys(unserved) {
 		problems = append(problems, fmt.Sprintf("%s: served by no group nor the core (test/scopes.yaml deployGroups)", l))
 	}
+	problems = append(problems, c.unmeasured()...)
 	sort.Strings(problems)
 	return problems
 }

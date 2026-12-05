@@ -19,7 +19,7 @@ func newTestCmd() *cobra.Command {
 func newTestScopeCmd() *cobra.Command {
 	var base, tests, config string
 	var add []string
-	var alone, each, full, check, groups bool
+	var alone, each, full, check, groups, memory bool
 	cmd := &cobra.Command{
 		Use:   "scope",
 		Short: "Print the Ginkgo label filter of the sandbox specs a change can affect",
@@ -87,20 +87,23 @@ func newTestScopeCmd() *cobra.Command {
 						return fmt.Errorf("%s is no group of test/scopes.yaml (deployGroups: %s)", name, strings.Join(c.AllGroups(), " "))
 					}
 				}
+				filter := strings.Trim(strings.Join(nonEmpty(append([]string{main}, aloneLabels...)), " || "), " |")
+				var changed []string
+				if !s.Full && !s.Manual {
+					if changed, err = scope.Changed(root, base); err != nil {
+						return err
+					}
+				}
 				names := c.AllGroups()
 				if !s.Full {
-					runs := append([]string{main}, aloneLabels...)
-					var changed []string
-					if !s.Manual {
-						if changed, err = scope.Changed(root, base); err != nil {
-							return err
-						}
-					}
-					names = c.GroupsFor(strings.Trim(strings.Join(nonEmpty(runs), " || "), " |"), specs, changed)
+					names = c.GroupsFor(filter, specs, changed)
 				}
 				names = c.WithNeeds(append(names, add...))
 				for _, name := range names {
 					fmt.Fprintln(cmd.OutOrStdout(), name)
+				}
+				if memory {
+					warnMemory(cmd, c, filter, specs, c.WithNeeds(append(c.GroupsFor("", specs, changed), add...)), names)
 				}
 				return nil
 			}
@@ -125,10 +128,39 @@ func newTestScopeCmd() *cobra.Command {
 	flags.StringVar(&tests, "tests", "", "exactly these specs (a Ginkgo label filter)")
 	flags.BoolVar(&groups, "groups", false, "print the deploy groups the selection needs, one per line (--full: every group)")
 	flags.StringSliceVar(&add, "add", nil, "with --groups, these groups too (and their needs): just dev --apps")
+	flags.BoolVar(&memory, "memory", false, "with --groups, warn on stderr when the groups' memory passes the sandbox's "+
+		"budget (test/scopes.yaml memory), proposing runs that fit")
 	flags.BoolVar(&check, "check", false, "verify the map instead of printing a selection")
 	flags.StringVar(&config, "config", "test/scopes.yaml", "the map, relative to the repository root")
 	cmd.MarkFlagsMutuallyExclusive("full", "tests", "check")
 	return cmd
+}
+
+// warnMemory writes the groups' estimate to stderr and, over the budget, runs of just dev --tests that each fit it.
+func warnMemory(cmd *cobra.Command, c scope.Config, filter string, specs []scope.Spec, base, groups []string) {
+	budget := c.Budget()
+	if budget == 0 {
+		return
+	}
+	w := cmd.ErrOrStderr()
+	total := c.Estimate(groups)
+	if total <= budget || filter == "" {
+		fmt.Fprintf(w, "lab test scope: the core and groups need about %s of the sandbox's %s\n", scope.GiB(total), scope.GiB(budget))
+		return
+	}
+	fmt.Fprintf(w, "lab test scope: WARNING: the core and groups need about %s, over the sandbox's %s (test/scopes.yaml "+
+		"memory): the API server may time out. Split the run, e.g.:\n", scope.GiB(total), scope.GiB(budget))
+	apps := ""
+	if len(base) > 0 {
+		apps = " --apps " + strings.Join(base, ",")
+	}
+	for _, b := range c.Split(filter, specs, base) {
+		over := ""
+		if b.Bytes > budget {
+			over = ", still over: one spec needs it all"
+		}
+		fmt.Fprintf(w, "  just dev --tests '%s'%s  # %s, about %s%s\n", b.Filter, apps, strings.Join(b.Groups, " "), scope.GiB(b.Bytes), over)
+	}
 }
 
 // nonEmpty drops the empty filters (a run with nothing to select)

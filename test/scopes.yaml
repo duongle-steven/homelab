@@ -12,6 +12,7 @@ skip:
   - scripts/sandbox-stopped
   # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
   - scripts/sandbox-remove-namespaces
+  - scripts/sandbox-drop-groups
   - docs/**
   - "**/*.md"
   - mkdocs.yml
@@ -134,84 +135,111 @@ core:
   # sso's specs also carry their app's label
   # TestSupplyChain checks Kyverno's verify-lab-image against an image in zot (supply-chain is also the ci group's)
   labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain]
+# The node's memory (lab test scope --groups --memory, which just dev runs): each group's and the core's estimate is the
+# pods' working sets summed by namespace on the sandbox, settled after a deploy (kubectl top pods, 2026-12-05); budget
+# is what a run's estimates may reach, set between the runs that passed (8.05Gi: sso without paperless and opencloud,
+# with matrix) and the one that timed the API server out (8.9Gi: with them), k3s and the page cache taking the rest of
+# the node's 12 GB. A run over it gets a warning and smaller runs proposed (docs/how-to-guides/sandbox-tests.md)
+memory:
+  budget: 8Gi
+  core: 2700Mi
 deployGroups:
   # MeshMetrics and MeshPrometheusTargetsUp read Prometheus
   metrics:
+    memory: 2400Mi
     components: [system/monitoring-system]
     labels: [monitoring, mesh]
   observability:
+    memory: 1400Mi
     components: [system/loki, system/tempo, system/opentelemetry, system/kiali, platform/grafana]
     needs: [metrics]
     # Rotation checks Grafana after rotating its admin password; the secrets specs read Grafana's Secrets
     labels: [logs, security-logs, traces, kiali, grafana, rotation, secrets]
   # PolicyAlerts reads Kyverno's alerts from Prometheus (kube-state-metrics' reports) and Loki's ruler (its events)
   policy-alerts:
+    memory: 0
     components: []
     needs: [observability]
     labels: [policy-alerts]
   # Blocky; DNS reads its targets and rules from Prometheus
   dns:
+    memory: 50Mi
     components: [system/blocky]
     needs: [metrics]
     labels: [dns]
   # Falco's and the public scan's alerts are Loki's ruler's
   security:
+    memory: 300Mi
     components: [system/trivy-operator, system/falco, system/public-scan]
     needs: [observability]
     labels: [trivy-operator, falco, public]
   # Rotation restarts the readers of every scheduled entry: Forgejo's and ntfy's among them
   backup:
+    memory: 200Mi
     components: [system/velero, platform/secrets-rotation]
     needs: [git, ntfy]
     labels: [backup-restore, rotation]
   # NodePowerCut checks Forgejo's data after the cut; SecretsGeneratedOnlyInOpenBao reads its Secrets
   git:
+    memory: 350Mi
     components: [platform/cloudnative-pg, platform/forgejo]
     labels: [forgejo, deploy, node-power-cut, secrets]
   ci:
+    memory: 260Mi
     components: [platform/zot, platform/argo-workflows, platform/argo-events, platform/ci]
     needs: [git]
     # Rotation rotates zot's ci password; SecretsGeneratedOnlyInOpenBao reads the CI's Secrets
     labels: [ci, zot, seccomp, supply-chain, rotation, secrets]
   backstage:
+    memory: 450Mi
     components: [platform/backstage]
     needs: [ci]
     labels: [backstage]
   # The app road: Argo Rollouts' analysis reads Prometheus, Kargo's verify checks the CI's signature, AppDelivery
   # creates its repository from Backstage's template
   delivery:
+    memory: 270Mi
     components: [system/argo-rollouts, platform/kargo, test/fixtures/apps/delivery-test.yaml]
     needs: [ci, backstage, metrics]
     labels: [delivery, kargo]
   # The blog on the app road, released blue-green (docs/how-to-guides/blog.md): the road's group, and Backstage's
   # template creates its repository
   blog:
+    memory: 30Mi
     components: [apps/blog.yaml]
     needs: [delivery]
     labels: [blog]
   # Alertmanager's delivery to ntfy is what its specs check; ntfy is a public route (GatewayPublicAllowList) and
   # NodePowerCut checks its data after the cut
   ntfy:
+    memory: 50Mi
     components: [apps/ntfy.yaml]
     needs: [metrics]
     labels: [ntfy, public, node-power-cut]
   matrix:
+    memory: 150Mi
     components: [apps/matrix.yaml]
     labels: [matrix]
   actualbudget:
+    memory: 70Mi
     components: [apps/actualbudget.yaml]
     labels: [actual-budget]
   paperless:
+    memory: 720Mi
     components: [apps/paperless.yaml]
     labels: [paperless]
   opencloud:
+    memory: 110Mi
     components: [apps/opencloud.yaml]
     labels: [opencloud]
   homepage:
+    memory: 110Mi
     components: [apps/homepage.yaml]
   pairdrop:
+    memory: 40Mi
     components: [apps/pairdrop.yaml]
   speedtest:
+    memory: 20Mi
     components: [apps/speedtest.yaml]
 groups:
   # Every component's CRDs: what every spec stands on

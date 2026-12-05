@@ -30,8 +30,10 @@ specs need; everything else is removed. One file says which: `test/scopes.yaml`'
 - a deployed group `needs` it (`backstage` needs `ci`, which needs `git`).
 
 `just dev` prints them (`groups '...'`; `lab test scope ... --groups` prints the same) and refuses a name that is no
-group. A group left out is removed: Argo CD deletes its Applications (the cluster Secret loses its label
-`homelab/group-<name>`), and `just dev` deletes its namespaces, volumes included (`scripts/sandbox-remove-namespaces`:
+group. A group left out is removed before the new groups deploy, so the two never share the node's memory: the cluster
+Secret loses its label `homelab/group-<name>` and Argo CD deletes its Applications (`scripts/sandbox-drop-groups` waits
+for them: a namespace deleted while its Application remains is created again), then `just dev` deletes its namespaces,
+volumes included, and the bootstrap deploys the new ones (`scripts/sandbox-remove-namespaces`:
 Argo CD keeps a dropped component's cluster-wide objects, so it first deletes the webhook configurations and
 APIServices calling a service in a namespace that goes or went; a controller that goes with its namespace leaves the
 objects it finalizes, so after three minutes it clears the finalizers left in a namespace still Terminating, and fails
@@ -73,6 +75,28 @@ the heaviest load `dev` has; `docker stats` of the node every 15 s):
 `just dev --tests logs` (groups `metrics observability`, 15 Applications) passed its 13 specs in 3.6 minutes on a
 synced sandbox.
 
+### Runs that fit the node's memory
+
+`test/scopes.yaml`'s `memory:` estimates what a run needs: the core's and each group's pods' working sets (`memory:`
+under each group), summed by namespace on a settled sandbox (`kubectl top pods -A`), and `budget`, what a run may reach.
+The budget comes from runs that ran on 2026-12-04: `sso && !(paperless || opencloud) || matrix` (about 8.05 GiB of
+estimates) passed, while `sso || matrix` (about 8.9 GiB: paperless and OpenCloud with Backstage, the CI and the app road)
+timed the API server out during the bootstrap, the node at 10.8 of its 12.66 GiB and 400% CPU; k3s, containerd and the
+page cache hold about 4 GiB beyond the pods. `just dev` prints the estimate after the groups, and past the budget a
+warning with smaller runs, each a `just dev --tests` that fits (the specs needing the most first, each into the first
+run it fits or adds nothing to; `--apps` and the branch's changed groups in every run):
+
+```text
+lab test scope: WARNING: the core and groups need about 8.7Gi, over the sandbox's 8.0Gi (test/scopes.yaml memory): ...
+  just dev --tests '(sso && grafana) || ... || matrix || ...'  # actualbudget backstage ci ..., about 8.0Gi
+  just dev --tests '(sso && paperless)'  # paperless, about 3.3Gi
+```
+
+It only warns: the run goes on, and `--full` (`just dev-fresh`) still deploys every group (about 9.5 GiB), which
+GitHub Actions' larger runners hold; locally, run its proposed runs instead. `lab test scope --check` fails a group
+without an estimate. Measure a new group, or one whose workload changed, with it deployed and settled (five minutes
+after its sync), and move the budget only on a run that passed or failed on memory.
+
 Before closing WSL, `just dev-stop` stops the sandbox so it stays stopped (Docker would start it with WSL); the next
 `just dev` rebuilds it from scratch.
 
@@ -98,6 +122,17 @@ cd cli && go run ./cmd/lab test scope                  # the main run's filter
 cd cli && go run ./cmd/lab test scope --alone --each   # the alone runs afterwards, one per line
 cd test && go tool ginkgo run --dry-run -v --label-filter '(logs) && sandbox' ./e2e   # the specs a filter selects
 ```
+
+## Checking a branch's scope
+
+Before a branch's sandbox run, work out from the diff which specs the change can affect, and the specs it needs that
+do not exist yet, then compare with what `lab test scope --base origin/dev` selects:
+
+- a spec you expect that the scope misses is a gap in `test/scopes.yaml`: fix the entry in the same pull request;
+- a scope much wider than the change (a shared path mapped to `full`) is worth narrowing when the narrower entry still
+  holds what the path feeds;
+- a failure in the release's whole suite (`dev` → `master`) in a spec a pull request's scoped run did not select is
+  the same gap, found late: fix the entry that missed it.
 
 ## Adding a component or a spec
 
