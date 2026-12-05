@@ -36,11 +36,12 @@ controllers:
                 port: 8080
           readiness: *probe
         resources:
+          # 18Mi measured on the sandbox (2026-12-05); feeds are cached in memory
           requests:
             cpu: 10m
-            memory: 64Mi
+            memory: 32Mi
           limits:
-            memory: 256Mi
+            memory: 128Mi
 service:
   main:
     ports:
@@ -99,7 +100,8 @@ configMaps:
                     hour-format: 24h
                   - type: markets
                     markets:
-                      - symbol: XAU=X
+                      # COMEX gold futures: Yahoo has no spot gold (XAU=X answers 404)
+                      - symbol: GC=F
                         name: Gold (USD/oz)
                       - symbol: USDVND=X
                         name: USD/VND
@@ -131,16 +133,22 @@ configMaps:
             columns:
               - size: full
                 widgets:
+                  # One widget per paper: Tuổi Trẻ's dates do not parse (12/5/2026 5:13:00 PM), so Glance dates its
+                  # items now, and in one list they would push every other feed's out
                   - type: rss
-                    title: Tin tức
-                    limit: 20
-                    collapse-after: 10
+                    title: VnExpress
+                    limit: 15
+                    collapse-after: 8
                     cache: 30m
                     feeds:
                       - url: https://vnexpress.net/rss/tin-moi-nhat.rss
-                        title: VnExpress
-                      - url: https://tuoitre.vn/rss/tin-moi-nhat.rss
-                        title: Tuổi Trẻ
+                  - type: rss
+                    title: Tuổi Trẻ
+                    limit: 15
+                    collapse-after: 8
+                    cache: 30m
+                    feeds:
+                      - url: https://tuoitre.vn/home.rss
               - size: full
                 widgets:
                   - type: hacker-news

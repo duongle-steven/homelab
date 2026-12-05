@@ -19,7 +19,7 @@ status and a few outside feeds, and it runs as a non-root pod with no `PolicyExc
   app files, the chart descriptions): the generator writes Glance's bookmarks instead of Homepage's services.
 - A monitor shows whether each linked app answers.
 - Outside feeds, as the user chose on 2026-12-05: Vietnamese news (VnExpress and Tuổi Trẻ RSS), Hacker News and
-  Lobsters, the weather, and world gold price and exchange rate (Glance's markets widget: Yahoo Finance's `XAU=X` and
+  Lobsters, the weather, and world gold price and exchange rate (Glance's markets widget: Yahoo Finance's `GC=F`, COMEX gold futures in USD/oz, since Yahoo has no `XAU=X`, and
   `USDVND=X`; not SJC's price, which has no stable API).
 - The weather's city is never in git *(user, 2026-12-05)*: it lives in OpenBao.
 - Non-root, read-only root filesystem, every capability dropped, no ServiceAccount token: no `PolicyException`.
@@ -89,7 +89,7 @@ The open choice was how Glance's config splits between what the generator writes
 
 Two pages, following upstream's layout:
 
-- **Home:** search; the weather (city from the secret, metric units, 24-hour clock); markets (`XAU=X`, `USDVND=X`);
+- **Home:** search; the weather (city from the secret, metric units, 24-hour clock); markets (`GC=F`, `USDVND=X`);
   then `$include: services.yml`, which brings the generated bookmarks and monitor; then the static bookmarks.
   - The static bookmarks are cleaned up: keep the documentation, the public upstream repository, Cloudflare, and the
     router (from `global.addresses.router`, as now); drop Terraform Cloud, Proxmox, Google Cloud and Oracle Cloud,
@@ -115,11 +115,14 @@ fails the basic check `catalog` as today.
 
 ### The city in OpenBao
 
-- **Production:** a person writes `glance/weather` (`location`, a city name only, never a district or coordinates)
-  with the admin role, once, as for Telegram's bot. Until then the ExternalSecret stays unhealthy and the pod waits
-  (`docs/how-to-guides/` gains a line for it).
-- **Sandbox:** the same path, with a placeholder city written for every sandbox, local and GitHub Actions' (the pod
-  waits for the Secret otherwise).
+- **Production:** OpenTofu keeps the city (`HOMELAB_WEATHER_LOCATION`, a city name only, never a district or
+  coordinates), given once and held in the encrypted state like Renovate's GitHub App key
+  (`infra/_modules/kept-value`), and `platform/infra-secrets` pushes it to `glance/weather` (`location`). Until it is
+  given the ExternalSecret stays unhealthy and the pod waits (`docs/how-to-guides/glance.md`). *(Changed while
+  planning from a person writing it with the admin role: the sandbox needs the same path for its placeholder, and
+  production then needs no hand-written secret.)*
+- **Sandbox:** the same path with a placeholder city (`infra/sandbox/secrets`), so every sandbox, local and GitHub
+  Actions', has it before Glance syncs.
 - **Rotation catalog:** an entry in `cli/internal/rotate/catalog.yaml`, kind `manual`, because every secret the
   repository makes has one. Its reason: it is kept out of git for privacy, not because it is a credential.
 
@@ -153,7 +156,8 @@ A permanent sandbox spec `Glance` (its own label `glance`, the deploy group `gla
 
 - the page serves on `home.` and holds the generated bookmarks;
 - the monitor shows the core's own sites up (Kanidm, Argo CD), which every sandbox deploys;
-- the weather widget renders with the placeholder city;
+- the pod is Ready, which means Glance read the city: it refuses to start when `${secret:location}` is missing (the
+  weather data itself comes from Open-Meteo, outside, so it is checked by hand like the feeds);
 - the pod runs as uid 65534, admitted under Enforce with no `PolicyException`.
 
 The outside content (feeds, weather data, markets through egress) is checked once by hand on the sandbox during the

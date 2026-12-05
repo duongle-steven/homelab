@@ -234,7 +234,7 @@ deployGroups:
     components: [apps/opencloud.yaml]
     labels: [opencloud]
   glance:
-    memory: 110Mi
+    memory: 20Mi
     components: [apps/glance.yaml]
     labels: [glance]
   pairdrop:
