@@ -42,7 +42,8 @@ func (c Config) Budget() int64 {
 // Split proposes runs whose groups fit the budget for the sandbox specs filter selects (alone specs included, as just
 // dev deploys for them too), each also deploying base (the branch's changed components' groups, --apps): the specs
 // with the most memory first, each into the first run it still fits or adds nothing to, a spec over the budget in a run of its own. A
-// run's filter names its specs by their labels, so it may also select a spec of another run that carries them.
+// run's filter names its specs by their labels, so it may also select a spec of another run that carries them: its
+// groups and estimate are what that filter deploys.
 func (c Config) Split(filter string, specs []Spec, base []string) []Batch {
 	selected := types.MustParseLabelFilter(filter)
 	type need struct {
@@ -100,11 +101,24 @@ func (c Config) Split(filter string, specs []Spec, base []string) []Batch {
 	}
 	batches := make([]Batch, 0, len(runs))
 	for _, r := range runs {
-		terms := make([]string, len(r.exprs))
-		for i, e := range r.exprs {
-			terms[i] = enclose(e)
+		// A label the run selects by itself already selects every spec carrying it
+		single := map[string]bool{}
+		for _, e := range r.exprs {
+			if !strings.Contains(e, " ") {
+				single[e] = true
+			}
 		}
-		batches = append(batches, Batch{Filter: strings.Join(terms, " || "), Groups: r.groups, Bytes: c.Estimate(r.groups)})
+		var terms []string
+		for _, e := range r.exprs {
+			if strings.Contains(e, " ") && slices.ContainsFunc(strings.Split(e, " && "), func(l string) bool { return single[l] }) {
+				continue
+			}
+			terms = append(terms, enclose(e))
+		}
+		// What just dev --tests deploys for the filter, which may also select another run's spec
+		f := strings.Join(terms, " || ")
+		groups := c.WithNeeds(append(c.GroupsFor(f, specs, nil), base...))
+		batches = append(batches, Batch{Filter: f, Groups: groups, Bytes: c.Estimate(groups)})
 	}
 	return batches
 }

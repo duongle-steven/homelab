@@ -32,11 +32,12 @@ func TestEstimate(t *testing.T) {
 	}
 }
 
-// The logs specs (metrics and observability: 4Gi) and BackupRestore (backup and git: 3Gi) together pass 5Gi: two runs
+// The logs specs (metrics and observability: 4Gi) and BackupRestore (backup and git: 3Gi) together pass 5Gi: two runs;
+// logs alone also selects SecurityLogsK3sExec (security-logs && logs)
 func TestSplit(t *testing.T) {
 	got := memoryConfig().Split("logs || security-logs || backup-restore", testSpecs(), nil)
 	want := []Batch{
-		{Filter: "logs || (security-logs && logs)", Groups: []string{"metrics", "observability"}, Bytes: 4 << 30},
+		{Filter: "logs", Groups: []string{"metrics", "observability"}, Bytes: 4 << 30},
 		{Filter: "backup-restore", Groups: []string{"backup", "git"}, Bytes: 3 << 30},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -58,7 +59,7 @@ func TestSplitOverBudget(t *testing.T) {
 	c := memoryConfig()
 	c.Memory.Budget = "3Gi"
 	got := c.Split("logs || security-logs || backup-restore", testSpecs(), nil)
-	if len(got) != 2 || got[0].Filter != "logs || (security-logs && logs)" || got[0].Bytes <= c.Budget() {
+	if len(got) != 2 || got[0].Filter != "logs" || got[0].Bytes <= c.Budget() {
 		t.Fatalf("Split = %+v, want the logs specs together over the budget, then backup-restore", got)
 	}
 }
