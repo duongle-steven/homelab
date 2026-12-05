@@ -50,10 +50,11 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
     if [ -z "$main$alone" ]; then echo "just dev: nothing to test in the sandbox (no change outside test/scopes.yaml's skip)"; exit 0; fi
     echo "just dev: main run '$main', then alone '$(printf '%s' "$alone" | tr '\n' ' ')'"
     # The deploy groups (test/scopes.yaml deployGroups): those the selected specs and the branch's changes need, plus
-    # --apps (group names, comma-separated, or all), each with what it needs; the others are removed
+    # --apps (group names, comma-separated, or all), each with what it needs; the others are removed. Groups whose
+    # memory passes the sandbox's (test/scopes.yaml memory) get a warning proposing smaller runs
     every=$({{ lab }} test scope --full --groups | tr '\n' ' ')
     if [ "$apps" = all ]; then groups="$every"
-    else groups=$({{ lab }} test scope "${sel[@]}" --groups ${apps:+--add "$apps"} | tr '\n' ' '); fi
+    else groups=$({{ lab }} test scope "${sel[@]}" --groups --memory ${apps:+--add "$apps"} | tr '\n' ' '); fi
     echo "just dev: groups '$groups'"
     # A running sandbox gets the commit's CRDs before Argo CD can see the commit (infra/_modules/argocd/apply-crds.sh)
     if kubectl --request-timeout=10s get namespace argocd >/dev/null 2>&1; then infra/_modules/argocd/apply-crds.sh "$PWD" dev; fi

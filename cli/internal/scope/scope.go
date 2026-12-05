@@ -45,6 +45,8 @@ type Config struct {
 	// What every sandbox runs, and the groups it runs only when a run needs them (deploy.go)
 	Core         Core                   `yaml:"core"`
 	DeployGroups map[string]DeployGroup `yaml:"deployGroups"`
+	// The node's memory and the core's estimate (memory.go)
+	Memory Memory `yaml:"memory"`
 }
 
 // Group maps changed paths to specs: a label filter, "" (only Always) or FullKeyword.
@@ -94,6 +96,9 @@ func Load(path string) (Config, error) {
 		if _, err := types.ParseLabelFilter(f); err != nil {
 			return Config{}, fmt.Errorf("%s: invalid label filter %q: %w", path, f, err)
 		}
+	}
+	if err := c.parseMemory(); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return c, nil
 }
