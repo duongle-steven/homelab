@@ -10,3 +10,8 @@ dependencies {
 terraform {
   source = "${find_in_parent_folders("_modules")}//secrets"
 }
+
+inputs = {
+  # A placeholder for Glance's weather: production's city is given to OpenTofu, never written in git
+  weather_location = "Reykjavik"
+}

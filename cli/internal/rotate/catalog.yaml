@@ -400,6 +400,18 @@
     (HOMELAB_GITHUB_APP_KEY, docs/how-to-guides/renovate.md), run just infra deploy production, then delete the old key.
     lab stops and gives these steps, then deletes the old key
 
+- name: glance.weather-location
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: not a credential, the weather's city kept out of the public repository for privacy; Glance reads it at start
+  paths: [glance/weather]
+  readers:
+    - {namespace: glance, externalSecrets: [glance-weather]}
+  steps: >-
+    Give OpenTofu the new city (HOMELAB_WEATHER_LOCATION: a city name, never a district or coordinates) and run
+    just infra deploy production with -replace on the kept value (docs/how-to-guides/glance.md), then restart Glance
+
 - name: forgejo-db
   kind: cnpg-password
   class: 1
