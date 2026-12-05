@@ -63,5 +63,20 @@
       groupName: 'all non-major dependencies',
       groupSlug: 'all-minor-patch',
     },
+    // The sandbox's k3s in a pull request of its own: it moves the Kubernetes version every test runs on, and its
+    // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which
+    // TestBuildahSeccompProfile makes name this image). The nodes' k3s comes from nixpkgs (the nodes' lock above, a
+    // new minor by hand: k3s_1_<minor>). A minor is a new Kubernetes: it waits for approval on the dependency
+    // dashboard until Istio supports it and nixpkgs has it (docs/how-to-guides/renovate.md)
+    {
+      matchPackageNames: ['rancher/k3s'],
+      groupName: 'k3s',
+      groupSlug: 'k3s',
+    },
+    {
+      matchPackageNames: ['rancher/k3s'],
+      matchUpdateTypes: ['minor'],
+      dependencyDashboardApproval: true,
+    },
   ],
 }

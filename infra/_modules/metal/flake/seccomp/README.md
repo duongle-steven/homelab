@@ -9,9 +9,11 @@ the nodes (`profiles/k3s-server.nix`) and in the sandbox's k3d node (`infra/_mod
 Woodpecker's Buildah steps (`quay.io/buildah/stable`, `--isolation chroot`, `vfs`) get it from a
 `MutatingAdmissionPolicy`, and only they may use it (`platform/woodpecker/templates/seccomp-policy.yaml`).
 
-Its base is `RuntimeDefault` as k3s v1.37.1+k3s1 generates it: containerd v2.3.4-k3s1's `contrib/seccomp.DefaultProfile`
-for containerd's default capabilities (no `CAP_SYS_ADMIN`), on amd64. The sandbox (`rancher/k3s:v1.37.1-k3s1`) and the
-nodes (nixpkgs' `k3s_1_37`) run that same k3s. The last entry of `syscalls` adds what Buildah was seen to need:
+Its base is `RuntimeDefault` as k3s v1.37.2+k3s1 and v1.37.3+k3s1 generate it: containerd v2.3.7-k3s1's
+`contrib/seccomp.DefaultProfile` for containerd's default capabilities (no `CAP_SYS_ADMIN`), on amd64. The sandbox
+(`rancher/k3s:v1.37.3-k3s1`) and the nodes (nixpkgs' `k3s_1_37`, v1.37.2+k3s1 until nixpkgs ships v1.37.3) run that same
+containerd. From v2.3.4 it changed only `socket`: address families above 40 were all allowed, now only 41 to 45 (Buildah
+opens none of them). The last entry of `syscalls` adds what Buildah was seen to need:
 
 | Syscall | Why |
 |---|---|
