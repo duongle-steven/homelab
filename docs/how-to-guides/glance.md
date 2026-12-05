@@ -1,7 +1,7 @@
 # Glance, the start page
 
 Glance (`home.<domain>`, LAN and tailnet only) is the family's start page: the homelab's apps with their status, a
-search box, the weather, the world gold price and the dollar's rate in dong, and a News page (VnExpress, Tuổi Trẻ,
+search box, the weather, the world gold price, Vietcombank's exchange rates, and a News page (VnExpress, Tuổi Trẻ,
 Hacker News, Lobsters) (`docs/superpowers/specs/2026-12-05-glance-design.md`).
 
 ## What it shows, and where it comes from
@@ -17,8 +17,11 @@ Hacker News, Lobsters) (`docs/superpowers/specs/2026-12-05-glance-design.md`).
 Every app is listed in every environment, deployed there or not, so the sandbox's partial deploys show many sites
 down.
 
-Never add the widgets `extension`, `html`, `iframe` or `custom-api`: they put unescaped content in the page
-(`TestGlanceNoRawHTMLWidgets` fails on any of them).
+Never add the widgets `extension`, `html` or `iframe`: they put unescaped content in the page. A `custom-api` widget
+(Vietcombank's rates) is allowed only when its template calls no `safe*` function, so `html/template` escapes what the
+remote API sends, and every URL it requests is in the test's allow-list (`TestGlanceWidgetsEscapeOutsideContent`).
+Vietcombank's API is undocumented: if its format changes, the widget shows an error or nothing, and the rest of the
+page stays.
 
 ## The weather's city
 

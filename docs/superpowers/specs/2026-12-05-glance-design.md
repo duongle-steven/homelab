@@ -172,3 +172,21 @@ then, so a spec on them would fail for reasons outside the homelab. The offline 
 - Where the sandbox's placeholder city is written (the suite's setup or the bootstrap), whichever the repository
   already does for a sandbox-only value in OpenBao, as long as every sandbox has it before Glance syncs.
 - Resource requests and limits, from the sandbox's measurement.
+
+## Vietcombank's rates (a second change, agreed 2026-12-05)
+
+The family follows Vietcombank's buying and selling rates rather than Yahoo's mid-market `USDVND=X` *(user,
+2026-12-05)*. Vietcombank's site reads an undocumented JSON API (`https://www.vietcombank.com.vn/api/exchangerates?date=YYYY-MM-DD`,
+twenty currencies: cash, transfer and sell); its public XML feed exists too, but Glance's `custom-api` reads only
+JSON. SJC's gold price stays out: its endpoint sits behind Cloudflare's bot challenge, which a server cannot pass.
+
+- **The anti-goal narrows.** `custom-api` renders its template with `html/template`, so a remote value is escaped
+  like a feed's; only a template calling `safeHTML` (or another `safe*` function) puts raw content in the page. The
+  rule becomes: `extension`, `html` and `iframe` stay banned; `custom-api` is allowed when its template calls no
+  `safe*` function and every URL it requests is on an allow-list in the test (today Vietcombank's API only).
+- **The widget:** a `custom-api` with no primary URL; its template builds the request with today's date
+  (`newRequest … | withParameter "date" (now.Format "2006-01-02") | getResponse`) and lists USD, EUR, JPY and CNY
+  (Claude's call: the currencies a household in Vietnam meets most), cash and transfer buying and selling, cached an
+  hour. The pod's clock is UTC, so from midnight to 07:00 in Vietnam it shows the previous day's rates (accepted).
+- **Proof:** the offline test above, and the widget's rows checked by hand on the sandbox (an outside site, like the
+  feeds). Yahoo's `USDVND=X` goes; gold stays on `GC=F`.

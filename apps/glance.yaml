@@ -103,8 +103,28 @@ configMaps:
                       # COMEX gold futures: Yahoo has no spot gold (XAU=X answers 404)
                       - symbol: GC=F
                         name: Gold (USD/oz)
-                      - symbol: USDVND=X
-                        name: USD/VND
+                  # Vietcombank's rates from the JSON its own site reads (undocumented); the date is the pod's (UTC), so
+                  # before 07:00 in Vietnam it shows the previous day's. Its values are escaped like a feed's: never a
+                  # safe* function here (TestGlanceWidgetsEscapeOutsideContent). The backquotes keep Helm off Glance's
+                  # template
+                  - type: custom-api
+                    title: Tỷ giá Vietcombank
+                    cache: 1h
+                    template: |
+                      {{`{{ $rates := newRequest "https://www.vietcombank.com.vn/api/exchangerates" | withParameter "date" (now.Format "2006-01-02") | getResponse }}
+                      {{ if eq $rates.Response.StatusCode 200 }}
+                      <table style="width: 100%; text-align: right;">
+                        <tr class="size-h6 color-subdue"><th style="text-align: left;"></th><th>Mua TM</th><th>Mua CK</th><th>Bán</th></tr>
+                        {{ range $rates.JSON.Array "Data" }}
+                        {{ $code := .String "currencyCode" }}
+                        {{ if or (eq $code "USD") (eq $code "EUR") (eq $code "JPY") (eq $code "CNY") }}
+                        <tr class="color-highlight"><td style="text-align: left;">{{ $code }}</td><td>{{ .Float "cash" | printf "%.0f" }}</td><td>{{ .Float "transfer" | printf "%.0f" }}</td><td>{{ .Float "sell" | printf "%.0f" }}</td></tr>
+                        {{ end }}
+                        {{ end }}
+                      </table>
+                      {{ else }}
+                      <p class="color-negative">Vietcombank did not answer ({{ $rates.Response.StatusCode }})</p>
+                      {{ end }}`}}
               - size: full
                 widgets:
                   - type: search
