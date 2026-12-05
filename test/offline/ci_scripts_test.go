@@ -116,8 +116,8 @@ func TestJustInfraDeploy(t *testing.T) {
 	}
 	require.NotEmpty(t, key, "production's authorized_keys holds a key")
 	stubs := map[string]string{
-		"ssh-add":    `[ -z "$EMPTY_AGENT" ] || { echo "The agent has no identities." >&2; exit 1; }; echo '` + key + `'`,
-		"lab":        `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ]`,
+		"ssh-add": `[ -z "$EMPTY_AGENT" ] || { echo "The agent has no identities." >&2; exit 1; }; echo '` + key + `'`,
+		"lab":     `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ]`,
 		// It runs under scripts/with-secrets: a call without its marker would show
 		"terragrunt": `[ "$HOMELAB_SECRETS" = production ] || echo "terragrunt without with-secrets" >> "$FIXTURES/calls"; echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"`,
 		"go":         `exit 0`,
