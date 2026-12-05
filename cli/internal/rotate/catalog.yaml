@@ -409,8 +409,9 @@
   readers:
     - {namespace: glance, externalSecrets: [glance-weather]}
   steps: >-
-    Give OpenTofu the new city (HOMELAB_WEATHER_LOCATION: a city name, never a district or coordinates) and run
-    just infra deploy production with -replace on the kept value (docs/how-to-guides/glance.md), then restart Glance
+    In infra/production/secrets run HOMELAB_WEATHER_LOCATION='<city>' terragrunt apply
+    -replace=module.weather_location.terraform_data.kept (a city name, never a district or coordinates), force-sync
+    PushSecret glance.weather and ExternalSecret glance-weather, then restart Glance (docs/how-to-guides/glance.md)
 
 - name: forgejo-db
   kind: cnpg-password

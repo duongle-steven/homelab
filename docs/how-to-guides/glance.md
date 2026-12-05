@@ -30,10 +30,26 @@ district or coordinates:
 HOMELAB_WEATHER_LOCATION='Ho Chi Minh City, Vietnam' just infra deploy production
 ```
 
-Until it is given, Glance waits for its Secret (its ExternalSecret stays unhealthy). Later deploys need no variable.
-To change the city, run the deploy again with the new value and `-replace` on the kept value (the unit
-`infra/production/secrets`, `module.weather_location.terraform_data.kept`), then restart Glance (`kubectl -n glance
-rollout restart deployment glance`). The sandbox uses a placeholder (`infra/sandbox/secrets`).
+Until it is given, Glance waits for its Secret (its ExternalSecret stays unhealthy). OpenTofu keeps the city in its
+encrypted state, so later deploys need no variable. If the unit was applied before the city was given (any deploy
+since Glance merged), or to change it, the plain run refuses rather than ignoring the value: apply once in
+`infra/production/secrets` with the replace,
+
+```sh
+cd infra/production/secrets
+HOMELAB_WEATHER_LOCATION='Ho Chi Minh City, Vietnam' terragrunt apply -replace=module.weather_location.terraform_data.kept
+```
+
+then, since the value reaches the pod through two hourly refreshes and Glance reads it only at start, refresh both and
+restart Glance:
+
+```sh
+kubectl -n infra-secrets annotate pushsecret glance.weather force-sync="$(date +%s)" --overwrite
+kubectl -n glance annotate externalsecret glance-weather force-sync="$(date +%s)" --overwrite
+kubectl -n glance rollout restart deployment glance
+```
+
+The sandbox uses a placeholder (`infra/sandbox/secrets`).
 
 ## Its exposure
 
