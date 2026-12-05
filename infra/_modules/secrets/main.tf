@@ -50,6 +50,12 @@ variable "weather_location" {
   default     = ""
   sensitive   = true
   description = "Glance's weather city (a city name only; docs/how-to-guides/glance.md): kept out of git, given once, then kept"
+
+  # Glance substitutes it into its YAML config before parsing, so nothing that would change that YAML
+  validation {
+    condition     = !can(regex("[:#\\n]", var.weather_location))
+    error_message = "weather_location is a city name only: no ':', '#' or newline (Glance substitutes it into its YAML)"
+  }
 }
 
 module "weather_location" {
