@@ -1,6 +1,7 @@
 package offline
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -44,15 +45,77 @@ func TestGlanceServicesKept(t *testing.T) {
 	assert.Equal(t, links, sites, "the monitor watches the bookmarks' sites")
 }
 
-// Widgets that put unescaped or remote HTML in the page are never used (the spec's anti-goals)
-func TestGlanceNoRawHTMLWidgets(t *testing.T) {
+// Outside content stays escaped (the spec's anti-goals): extension, html and iframe are never used; custom-api only
+// with a template calling no safe* function (html/template escapes the rest) and requests to allowed URLs only
+var glanceAllowedAPIs = []string{"https://www.vietcombank.com.vn/api/exchangerates"}
+
+func TestGlanceWidgetsEscapeOutsideContent(t *testing.T) {
+	newRequest := regexp.MustCompile(`newRequest\s+"([^"]*)"`)
 	for _, key := range []string{"glance.yml", "services.yml"} {
 		config := glanceConfig(t, key)
-		assert.NotEmpty(t, config, key)
-		for _, widget := range []string{"extension", "html", "iframe", "custom-api"} {
-			assert.NotRegexp(t, `type:\s*["']?`+widget+`["']?\s*$|type:\s*["']?`+widget+`["']?\n`, config, "%s uses %s", key, widget)
+		var doc any
+		if err := yaml.Unmarshal([]byte(config), &doc); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		customAPIs := 0
+		walkGlanceWidgets(doc, func(w map[string]any) {
+			switch w["type"] {
+			case "extension", "html", "iframe":
+				t.Errorf("%s uses %s", key, w["type"])
+			case "custom-api":
+				customAPIs++
+				template, _ := w["template"].(string)
+				assert.NotRegexp(t, `\bsafe(HTML|HTMLAttr|URL|CSS|JS)\b`, template, "%s: a custom-api template calls a safe* function", key)
+				urls := []string{}
+				if u, ok := w["url"].(string); ok {
+					urls = append(urls, u)
+				}
+				if subs, ok := w["subrequests"].(map[string]any); ok {
+					for _, sub := range subs {
+						if u, ok := sub.(map[string]any)["url"].(string); ok {
+							urls = append(urls, u)
+						}
+					}
+				}
+				for _, m := range newRequest.FindAllStringSubmatch(template, -1) {
+					urls = append(urls, m[1])
+				}
+				assert.NotEmpty(t, urls, "%s: a custom-api requests nothing the test can see", key)
+				for _, u := range urls {
+					assert.Contains(t, glanceAllowedAPIs, u, "%s: custom-api requests %s, which is not allowed", key, u)
+				}
+			}
+		})
+		if key == "glance.yml" {
+			assert.Equal(t, 1, customAPIs, "the custom-api widgets checked")
 		}
 	}
+}
+
+// walkGlanceWidgets calls f on every map carrying a widget type, nested groups and columns included
+func walkGlanceWidgets(node any, f func(map[string]any)) {
+	switch n := node.(type) {
+	case map[string]any:
+		if _, ok := n["type"].(string); ok {
+			f(n)
+		}
+		for _, v := range n {
+			walkGlanceWidgets(v, f)
+		}
+	case []any:
+		for _, v := range n {
+			walkGlanceWidgets(v, f)
+		}
+	}
+}
+
+// Vietcombank's buying and selling rates replace Yahoo's mid-market USD/VND (the spec's second change)
+func TestGlanceVietcombankRates(t *testing.T) {
+	config := glanceConfig(t, "glance.yml")
+	assert.Contains(t, config, "type: custom-api")
+	assert.Contains(t, config, `newRequest "https://www.vietcombank.com.vn/api/exchangerates"`)
+	assert.Contains(t, config, `withParameter "date" (now.Format "2006-01-02")`)
+	assert.NotContains(t, config, "USDVND=X")
 }
 
 // Restricted with no exception: nobody, a read-only root filesystem, no capability, no ServiceAccount token
