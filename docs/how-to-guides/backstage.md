@@ -2,7 +2,7 @@
 
 Backstage (`backstage.<domain>`, LAN only) is the homelab's developer portal: a catalog of every app and component, this
 repository's docs (TechDocs), and a template that starts a repository in Forgejo's org `ci`
-(`docs/superpowers/specs/2026-11-16-backstage-design.md`). Homepage stays the family's start page; Backstage is for
+(`docs/superpowers/specs/2026-11-16-backstage-design.md`). [Glance](glance.md) is the family's start page; Backstage is for
 whoever runs the homelab.
 
 ## Who signs in
@@ -21,14 +21,14 @@ refresh trades Kanidm's refresh token for a new one and runs the sign-in again (
 
 Every app and component describes itself once, in its own files: a `homelab:` list in `apps/<name>.yaml` (one item per
 route) or `homelab/*` annotations in a chart's `Chart.yaml`. `lab catalog generate` writes the catalog (`catalog/`,
-`catalog-info.yaml`) and Homepage's services from them; the basic check `catalog` fails when either is stale.
+`catalog-info.yaml`) and Glance's bookmarks and monitor from them; the basic check `catalog` fails when either is stale.
 
 ```yaml
 homelab:
-  - route: main            # the app-template route whose host Homepage links (omit: no page)
+  - route: main            # the app-template route whose host Glance links (omit: no page)
     name: Jellyfin
     description: Media system (movies, music, etc.)
-    group: Popular         # Homepage's group (omit: not on Homepage)
+    group: Popular         # Glance's group (omit: not on Glance)
     icon: jellyfin.svg
 ```
 
