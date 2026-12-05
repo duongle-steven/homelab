@@ -288,3 +288,29 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 	}
 	assert.True(t, found, "no rule for infra/_modules/metal/flake/**")
 }
+
+// renovateJSON5 is renovate.json5 parsed with Renovate's own json5
+func renovateJSON5(t *testing.T) map[string]any {
+	t.Helper()
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8"))));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	config := map[string]any{}
+	require.NoError(t, json.Unmarshal(out, &config))
+	return config
+}
+
+// Each Renovate pull request runs a GitHub Actions sandbox (label sandbox), and GitHub disabled this fork's workflows
+// once: at most three open and one new an hour (docs/superpowers/specs/2026-12-05-first-production-deploy-design.md)
+func TestRenovateLimits(t *testing.T) {
+	config := renovateJSON5(t)
+	assert.EqualValues(t, 3, config["prConcurrentLimit"])
+	assert.EqualValues(t, 1, config["prHourlyLimit"])
+}
