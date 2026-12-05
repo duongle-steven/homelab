@@ -5,6 +5,9 @@
   extends: ['config:recommended'],
   baseBranchPatterns: ['dev'],
   labels: ['sandbox'],
+  // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once
+  prConcurrentLimit: 3,
+  prHourlyLimit: 1,
   // The window must hold the daily run (platform/renovate's CronJob, 05:00, at most 55 minutes): "before 5am" never did
   lockFileMaintenance: {
     enabled: true,
