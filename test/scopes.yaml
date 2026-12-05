@@ -36,6 +36,8 @@ skip:
   - scripts/render-chart
   - scripts/cloudflare-credentials
   - scripts/rotate-state-passphrase
+  # Production's workstation secrets (test/offline/workstation_secrets_test.go): the sandbox never runs it
+  - scripts/with-secrets
   - scripts/helm-diff
   - scripts/__pycache__/**
   # lab's offline parts (just cli test); its Forgejo deploy runs against the sandbox (the group below)
