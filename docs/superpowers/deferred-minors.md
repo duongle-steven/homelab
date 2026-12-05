@@ -82,3 +82,6 @@ removes the lines it fixes. "When" names the step that must handle it, or "any" 
 | tailnet (final review) | `apps/tailscale.yaml`'s comment says the tag makes a key that never expires: only once the admin may use the tag (the `tagOwners` row above) | 12b-3b |
 | G9 (final review) | `infra/_modules/backup`'s rclone `r2` remote sets no `region`; R2 tolerates missing/`auto`, but add `region = auto` before the first real apply | 12b-3b |
 | G9 (final review) | `system/backup-mirror`'s CronJob sets `activeDeadlineSeconds: 3600` and no memory limit; fine for a free-tier (<10 GB) set, revisit if the backup set grows | 12b-3b (right-sizing) |
+| Glance (final review) | A description holding `${UPPER}` passes Glance's variable expansion (it runs over the whole config, comments included) and stops Glance starting; `lab catalog generate` could refuse `${` | any |
+| Glance (final review) | A multi-line description (`description: >`) gives a `services.yml` Glance cannot parse; `TestGlanceServicesKept` catches it after the fact, `lab catalog generate` could refuse newlines | any |
+| Glance (final review) | A weather city holding `: ` or ` #` is substituted into `glance.yml` before YAML parsing and changes it; the OpenTofu variable could refuse them | any |
