@@ -20,6 +20,7 @@ internet:
   tailscale: [{port: 443}, {protocol: UDP}]  # DERP; STUN and direct connections on any UDP port
   wireguard: [{port: 51820, protocol: UDP}]  # handshakes and keepalives to server peers (apps/wireguard.yaml)
   velero: [{port: 443}]  # R2: off-site backups (production; the sandbox's S3 is in the cluster)
+  glance: [{port: 443}]  # the start page's feeds, weather and markets
   kyverno: [{port: 443}]  # ghcr.io and Sigstore (TUF, Rekor): lab's signature (production)
   trivy-operator: [{port: 443}]  # the vulnerability database and the registries the scans read
   public-scan: [{port: 443}]  # the public hosts through Cloudflare, nuclei's templates on GitHub

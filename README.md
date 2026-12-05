@@ -72,7 +72,7 @@ They can't capture all the project's features, but they are sufficient to get a 
 | [![][pxe-demo]](https://www.youtube.com/watch?v=y-d7btNNAT8)                                                    |
 | PXE boot                                                                                                        |
 | [![][homepage-demo]][homepage-demo]                                                                             |
-| Homepage powered by... [Homepage](https://gethomepage.dev)                                                      |
+| Start page (shown: the earlier Homepage), now [Glance](https://github.com/glanceapp/glance)                     |
 | [![][grafana-demo]][grafana-demo]                                                                               |
 | Monitoring dashboard powered by [Grafana](https://grafana.com)                                                  |
 | [![][matrix-demo]][matrix-demo]                                                                                 |

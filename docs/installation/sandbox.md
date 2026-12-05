@@ -150,7 +150,7 @@ production's data. The authoritative lists are `system/argocd/values-dev.yaml` (
 | Identity and secrets: Kanidm, OpenBao, External Secrets, rotation | yes | no | yes |
 | Git and CI: Forgejo, zot, Argo Workflows and Events, the golden path | yes | no | yes |
 | Backstage (built from the checkout) | yes | no | after its first release |
-| Apps: Actual Budget, Excalidraw, Homepage, Matrix, ntfy, PairDrop, Speedtest | yes | no | yes |
+| Apps: Actual Budget, Excalidraw, Glance, Matrix, ntfy, PairDrop, Speedtest | yes | no | yes |
 | Cloudflare Tunnel, external-dns, Renovate, Jellyfin and its *arr apps, Tailscale, WireGuard, the blog | no | no | yes |
 
 In the sandbox, everything outside the core runs only when a run needs it: its groups, chosen from the specs a run
@@ -171,7 +171,7 @@ Measured on a fresh k3d sandbox with all components running and every namespace 
 | opencloud | 205 MiB |
 | forgejo | 175 MiB |
 | external-secrets | 158 MiB |
-| homepage | 141 MiB |
+| glance (Homepage before it: 141 MiB) | 18 MiB, 2026-12-05 |
 | kanidm | 122 MiB |
 | zot | 119 MiB |
 | kube-system (CoreDNS, local-path, metrics-server, ServiceLB) | 116 MiB |

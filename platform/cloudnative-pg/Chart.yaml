@@ -5,7 +5,7 @@ dependencies:
   - name: cloudnative-pg
     version: 0.29.1
     repository: https://cloudnative-pg.github.io/charts
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "CloudNativePG"
   homelab/description: "The PostgreSQL operator"

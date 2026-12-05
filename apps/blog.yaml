@@ -275,7 +275,7 @@ rawResources:
                       sources:
                         - repoURL: ${{ "{{" }} vars.releases {{ "}}" }}
                           desiredRevision: ${{ "{{" }} outputs.commit.commit {{ "}}" }}
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "Blog"

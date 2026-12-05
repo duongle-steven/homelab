@@ -10,11 +10,11 @@ import (
 func newCatalogCmd() *cobra.Command {
 	group := &cobra.Command{
 		Use:   "catalog",
-		Short: "Generate Backstage's catalog and homepage's services from each app's and component's description",
+		Short: "Generate Backstage's catalog and Glance's bookmarks and monitor from each app's and component's description",
 	}
 	group.AddCommand(&cobra.Command{
 		Use:   "generate",
-		Short: "Write catalog/ and the services.yaml block of apps/homepage.yaml",
+		Short: "Write catalog/ and the services.yml block of apps/glance.yaml",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			root, err := scope.Root()
@@ -25,7 +25,7 @@ func newCatalogCmd() *cobra.Command {
 		},
 	}, &cobra.Command{
 		Use:   "check",
-		Short: "Fail when catalog/ or homepage's services differ from what generate writes",
+		Short: "Fail when catalog/ or Glance's services.yml differ from what generate writes",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
 			root, err := scope.Root()

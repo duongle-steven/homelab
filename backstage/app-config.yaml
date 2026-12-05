@@ -55,8 +55,8 @@ app:
             - url: ${GRAFANA_PUBLIC_URL}
               label: Grafana
               icon: dashboard
-            - url: ${HOMEPAGE_PUBLIC_URL}
-              label: Homepage
+            - url: ${GLANCE_PUBLIC_URL}
+              label: Glance
               icon: home
     # The generated template's widgets are not used
     - home-page-widget:home/world-clock: false

@@ -21,7 +21,7 @@ func repo(t *testing.T, files map[string]string) string {
 	return root
 }
 
-const homepage = `controllers: {}
+const glance = `controllers: {}
 route:
   main:
     hostnames:
@@ -29,16 +29,20 @@ route:
 configMaps:
   config:
     data:
-      widgets.yaml: |
-        - search: {}
-      services.yaml: |
-        - Old:
-          - Gone: {}
-      bookmarks.yaml: |
-        - Homelab: []
+      glance.yml: |
+        pages:
+          - name: Home
+            columns:
+              - size: full
+                widgets:
+                  - $include: services.yml
+      services.yml: |
+        - type: bookmarks
+          groups:
+            - title: Gone
 homelab:
   - route: main
-    name: Homepage
+    name: Glance
     description: The family's start page
 `
 
@@ -83,7 +87,7 @@ annotations:
 
 func fixture(t *testing.T) string {
 	return repo(t, map[string]string{
-		"apps/homepage.yaml":           homepage,
+		"apps/glance.yaml":             glance,
 		"apps/media.yaml":              media,
 		"platform/identity/Chart.yaml": identity,
 		"system/mesh/Chart.yaml":       mesh,
@@ -104,9 +108,9 @@ func TestGenerateFromApps(t *testing.T) {
 	contains(t, apps, "owner: group:default/homelab-admins\n")
 	contains(t, apps, "system: homelab-apps\n")
 
-	services := servicesBlock(t, files["apps/homepage.yaml"])
-	contains(t, services, "href: https://media.{{ .Values.global.baseDomain }}")
-	contains(t, services, "href: https://requests.{{ .Values.global.baseDomain }}")
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	contains(t, services, "url: https://media.{{ .Values.global.baseDomain }}")
+	contains(t, services, "url: https://requests.{{ .Values.global.baseDomain }}")
 	if strings.Contains(services, "Gone") {
 		t.Errorf("the hand-written list is replaced")
 	}
@@ -118,24 +122,110 @@ func TestGenerateFromCharts(t *testing.T) {
 
 	contains(t, string(files["catalog/platform.yaml"]), "name: identity\n")
 	contains(t, string(files["catalog/system.yaml"]), "name: mesh\n")
-	services := servicesBlock(t, files["apps/homepage.yaml"])
-	contains(t, services, "href: https://auth.{{ .Values.global.baseDomain }}")
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	contains(t, services, "url: https://auth.{{ .Values.global.baseDomain }}")
 	if strings.Contains(services, "Mesh") {
-		t.Errorf("a component without a host or group has no homepage entry")
+		t.Errorf("a component without a host or group has no Glance entry")
 	}
-	// Groups keep homepage's order, whatever order the files come in
-	if strings.Index(services, "- Popular:") > strings.Index(services, "- Management:") {
+	// Groups keep Groups' order, whatever order the files come in
+	if strings.Index(services, "title: Popular") > strings.Index(services, "title: Management") {
 		t.Errorf("Popular after Management:\n%s", services)
 	}
 }
 
-func TestHomepageKeepsTheRest(t *testing.T) {
+func TestGlanceKeepsTheRest(t *testing.T) {
 	files, err := Generate(fixture(t))
 	must(t, err)
-	page := string(files["apps/homepage.yaml"])
-	contains(t, page, "      widgets.yaml: |\n        - search: {}\n")
-	contains(t, page, "      bookmarks.yaml: |\n        - Homelab: []\n")
+	page := string(files["apps/glance.yaml"])
+	contains(t, page, "      glance.yml: |\n        pages:\n")
+	contains(t, page, "                  - $include: services.yml\n")
 	contains(t, page, "homelab:\n  - route: main\n")
+}
+
+type glanceLink struct {
+	Title       string `yaml:"title"`
+	URL         string `yaml:"url"`
+	Description string `yaml:"description"`
+	Icon        string `yaml:"icon"`
+}
+
+type glanceWidget struct {
+	Type   string `yaml:"type"`
+	Groups []struct {
+		Title string       `yaml:"title"`
+		Links []glanceLink `yaml:"links"`
+	} `yaml:"groups"`
+	Sites []struct {
+		glanceLink     `yaml:",inline"`
+		AltStatusCodes []int `yaml:"alt-status-codes"`
+	} `yaml:"sites"`
+}
+
+// glanceServices parses the generated services.yml: the widgets Glance's page includes
+func glanceServices(t *testing.T, page []byte) []glanceWidget {
+	t.Helper()
+	var app struct {
+		ConfigMaps struct {
+			Config struct {
+				Data map[string]string `yaml:"data"`
+			} `yaml:"config"`
+		} `yaml:"configMaps"`
+	}
+	must(t, yaml.Unmarshal(page, &app))
+	var widgets []glanceWidget
+	must(t, yaml.Unmarshal([]byte(app.ConfigMaps.Config.Data["services.yml"]), &widgets))
+	return widgets
+}
+
+// One bookmarks widget by group in Groups' order, and a monitor with the same sites, each accepting 401 and 403
+func TestGlanceServices(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+	widgets := glanceServices(t, files["apps/glance.yaml"])
+	if len(widgets) != 2 || widgets[0].Type != "bookmarks" || widgets[1].Type != "monitor" {
+		t.Fatalf("widgets %+v, want bookmarks then monitor", widgets)
+	}
+	var titles []string
+	var links []glanceLink
+	for _, g := range widgets[0].Groups {
+		titles = append(titles, g.Title)
+		links = append(links, g.Links...)
+	}
+	if strings.Join(titles, ",") != "Popular,Management" {
+		t.Errorf("groups %v, want Popular,Management", titles)
+	}
+	want := glanceLink{"Media", "https://media.{{ .Values.global.baseDomain }}", "Films and series", "di:jellyfin.svg"}
+	if len(links) != 3 || links[0] != want {
+		t.Fatalf("links %+v, want 3 starting with %+v", links, want)
+	}
+	if len(widgets[1].Sites) != len(links) {
+		t.Fatalf("monitor has %d sites, bookmarks %d links", len(widgets[1].Sites), len(links))
+	}
+	for i, site := range widgets[1].Sites {
+		if site.URL != links[i].URL || site.Title != links[i].Title || site.Icon != links[i].Icon {
+			t.Errorf("site %d %+v differs from link %+v", i, site.glanceLink, links[i])
+		}
+		if len(site.AltStatusCodes) != 2 || site.AltStatusCodes[0] != 401 || site.AltStatusCodes[1] != 403 {
+			t.Errorf("site %s alt-status-codes %v, want [401 403]", site.Title, site.AltStatusCodes)
+		}
+	}
+}
+
+// An icon given as a URL stays one; a name is a dashboard icon (di:)
+func TestGlanceIconURLKept(t *testing.T) {
+	root := fixture(t)
+	url := "https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg"
+	must(t, os.WriteFile(filepath.Join(root, "platform/identity/Chart.yaml"),
+		[]byte(strings.Replace(identity, "homelab/icon: kanidm.svg", "homelab/icon: "+url, 1)), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	for _, g := range glanceServices(t, files["apps/glance.yaml"])[0].Groups {
+		for _, l := range g.Links {
+			if l.Title == "Identity" && l.Icon != url {
+				t.Errorf("Identity's icon %q, want %q", l.Icon, url)
+			}
+		}
+	}
 }
 
 func TestEveryAppAndComponentDescribed(t *testing.T) {
@@ -165,14 +255,14 @@ func TestCheckReportsDrift(t *testing.T) {
 	errorContains(t, err, "lab catalog generate")
 }
 
-// servicesBlock is the services.yaml block of a generated homepage app file
+// servicesBlock is the services.yml block of a generated Glance app file
 func servicesBlock(t *testing.T, page []byte) string {
 	t.Helper()
 	s := string(page)
-	start := strings.Index(s, "services.yaml: |")
-	end := strings.Index(s[max(start, 0):], "bookmarks.yaml: |")
+	start := strings.Index(s, "services.yml: |")
+	end := strings.Index(s[max(start, 0):], "homelab:")
 	if start < 0 || end <= 0 {
-		t.Fatalf("no services.yaml block:\n%s", s)
+		t.Fatalf("no services.yml block:\n%s", s)
 	}
 	return s[start : start+end]
 }
@@ -198,18 +288,14 @@ func errorContains(t *testing.T, err error, want string) {
 	}
 }
 
-// A description is free text: homepage's services.yaml stays valid YAML whatever it holds
-func TestHomepageQuotesText(t *testing.T) {
+// A description is free text: Glance's services.yml stays valid YAML whatever it holds
+func TestGlanceQuotesText(t *testing.T) {
 	root := fixture(t)
 	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
 		[]byte(strings.Replace(media, "description: Films and series", `description: "Films: and series # all"`, 1)), 0o644))
 	files, err := Generate(root)
 	must(t, err)
-	block := servicesBlock(t, files["apps/homepage.yaml"])
-	_, body, _ := strings.Cut(block, "\n")
-	var parsed []map[string][]map[string]map[string]string
-	must(t, yaml.Unmarshal([]byte(strings.ReplaceAll(body, "\n        ", "\n")[8:]), &parsed))
-	if got := parsed[0]["Popular"][0]["Media"]["description"]; got != "Films: and series # all" {
+	if got := glanceServices(t, files["apps/glance.yaml"])[0].Groups[0].Links[0].Description; got != "Films: and series # all" {
 		t.Errorf("description %q", got)
 	}
 }

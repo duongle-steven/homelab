@@ -77,7 +77,7 @@ flowchart TD
   end
 
   subgraph apps[./apps]
-    homepage[Homepage]
+    glance[Glance]
     jellyfin[Jellyfin]
     matrix[Matrix]
     paperless[Paperless]
@@ -90,7 +90,7 @@ Logs: the OpenTelemetry agent on every node reads the pods' and the API server's
 ([logs](../../how-to-guides/logs.md)).
 
 Portal: Backstage (`platform/backstage`, LAN only) catalogs every app and component from the descriptions in their own
-files (`lab catalog generate`, which also writes Homepage's services), serves these docs (TechDocs) and starts
+files (`lab catalog generate`, which also writes [Glance](../../how-to-guides/glance.md)'s bookmarks and monitor), serves these docs (TechDocs) and starts
 repositories in Forgejo's org `ci` from a template; admins and editors sign in with Kanidm
 ([Backstage](../../how-to-guides/backstage.md)).
 

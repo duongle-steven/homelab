@@ -5,7 +5,7 @@ dependencies:
   - name: argo-rollouts
     version: 2.43.12
     repository: https://argoproj.github.io/argo-helm
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Argo Rollouts"
   homelab/description: "Canary releases of our apps"

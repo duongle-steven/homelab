@@ -68,7 +68,7 @@ rawResources:
         matchConditions:
           - name: excalidraw
             expression: "object.metadata.namespace == 'excalidraw' && object.metadata.name.startsWith('excalidraw')"
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "Excalidraw"

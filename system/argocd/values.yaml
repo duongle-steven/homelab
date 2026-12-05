@@ -48,7 +48,7 @@ argo-cd:
         p, role:editor, exec, create, default/actualbudget, allow
         p, role:editor, exec, create, default/blog, allow
         p, role:editor, exec, create, default/excalidraw, allow
-        p, role:editor, exec, create, default/homepage, allow
+        p, role:editor, exec, create, default/glance, allow
         p, role:editor, exec, create, default/jellyfin, allow
         p, role:editor, exec, create, default/matrix, allow
         p, role:editor, exec, create, default/ntfy, allow

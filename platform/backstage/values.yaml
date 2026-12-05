@@ -41,7 +41,7 @@ backstage:
       - {name: HOMELAB_DOMAIN, value: '{{ .Values.global.baseDomain }}'}
       - {name: ARGOCD_PUBLIC_URL, value: 'https://argocd.{{ .Values.global.baseDomain }}'}
       - {name: GRAFANA_PUBLIC_URL, value: 'https://grafana.{{ .Values.global.baseDomain }}'}
-      - {name: HOMEPAGE_PUBLIC_URL, value: 'https://home.{{ .Values.global.baseDomain }}'}
+      - {name: GLANCE_PUBLIC_URL, value: 'https://home.{{ .Values.global.baseDomain }}'}
       - {name: ARGOCD_URL, value: http://argocd-server.argocd}
       - {name: KANIDM_ISSUER, value: 'https://auth.{{ .Values.global.baseDomain }}/oauth2/openid/backstage'}
       - {name: AUTH_OIDC_CLIENT_ID, value: backstage}

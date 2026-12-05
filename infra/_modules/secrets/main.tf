@@ -45,6 +45,18 @@ module "github_app_key" {
   value  = var.github_app_key
 }
 
+variable "weather_location" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Glance's weather city (a city name only; docs/how-to-guides/glance.md): kept out of git, given once, then kept"
+}
+
+module "weather_location" {
+  source = "../kept-value"
+  value  = var.weather_location
+}
+
 # The cluster's WireGuard key (apps/wireguard.yaml); peers need its public key (output)
 resource "wireguard_asymmetric_key" "wireguard" {}
 
@@ -64,6 +76,7 @@ locals {
     var.secrets,
     { "wireguard/private-key" = { "private-key" = wireguard_asymmetric_key.wireguard.private_key } },
     module.github_app_key.value == "" ? {} : { "renovate/github-app" = { "private-key" = module.github_app_key.value } },
+    module.weather_location.value == "" ? {} : { "glance/weather" = { "location" = module.weather_location.value } },
   )
   manifest = yamlencode({
     apiVersion = "v1"

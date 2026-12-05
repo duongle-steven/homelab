@@ -190,7 +190,7 @@ rawResources:
         matchConditions:
           - name: paperless
             expression: "object.metadata.namespace == 'paperless' && object.metadata.name.startsWith('paperless')"
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "Paperless"

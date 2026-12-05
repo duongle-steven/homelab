@@ -54,13 +54,13 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   annotations:
-    argocd/app-name: homepage
-    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=homepage
-    backstage.io/kubernetes-namespace: homepage
+    argocd/app-name: glance
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=glance
+    backstage.io/kubernetes-namespace: glance
     homelab/host: home
   description: The family's start page
-  name: homepage
-  title: Homepage
+  name: glance
+  title: Glance
 spec:
   lifecycle: production
   owner: group:default/homelab-admins
@@ -162,7 +162,7 @@ metadata:
     homelab/host: jellyseerr
   description: Request media
   name: jellyfin-jellyseerr
-  title: Jellyseerr
+  title: Seerr
 spec:
   lifecycle: production
   owner: group:default/homelab-admins

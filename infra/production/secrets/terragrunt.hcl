@@ -29,4 +29,6 @@ inputs = {
   protect = true
   # Renovate's GitHub App key, only when given (docs/how-to-guides/renovate.md): the state keeps it
   github_app_key = get_env("HOMELAB_GITHUB_APP_KEY", "") == "" ? "" : file(get_env("HOMELAB_GITHUB_APP_KEY"))
+  # Glance's weather city, only when given (docs/how-to-guides/glance.md): the state keeps it, git never holds it
+  weather_location = get_env("HOMELAB_WEATHER_LOCATION", "")
 }

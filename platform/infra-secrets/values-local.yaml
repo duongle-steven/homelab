@@ -2,3 +2,6 @@
 secrets:
   - path: wireguard/private-key
     properties: [private-key]
+  # Glance's weather city (apps/glance.yaml): production's from HOMELAB_WEATHER_LOCATION, the sandbox's a placeholder
+  - path: glance/weather
+    properties: [location]

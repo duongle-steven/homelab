@@ -210,7 +210,7 @@ rawResources:
         scopeMap:
           - group: homelab-files
             scopes: [openid, profile, email]
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "OpenCloud"

@@ -21,7 +21,7 @@ func TestRepositoryMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || rotation || seccomp || secrets || smoke || sso || supply-chain || traces || trivy-operator) && !alone"
+	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || rotation || seccomp || secrets || smoke || sso || supply-chain || traces || trivy-operator) && !alone"
 	fullAlone := []string{"backup-restore", "node-power-cut", "node-restart", "rotation"}
 	for _, tc := range []struct {
 		file, main string
@@ -30,6 +30,7 @@ func TestRepositoryMap(t *testing.T) {
 		{"docs/index.md", "", nil},
 		{"CLAUDE.md", "", nil},
 		{"system/loki/values.yaml", "(logs || smoke) && !alone", nil},
+		{"apps/glance.yaml", "(glance || smoke) && !alone", nil},
 		{"system/istio-system/values.yaml", "(egress || gateway || identity || mesh || node-power-cut || node-restart || smoke) && !alone", []string{"node-power-cut", "node-restart"}},
 		{"infra/root.hcl", full, fullAlone},
 		{"infra/sandbox/cluster/config.json", full, fullAlone},

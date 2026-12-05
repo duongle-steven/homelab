@@ -5,7 +5,7 @@ dependencies:
   - name: grafana
     repository: https://grafana-community.github.io/helm-charts
     version: 13.5.1
-# Its description (lab catalog generate: Backstage's catalog and homepage's services)
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Grafana"
   homelab/description: "Observability dashboards"

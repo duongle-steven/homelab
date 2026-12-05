@@ -339,14 +339,14 @@ argocd-apps:
                     matchLabels:
                       homelab/bootstrap: "true"
                       homelab/stage: all
-                      homelab/group-homepage: "true"
+                      homelab/group-glance: "true"
               - matrix:
                   generators:
                     - git:
                         repoURL: *repoURL
                         revision: *revision
                         files:
-                          - path: apps/homepage.yaml
+                          - path: apps/glance.yaml
                     - git: *config
         - matrix:
             generators:

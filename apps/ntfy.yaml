@@ -189,7 +189,7 @@ rawResources:
         matchConditions:
           - name: ntfy
             expression: "object.metadata.namespace == 'ntfy' && object.metadata.name.startsWith('ntfy')"
-# One description per route (lab catalog generate: Backstage's catalog and homepage's services)
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 homelab:
   - route: main
     name: "ntfy"

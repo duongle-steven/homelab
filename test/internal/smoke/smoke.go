@@ -23,7 +23,7 @@ func Apps(env string) []App {
 			{"grafana", "grafana"},
 			{"zot", "zot"},
 			{"actualbudget", "actualbudget"},
-			{"homepage", "homepage"},
+			{"glance", "glance"},
 			{"pairdrop", "pairdrop"},
 			{"speedtest", "speedtest"},
 			{"forgejo", "forgejo"},
@@ -36,7 +36,7 @@ func Apps(env string) []App {
 		{"argocd-server", "argocd"},
 		{"forgejo", "forgejo"},
 		{"grafana", "grafana"},
-		{"homepage", "homepage"},
+		{"glance", "glance"},
 		{"kanidm", "kanidm"},
 		{"zot", "zot"},
 	}

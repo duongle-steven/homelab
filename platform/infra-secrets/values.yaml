@@ -21,3 +21,6 @@ secrets:
   # the restricted B2 destination remotes, read by system/backup-mirror's ExternalSecret
   - path: backup-mirror/rclone
     properties: [rclone.conf]
+  # Glance's weather city (apps/glance.yaml): production's from HOMELAB_WEATHER_LOCATION, the sandbox's a placeholder
+  - path: glance/weather
+    properties: [location]
