@@ -359,15 +359,15 @@
   settings: {unit: infra/production/backup, resource: cloudflare_account_token.backup_read}
 
 - name: b2.management
-  # On the workstation only (~/.config/homelab/b2.env): it never reaches state or the cluster
+  # On the workstation only (1Password's b2-management, read by scripts/with-secrets): it never reaches state or the cluster
   workstation: true
   envs: [production]
   kind: manual
   class: 0
   reason: a B2 account holds several application keys, so the new one works beside the old
   steps: >-
-    Create a B2 application key with the capabilities to manage buckets, keys, lifecycle and retention, write it to
-    ~/.config/homelab/b2.env, run just infra deploy production, then delete the old key
+    Create a B2 application key with the capabilities to manage buckets, keys, lifecycle and retention, put it in
+    1Password's item b2-management, run just infra deploy production, then delete the old key
     (docs/installation/production/external-resources.md)
 
 - name: velero.s3
@@ -396,8 +396,8 @@
   readers:
     - {namespace: renovate, externalSecrets: [renovate-github-app]}
   steps: >-
-    Generate a new private key in the GitHub App's settings (GitHub has no API for it), give it to OpenTofu
-    (HOMELAB_GITHUB_APP_KEY, docs/how-to-guides/renovate.md), run just infra deploy production, then delete the old key.
+    Generate a new private key in the GitHub App's settings (GitHub has no API for it), replace 1Password's document
+    github-app-key with it and apply its kept value (docs/how-to-guides/renovate.md), then delete the old key.
     lab stops and gives these steps, then deletes the old key
 
 - name: glance.weather-location
@@ -409,8 +409,8 @@
   readers:
     - {namespace: glance, externalSecrets: [glance-weather]}
   steps: >-
-    In infra/production/secrets run HOMELAB_WEATHER_LOCATION='<city>' terragrunt apply
-    -replace=module.weather_location.terraform_data.kept (a city name, never a district or coordinates), force-sync
+    Change 1Password's item weather (a city name, never a district or coordinates), then in infra/production/secrets
+    run scripts/with-secrets terragrunt apply -replace=module.weather_location.terraform_data.kept, force-sync
     PushSecret glance.weather and ExternalSecret glance-weather, then restart Glance (docs/how-to-guides/glance.md)
 
 - name: forgejo-db
@@ -432,8 +432,8 @@
   readers:
     - {namespace: monitoring-system, externalSecrets: [telegram]}
   steps: >-
-    Revoke the token with BotFather (/revoke; there is no overlap), then write the new one to OpenBao with the admin
-    role (docs/how-to-guides/alerts.md)
+    Revoke the token with BotFather (/revoke; there is no overlap), put the new one in the password manager's item,
+    then run just infra deploy production (docs/how-to-guides/alerts.md)
 
 - name: k3s.encryption-key
   envs: [production]
@@ -468,22 +468,25 @@
   paths: [wireguard/private-key]
 
 - name: tailscale.oauth-client
-  # On the workstation only (~/.config/homelab/tailscale.env): it never reaches state or the cluster
+  # On the workstation only (1Password's tailscale-oauth, read by scripts/with-secrets): it never reaches state or the cluster
   workstation: true
   envs: [production]
   kind: manual
   class: 0
   reason: a tailnet holds several OAuth clients, so the new one works beside the old
   steps: >-
-    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, write
-    it to ~/.config/homelab/tailscale.env, run just infra deploy production, then delete the old client
+    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, put
+    it in 1Password's item tailscale-oauth, run just infra deploy production, then delete the old client
     (docs/installation/production/external-resources.md)
 
 - name: state.passphrase
   kind: script
   class: 1
   reason: only the workstation and CI read it
-  steps: Run scripts/rotate-state-passphrase (it re-encrypts OpenTofu's state)
+  steps: >-
+    Production: put the new passphrase in 1Password's state-passphrase and run scripts/with-secrets
+    scripts/rotate-state-passphrase production with the old one in HOMELAB_STATE_PASSPHRASE_PREVIOUS; the local
+    environments: ~/.config/homelab/local-state.env (docs/installation/production/external-resources.md)
 
 - name: renovate.token
   kind: automatic

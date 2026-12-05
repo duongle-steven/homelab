@@ -154,7 +154,7 @@ terraform {
 	run := func(unit, token string, extra []string, args ...string) (string, error) {
 		cmd := exec.Command("terragrunt", append(args, "--non-interactive", "--log-level", "error")...)
 		cmd.Dir = filepath.Join(root, "infra/production", unit)
-		cmd.Env = append(append(stateEnv(passphraseA, ""), "FAKE_TOKEN="+token, "HOMELAB_STATE_ENDPOINT="+server.URL), extra...)
+		cmd.Env = append(append(stateEnv(passphraseA, ""), "FAKE_TOKEN="+token, "HOMELAB_STATE_ENDPOINT="+server.URL, "HOMELAB_SECRETS=production"), extra...)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -225,7 +225,7 @@ func TestStateRotationSkipsMissingObjects(t *testing.T) {
 
 	cmd := exec.Command("sh", "scripts/rotate-state-passphrase", "production")
 	cmd.Dir = root
-	cmd.Env = append(stateEnv(passphraseB, passphraseA), "FAKE_TOKEN=token-one", "HOMELAB_STATE_ENDPOINT="+s3.url,
+	cmd.Env = append(stateEnv(passphraseB, passphraseA), "FAKE_TOKEN=token-one", "HOMELAB_SECRETS=production", "HOMELAB_STATE_ENDPOINT="+s3.url,
 		"HOMELAB_LAB="+filepath.Join(root, "bin/lab"))
 	rotated, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(rotated))

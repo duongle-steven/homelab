@@ -52,6 +52,20 @@ variable "weather_location" {
   description = "Glance's weather city (a city name only; docs/how-to-guides/glance.md): kept out of git, given once, then kept"
 }
 
+variable "telegram_bot_token" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "Alertmanager's Telegram bot token (production; docs/how-to-guides/alerts.md), from the password manager"
+}
+
+variable "telegram_chat_id" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "The Telegram chat Alertmanager writes to: it names a person's chat, so never in git"
+}
+
 module "weather_location" {
   source = "../kept-value"
   value  = var.weather_location
@@ -77,6 +91,7 @@ locals {
     { "wireguard/private-key" = { "private-key" = wireguard_asymmetric_key.wireguard.private_key } },
     module.github_app_key.value == "" ? {} : { "renovate/github-app" = { "private-key" = module.github_app_key.value } },
     module.weather_location.value == "" ? {} : { "glance/weather" = { "location" = module.weather_location.value } },
+    var.telegram_bot_token == "" || var.telegram_chat_id == "" ? {} : { "monitoring-system/telegram" = { "bot_token" = var.telegram_bot_token, "chat_id" = var.telegram_chat_id } },
   )
   manifest = yamlencode({
     apiVersion = "v1"

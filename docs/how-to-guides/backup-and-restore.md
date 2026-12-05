@@ -105,7 +105,7 @@ After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kani
 
 ## Restore the whole cluster (new hardware, every node lost)
 
-1. Keep the state passphrase (`~/.config/homelab/state.env`). Without it, OpenTofu's state on R2 cannot be read, and
+1. Keep the state passphrase (1Password's `state-passphrase`). Without it, OpenTofu's state on R2 cannot be read, and
    with it OpenBao's unseal key, the Kopia password and the R2 credentials.
 2. Build the nodes and run `just infra deploy production`, as for a first install. Argo CD builds everything from git.
    Velero starts read-only and paused, so it syncs the backup list from R2 and touches nothing.
@@ -146,7 +146,7 @@ if the last run failed. Set the account and its management key up as
 ### Recover from the mirror
 
 Use this when R2's backups were deleted or corrupted (an attack, a mistake). Configure an rclone `b2` remote with a key
-that can list and read the mirror bucket (the restricted mirror key, or the management key from `b2.env`), and pick a
+that can list and read the mirror bucket (the restricted mirror key, or the management key in 1Password's `b2-management`), and pick a
 time `T` just before the loss.
 
 1. Reconstruct the bucket as it was at `T` into a scratch location (an empty bucket or local disk), reading every

@@ -28,22 +28,22 @@ App ID, installation ID and bot id are not secrets: they live in `platform/renov
 
 ## Give the key to production (once, and after a rotation)
 
-```sh
-HOMELAB_GITHUB_APP_KEY=~/Downloads/<app-name>.<date>.private-key.pem just infra deploy production
-```
-
-The path comes from the environment, relative (to where `just` runs), absolute or `~/`, spaces included. OpenTofu keeps the key in its encrypted state (`infra/production/secrets`);
-later runs need no file, so delete it.
+Add the key file to 1Password as a document in the item `github-app-key` (named `private-key.pem`, referenced from
+`~/.config/homelab/secrets.env`: [External resources](../installation/production/external-resources.md)), delete the
+downloaded file, and run `just infra deploy production`. OpenTofu keeps the key in its encrypted state
+(`infra/production/secrets`). `HOMELAB_GITHUB_APP_KEY` holds the key itself, or the path of a file (relative to where
+`just` runs, absolute or `~/`).
 If the unit was applied before the key existed, apply once with the key and
 `-replace=module.github_app_key.terraform_data.kept` in `infra/production/secrets`
-(`terragrunt apply -replace=...`); the plain run refuses rather than ignoring the key.
+(`scripts/with-secrets terragrunt apply -replace=...`); the plain run refuses rather than ignoring the key.
 
 ## Rotate the key
 
 Generate a new key on the App's page, then in `infra/production/secrets`:
 
 ```sh
-HOMELAB_GITHUB_APP_KEY=<new.pem> terragrunt apply -replace=module.github_app_key.terraform_data.kept
+# after replacing the document in 1Password's item github-app-key
+scripts/with-secrets terragrunt apply -replace=module.github_app_key.terraform_data.kept
 ```
 
 Delete the old key on GitHub once Renovate ran with the new one.
