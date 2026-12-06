@@ -1,0 +1,14 @@
+# Grafana's dashboard "Blocky" (files/blocky-dashboard.json): queries, blocked share, cache, the lists' state
+# (system/blocky, docs/how-to-guides/lan-dns.md). Here, not in system/blocky: Grafana's sidecar reads ConfigMaps
+# labelled grafana_dashboard in this namespace only. Blocky's own dashboard is Grafana's v2 format with panels for its
+# query log, which it keeps none of
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blocky-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  blocky.json: |
+{{ .Files.Get "files/blocky-dashboard.json" | indent 4 }}

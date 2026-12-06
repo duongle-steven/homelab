@@ -1,0 +1,23 @@
+# promtool's unit tests for system/argocd-config's PrometheusRule argocd (TestArgoCDAutoSyncPausedRule writes the
+# rendered rule next to this file as rules.yaml)
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  - name: auto-sync off for a day reminds
+    interval: 5m
+    input_series:
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="false",project="default"}
+        values: 1x300
+      - series: argocd_app_info{name="loki",namespace="argocd",autosync_enabled="true",project="default"}
+        values: 1x300
+    alert_rule_test:
+      - {alertname: ArgoCDAutoSyncPaused, eval_time: 23h}
+      - alertname: ArgoCDAutoSyncPaused
+        eval_time: 25h
+        exp_alerts:
+          - exp_labels: {severity: warning, name: grafana}
+            exp_annotations:
+              summary: Argo CD's auto-sync is off for grafana
+              description: >-
+                Application grafana has had auto-sync off for a day: put the incident's fix in git, then turn auto-sync
+                back on (docs/how-to-guides/policy.md).

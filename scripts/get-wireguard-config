@@ -4,7 +4,8 @@ set -eu
 
 PEER="${1}"
 
-export KUBECONFIG=./metal/kubeconfig.yaml
+# The environment is named, never assumed: ENV=sandbox|testbed|production, or KUBECONFIG
+export KUBECONFIG="${KUBECONFIG:-$(dirname "$0")/../infra/${ENV:?set ENV=sandbox, testbed or production (or KUBECONFIG)}/kubeconfig.yaml}"
 
 kubectl -n wireguard exec -it deployment/wireguard -- /app/show-peer "${PEER}"
 kubectl -n wireguard exec -it deployment/wireguard -- cat "/config/peer_${PEER}/peer_${PEER}.conf"

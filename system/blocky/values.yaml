@@ -1,0 +1,140 @@
+# Blocky (docs/superpowers/specs/2026-11-28-lan-dns-design.md, docs/how-to-guides/lan-dns.md): the DNS of 192.168.0.x
+# and the tailnet on its own kube-vip VIP (global.addresses.dnsVIP, from infra/<env>/cluster/config.json). It answers
+# the LAN apps' names with the LAN Gateway's VIP and sends every other name, the public apps' included, to filtering
+# resolvers over DNS over TLS; no query log. The nodes never ask it (infra/_modules/metal: DoT of their own)
+app-template:
+  # Read by templates/_config.tpl (Blocky's config.yml, the ConfigMap below)
+  blocky:
+    # The first label of every host served on the LAN Gateway (Gateway istio-system/gateway), each answered with its
+    # VIP. test/offline/blocky_test.go fails when this list and the routes differ: a new LAN app adds its host here.
+    # A public app's host never goes here (it would be sent to the LAN Gateway, which does not serve it)
+    lanHosts:
+      - argocd
+      - auth
+      - backstage
+      - budget
+      - chat
+      - ci
+      - drive
+      - drop
+      - git
+      - grafana
+      - home
+      - jellyfin
+      - jellyseerr
+      - kargo
+      - kiali
+      - matrix
+      - paperless
+      - prowlarr
+      - radarr
+      - registry
+      - sonarr
+      - speedtest
+      - transmission
+    # Empty: the LAN Gateway's VIP (global.addresses.gatewayVIP)
+    lanAddress: ""
+    # DNS over TLS and over HTTPS to Quad9 and Cloudflare's malware-blocking resolver, by address with their TLS name:
+    # no lookup in plain DNS first, which the ISP modem would intercept. parallel_best asks two and keeps the fastest
+    upstreams:
+      - tcp-tls:9.9.9.9:853#dns.quad9.net
+      - tcp-tls:149.112.112.112:853#dns.quad9.net
+      - tcp-tls:1.1.1.2:853#security.cloudflare-dns.com
+      - tcp-tls:1.0.0.2:853#security.cloudflare-dns.com
+      - https://9.9.9.9/dns-query#dns.quad9.net
+      - https://1.1.1.2/dns-query#security.cloudflare-dns.com
+    # Resolves the blocklists' host over DoT too, instead of the pod's resolver
+    bootstrapDns:
+      - tcp-tls:9.9.9.9:853#dns.quad9.net
+      - tcp-tls:1.1.1.2:853#security.cloudflare-dns.com
+    # Hagezi Pro: ads, trackers, malware. Not pinned, unlike everything else: a blocklist is data whose worth is being
+    # current (Hagezi publishes several times a day), refreshed daily (templates/_config.tpl)
+    denylists:
+      - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.txt
+    # Names Hagezi blocks that we need, each with its reason
+    allowlist: []
+    cacheItems: 20000
+  defaultPodOptions:
+    labels:
+      # Outside the mesh: ztunnel carries TCP only, so DNS over UDP would bypass the mesh's policies anyway;
+      # templates/network-policy.yaml admits it instead
+      istio.io/dataplane-mode: none
+    # Pod Security restricted (system/kyverno): the image's user 100 (its Dockerfile)
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 100
+      runAsGroup: 100
+      seccompProfile:
+        type: RuntimeDefault
+    # One per node, so a node lost keeps the other answering; templates/pod-disruption-budget.yaml keeps a drain from
+    # taking both
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: blocky
+  controllers:
+    blocky:
+      replicas: 2
+      strategy: RollingUpdate
+      defaultContainerOptionsStrategy: merge
+      defaultContainerOptions:
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+      containers:
+        app:
+          image:
+            repository: ghcr.io/0xerr0r/blocky
+            tag: v0.37.0
+          # Hagezi Pro's 238,602 entries took 24-31 MiB (measured 2026-11-28 in a container on the workstation); the
+          # limit leaves room for the cache and a list refresh, which holds the old and the new list for a moment
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          probes:
+            liveness: &probe
+              enabled: true
+              custom: true
+              spec:
+                exec:
+                  command: [/app/blocky, healthcheck, --port, "5353"]
+                periodSeconds: 10
+            readiness: *probe
+  configMaps:
+    config:
+      enabled: true
+      data:
+        config.yml: '{{ include "blocky.config" . }}'
+  persistence:
+    config:
+      enabled: true
+      type: configMap
+      identifier: config
+      globalMounts:
+        - path: /app/config.yml
+          subPath: config.yml
+  # The metrics (Prometheus) and Blocky's HTTP API, inside the cluster only: templates/service.yaml serves DNS on the VIP
+  service:
+    http:
+      controller: blocky
+      ports:
+        http:
+          port: 4000
+  # Prometheus scrapes the metrics on the http Service (job blocky); templates/network-policy.yaml lets it in
+  serviceMonitor:
+    blocky:
+      enabled: true
+      serviceName: blocky
+      endpoints:
+        - port: http
+          scheme: http
+          path: /metrics
+          interval: 1m

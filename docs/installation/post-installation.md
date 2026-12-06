@@ -6,25 +6,27 @@ Save the following files to a safe location like a password manager (if you're u
 
 - `~/.ssh/id_ed25519`
 - `~/.ssh/id_ed25519.pub`
-- `./metal/kubeconfig.yaml`
-- `~/.terraform.d/credentials.tfrc.json`
-- `./external/terraform.tfvars`
+- `./infra/production/kubeconfig.yaml`
+- 1Password's `Homelab` vault, `state-passphrase` above all (without it production's state on R2, which holds OpenBao's
+  unseal key, the Cloudflare tokens and the WireGuard key, cannot be read)
 
 ## Admin credentials
 
 - ArgoCD:
     - Username: `admin`
-    - Password: run `./scripts/argocd-admin-password`
-- Gitea:
-    - Username: `gitea_admin`
-    - Password: get from `global-secrets` namespace
+    - Password: run `ENV=production ./scripts/argocd-admin-password`
+- Forgejo (people log in with Kanidm; `forgejo_admin` works only while the Forgejo pod keeps running: it does not start while Kanidm is unreachable, so bring Kanidm back first after an outage):
+    - Username: `forgejo_admin`
+    - Password: OpenBao `secret/forgejo/generated/admin` (`password`), read with [the admin role](../concepts/secrets-management.md#reading-a-generated-value)
 - Kanidm:
     - Usernames: `admin` and `idm_admin`
-    - Password: run `./scripts/kanidm-reset-password admin` and `./scripts/kanidm-reset-password idm_admin`
+    - Password: kept by the kaniop operator, `kubectl -n kanidm get secret kanidm-admin-passwords -o jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d` (`ADMIN_PASSWORD` for `admin`)
 - Jellyfin and other applications in the \*arr stack: see the [dedicated guide for media management](../how-to-guides/media-management.md)
+- zot: people log in with Kanidm; the `ci` account (htpasswd, password in OpenBao `secret/zot/generated/ci`) is for automation
 - Other apps:
     - Username: `admin`
-    - Password: get from `global-secrets` namespace
+    - Password: OpenBao `secret/<app>/generated/admin` (the property is the entry's `key` in
+      `platform/generated-secrets/values.yaml`), read with [the admin role](../concepts/secrets-management.md#reading-a-generated-value)
 
 ## Backup
 
@@ -33,10 +35,11 @@ Follow the [backup and restore guide](../how-to-guides/backup-and-restore.md) to
 
 ## Run the full test suite
 
-After the homelab has been stabilized, you can run the full test suite to ensure that everything is working properly:
+After the homelab has been stabilized, you can run the specs that run against production (those labelled
+`production`: the smoke checks and Argo CD's) to ensure that everything is working properly:
 
 ```sh
-make test
+just test e2e --env production
 ```
 
 !!! info

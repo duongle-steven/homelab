@@ -1,0 +1,27 @@
+# k3s's CoreDNS imports *.override keys from this ConfigMap into its server block and *.server keys as server blocks of
+# their own (the Corefile itself is managed by k3s). The sandbox: pods would otherwise resolve its names
+# (*.127-0-0-1.nip.io) to their own loopback. Production: the domain goes to Blocky on its VIP (system/blocky, LAN DNS),
+# which answers the LAN apps' names with the LAN Gateway and the public ones from public DNS. The testbed runs no
+# Blocky, so pods pull our images from zot by its name rewritten to the LAN Gateway (docs/how-to-guides/app-delivery.md)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  {{- if .Values.corednsRewrite }}
+  nip-io.override: |
+    rewrite name regex (.*)\.{{ .Values.global.baseDomain | replace "." "\\." }} gateway-istio.istio-system.svc.cluster.local answer auto
+  {{- else if .Values.corednsBlocky }}
+  {{ .Values.global.baseDomain }}.server: |
+    {{ .Values.global.baseDomain }}:53 {
+      errors
+      # Its queries in CoreDNS's metrics too, as the main block's (one listener: CoreDNS shares :9153 between blocks)
+      prometheus :9153
+      cache 30
+      forward . {{ .Values.global.addresses.dnsVIP | required "global.addresses.dnsVIP: Blocky's VIP" }}
+    }
+  {{- else }}
+  registry.override: |
+    rewrite name exact registry.{{ .Values.global.baseDomain }} gateway-istio.istio-system.svc.cluster.local
+  {{- end }}

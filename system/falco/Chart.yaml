@@ -1,0 +1,11 @@
+apiVersion: v2
+name: falco
+version: 0.0.0
+dependencies:
+  - name: falco
+    version: 9.2.2
+    repository: https://falcosecurity.github.io/charts
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+annotations:
+  homelab/name: "Falco"
+  homelab/description: "Runtime detection"

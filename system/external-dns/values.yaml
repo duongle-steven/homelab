@@ -1,5 +1,12 @@
 external-dns:
-  provider: cloudflare
+  provider:
+    name: cloudflare
+  # Routes attached to a Gateway; the DNS target comes from the Gateway (gateway: its kube-vip address,
+  # public: the Cloudflare Tunnel)
+  sources:
+    - gateway-httproute
+  # Never delete records (the previous chart default; the chart now requires it)
+  policy: upsert-only
   txtOwnerId: homelab
   env:
     - name: CF_API_TOKEN
@@ -7,11 +14,20 @@ external-dns:
         secretKeyRef:
           name: cloudflare-api-token
           key: value
+    # --zone-id-filter (every flag reads EXTERNAL_DNS_<FLAG>): only the homelab's zone, whatever else the token sees
+    - name: EXTERNAL_DNS_ZONE_ID_FILTER
+      valueFrom:
+        secretKeyRef:
+          name: cloudflare-api-token
+          key: zone_id
   extraArgs:
-    - --annotation-filter=external-dns.alpha.kubernetes.io/exclude notin (true)
+    - --annotation-filter=external-dns.kubernetes.io/exclude notin (true)
+    # Only the public Gateway's routes: the LAN apps' names stay out of public DNS, Blocky answers them on the LAN and
+    # the tailnet (system/blocky, docs/superpowers/specs/2026-11-28-lan-dns-design.md)
+    - --gateway-name=public
+    - --gateway-namespace=istio-system
   interval: 5m
   triggerLoopOnEvent: true
-  metrics:
+  # Prometheus scrapes it (templates/authorization-policy.yaml lets it in)
+  serviceMonitor:
     enabled: true
-    serviceMonitor:
-      enabled: true

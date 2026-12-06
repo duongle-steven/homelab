@@ -1,0 +1,546 @@
+# Every secret the homelab holds and how it is replaced (docs/superpowers/specs/2026-10-24-secrets-rotation-design.md,
+# decision 3 and its amendments). `lab secrets check` fails when a secret the repository creates has no entry here.
+#
+#   name      what lab secrets rotate takes
+#   kind      how it is replaced (cli/internal/rotate/catalog.go)
+#   class     0 an official overlap (both values work), 1 a failure nobody notices, 2 a person retries, 3 loses data
+#   reason    why that class, or why never
+#   period    how often the scheduled run replaces it; none means by command only
+#   paths     OpenBao paths under secret/ (every destination of a generated secret)
+#   readers   namespace, ExternalSecrets and workloads to restart; people: true when people re-enter the value
+#   steps     what a person does (manual and script)
+#   idle      what must be idle first
+#   workstation  rotated only from a person's run (just infra deploy production names it when due), never the CronJob
+#   envs      the environments that have it (production, sandbox); empty = every one
+#   pending   the task that creates what this entry names; skips the check that the repository has it
+#   settings  method-specific (app, account, OpenTofu unit and resource, kaniop client); a generated secret's key,
+#             length and special are its generator's in platform/generated-secrets (a test keeps them in step)
+
+- name: forgejo.admin
+  kind: app-password
+  class: 1
+  reason: run while lab infra forgejo sync and Forgejo's init container are not running; they read it
+  paths: [forgejo/generated/admin]
+  readers:
+    - {namespace: forgejo, externalSecrets: [forgejo-admin], workloads: [{kind: Deployment, name: forgejo}]}
+  settings: {app: forgejo, key: password, length: 32, special: true}
+
+- name: grafana.admin
+  kind: app-password
+  class: 1
+  reason: only people use it, occasionally
+  paths: [grafana/generated/admin]
+  readers:
+    - {namespace: grafana, externalSecrets: [grafana-admin], workloads: [{kind: Deployment, name: grafana}]}
+  settings: {app: grafana, key: password, length: 32, special: true}
+
+- name: paperless.admin
+  kind: app-password
+  class: 1
+  reason: only people use it, occasionally
+  paths: [paperless/generated/admin]
+  readers:
+    - {namespace: paperless, externalSecrets: [paperless-secret], workloads: [{kind: Deployment, name: paperless}]}
+  settings: {app: paperless, key: PAPERLESS_ADMIN_PASSWORD, length: 32, special: true}
+
+- name: kiali.signing-key
+  kind: generated
+  class: 2
+  reason: every Kiali session ends (admins sign in again)
+  paths: [kiali/generated/signing-key]
+  readers:
+    - {namespace: kiali, externalSecrets: [kiali-signing-key], workloads: [{kind: Deployment, name: kiali}]}
+  settings: {key: key, length: 32, special: false}
+
+- name: paperless.secret-key
+  kind: generated
+  class: 2
+  reason: >-
+    paperless has no SECRET_KEY_FALLBACKS, so every session ends and people log in again; restart while no task is
+    queued, the hourly task retrains the classifier file
+  paths: [paperless/generated/secret-key]
+  readers:
+    - {namespace: paperless, externalSecrets: [paperless-secret], workloads: [{kind: Deployment, name: paperless}]}
+  idle: paperless
+  settings: {key: PAPERLESS_SECRET_KEY, length: 64, special: false}
+
+- name: registry.puller
+  kind: generated
+  class: 1
+  reason: >-
+    zot's htpasswd (user puller) and every namespace that pulls our images read it (system/secret-store's zot-pull);
+    a pull while they differ fails and the kubelet retries it
+  period: 2160h
+  paths: [zot/generated/puller, kargo/generated/zot-puller, blog/generated/zot-puller, delivery-test/generated/zot-puller]
+  readers:
+    - {namespace: zot, externalSecrets: [zot-auth], workloads: [{kind: StatefulSet, name: zot}]}
+    - {namespace: kargo, externalSecrets: [zot-pull]}
+    - {namespace: blog, externalSecrets: [zot-pull]}
+    - {namespace: delivery-test, externalSecrets: [zot-pull]}
+  settings: {key: password, length: 32, special: false}
+
+- name: registry.ci
+  kind: generated
+  class: 2
+  reason: >-
+    zot's htpasswd (user ci) and the golden path's push read it together (platform/zot, platform/ci); a build that
+    starts while they differ fails, so the rotation waits for no running step of the golden path
+  period: 2160h
+  paths: [zot/generated/ci, ci/generated/registry]
+  readers:
+    - {namespace: zot, externalSecrets: [zot-auth], workloads: [{kind: StatefulSet, name: zot}]}
+    - {namespace: ci, externalSecrets: [registry]}
+  idle: ci
+  settings: {key: password, length: 32, special: false}
+
+- name: ntfy.alerts-token
+  kind: ntfy-overlap
+  class: 0
+  reason: ntfy accepts several tokens per user; each step is an ntfy restart, Alertmanager reads the file at every notification
+  period: 2160h
+  paths: [ntfy/generated/alerts-token, monitoring-system/generated/ntfy]
+  readers:
+    - {namespace: ntfy, externalSecrets: [ntfy-auth], workloads: [{kind: Deployment, name: ntfy}]}
+    - {namespace: monitoring-system, externalSecrets: [ntfy]}
+  settings: {user: alerts, key: token, length: 29, special: false}
+
+- name: ntfy.alerts-password
+  kind: generated
+  class: 1
+  reason: nothing reads it at runtime but ntfy's own NTFY_AUTH_USERS
+  period: 2160h
+  paths: [ntfy/generated/alerts-password]
+  readers:
+    - {namespace: ntfy, externalSecrets: [ntfy-auth], workloads: [{kind: Deployment, name: ntfy}]}
+  settings: {key: password, length: 32, special: false}
+
+- name: ntfy.phone-token
+  kind: ntfy-overlap
+  class: 0
+  reason: both tokens are listed until people confirm the new one, then the old one is dropped
+  paths: [ntfy/generated/phone-token]
+  readers:
+    - {namespace: ntfy, externalSecrets: [ntfy-auth], workloads: [{kind: Deployment, name: ntfy}]}
+    - {people: true}
+  settings: {user: phone, key: token, length: 29, special: false}
+
+- name: ntfy.phone-password
+  kind: generated
+  class: 2
+  reason: people re-enter it in their phones
+  paths: [ntfy/generated/phone-password]
+  readers:
+    - {namespace: ntfy, externalSecrets: [ntfy-auth], workloads: [{kind: Deployment, name: ntfy}]}
+    - {people: true}
+  settings: {key: password, length: 32, special: false}
+
+- name: forgejo.deploy-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, then the old one deleted
+  period: 2160h
+  paths: [forgejo/deploy]
+  settings: {account: deploy}
+
+- name: forgejo.argocd-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, then the old one deleted
+  period: 2160h
+  paths: [argocd/forgejo]
+  readers:
+    - {namespace: argocd, externalSecrets: [argocd-repo-forgejo]}
+  settings: {account: argocd}
+
+- name: forgejo.ci-bot-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, then the old one deleted; each step reads the Secret at its start
+  period: 2160h
+  paths: [ci/forgejo-token]
+  readers:
+    - {namespace: ci, externalSecrets: [forgejo]}
+  settings: {account: ci-bot}
+
+- name: ci.webhook
+  kind: manual
+  class: 1
+  reason: >-
+    Forgejo's org ci webhook sends it to Argo Events' EventSource, which refuses a request without it; between the two
+    changes a push builds nothing (push again). Only Forgejo's pods reach the EventSource (platform/ci's allow)
+  paths: [ci/generated/webhook]
+  readers:
+    - {namespace: ci, externalSecrets: [webhook]}
+  steps: >-
+    Write a new random value to ci/generated/webhook (key token) with the admin role, run lab infra forgejo sync
+    (Forgejo's hook gets it), then restart the EventSource (kubectl -n ci rollout restart deployment -l
+    eventsource-name=forgejo)
+  settings: {key: token, length: 32, special: false}
+
+- name: ci.signing-key
+  kind: manual
+  class: 1
+  reason: >-
+    OpenBao's transit key ci-signing, which signs the golden path's images and never leaves OpenBao. A new version
+    signs from then on while the old ones still verify only if Kyverno knows them, so it is rotated by a person
+  steps: >-
+    Rotate it with the admin role (bao write -f transit/keys/ci-signing/rotate), sync platform/ci in Argo CD (its
+    PostSync Job copies the new public key to ci/ci-signing-public-key), then rebuild the images still running that the
+    old version signed (docs/how-to-guides/in-cluster-ci.md)
+
+- name: kanidm-client.actualbudget
+  kind: kaniop-client
+  class: 2
+  reason: a login fails until Actual Budget restarts (it reads the secret at start); open sessions stay
+  readers:
+    - {namespace: actualbudget, workloads: [{kind: Deployment, name: actualbudget}]}
+  settings: {client: actualbudget, namespace: actualbudget}
+
+- name: kanidm-client.argocd
+  kind: kaniop-client
+  class: 1
+  reason: Argo CD reads the new secret live
+  readers:
+    - {namespace: argocd}
+  settings: {client: argocd, namespace: argocd}
+
+- name: kanidm-client.forgejo
+  kind: kaniop-client
+  class: 2
+  reason: a login fails until Forgejo restarts (it reads the secret at start)
+  readers:
+    - {namespace: forgejo, workloads: [{kind: Deployment, name: forgejo}]}
+  settings: {client: forgejo, namespace: forgejo}
+
+- name: kanidm-client.grafana
+  kind: kaniop-client
+  class: 2
+  reason: every login fails (401 at the token exchange) until Grafana restarts
+  readers:
+    - {namespace: grafana, workloads: [{kind: Deployment, name: grafana}]}
+  settings: {client: grafana, namespace: grafana}
+
+- name: kanidm-client.kiali
+  kind: kaniop-client
+  class: 2
+  reason: a login fails until Kiali restarts (it reads the secret file at start); only admins use it
+  readers:
+    - {namespace: kiali, workloads: [{kind: Deployment, name: kiali}]}
+  settings: {client: kiali, namespace: kiali}
+
+- name: kanidm-client.backstage
+  kind: kaniop-client
+  class: 2
+  reason: a sign-in to Backstage fails until it restarts (it reads the secret at start); open sessions stay
+  readers:
+    - {namespace: backstage, workloads: [{kind: Deployment, name: backstage}]}
+  settings: {client: backstage, namespace: backstage}
+
+- name: kanidm-client.argo-workflows
+  kind: kaniop-client
+  class: 2
+  reason: a login to the CI's UI fails until Argo Server restarts (it reads the secret at start); pipelines run on
+  readers:
+    - {namespace: argo-workflows, workloads: [{kind: Deployment, name: argo-workflows-server}]}
+  settings: {client: argo-workflows, namespace: argo-workflows}
+
+- name: kanidm-client.matrix
+  kind: kaniop-client
+  class: 2
+  reason: a login fails until tuwunel restarts (it reads the secret file at start); open sessions stay
+  readers:
+    - {namespace: matrix, workloads: [{kind: Deployment, name: matrix-server}]}
+  settings: {client: matrix, namespace: matrix}
+
+- name: kanidm-client.paperless
+  kind: kaniop-client
+  class: 2
+  reason: a login fails until paperless restarts (it reads the secret at start)
+  readers:
+    - {namespace: paperless, workloads: [{kind: Deployment, name: paperless}]}
+  settings: {client: paperless, namespace: paperless}
+
+- name: kanidm.admin-passwords
+  kind: kanidm-admin
+  class: 1
+  reason: only lab, the tests and kaniop use admin and idm_admin; kaniop writes new ones when their Secret is deleted
+  settings: {namespace: kanidm, accounts: "admin,idm_admin"}
+
+- name: cloudflare.cert-manager
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: >-
+    -replace destroys the old token in the same apply, before infra-secrets pushes the new one; cert-manager reads the
+    token at each DNS01 solve and retries (confirm at the first production rotation)
+  period: 2160h
+  paths: [cert-manager/cloudflare]
+  readers:
+    - {namespace: cert-manager, externalSecrets: [cloudflare-api-token]}
+  settings: {unit: infra/production/cloudflare, resource: cloudflare_account_token.cert_manager}
+
+- name: cloudflare.external-dns
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: >-
+    -replace destroys the old token in the same apply; external-dns reads it as an environment variable, restarts and
+    retries on its next sync (confirm at the first production rotation)
+  period: 2160h
+  paths: [external-dns/cloudflare]
+  readers:
+    - {namespace: external-dns, externalSecrets: [cloudflare-api-token], workloads: [{kind: Deployment, name: external-dns}]}
+  settings: {unit: infra/production/cloudflare, resource: cloudflare_account_token.external_dns}
+
+- name: cloudflare.tunnel
+  envs: [production]
+  kind: opentofu
+  class: 2
+  reason: >-
+    -replace of the tunnel secret updates the same Tunnel in place; cloudflared keeps serving until it restarts, and
+    with one replica the public routes drop for the restart (seamless with two; confirm in production)
+  paths: [cloudflared/cloudflare]
+  readers:
+    - {namespace: cloudflared, externalSecrets: [cloudflared-credentials], workloads: [{kind: Deployment, name: cloudflared}]}
+  settings: {unit: infra/production/cloudflare, resource: random_password.tunnel_secret}
+
+- name: backup.r2-token
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: >-
+    one apply replaces the token; a failed upload is retried by the next schedule; never rotate at 02:00, the daily
+    backup (confirm in production)
+  period: 2160h
+  paths: [velero/repository]
+  readers:
+    - {namespace: velero, externalSecrets: [velero-credentials], workloads: [{kind: Deployment, name: velero}]}
+  settings: {unit: infra/production/backup, resource: cloudflare_account_token.backup}
+
+- name: backup.kopia-password
+  envs: [production]
+  kind: never
+  reason: >-
+    Velero uses one password for every repository and has no change-password, so a new value makes every existing
+    repository unreadable; Kopia's own change-password only re-wraps the key, so it gains nothing against a leak. After
+    a leak: new repositories (new password, new prefix) while the old ones age out, by hand
+  paths: [velero/encryption]
+
+# The off-site backup mirror to B2 (threat model G9). Both tokens live in one OpenBao secret (the mirror's rclone
+# config); replacing either re-applies infra/production/backup and pushes the regenerated config.
+- name: backup-mirror.b2-key
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: >-
+    one apply replaces the restricted B2 mirror key; a failed mirror is retried by the next day's run, and the mirror
+    is a secondary copy (R2 stays primary)
+  period: 2160h
+  paths: [backup-mirror/rclone]
+  readers:
+    - {namespace: backup-mirror, externalSecrets: [backup-mirror-rclone], workloads: [{kind: CronJob, name: backup-mirror}]}
+  settings: {unit: infra/production/backup, resource: b2_application_key.mirror}
+
+- name: backup-mirror.r2-read
+  envs: [production]
+  kind: opentofu
+  class: 1
+  reason: one apply replaces the read-only R2 token the mirror reads with; a failed mirror is retried by the next day's run
+  period: 2160h
+  paths: [backup-mirror/rclone]
+  readers:
+    - {namespace: backup-mirror, externalSecrets: [backup-mirror-rclone], workloads: [{kind: CronJob, name: backup-mirror}]}
+  settings: {unit: infra/production/backup, resource: cloudflare_account_token.backup_read}
+
+- name: b2.management
+  # On the workstation only (1Password's b2-management, read by scripts/with-secrets): it never reaches state or the cluster
+  workstation: true
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: a B2 account holds several application keys, so the new one works beside the old
+  steps: >-
+    Create a B2 key with the bucket and key capabilities only, through the API (docs/installation/production/
+    external-resources.md#backblaze-b2: no file capability), put it in 1Password's item b2-management, run just infra
+    deploy production, then delete the old key
+    (docs/installation/production/external-resources.md)
+
+- name: velero.s3
+  envs: [sandbox]
+  kind: generated
+  class: 1
+  reason: sandbox only, the stand-in S3 server's secret key; a failed upload is retried by the next schedule
+  paths: [velero/generated/s3]
+  readers:
+    # The S3 server (templates/s3-dev.yaml) and Velero, its client
+    - {namespace: velero, externalSecrets: [s3, velero-credentials], workloads: [{kind: Deployment, name: s3}, {kind: Deployment, name: velero}]}
+  settings: {key: password, length: 32, special: false}
+
+- name: velero.encryption
+  envs: [sandbox]
+  kind: never
+  reason: sandbox only; the same as backup.kopia-password, Velero cannot change the password of existing repositories
+  paths: [velero/generated/encryption]
+
+- name: renovate.github-app-key
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: a GitHub App holds several private keys, so the new one works beside the old
+  paths: [renovate/github-app]
+  readers:
+    - {namespace: renovate, externalSecrets: [renovate-github-app]}
+  steps: >-
+    Generate a new private key in the GitHub App's settings (GitHub has no API for it), replace 1Password's document
+    github-app-key with it and apply its kept value (docs/how-to-guides/renovate.md), then delete the old key.
+    lab stops and gives these steps, then deletes the old key
+
+- name: glance.weather-location
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: not a credential, the weather's city kept out of the public repository for privacy; Glance reads it at start
+  paths: [glance/weather]
+  readers:
+    - {namespace: glance, externalSecrets: [glance-weather]}
+  steps: >-
+    Change 1Password's item weather (a city name, never a district or coordinates), then in infra/production/secrets
+    run scripts/with-secrets terragrunt apply -replace=module.weather_location.terraform_data.kept, force-sync
+    PushSecret glance.weather and ExternalSecret glance-weather, then restart Glance (docs/how-to-guides/glance.md)
+
+- name: forgejo-db
+  kind: cnpg-password
+  class: 1
+  reason: >-
+    the instance manager applies the new password to the role within seconds; Forgejo keeps its open connections, and
+    a restart right after makes it class 1 (2 at worst: a request fails while a new connection is refused)
+  readers:
+    - {namespace: forgejo, workloads: [{kind: Deployment, name: forgejo}]}
+  settings: {secret: forgejo-db-app, namespace: forgejo, derived: "uri,fqdn-uri,jdbc-uri,fqdn-jdbc-uri,pgpass"}
+
+- name: telegram.bot-token
+  envs: [production]
+  kind: manual
+  class: 1
+  reason: Alertmanager retries, and ntfy still delivers; it reads bot_token_file at every notification, no restart
+  paths: [monitoring-system/telegram]
+  readers:
+    - {namespace: monitoring-system, externalSecrets: [telegram]}
+  steps: >-
+    Revoke the token with BotFather (/revoke; there is no overlap), put the new one in the password manager's item,
+    then run just infra deploy production (docs/how-to-guides/alerts.md)
+
+- name: k3s.encryption-key
+  envs: [production]
+  kind: manual
+  class: 1
+  reason: >-
+    k3s's key for Secrets in etcd, on each server's disk. With stolen disks set aside it guards little, and k3s warns a
+    wrong rotation can corrupt the cluster for good, so it is rotated only by a person, when there is a reason
+  steps: >-
+    On one server, k3s secrets-encrypt rotate-keys, then restart k3s on each server in turn; k3s secrets-encrypt status
+    says All hashes match only a little after the last restart (docs/how-to-guides/cluster-scan.md)
+
+- name: k3s.token
+  envs: [production]
+  kind: manual
+  class: 2
+  reason: >-
+    k3s's cluster token, which a server shows to join. No overlap, and only k3s's own command replaces it, so it is
+    rotated only by a person. Not yet run here: read k3s's docs for the current steps first
+  steps: >-
+    Not yet run on this repository's clusters. k3s's documented steps: on one server, k3s token rotate --token <old>
+    --new-token <new>; restart k3s on every server in turn; update the enrollment token file of any node yet to join
+    (lab cluster enroll)
+
+- name: openbao.unseal-key
+  kind: never
+  reason: it holds all of OpenBao's data; a new key means a new OpenBao, so nothing is gained against a leak
+
+- name: wireguard.private-key
+  kind: never
+  reason: it is in every peer; replacing it means changing every device by hand
+  paths: [wireguard/private-key]
+
+- name: tailscale.oauth-client
+  # On the workstation only (1Password's tailscale-oauth, read by scripts/with-secrets): it never reaches state or the cluster
+  workstation: true
+  envs: [production]
+  kind: manual
+  class: 0
+  reason: a tailnet holds several OAuth clients, so the new one works beside the old
+  steps: >-
+    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, put
+    it in 1Password's item tailscale-oauth, run just infra deploy production, then delete the old client
+    (docs/installation/production/external-resources.md)
+
+- name: state.passphrase
+  kind: script
+  class: 1
+  reason: only the workstation and CI read it
+  steps: >-
+    Production: put the new passphrase in 1Password's state-passphrase and run scripts/with-secrets
+    scripts/rotate-state-passphrase production with the old one in HOMELAB_STATE_PASSPHRASE_PREVIOUS; the local
+    environments: ~/.config/homelab/local-state.env (docs/installation/production/external-resources.md)
+
+- name: renovate.token
+  kind: automatic
+  reason: each Renovate run mints its own installation token and revokes it when the run ends
+
+- name: state.r2-credentials
+  kind: automatic
+  reason: the R2 credentials for OpenTofu's state expire (lab infra state credentials)
+
+- name: tls.certificates
+  kind: automatic
+  reason: cert-manager renews them
+
+- name: forgejo.backstage-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, Backstage restarts on it, then the old one is deleted
+  period: 2160h
+  paths: [backstage/forgejo-token]
+  readers:
+    - {namespace: backstage, externalSecrets: [backstage-forgejo], workloads: [{kind: Deployment, name: backstage}]}
+  settings: {account: backstage}
+
+- name: forgejo.kargo-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, Kargo's controller reads it at its next promotion, then the old one is deleted
+  period: 2160h
+  paths: [kargo/forgejo-token]
+  readers:
+    - {namespace: kargo, externalSecrets: [kargo-forgejo]}
+  settings: {account: kargo}
+
+- name: argocd.backstage-password
+  kind: generated
+  class: 1
+  reason: >-
+    Argo CD reads argocd-secret live; Backstage restarts on the new password, its Argo CD tab failing in between
+  paths: [argocd/generated/backstage-password, backstage/generated/argocd-password]
+  readers:
+    - {namespace: argocd, externalSecrets: [argocd-backstage-account]}
+    - {namespace: backstage, externalSecrets: [backstage-argocd], workloads: [{kind: Deployment, name: backstage}]}
+  settings: {key: password, length: 32, special: false}
+
+- name: backstage.session-secret
+  kind: generated
+  class: 2
+  reason: every Backstage session ends (people sign in again)
+  paths: [backstage/generated/session-secret]
+  readers:
+    - {namespace: backstage, externalSecrets: [backstage-session], workloads: [{kind: Deployment, name: backstage}]}
+  settings: {key: secret, length: 64, special: false}

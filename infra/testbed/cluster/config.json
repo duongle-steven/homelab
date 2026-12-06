@@ -1,0 +1,25 @@
+{
+  "init_host": "homelab-1",
+  "slow_control_plane": true,
+  "vip": "192.168.100.10",
+  "network": {
+    "prefix_length": 24,
+    "gateway": "192.168.100.1"
+  },
+  "service_vips": {
+    "gateway": "192.168.100.2",
+    "wireguard": "192.168.100.3",
+    "dns": "192.168.100.4"
+  },
+  "domain": "192-168-100-2.nip.io",
+  "zone": "192-168-100-2.nip.io",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "seed_repository": "https://github.com/duongle-steven/homelab",
+  "registry_mirrors": {
+    "docker.io": "http://192.168.100.1:5101",
+    "ghcr.io": "http://192.168.100.1:5102",
+    "quay.io": "http://192.168.100.1:5103",
+    "registry.k8s.io": "http://192.168.100.1:5104",
+    "code.forgejo.org": "http://192.168.100.1:5105"
+  }
+}

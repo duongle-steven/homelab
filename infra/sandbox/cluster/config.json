@@ -1,0 +1,16 @@
+{
+  "vip": "",
+  "network": {
+    "prefix_length": 16,
+    "gateway": "172.28.0.1"
+  },
+  "service_vips": {
+    "gateway": "",
+    "wireguard": "",
+    "dns": ""
+  },
+  "domain": "127-0-0-1.nip.io",
+  "zone": "",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "seed_repository": "https://github.com/duongle-steven/homelab"
+}

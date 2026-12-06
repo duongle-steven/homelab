@@ -1,0 +1,139 @@
+# Kyverno (docs/superpowers/specs/2026-10-27-policy-design.md): Pod Security restricted, pinned images and allowed
+# registries, refused at admission (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), the image
+# signatures audited until the first release signs. scripts/check-policy runs the same policies in CI. A workload that
+# must break one has a PolicyException in its own chart or app file, with its reason.
+#
+# Fail-closed: while no admission replica answers, a new pod is refused, except in these namespaces, which Kyverno, DNS,
+# Ceph and the mesh need to start without it *(user, 2026-11-29)*. Kept in step with kyverno.config.webhooks and
+# kyverno-policies.vpolExclude below (test/offline/kyverno_enforce_test.go)
+excludedNamespaces: [istio-system, kube-system, kyverno, rook-ceph]
+kyverno:
+  # The same images from ghcr.io: reg.kyverno.io fronts it, and the sandbox's pull-through cache cannot follow that
+  global:
+    image:
+      registry: ghcr.io
+  features:
+    # Each policy's own failurePolicy holds (Fail, except the audited signature policies)
+    forceFailurePolicyIgnore:
+      enabled: false
+    # Each exception lives beside what it excuses, in that component's namespace. Whoever can create one there skips
+    # the policies it names: only Argo CD and an admin kubeconfig may (templates/exception-admission.yaml)
+    policyExceptions:
+      enabled: true
+      namespace: "*"
+  config:
+    # The namespaces left out (excludedNamespaces above; kyverno by the chart's excludeKyvernoNamespace)
+    webhooks:
+      namespaceSelector:
+        matchExpressions:
+          - key: kubernetes.io/metadata.name
+            operator: NotIn
+            values: [istio-system, kube-system, rook-ceph]
+  # Kyverno's own ClusterRoles would give every namespace admin PolicyException writes: only Argo CD and an admin
+  # kubeconfig create them (templates/exception-admission.yaml)
+  rbac:
+    roles:
+      aggregate:
+        admin: false
+  # The API server calls these webhooks: outside the mesh (CLAUDE.md, mesh)
+  # Outside the mesh, each opens only its webhook port (templates/network-policy.yaml: the chart's own opens every
+  # port to everyone)
+  admissionController:
+    # Fail-closed needs an answer while a node is drained or lost: one replica per node, at most one down at a time
+    replicas: 3
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: null
+      maxUnavailable: 1
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution: null
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: admission-controller
+              app.kubernetes.io/instance: kyverno
+    podLabels:
+      istio.io/dataplane-mode: none
+    container:
+      extraArgs:
+        allowedResults: fail,error,warn
+  cleanupController:
+    # Named so Argo CD restores it, like the reports controller's (below)
+    replicas: 1
+    podLabels:
+      istio.io/dataplane-mode: none
+  # Only validating policies here: no generate or mutate-existing policy for it to run
+  backgroundController:
+    enabled: false
+  # Reports hold only what needs attention (a result per policy and workload otherwise: mostly pass). At the defaults
+  # the reports controller, aggregating them under its client rate limit (20/s, burst 50), could not renew its
+  # leader Lease in time and restarted, again and again (the sandbox, 2026-10-28)
+  reportsController:
+    # Named so Argo CD owns the field and restores it: the chart leaves it out, so the pre-delete hook (scale-to-zero,
+    # run when the Application is deleted) or a person scaling it down left it at zero, the background scans and
+    # reports stopped with no alert (the sandbox, 2026-12-01); one replica, its work is behind a leader Lease
+    replicas: 1
+    extraArgs:
+      allowedResults: fail,error,warn
+      clientRateLimitQPS: 50
+      clientRateLimitBurst: 100
+    # Its working set reaches about 125Mi (the sandbox, 2026-10-29). At the chart's 128Mi limit the kernel kept
+    # reclaiming its memory, the process stalled, its Lease renewal missed the deadline and it exited: 64 restarts in
+    # 8 hours, reports late or missing
+    resources:
+      requests:
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+  crds:
+    install: false
+kyverno-policies:
+  podSecurityStandard: restricted
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  vpolExclude:
+    excludeNamespaces: [istio-system, kube-system, kyverno, rook-ceph]
+    # Pods only at admission: Kyverno also judges the pods' controllers (autogen, which this chart cannot turn off),
+    # and refusing those while Kyverno is down would stop Argo CD's syncs (a sync it gave up is not retried for the
+    # same revision) and the CronJobs' runs. Kyverno builds each policy's webhook from its matchConditions (its own
+    # config.matchConditions reach only its exception webhooks, seen on the sandbox), so the condition sits here: pods
+    # are refused at creation and their controllers retry; the controllers are judged before merge (scripts/ci-check
+    # policy). A pod's update that leaves its spec alone (the Job controller's or the garbage collector's finalizer,
+    # CloudNativePG relabelling its primary) is not sent either, so those go on during an outage; a changed spec (an
+    # image swapped on a bare pod) still is. Kept in step with templates/images.yaml
+    matchConditions:
+      - name: pods-only
+        expression: "request.resource.resource == 'pods'"
+      - name: spec-changes-only
+        expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
+  # The golden path's build pods run in user namespaces (hostUsers: false, platform/ci)
+  podSecurityUserNamespaces: true
+# Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there
+registries: [docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, code.forgejo.org, public.ecr.aws, lscr.io]
+# Images GitHub Actions signs keyless on master with their SBOM (templates/signed-image-policies.yaml): production only
+signedImages:
+  enabled: true
+  images:
+    lab:
+      what: lab's image (platform/secrets-rotation)
+      image: ghcr.io/duongle-steven/homelab-lab*
+      workflow: lab-image.yaml
+    backstage:
+      what: Backstage's image (platform/backstage)
+      image: ghcr.io/duongle-steven/homelab-backstage*
+      workflow: backstage-image.yaml
+# k3s's own workloads in kube-system (templates/kube-system-exceptions.yaml): they break restricted, and k3s rewrites
+# their manifests at every start, so they are excused here rather than fixed (G1,
+# docs/superpowers/specs/2026-11-27-policy-report-alert-design.md). Each matches the names starting with its key (or
+# prefix)
+kubeSystemExceptions:
+  coredns:
+    reason: "k3s's packaged CoreDNS adds NET_BIND_SERVICE and states no runAsNonRoot or seccomp profile (the nodes' seccomp-default gives it RuntimeDefault)"
+    policies: [disallow-capabilities-strict, require-run-as-nonroot, restrict-seccomp-strict]
+  metrics-server:
+    reason: "k3s's packaged metrics-server states no seccomp profile (the nodes' seccomp-default gives it RuntimeDefault)"
+    policies: [restrict-seccomp-strict]
+  kube-vip:
+    reason: "kube-vip (infra/_modules/metal) announces the VIPs on the host network as root with NET_ADMIN and NET_RAW, and states no seccomp profile or allowPrivilegeEscalation: revisit (a change rolls the nodes). Listed from its manifest: no Kyverno has judged it yet"
+    policies: [disallow-capabilities, disallow-capabilities-strict, disallow-host-namespaces, disallow-privilege-escalation, require-run-as-nonroot, restrict-seccomp-strict]

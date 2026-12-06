@@ -1,0 +1,11 @@
+apiVersion: v2
+name: argo-events
+version: 0.0.0
+dependencies:
+  - name: argo-events
+    version: 2.4.28
+    repository: https://argoproj.github.io/argo-helm
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+annotations:
+  homelab/name: "Argo Events"
+  homelab/description: "The events that start CI runs"

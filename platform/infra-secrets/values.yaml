@@ -1,0 +1,29 @@
+# Secrets OpenTofu writes into this namespace (unit infra/<env>/secrets: Secret <namespace>.<name>, one key per
+# property) and pushes to OpenBao's secret/<namespace>/<name>; readers use their namespace's SecretStore openbao.
+# OpenTofu is the source: a changed value replaces OpenBao's (docs/concepts/secrets-management.md)
+secrets:
+  - path: cert-manager/cloudflare
+    properties: [api_token]
+  - path: external-dns/cloudflare
+    properties: [api_token, zone_id]
+  - path: cloudflared/cloudflare
+    properties: [credentials.json]
+  - path: wireguard/private-key
+    properties: [private-key]
+  - path: renovate/github-app
+    properties: [private-key]
+  # Off-site backups (infra/production/backup): the credentials file (with R2's endpoint) and Kopia's password
+  - path: velero/repository
+    properties: [cloud]
+  - path: velero/encryption
+    properties: [password]
+  # The off-site backup mirror's rclone config (infra/_modules/backup, threat model G9): the read-only R2 source and
+  # the restricted B2 destination remotes, read by system/backup-mirror's ExternalSecret
+  - path: backup-mirror/rclone
+    properties: [rclone.conf]
+  # Glance's weather city (apps/glance.yaml): production's from HOMELAB_WEATHER_LOCATION, the sandbox's a placeholder
+  - path: glance/weather
+    properties: [location]
+  # Alertmanager's Telegram bot (system/monitoring-system): production only, from the password manager
+  - path: monitoring-system/telegram
+    properties: [bot_token, chat_id]

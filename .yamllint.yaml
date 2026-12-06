@@ -1,9 +1,22 @@
 ignore: |
   templates/
   mkdocs.yml
+  .direnv/
+  site/
+  # backstage/'s dependencies (yarn install) and its build output
+  node_modules/
+  dist-types/
+  .terragrunt-cache/
+  # Upstream's manifests, vendored unchanged (csi-driver-host-path)
+  system/csi-hostpath/files/
+  # kube-bench's benchmark, vendored unchanged from its main branch
+  test/kube-bench-cfg/
 
 extends: default
 
 rules:
   document-start: disable
   line-length: disable
+  # GitHub Actions' "on:" key
+  truthy:
+    check-keys: false

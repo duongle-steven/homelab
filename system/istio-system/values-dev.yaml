@@ -1,0 +1,7 @@
+corednsRewrite: true
+# One node: a second istiod would only compete for it
+istiod:
+  pilot:
+    autoscaleMin: 1
+# Every request traced: the sandbox's traffic is the tests'
+tracingSamplingPercentage: 100

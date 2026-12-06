@@ -3,5 +3,9 @@ name: external-secrets
 version: 0.0.0
 dependencies:
   - name: external-secrets
-    version: 0.10.2
+    version: 2.12.0
     repository: https://charts.external-secrets.io
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+annotations:
+  homelab/name: "External Secrets"
+  homelab/description: "Secrets from OpenBao into namespaces"

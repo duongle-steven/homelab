@@ -1,0 +1,72 @@
+# Random secrets generated for this cluster and written straight into OpenBao, once per destination
+# (secret/<namespace>/generated/<name>, the only paths the writer reaches): a Password generator and a PushSecret
+# each (templates/), no Secret in this namespace. Readers use their namespace's SecretStore openbao. A value two
+# namespaces need is two destinations of one entry, written by the same push; a destination added later gets the
+# existing value by hand first (docs/concepts/secrets-management.md). Never rotated automatically.
+secrets:
+  - name: forgejo.admin
+    key: password
+    special: true
+    destinations: [forgejo/generated/admin]
+  - name: paperless.admin
+    key: PAPERLESS_ADMIN_PASSWORD
+    special: true
+    destinations: [paperless/generated/admin]
+  # paperless 3 refuses to start without it
+  - name: paperless.secret-key
+    key: PAPERLESS_SECRET_KEY
+    length: 64
+    destinations: [paperless/generated/secret-key]
+  # Kiali signs its session cookies with it (AES: 32 characters)
+  - name: kiali.signing-key
+    key: key
+    length: 32
+    destinations: [kiali/generated/signing-key]
+  - name: grafana.admin
+    key: password
+    special: true
+    destinations: [grafana/generated/admin]
+  # zot's machine account ci (its htpasswd) and the golden path's push (platform/ci)
+  - name: registry.ci
+    key: password
+    destinations: [zot/generated/ci, ci/generated/registry]
+  # zot's read-only account puller (its htpasswd) and every namespace that pulls our images (system/secret-store's
+  # zotPull: its Secret zot-pull)
+  - name: registry.puller
+    key: password
+    destinations: [zot/generated/puller, kargo/generated/zot-puller, blog/generated/zot-puller]
+  # Forgejo's org ci webhook to Argo Events (Authorization: Bearer, set by lab infra forgejo sync)
+  - name: ci.webhook
+    key: token
+    destinations: [ci/generated/webhook]
+  # ntfy (apps/ntfy.yaml): user alerts publishes (Alertmanager), user phone subscribes (people's apps). No symbols:
+  # ntfy's lists are comma-separated. ntfy tokens are tk_ plus 29 characters: the readers add the prefix
+  - name: ntfy.alerts-token
+    key: token
+    length: 29
+    destinations: [ntfy/generated/alerts-token, monitoring-system/generated/ntfy]
+  - name: ntfy.alerts-password
+    key: password
+    destinations: [ntfy/generated/alerts-password]
+  - name: ntfy.phone-token
+    key: token
+    length: 29
+    destinations: [ntfy/generated/phone-token]
+  - name: ntfy.phone-password
+    key: password
+    destinations: [ntfy/generated/phone-password]
+  # Argo CD's local account backstage (system/argocd-config bcrypts it into argocd-secret), and Backstage's Argo CD
+  # plugin signing in with it
+  - name: argocd.backstage-password
+    key: password
+    destinations: [argocd/generated/backstage-password, backstage/generated/argocd-password]
+  # Backstage's session cookies
+  - name: backstage.session-secret
+    key: secret
+    length: 64
+    destinations: [backstage/generated/session-secret]
+# Environment-specific additions, so the list above does not have to be restated
+extraSecrets: []
+# More destinations for an entry above, by name: an environment's own readers (values-dev.yaml: the sandbox's
+# delivery-test), since Helm replaces a list a values file restates
+extraDestinations: {}

@@ -6,31 +6,29 @@ WireGuard but keep Tailscale as a backup for when the WireGuard server is down.
 
 ## Tailscale (requires third-party account)
 
-Get an [auth key](https://tailscale.com/kb/1085/auth-keys) from [Tailscale admin console](https://login.tailscale.com/admin/authkeys):
+The tailnet's policy, settings and DNS come from OpenTofu (`infra/production/tailscale`,
+[external resources](../installation/production/external-resources.md#tailscale)); Headscale replaces Tailscale's
+service in roadmap step 13. Members reach the LAN Gateway (80, 443), Blocky (53) and their own devices, nothing else.
 
-- Description: homelab
-- Reusable: optionally set this to true
-
-Add it to `external/terraform.tfvars` as an extra secret:
-
-```hcl
-extra_secrets = {
-  tailscale-auth-key = "tskey-auth-myauthkeyhere"
-}
-```
-
-You may want to back up the `external/terraform.tfvars` file to a secure location.
-
-Apply the secret:
+The router (`apps/tailscale.yaml`, `homelab-router`) has no auth key. After an install (or when its Secret `tailscale`,
+which holds its node key, is gone) it prints a login link and waits for it, up to a day:
 
 ```sh
-make external
+kubectl -n tailscale logs deploy/tailscale | grep -m1 https://login.tailscale.com/
 ```
 
-Finally, [enable subnet routes](https://tailscale.com/kb/1019/subnets#step-3-enable-subnet-routes-from-the-admin-console) for `homelab-router`
-from the [admin console](https://login.tailscale.com/admin/machines).
+Open the link signed in as an admin of the tailnet, then approve `homelab-router` under
+[Machines](https://login.tailscale.com/admin/machines): device approval is on, and until it is approved the router
+passes no traffic, so the LAN apps' names and the Gateway are gone from the tailnet (names outside the domain still
+resolve through Mullvad, so it looks half-working). The router advertises `tag:homelab-router`, so it joins as a
+tagged device (its key never expires) and the policy approves its two routes by itself. A reinstalled cluster's router
+is a new device: remove the old, offline `homelab-router` in the admin console. `just test e2e --env production --focus
+TailnetRouter` checks it is approved and running, tagged, and routing both VIPs.
 
-You can now connect to your homelab via Tailscale and [invite user to your Tailscale network](https://tailscale.com/kb/1371/invite-users).
+To add a person, [invite them](https://tailscale.com/kb/1371/invite-users), then approve their user and each of their
+devices in the admin console (user and device approval are on): a new sign-in adds nothing until an admin approves it.
+Phones, Windows and macOS use the router's routes by default; a Linux device needs `sudo tailscale set --accept-routes`
+once, or the VIPs stay unreachable.
 
 ## Wireguard (requires port-forwarding)
 
@@ -54,35 +52,19 @@ Next, configure port forwarding in your router for the WireGuard service.
     - Protocol: `UDP`
     - Start Port: `51820`
     - End Port: `51820`
-    - Local IP Address: `192.168.1.226` (find it with `kubectl get service -n wireguard wireguard`)
+    - Local IP Address: `192.168.0.3`, the wireguard VIP (`service_vips.wireguard` in `infra/production/cluster/config.json`; check it with `kubectl get service -n wireguard wireguard`)
     - Start Port Local: `51820`
     - End Port Local: `51820`
 
-Generate a key pair for the server:
+The server's key pair comes from OpenTofu (`infra/production/secrets`): its private key reaches the cluster through
+OpenBao, and its public key, which every peer needs, is
 
 ```sh
-wg genkey | tee /dev/tty | wg pubkey
-```
-
-This will generate a private key and a public key, in that order. Add the
-private key to `external/terraform.tfvars` as an extra secret:
-
-```hcl
-extra_secrets = {
-  wireguard-private-key = "privatekeyhere"
-}
-```
-
-You may want to back up the `external/terraform.tfvars` file to a secure location.
-
-Apply the secret:
-
-```sh
-make external
+cd infra/production/secrets && terragrunt output -raw wireguard_public_key
 ```
 
 I use `172.16.0.0/12` as the private IP range for WireGuard, but you can choose
-any private IP address range you prefer in `./apps/wireguard/values.yaml`. I
+any private IP address range you prefer in `./apps/wireguard.yaml`. I
 also recommend removing my peers and adding your own.
 
 ### Add a new device to the server
@@ -103,7 +85,7 @@ This will generate a private key and a public key, in that order. The private
 key must be saved in a secure password manager, and save the public key for the
 next step.
 
-Update the list of peers in `./apps/wireguard/values.yaml`, make sure you
+Update the list of peers in `./apps/wireguard.yaml`, make sure you
 replace all of my peers with yours.
 
 !!! example
@@ -147,10 +129,12 @@ Replace placeholders with actual values and save as `wg0.conf`.
     PrivateKey = <REDACTED>
 
     [Peer]
-    PublicKey = sSAZS1Z3vB7Wx8e2yVqXfeHjgWTa80wnSYoma3mZkiU
+    PublicKey = <the server's public key: the homelab peer in apps/wireguard.yaml>
     Endpoint = <HOME IP>:51820
-    AllowedIPs = 172.16.0.1/32, 192.168.1.224/27
+    AllowedIPs = 172.16.0.1/32, 192.168.0.10/32, 192.168.0.2/32
     ```
+
+Use the `vip` and `service_vips.gateway` of `infra/production/cluster/config.json` in `AllowedIPs`.
 
 The client can now import this configuration and connect to your WireGuard
 mesh. Make sure you clean up the `wg0.conf` file after importing it to the

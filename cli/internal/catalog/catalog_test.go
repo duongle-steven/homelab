@@ -1,0 +1,350 @@
+package catalog
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// repo writes a minimal repository: files maps a path to its content
+func repo(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	for path, content := range files {
+		full := filepath.Join(root, path)
+		must(t, os.MkdirAll(filepath.Dir(full), 0o755))
+		must(t, os.WriteFile(full, []byte(content), 0o644))
+	}
+	return root
+}
+
+const glance = `controllers: {}
+route:
+  main:
+    hostnames:
+      - home.{{ .Values.global.baseDomain }}
+configMaps:
+  config:
+    data:
+      glance.yml: |
+        pages:
+          - name: Home
+            columns:
+              - size: full
+                widgets:
+                  - $include: services.yml
+      services.yml: |
+        - type: bookmarks
+          groups:
+            - title: Gone
+homelab:
+  - route: main
+    name: Glance
+    description: The family's start page
+`
+
+const media = `route:
+  main:
+    hostnames:
+      - media.{{ .Values.global.baseDomain }}
+  requests:
+    hostnames:
+      - requests.{{ .Values.global.baseDomain }}
+homelab:
+  - route: main
+    name: Media
+    description: Films and series
+    group: Popular
+    icon: jellyfin.svg
+  - route: requests
+    name: Requests
+    description: Ask for a film
+    group: Popular
+    icon: jellyseerr.svg
+`
+
+const identity = `apiVersion: v2
+name: identity
+version: 0.0.0
+annotations:
+  homelab/name: Identity
+  homelab/description: Who is who
+  homelab/group: Management
+  homelab/icon: kanidm.svg
+  homelab/host: auth
+`
+
+const mesh = `apiVersion: v2
+name: mesh
+version: 0.0.0
+annotations:
+  homelab/name: Mesh
+  homelab/description: mTLS between pods
+`
+
+func fixture(t *testing.T) string {
+	return repo(t, map[string]string{
+		"apps/glance.yaml":             glance,
+		"apps/media.yaml":              media,
+		"platform/identity/Chart.yaml": identity,
+		"system/mesh/Chart.yaml":       mesh,
+	})
+}
+
+func TestGenerateFromApps(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+
+	apps := string(files["catalog/apps.yaml"])
+	// A file's main route takes the file's name, any other route <file>-<route>
+	contains(t, apps, "name: media\n")
+	contains(t, apps, "name: media-requests\n")
+	contains(t, apps, "homelab/host: requests\n")
+	contains(t, apps, "argocd/app-name: media\n")
+	contains(t, apps, "backstage.io/kubernetes-namespace: media\n")
+	contains(t, apps, "owner: group:default/homelab-admins\n")
+	contains(t, apps, "system: homelab-apps\n")
+
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	contains(t, services, "url: https://media.{{ .Values.global.baseDomain }}")
+	contains(t, services, "url: https://requests.{{ .Values.global.baseDomain }}")
+	if strings.Contains(services, "Gone") {
+		t.Errorf("the hand-written list is replaced")
+	}
+}
+
+func TestGenerateFromCharts(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+
+	contains(t, string(files["catalog/platform.yaml"]), "name: identity\n")
+	contains(t, string(files["catalog/system.yaml"]), "name: mesh\n")
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	contains(t, services, "url: https://auth.{{ .Values.global.baseDomain }}")
+	if strings.Contains(services, "Mesh") {
+		t.Errorf("a component without a host or group has no Glance entry")
+	}
+	// Groups keep Groups' order, whatever order the files come in
+	if strings.Index(services, "title: Popular") > strings.Index(services, "title: Management") {
+		t.Errorf("Popular after Management:\n%s", services)
+	}
+}
+
+func TestGlanceKeepsTheRest(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+	page := string(files["apps/glance.yaml"])
+	contains(t, page, "      glance.yml: |\n        pages:\n")
+	contains(t, page, "                  - $include: services.yml\n")
+	contains(t, page, "homelab:\n  - route: main\n")
+}
+
+type glanceLink struct {
+	Title       string `yaml:"title"`
+	URL         string `yaml:"url"`
+	Description string `yaml:"description"`
+	Icon        string `yaml:"icon"`
+}
+
+type glanceWidget struct {
+	Type   string `yaml:"type"`
+	Groups []struct {
+		Title string       `yaml:"title"`
+		Links []glanceLink `yaml:"links"`
+	} `yaml:"groups"`
+	Sites []struct {
+		glanceLink     `yaml:",inline"`
+		AltStatusCodes []int `yaml:"alt-status-codes"`
+	} `yaml:"sites"`
+}
+
+// glanceServices parses the generated services.yml: the widgets Glance's page includes
+func glanceServices(t *testing.T, page []byte) []glanceWidget {
+	t.Helper()
+	var app struct {
+		ConfigMaps struct {
+			Config struct {
+				Data map[string]string `yaml:"data"`
+			} `yaml:"config"`
+		} `yaml:"configMaps"`
+	}
+	must(t, yaml.Unmarshal(page, &app))
+	var widgets []glanceWidget
+	must(t, yaml.Unmarshal([]byte(app.ConfigMaps.Config.Data["services.yml"]), &widgets))
+	return widgets
+}
+
+// One bookmarks widget by group in Groups' order, and a monitor with the same sites, each accepting 401 and 403
+func TestGlanceServices(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+	widgets := glanceServices(t, files["apps/glance.yaml"])
+	if len(widgets) != 2 || widgets[0].Type != "bookmarks" || widgets[1].Type != "monitor" {
+		t.Fatalf("widgets %+v, want bookmarks then monitor", widgets)
+	}
+	var titles []string
+	var links []glanceLink
+	for _, g := range widgets[0].Groups {
+		titles = append(titles, g.Title)
+		links = append(links, g.Links...)
+	}
+	if strings.Join(titles, ",") != "Popular,Management" {
+		t.Errorf("groups %v, want Popular,Management", titles)
+	}
+	want := glanceLink{"Media", "https://media.{{ .Values.global.baseDomain }}", "Films and series", "di:jellyfin.svg"}
+	if len(links) != 3 || links[0] != want {
+		t.Fatalf("links %+v, want 3 starting with %+v", links, want)
+	}
+	if len(widgets[1].Sites) != len(links) {
+		t.Fatalf("monitor has %d sites, bookmarks %d links", len(widgets[1].Sites), len(links))
+	}
+	for i, site := range widgets[1].Sites {
+		if site.URL != links[i].URL || site.Title != links[i].Title || site.Icon != links[i].Icon {
+			t.Errorf("site %d %+v differs from link %+v", i, site.glanceLink, links[i])
+		}
+		if len(site.AltStatusCodes) != 2 || site.AltStatusCodes[0] != 401 || site.AltStatusCodes[1] != 403 {
+			t.Errorf("site %s alt-status-codes %v, want [401 403]", site.Title, site.AltStatusCodes)
+		}
+	}
+}
+
+// An icon given as a URL stays one; a name is a dashboard icon (di:)
+func TestGlanceIconURLKept(t *testing.T) {
+	root := fixture(t)
+	url := "https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg"
+	must(t, os.WriteFile(filepath.Join(root, "platform/identity/Chart.yaml"),
+		[]byte(strings.Replace(identity, "homelab/icon: kanidm.svg", "homelab/icon: "+url, 1)), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	for _, g := range glanceServices(t, files["apps/glance.yaml"])[0].Groups {
+		for _, l := range g.Links {
+			if l.Title == "Identity" && l.Icon != url {
+				t.Errorf("Identity's icon %q, want %q", l.Icon, url)
+			}
+		}
+	}
+}
+
+func TestEveryAppAndComponentDescribed(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/silent.yaml"), []byte("route: {}\n"), 0o644))
+	_, err := Generate(root)
+	errorContains(t, err, "apps/silent.yaml")
+}
+
+func TestUnknownGroupRefused(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "system/mesh/Chart.yaml"),
+		[]byte(strings.Replace(mesh, "homelab/description: mTLS between pods", "homelab/description: x\n  homelab/group: Misc\n  homelab/icon: x.svg\n  homelab/host: mesh", 1)), 0o644))
+	_, err := Generate(root)
+	errorContains(t, err, "Misc")
+}
+
+func TestCheckReportsDrift(t *testing.T) {
+	root := fixture(t)
+	must(t, Write(root))
+	must(t, Check(root))
+
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+		[]byte(strings.Replace(media, "Films and series", "Films", 1)), 0o644))
+	err := Check(root)
+	errorContains(t, err, "catalog/apps.yaml")
+	errorContains(t, err, "lab catalog generate")
+}
+
+// servicesBlock is the services.yml block of a generated Glance app file
+func servicesBlock(t *testing.T, page []byte) string {
+	t.Helper()
+	s := string(page)
+	start := strings.Index(s, "services.yml: |")
+	end := strings.Index(s[max(start, 0):], "homelab:")
+	if start < 0 || end <= 0 {
+		t.Fatalf("no services.yml block:\n%s", s)
+	}
+	return s[start : start+end]
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func contains(t *testing.T, s, want string) {
+	t.Helper()
+	if !strings.Contains(s, want) {
+		t.Errorf("missing %q in:\n%s", want, s)
+	}
+}
+
+func errorContains(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("error %v does not name %q", err, want)
+	}
+}
+
+// A description is free text: Glance's services.yml stays valid YAML whatever it holds
+func TestGlanceQuotesText(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+		[]byte(strings.Replace(media, "description: Films and series", `description: "Films: and series # all"`, 1)), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	if got := glanceServices(t, files["apps/glance.yaml"])[0].Groups[0].Links[0].Description; got != "Films: and series # all" {
+		t.Errorf("description %q", got)
+	}
+}
+
+// The repository's root holds the catalog's entry point: its Domain carries the docs (TechDocs reads mkdocs.yml from the
+// entity's own directory), and its Location the generated files
+func TestRootEntryPoint(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+	root := string(files["catalog-info.yaml"])
+	contains(t, root, "kind: Domain\n")
+	contains(t, root, "backstage.io/techdocs-ref: dir:.\n")
+	contains(t, root, "- ./catalog/apps.yaml\n")
+	if _, ok := files["catalog/all.yaml"]; ok {
+		t.Error("catalog/all.yaml is replaced by catalog-info.yaml")
+	}
+	if strings.Contains(string(files["catalog/systems.yaml"]), "kind: Domain") {
+		t.Error("the Domain moved to catalog-info.yaml")
+	}
+}
+
+// The groups that own everything and that Backstage's permissions read: configuration, not people (people stay out of
+// the catalog; Kanidm's token says who they are)
+func TestGroups(t *testing.T) {
+	files, err := Generate(fixture(t))
+	must(t, err)
+	groups := string(files["catalog/groups.yaml"])
+	contains(t, groups, "kind: Group\n")
+	contains(t, groups, "name: homelab-admins\n")
+	contains(t, groups, "name: homelab-editors\n")
+	contains(t, string(files["catalog-info.yaml"]), "- ./catalog/groups.yaml\n")
+	if strings.Contains(groups, "members:") {
+		t.Error("groups name no members: people are not in the catalog")
+	}
+}
+
+// Glance expands ${...} across its whole config and its services.yml nests text in a block scalar: a Glance entry's
+// text holding either is refused rather than written (deferred minors, Glance's final review)
+func TestGlanceTextRefused(t *testing.T) {
+	for _, bad := range []string{`"Films ${HOME}"`, `"Films\nand series"`} {
+		root := fixture(t)
+		must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+			[]byte(strings.Replace(media, "description: Films and series", "description: "+bad, 1)), 0o644))
+		_, err := Generate(root)
+		errorContains(t, err, "Media")
+	}
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+		[]byte(strings.Replace(media, "name: Media", `name: "Media ${X}"`, 1)), 0o644))
+	_, err := Generate(root)
+	errorContains(t, err, "${")
+}

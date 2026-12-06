@@ -1,0 +1,225 @@
+defaultPodOptions:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+    fsGroup: 1000
+controllers:
+  main:
+    defaultContainerOptionsStrategy: merge
+    defaultContainerOptions:
+      securityContext:
+        allowPrivilegeEscalation: false
+    containers:
+      main:
+        image:
+          repository: docker.io/jellyfin/jellyfin
+          tag: 12.4
+      transmission:
+        image:
+          repository: lscr.io/linuxserver/transmission
+          tag: 4.1.3
+      prowlarr:
+        image:
+          repository: lscr.io/linuxserver/prowlarr
+          tag: 3.1.0.5799-ls171
+      radarr:
+        image:
+          repository: lscr.io/linuxserver/radarr
+          tag: 7.0.3.10918-ls329
+      sonarr:
+        image:
+          repository: lscr.io/linuxserver/sonarr
+          tag: 4.0.20.3014-ls328
+      # Seerr, the successor of Jellyseerr
+      jellyseerr:
+        image:
+          repository: ghcr.io/seerr-team/seerr
+          tag: v3.5.0
+service:
+  main:
+    ports:
+      http:
+        port: 8096
+        protocol: HTTP
+      transmission:
+        port: 9091
+        protocol: HTTP
+      prowlarr:
+        port: 9696
+        protocol: HTTP
+      radarr:
+        port: 7878
+        protocol: HTTP
+      sonarr:
+        port: 8989
+        protocol: HTTP
+      jellyseerr:
+        port: 5055
+        protocol: HTTP
+# One route per host: a route's hostnames apply to all its rules
+route:
+  main:
+    hostnames:
+      - jellyfin.{{ .Values.global.baseDomain }}
+    parentRefs: &parentRefs
+      - name: gateway
+        namespace: istio-system
+        sectionName: https
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: http
+  transmission:
+    hostnames:
+      - transmission.{{ .Values.global.baseDomain }}
+    parentRefs: *parentRefs
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: transmission
+  prowlarr:
+    hostnames:
+      - prowlarr.{{ .Values.global.baseDomain }}
+    parentRefs: *parentRefs
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: prowlarr
+  radarr:
+    hostnames:
+      - radarr.{{ .Values.global.baseDomain }}
+    parentRefs: *parentRefs
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: radarr
+  sonarr:
+    hostnames:
+      - sonarr.{{ .Values.global.baseDomain }}
+    parentRefs: *parentRefs
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: sonarr
+  jellyseerr:
+    hostnames:
+      - jellyseerr.{{ .Values.global.baseDomain }}
+    parentRefs: *parentRefs
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: jellyseerr
+persistence:
+  data:
+    # Not backed up: the media can be downloaded again and the config is worth nothing without it
+    # (docs/how-to-guides/backup-and-restore.md)
+    labels:
+      homelab/backup: none
+    # Keep the PVC name jellyfin-data
+    suffix: data
+    accessMode: ReadWriteOnce
+    size: 50Gi
+    advancedMounts:
+      main:
+        main:
+          - path: /config
+            subPath: jellyfin/config
+          - path: /media/movies
+            subPath: movies
+          - path: /media/shows
+            subPath: shows
+        transmission:
+          - path: /config
+            subPath: transmission/config
+          - path: /downloads
+            subPath: transmission/downloads
+        prowlarr:
+          - path: /config
+            subPath: prowlarr/config
+        radarr:
+          - path: /config
+            subPath: radarr/config
+          - path: /downloads/complete
+            subPath: transmission/downloads/complete
+          - path: /movies
+            subPath: movies
+        sonarr:
+          - path: /config
+            subPath: sonarr/config
+          - path: /downloads/complete
+            subPath: transmission/downloads/complete
+          - path: /shows
+            subPath: shows
+        jellyseerr:
+          - path: /app/config
+            subPath: jellyseerr/config
+rawResources:
+  # Under the mesh-wide deny-all (system/istio-system): who may call into this namespace
+  authorization-policy:
+    forceRename: allow
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      spec:
+        action: ALLOW
+        rules:
+          # Pods in this namespace call each other freely
+          - from:
+              - source:
+                  namespaces: ['{{ .Release.Namespace }}']
+          # the LAN Gateway
+          - from:
+              - source:
+                  principals: ['cluster.local/ns/istio-system/sa/gateway-istio']
+            to:
+              - operation:
+                  ports: ["8096", "5055", "9696", "7878", "8989", "9091"]
+  # Pod Security restricted (system/kyverno) does not hold for this image: why, in homelab/reason
+  policy-exception:
+    forceRename: pod-security
+    manifest:
+      apiVersion: policies.kyverno.io/v1
+      kind: PolicyException
+      metadata:
+        annotations:
+          # Before its workloads: admitted first, they would keep a false fail until the next background scan
+          argocd.argoproj.io/sync-wave: "-1"
+          homelab/reason: "jellyfin, the linuxserver *arr images and transmission run as root (s6-overlay drops to PUID); production only, so a non-root user is unproven: revisit in 12b"
+      spec:
+        policyRefs:
+          - {name: require-run-as-nonroot, kind: ValidatingPolicy}
+        matchConditions:
+          - name: jellyfin
+            expression: "object.metadata.namespace == 'jellyfin' && object.metadata.name.startsWith('jellyfin')"
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+homelab:
+  - route: main
+    name: "Jellyfin"
+    description: "Media system (movies, music, etc.)"
+    group: Popular
+    icon: jellyfin.svg
+  - route: transmission
+    name: "Transmission"
+    description: "Bittorrent client"
+    group: Management
+    icon: transmission.svg
+  - route: prowlarr
+    name: "Prowlarr"
+    description: "Indexer manager"
+    group: Management
+    icon: prowlarr.svg
+  - route: radarr
+    name: "Radarr"
+    description: "Movie manager"
+    group: Management
+    icon: radarr.svg
+  - route: sonarr
+    name: "Sonarr"
+    description: "TV show manager"
+    group: Management
+    icon: sonarr.svg
+  - route: jellyseerr
+    name: "Seerr"
+    description: "Request media"
+    group: Popular
+    icon: jellyseerr.svg

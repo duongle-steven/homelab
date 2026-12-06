@@ -1,7 +1,9 @@
 #!/bin/sh
 
-export KUBECONFIG=./metal/kubeconfig.yaml
+# The environment is named, never assumed: ENV=sandbox|testbed|production, or KUBECONFIG
+export KUBECONFIG="${KUBECONFIG:-$(dirname "$0")/../infra/${ENV:?set ENV=sandbox, testbed or production (or KUBECONFIG)}/kubeconfig.yaml}"
 
 kubectl get applicationsets --namespace argocd
 kubectl get applications --namespace argocd
-kubectl get ingress --all-namespaces
+kubectl get gateways --namespace istio-system
+kubectl get httproutes,tcproutes --all-namespaces

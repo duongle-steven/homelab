@@ -1,0 +1,8 @@
+database:
+  # One instance: PostgreSQL as production, proven by the backup and Forgejo tests
+  cnpg:
+    instances: 1
+    size: 1Gi
+forgejo:
+  persistence:
+    size: 1Gi

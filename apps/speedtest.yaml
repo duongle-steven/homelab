@@ -1,0 +1,75 @@
+# Pod Security restricted (system/kyverno): RuntimeDefault seccomp, no privilege escalation
+defaultPodOptions:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+controllers:
+  main:
+    defaultContainerOptionsStrategy: merge
+    defaultContainerOptions:
+      securityContext:
+        allowPrivilegeEscalation: false
+    containers:
+      main:
+        image:
+          repository: docker.io/openspeedtest/latest
+          tag: v2.0.9
+service:
+  main:
+    ports:
+      http:
+        port: 3000
+        protocol: HTTP
+route:
+  main:
+    hostnames:
+      - speedtest.{{ .Values.global.baseDomain }}
+    parentRefs:
+      - name: gateway
+        namespace: istio-system
+        sectionName: https
+rawResources:
+  # Under the mesh-wide deny-all (system/istio-system): who may call into this namespace
+  authorization-policy:
+    forceRename: allow
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      spec:
+        action: ALLOW
+        rules:
+          # Pods in this namespace call each other freely
+          - from:
+              - source:
+                  namespaces: ['{{ .Release.Namespace }}']
+          # the LAN Gateway
+          - from:
+              - source:
+                  principals: ['cluster.local/ns/istio-system/sa/gateway-istio']
+            to:
+              - operation:
+                  ports: ["3000"]
+  # Pod Security restricted (system/kyverno) does not hold for this image: why, in homelab/reason
+  policy-exception:
+    forceRename: pod-security
+    manifest:
+      apiVersion: policies.kyverno.io/v1
+      kind: PolicyException
+      metadata:
+        annotations:
+          # Before its workloads: admitted first, they would keep a false fail until the next background scan
+          argocd.argoproj.io/sync-wave: "-1"
+          homelab/reason: "production only: openspeedtest's user 101 is unproven here (nginx on port 3000): revisit in 12b"
+      spec:
+        policyRefs:
+          - {name: require-run-as-nonroot, kind: ValidatingPolicy}
+        matchConditions:
+          - name: speedtest
+            expression: "object.metadata.namespace == 'speedtest' && object.metadata.name.startsWith('speedtest')"
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+homelab:
+  - route: main
+    name: "Speedtest"
+    description: "Internal network speed test"
+    group: Utilities
+    icon: openspeedtest.png

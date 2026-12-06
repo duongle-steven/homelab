@@ -3,5 +3,13 @@ name: cert-manager
 version: 0.0.0
 dependencies:
   - name: cert-manager
-    version: v1.15.3
+    version: v1.21.2
     repository: https://charts.jetstack.io
+  - name: trust-manager
+    version: v0.25.0
+    repository: https://charts.jetstack.io
+    condition: trust-manager.enabled
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+annotations:
+  homelab/name: "cert-manager"
+  homelab/description: "Certificates: Let's Encrypt in production, a local CA in the sandbox"
