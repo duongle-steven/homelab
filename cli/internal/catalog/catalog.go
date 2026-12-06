@@ -63,6 +63,12 @@ func Generate(root string) (map[string][]byte, error) {
 		if e.Group != "" && (e.Host == "" || e.Icon == "") {
 			return nil, fmt.Errorf("%s: a Glance entry (group %q) needs a host and an icon", e.Name, e.Group)
 		}
+		// Glance expands ${...} across its whole config, and services.yml nests the text in a block scalar
+		for _, text := range []string{e.Title, e.Description} {
+			if e.Group != "" && (strings.Contains(text, "${") || strings.Contains(text, "\n")) {
+				return nil, fmt.Errorf("%s: a Glance entry's name and description hold no ${ and no newline: %q", e.Title, text)
+			}
+		}
 	}
 
 	files := map[string][]byte{"catalog-info.yaml": entryPoint()}

@@ -331,3 +331,20 @@ func TestGroups(t *testing.T) {
 		t.Error("groups name no members: people are not in the catalog")
 	}
 }
+
+// Glance expands ${...} across its whole config and its services.yml nests text in a block scalar: a Glance entry's
+// text holding either is refused rather than written (deferred minors, Glance's final review)
+func TestGlanceTextRefused(t *testing.T) {
+	for _, bad := range []string{`"Films ${HOME}"`, `"Films\nand series"`} {
+		root := fixture(t)
+		must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+			[]byte(strings.Replace(media, "description: Films and series", "description: "+bad, 1)), 0o644))
+		_, err := Generate(root)
+		errorContains(t, err, "Media")
+	}
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+		[]byte(strings.Replace(media, "name: Media", `name: "Media ${X}"`, 1)), 0o644))
+	_, err := Generate(root)
+	errorContains(t, err, "${")
+}
