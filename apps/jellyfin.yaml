@@ -13,7 +13,7 @@ controllers:
       main:
         image:
           repository: docker.io/jellyfin/jellyfin
-          tag: 10.11.11
+          tag: 12.4
       transmission:
         image:
           repository: lscr.io/linuxserver/transmission
@@ -21,11 +21,11 @@ controllers:
       prowlarr:
         image:
           repository: lscr.io/linuxserver/prowlarr
-          tag: 2.6.5.5623-ls163
+          tag: 3.1.0.5799-ls171
       radarr:
         image:
           repository: lscr.io/linuxserver/radarr
-          tag: 6.4.4.10685-ls320
+          tag: 7.0.3.10918-ls329
       sonarr:
         image:
           repository: lscr.io/linuxserver/sonarr

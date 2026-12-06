@@ -6,7 +6,7 @@ renovate:
   image:
     registry: ghcr.io
     repository: renovatebot/renovate
-    tag: 44.172.0
+    tag: 45.16.0
   # Renovate's pod reaches no Kubernetes API (templates/github-app.yaml)
   serviceAccount:
     name: renovate
@@ -23,7 +23,7 @@ renovate:
     # One installation token per run, minted from the App's key, which only this container mounts
     initContainers:
       - name: github-token
-        image: ghcr.io/renovatebot/renovate:44.172.0
+        image: ghcr.io/renovatebot/renovate:45.16.0
         command: [node, /scripts/github-token.js, mint]
         securityContext:
           allowPrivilegeEscalation: false

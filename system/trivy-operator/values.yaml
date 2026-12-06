@@ -5,7 +5,7 @@ trivy-operator:
   # The hash of Trivy's ConfigMap (trivy-operator-trivy-config): the operator reads it only at start, the chart's own
   # checksum covers only trivy-operator-config. TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 1d349f72f59469cb
+    homelab/trivy-config: 9b5d4feb43b5a3ae
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -63,6 +63,42 @@ trivy-operator:
     ignoreFileName: .trivyignore.yaml
     ignoreFile:
       vulnerabilities:
+        - id: CVE-2026-128138
+          statement: >-
+            nltk 3.10.3 (fixed in 3.10.4) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1, the latest: the sandbox bypass
+            is in NLTK's Java tool wrappers, which paperless's classifier never calls. Bump with paperless
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-123158
+          statement: >-
+            openssh-client-common 10.2_p1-r0 (fixed in r1) in code.forgejo.org/forgejo/forgejo 16.0.7-rootless, the
+            latest: the rootless image serves SSH with Forgejo's own server, and the client only pulls mirrors with
+            keys. Bump with Forgejo
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-44172
+          statement: >-
+            libmariadb3 and the mariadb clients 11.8.6 (fixed in 11.8.8) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1,
+            the latest: paperless runs on SQLite here (no PAPERLESS_DBHOST), so nothing loads them. Bump with paperless
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-49261
+          statement: >-
+            libmariadb3 and the mariadb clients 11.8.6 (fixed in 11.8.8-1) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1,
+            the latest: paperless runs on SQLite here (no PAPERLESS_DBHOST), so nothing loads them. Bump with paperless
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-137199
+          statement: >-
+            cross-spawn 7.0.6 (fixed in 7.1.0) in ghcr.io/renovatebot/renovate 45.16.0, the latest: the command
+            injection is Windows-only, and Renovate runs on Linux. Bump with Renovate
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-115490
+          statement: >-
+            mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS
+            is Go's, and the alpine library is not what its scans use. Bump with nuclei
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-13221
+          statement: >-
+            perl 5.42.2-r0 (fixed in r1) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test hook
+            renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
+          expired_at: "2027-03-06T00:00:00Z"
         - id: CVE-2026-135736
           statement: >-
             ffmpeg 8.1.2 (fixed in 8.1.4) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: the public scan's
