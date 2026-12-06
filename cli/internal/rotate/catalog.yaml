@@ -366,8 +366,9 @@
   class: 0
   reason: a B2 account holds several application keys, so the new one works beside the old
   steps: >-
-    Create a B2 application key with the capabilities to manage buckets, keys, lifecycle and retention, put it in
-    1Password's item b2-management, run just infra deploy production, then delete the old key
+    Create a B2 key with the bucket and key capabilities only, through the API (docs/installation/production/
+    external-resources.md#backblaze-b2: no file capability), put it in 1Password's item b2-management, run just infra
+    deploy production, then delete the old key
     (docs/installation/production/external-resources.md)
 
 - name: velero.s3

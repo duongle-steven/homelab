@@ -153,10 +153,27 @@ management key from 1Password.
 1. Create a Backblaze account and **do not add a payment method**: with no card B2 keeps the account's caps locked at
    the free tier, so the mirror can never incur a charge or run away (a `403 transaction_cap_exceeded` is a daily cap
    that resets, not a ban). The free tier gives 10 GB of storage, which the mirror stays under.
-2. **Account → Application Keys → Add a New Application Key**: a key that can create and manage buckets, keys,
-   lifecycle and retention (not restricted to one bucket). This is the management key; OpenTofu uses it to make the
-   bucket and the restricted mirror key. The mirror key it creates (no `deleteFiles`) is the only one the cluster ever
-   holds.
+2. Create the management key with only what OpenTofu needs: buckets (create, lifecycle, retention and lock) and keys
+   (the restricted mirror key, and its rotation). It has no file capability (it cannot read, delete or share the
+   backups), no `deleteBuckets` (the bucket is `prevent_destroy`) and no `bypassGovernance`. A key without file
+   capabilities can still create the mirror key that has them (checked 2026-12-06). B2's console offers only broad
+   key types, so create it through the API, authorizing with a temporary all-capability key from the console that you
+   delete afterwards. Run it in your own terminal, so the new key's secret lands only there:
+
+    ```sh
+    read -r -p 'temporary keyID: ' id; read -r -s -p 'temporary applicationKey: ' key; echo
+    auth=$(curl -sf -u "$id:$key" https://api.backblazeb2.com/b2api/v3/b2_authorize_account)
+    curl -sf -H "Authorization: $(echo "$auth" | jq -r .authorizationToken)" \
+      "$(echo "$auth" | jq -r .apiInfo.storageApi.apiUrl)/b2api/v3/b2_create_key" \
+      -d "$(jq -nc --arg a "$(echo "$auth" | jq -r .accountId)" '{accountId: $a, keyName: "homelab-opentofu",
+        capabilities: ["listBuckets","readBuckets","writeBuckets","readBucketRetentions","writeBucketRetentions",
+          "readBucketLifecycleRules","writeBucketLifecycleRules","readBucketEncryption","readBucketReplications",
+          "readBucketNotifications","readBucketLogging","listKeys","writeKeys","deleteKeys"]}')" |
+      jq '{keyID: .applicationKeyId, applicationKey: .applicationKey}'
+    unset id key auth
+    ```
+
+   It never expires (no `validDurationInSeconds`). Then delete the temporary key in the console.
 3. Keep it in 1Password as the item `b2-management` (an API Credential: the keyID as `username`, the
    applicationKey as `credential`), referenced from `secrets.env`.
 
