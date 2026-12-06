@@ -1,7 +1,7 @@
 #!/bin/sh
 # Re-encrypts every OpenTofu state of an environment with a new passphrase (docs/installation/production/external-resources.md):
 # put the new passphrase in HOMELAB_STATE_PASSPHRASE and the old one in HOMELAB_STATE_PASSPHRASE_PREVIOUS, run this,
-# then update the password manager and ~/.config/homelab/state.env and drop _PREVIOUS. Every state is pulled before
+# then update the password manager (production) or ~/.config/homelab/local-state.env and drop _PREVIOUS. Every state is pulled before
 # any is pushed, so a wrong old passphrase changes nothing. Passphrases are never printed.
 set -eu
 env=${1:?usage: rotate-state-passphrase <env>}
@@ -62,4 +62,4 @@ for dir in "$root"/infra/"$env"/*/; do
 	unit=$(basename "$dir")
 	(cd "$dir" && env -u HOMELAB_STATE_PASSPHRASE_PREVIOUS terragrunt --non-interactive --log-level error state pull >/dev/null) || { echo "rotate-state-passphrase: $env/$unit does not read with the new passphrase alone" >&2; exit 1; }
 done
-echo "Done: every state reads with the new passphrase. Update the password manager and ~/.config/homelab/state.env, then unset HOMELAB_STATE_PASSPHRASE_PREVIOUS."
+echo "Done: every state reads with the new passphrase. Update the password manager (production) or ~/.config/homelab/local-state.env (the sandbox, the testbed), then unset HOMELAB_STATE_PASSPHRASE_PREVIOUS."

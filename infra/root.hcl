@@ -146,6 +146,18 @@ terraform {
     arguments = local.production ? ["-reconfigure"] : []
   }
 
+  # Production's passphrase and credentials come only through scripts/with-secrets (just infra's production recipes):
+  # the shell holds the local environments' passphrase, which would fail to decrypt production's state, or encrypt a
+  # new unit's with the wrong key. First, before anything reaches R2
+  before_hook "production_secrets" {
+    commands = local.state_commands
+    if       = local.production
+    execute = ["sh", "-c", <<-EOT
+      [ "$HOMELAB_SECRETS" = production ] || { echo 'run production through scripts/with-secrets (just infra deploy production does): docs/installation/production/external-resources.md' >&2; exit 1; }
+    EOT
+    ]
+  }
+
   before_hook "state_bucket" {
     commands = ["init"]
     if       = local.production
@@ -164,7 +176,7 @@ terraform {
   before_hook "state_passphrase" {
     commands = local.state_commands
     execute = ["sh", "-c", <<-EOT
-      [ -n "$HOMELAB_STATE_PASSPHRASE" ] || { echo 'HOMELAB_STATE_PASSPHRASE is not set: see docs/installation/production/external-resources.md (~/.config/homelab/state.env)' >&2; exit 1; }
+      [ -n "$HOMELAB_STATE_PASSPHRASE" ] || { echo 'HOMELAB_STATE_PASSPHRASE is not set: see docs/installation/production/external-resources.md (~/.config/homelab/local-state.env, production through scripts/with-secrets)' >&2; exit 1; }
       # One fallback only: unencrypted (MIGRATE) or the old passphrase (PREVIOUS)
       [ "$HOMELAB_STATE_MIGRATE" != 1 ] || [ -z "$HOMELAB_STATE_PASSPHRASE_PREVIOUS" ] || { echo 'HOMELAB_STATE_MIGRATE and HOMELAB_STATE_PASSPHRASE_PREVIOUS cannot both be set' >&2; exit 1; }
     EOT

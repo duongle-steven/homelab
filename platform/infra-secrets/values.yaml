@@ -24,3 +24,6 @@ secrets:
   # Glance's weather city (apps/glance.yaml): production's from HOMELAB_WEATHER_LOCATION, the sandbox's a placeholder
   - path: glance/weather
     properties: [location]
+  # Alertmanager's Telegram bot (system/monitoring-system): production only, from the password manager
+  - path: monitoring-system/telegram
+    properties: [bot_token, chat_id]

@@ -26,21 +26,19 @@ page stays.
 ## The weather's city
 
 The city is not in git (the repository is public): OpenTofu keeps it in production's encrypted state and pushes it to
-OpenBao `glance/weather` (`platform/infra-secrets`), which Glance mounts. Give it once, a city name only, never a
-district or coordinates:
-
-```sh
-HOMELAB_WEATHER_LOCATION='Ho Chi Minh City, Vietnam' just infra deploy production
-```
+OpenBao `glance/weather` (`platform/infra-secrets`), which Glance mounts. It comes from 1Password's item `weather`
+(field `location`, referenced from `~/.config/homelab/secrets.env`:
+[External resources](../installation/production/external-resources.md)): a city name only, never a district or
+coordinates. `just infra deploy production` gives it.
 
 Until it is given, Glance waits for its Secret (its ExternalSecret stays unhealthy). OpenTofu keeps the city in its
-encrypted state, so later deploys need no variable. If the unit was applied before the city was given (any deploy
+encrypted state. If the unit was applied before the city was given (any deploy
 since Glance merged), or to change it, the plain run refuses rather than ignoring the value: apply once in
 `infra/production/secrets` with the replace,
 
 ```sh
 cd infra/production/secrets
-HOMELAB_WEATHER_LOCATION='Ho Chi Minh City, Vietnam' terragrunt apply -replace=module.weather_location.terraform_data.kept
+../../../scripts/with-secrets terragrunt apply -replace=module.weather_location.terraform_data.kept
 ```
 
 then, since the value reaches the pod through two hourly refreshes and Glance reads it only at start, refresh both and

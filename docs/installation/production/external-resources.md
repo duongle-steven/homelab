@@ -48,18 +48,55 @@ creates the expiring R2 credentials with it. `cf auth whoami` must list `account
 `--no-browser` prints a link and a code (handy under WSL). `CLOUDFLARE_ACCOUNT_ID` picks the account when the login
 sees several. `just infra check` needs no login.
 
+### Production's secrets on the workstation: 1Password
+
+Every value a person gives production is read from 1Password when a production command runs, and never kept in a
+file or exported to the shell ([the design](../../superpowers/specs/2026-12-05-workstation-secrets-design.md)). These
+values are the state passphrase, Tailscale's and B2's credentials, Renovate's GitHub App key, Glance's city and
+Telegram's bot. `~/.config/homelab/secrets.env` holds only their 1Password references. `scripts/with-secrets` reads each
+reference with `op.exe read` (1Password's Windows CLI through the desktop app, unlocked by Windows Hello) and runs the
+command with the values. `just infra deploy production` runs itself through it, and production's Terragrunt units refuse
+to run any other way.
+
+1. On Windows, install the 1Password CLI and turn on **Settings → Developer → Integrate with 1Password CLI** in the
+   desktop app. From WSL, `op.exe read "op://Homelab/<item>/<field>"` then asks for Windows Hello.
+2. In a vault `Homelab`, create the items as the sections below say. Then write the references, readable by you only:
+
+    ```sh
+    sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/secrets.env' <<'ENV'
+    HOMELAB_STATE_PASSPHRASE=op://Homelab/state-passphrase/password
+    TAILSCALE_OAUTH_CLIENT_ID=op://Homelab/tailscale-oauth/username
+    TAILSCALE_OAUTH_CLIENT_SECRET=op://Homelab/tailscale-oauth/credential
+    B2_APPLICATION_KEY_ID=op://Homelab/b2-management/username
+    B2_APPLICATION_KEY=op://Homelab/b2-management/credential
+    HOMELAB_GITHUB_APP_KEY=op://Homelab/github-app-key/private-key.pem
+    HOMELAB_WEATHER_LOCATION=op://Homelab/weather/location
+    HOMELAB_TELEGRAM_BOT_TOKEN=op://Homelab/telegram/bot-token
+    HOMELAB_TELEGRAM_CHAT_ID=op://Homelab/telegram/chat-id
+    ENV
+    ```
+
+3. Check: `scripts/with-secrets sh -c 'echo ok'` prints `ok` after Windows Hello. A reference that does not resolve
+   names its variable and stops before the command.
+
+Other production commands that touch OpenTofu's state run the same way, for example
+`scripts/with-secrets lab secrets rotate cloudflare.dns-token`. Another password manager replaces `op.exe read` through
+`HOMELAB_SECRET_READER` (for example `pass show`).
+
 ### State passphrase
 
-Every OpenTofu state is encrypted (OpenTofu's state encryption, PBKDF2 and AES-GCM) with `HOMELAB_STATE_PASSPHRASE`,
-which `.envrc` loads from `~/.config/homelab/state.env`:
+Every OpenTofu state is encrypted (OpenTofu's state encryption, PBKDF2 and AES-GCM) with `HOMELAB_STATE_PASSPHRASE`.
+Production's is the 1Password item `state-passphrase` (field `password`, 32 random bytes in base64:
+`head -c 32 /dev/urandom | base64`). The sandbox's and the testbed's states hold nothing of production's and run
+unattended, so their passphrase is a separate one that `.envrc` loads from `~/.config/homelab/local-state.env`:
 
 ```sh
-sh -c 'umask 077; mkdir -p ~/.config/homelab; printf "export HOMELAB_STATE_PASSPHRASE=%s\n" "$(head -c 32 /dev/urandom | base64)" > ~/.config/homelab/state.env'
+sh -c 'umask 077; mkdir -p ~/.config/homelab; printf "export HOMELAB_STATE_PASSPHRASE=%s\n" "$(head -c 32 /dev/urandom | base64)" > ~/.config/homelab/local-state.env'
 direnv allow
 ```
 
-Keep a copy in a password manager. Losing it makes every state unreadable, including OpenBao's unseal key and the
-WireGuard private key, and with the unseal key every secret in OpenBao.
+Losing production's makes every production state unreadable, including OpenBao's unseal key and the WireGuard
+private key, and with the unseal key every secret in OpenBao: 1Password keeps it with its history.
 
 A state written before encryption (an older sandbox, or production before step 8c) is refused; run the first command
 once with `HOMELAB_STATE_MIGRATE=1` (for example `HOMELAB_STATE_MIGRATE=1 just dev`), which reads it unencrypted and
@@ -67,11 +104,14 @@ writes it encrypted.
 
 ### Rotating the passphrase
 
-1. Set `HOMELAB_STATE_PASSPHRASE` to the new passphrase and `HOMELAB_STATE_PASSPHRASE_PREVIOUS` to the old one.
-2. Run `scripts/rotate-state-passphrase production` (and `sandbox`). It reads every unit's state with the old
-   passphrase before it writes any, so a wrong old passphrase changes nothing; for production it names the Cloudflare
-   account first. An interrupted rotation can be rerun with the same variables.
-3. Update the password manager and `state.env`, then unset `HOMELAB_STATE_PASSPHRASE_PREVIOUS`.
+1. Production: put the new passphrase in the item `state-passphrase` (1Password keeps the old one in its history), then
+   run `HOMELAB_STATE_PASSPHRASE_PREVIOUS='<old>' scripts/with-secrets scripts/rotate-state-passphrase production`.
+   The sandbox or the testbed: set `HOMELAB_STATE_PASSPHRASE` to the new passphrase and
+   `HOMELAB_STATE_PASSPHRASE_PREVIOUS` to the old one, and run `scripts/rotate-state-passphrase sandbox`.
+2. The script reads every unit's state with the old passphrase before it writes any, so a wrong old passphrase changes
+   nothing; for production it names the Cloudflare account first. An interrupted rotation can be rerun with the same
+   variables.
+3. For the local environments, update `local-state.env`; then unset `HOMELAB_STATE_PASSPHRASE_PREVIOUS`.
 
 ### Where state lives
 
@@ -96,15 +136,8 @@ without its OAuth client, since a tailnet left on Tailscale's allow-all default 
 2. **Settings → Trust credentials → OAuth client** with the scopes `policy_file`, `dns` and `feature_settings`, write
    access, and nothing else: no `auth_keys` or `devices` (the client cannot add a device). An OAuth client belongs to
    the tailnet, not to a person, and does not expire.
-3. Write it where `.envrc` loads it, readable by you only:
-
-    ```sh
-    sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/tailscale.env' <<'ENV'
-    export TAILSCALE_OAUTH_CLIENT_ID=<client id>
-    export TAILSCALE_OAUTH_CLIENT_SECRET=<client secret>
-    ENV
-    direnv allow
-    ```
+3. Keep it in 1Password as the item `tailscale-oauth` (an API Credential: the client id as `username`, the secret
+   as `credential`), referenced from `secrets.env`.
 
 The first apply replaces Tailscale's default policy (nothing to import); from then on the admin console refuses policy
 edits, and the next plan shows any change made behind git's back. The router has no auth key: it logs in once through
@@ -115,24 +148,34 @@ the link in its log ([VPN setup](../../getting-started/vpn-setup.md)). Rotate th
 
 `infra/production/backup` creates the off-site backup mirror's bucket, its lock, lifecycle and the restricted key
 ([the design](../../superpowers/specs/2026-12-03-backup-mirror-design.md)); `just infra deploy production` reads a B2
-management key from the environment.
+management key from 1Password.
 
 1. Create a Backblaze account and **do not add a payment method**: with no card B2 keeps the account's caps locked at
    the free tier, so the mirror can never incur a charge or run away (a `403 transaction_cap_exceeded` is a daily cap
    that resets, not a ban). The free tier gives 10 GB of storage, which the mirror stays under.
-2. **Account → Application Keys → Add a New Application Key**: a key that can create and manage buckets, keys,
-   lifecycle and retention (not restricted to one bucket). This is the management key; OpenTofu uses it to make the
-   bucket and the restricted mirror key. The mirror key it creates (no `deleteFiles`) is the only one the cluster ever
-   holds.
-3. Write it where `.envrc` loads it, readable by you only:
+2. Create the management key with only what OpenTofu needs: buckets (create, lifecycle, retention and lock) and keys
+   (the restricted mirror key, and its rotation). It has no file capability (it cannot read, delete or share the
+   backups), no `deleteBuckets` (the bucket is `prevent_destroy`) and no `bypassGovernance`. A key without file
+   capabilities can still create the mirror key that has them (checked 2026-12-06). B2's console offers only broad
+   key types, so create it through the API, authorizing with a temporary all-capability key from the console that you
+   delete afterwards. Run it in your own terminal, so the new key's secret lands only there:
 
     ```sh
-    sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/b2.env' <<'ENV'
-    export B2_APPLICATION_KEY_ID=<keyID>
-    export B2_APPLICATION_KEY=<applicationKey>
-    ENV
-    direnv allow
+    read -r -p 'temporary keyID: ' id; read -r -s -p 'temporary applicationKey: ' key; echo
+    auth=$(curl -sf -u "$id:$key" https://api.backblazeb2.com/b2api/v3/b2_authorize_account)
+    curl -sf -H "Authorization: $(echo "$auth" | jq -r .authorizationToken)" \
+      "$(echo "$auth" | jq -r .apiInfo.storageApi.apiUrl)/b2api/v3/b2_create_key" \
+      -d "$(jq -nc --arg a "$(echo "$auth" | jq -r .accountId)" '{accountId: $a, keyName: "homelab-opentofu",
+        capabilities: ["listBuckets","readBuckets","writeBuckets","readBucketRetentions","writeBucketRetentions",
+          "readBucketLifecycleRules","writeBucketLifecycleRules","readBucketEncryption","readBucketReplications",
+          "readBucketNotifications","readBucketLogging","listKeys","writeKeys","deleteKeys"]}')" |
+      jq '{keyID: .applicationKeyId, applicationKey: .applicationKey}'
+    unset id key auth
     ```
+
+   It never expires (no `validDurationInSeconds`). Then delete the temporary key in the console.
+3. Keep it in 1Password as the item `b2-management` (an API Credential: the keyID as `username`, the
+   applicationKey as `credential`), referenced from `secrets.env`.
 
 Rotate the management key by hand (`lab secrets rotate b2.management` prints the steps): a B2 account holds several
 keys, so the new one works beside the old.

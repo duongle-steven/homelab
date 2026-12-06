@@ -30,18 +30,16 @@ same hours on a date that never comes, since nobody is on call there and the tes
 
 Every alert also goes to Telegram, so it still arrives while ntfy is down and the cluster is up (a cluster that is
 down entirely sends nothing on either path). Alertmanager reads the bot token and the chat id from OpenBao
-(`secret/monitoring-system/telegram`), never from git: the chat id names a person's chat.
+(`secret/monitoring-system/telegram`), never from git: the chat id names a person's chat. They come from 1Password
+through every `just infra deploy production` (OpenTofu, then `platform/infra-secrets`), so a reinstall needs nothing
+by hand.
 
 1. In Telegram, ask [@BotFather](https://t.me/BotFather) for a new bot (`/newbot`): it answers with the bot's token.
 2. Send the bot any message, then read the chat id from
    `https://api.telegram.org/bot<token>/getUpdates` (`message.chat.id`).
-3. Open OpenBao with the admin role ([Emergency access](../concepts/secrets-management.md#emergency-access)) and
-   write both without them showing:
-
-   ```sh
-   bao kv put secret/monitoring-system/telegram bot_token=-    # paste the token, then Ctrl-D
-   bao kv patch secret/monitoring-system/telegram chat_id=-    # paste the chat id, then Ctrl-D
-   ```
+3. Keep both in 1Password's item `telegram` (fields `bot-token` and `chat-id`, referenced from
+   `~/.config/homelab/secrets.env`: [External resources](../installation/production/external-resources.md)) and run
+   `just infra deploy production`.
 
 Until then Alertmanager runs without it and reports the failed Telegram notifications
 (`AlertmanagerFailedToSendAlerts`). A new token: `lab secrets rotate telegram.bot-token` gives the steps

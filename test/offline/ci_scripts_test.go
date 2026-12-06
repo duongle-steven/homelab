@@ -116,9 +116,10 @@ func TestJustInfraDeploy(t *testing.T) {
 	}
 	require.NotEmpty(t, key, "production's authorized_keys holds a key")
 	stubs := map[string]string{
-		"ssh-add":    `[ -z "$EMPTY_AGENT" ] || { echo "The agent has no identities." >&2; exit 1; }; echo '` + key + `'`,
-		"lab":        `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ]`,
-		"terragrunt": `echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"`,
+		"ssh-add": `[ -z "$EMPTY_AGENT" ] || { echo "The agent has no identities." >&2; exit 1; }; echo '` + key + `'`,
+		"lab":     `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ]`,
+		// It runs under scripts/with-secrets: a call without its marker would show
+		"terragrunt": `[ "$HOMELAB_SECRETS" = production ] || echo "terragrunt without with-secrets" >> "$FIXTURES/calls"; echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"`,
 		"go":         `exit 0`,
 	}
 	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
@@ -178,12 +179,20 @@ func TestJustInfraDeploy(t *testing.T) {
 		{"key path with a space", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=my keys/app.pem"}, []string{
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=" + root + "/my keys/app.pem",
 		}},
+		// Production's values come only from the password manager: no references file, nothing runs
+		{"no secrets file", nil, []string{"HOMELAB_SECRETS_FILE=/nonexistent/secrets.env"}, []string{""}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir, env := fakeBin(t, stubs)
+			// A references file read by a stub reader (scripts/with-secrets)
+			refs := filepath.Join(dir, "secrets.env")
+			require.NoError(t, os.WriteFile(refs, []byte("HOMELAB_STATE_PASSPHRASE=op://Homelab/state-passphrase/password\n"), 0o600))
+			reader := filepath.Join(dir, "reader")
+			require.NoError(t, os.WriteFile(reader, []byte("#!/bin/sh\necho passphrase\n"), 0o755))
 			cmd := exec.Command("just", append(append([]string{"infra", "deploy"}, c.opts...), "production")...)
 			cmd.Dir = root
-			cmd.Env = append(env, append([]string{"HOMELAB_LAB=" + filepath.Join(dir, "lab"), "HOMELAB_TERRAGRUNT=" + filepath.Join(dir, "terragrunt")}, c.env...)...)
+			cmd.Env = append(env, append([]string{"HOMELAB_LAB=" + filepath.Join(dir, "lab"), "HOMELAB_TERRAGRUNT=" + filepath.Join(dir, "terragrunt"),
+				"HOMELAB_SECRETS_FILE=" + refs, "HOMELAB_SECRET_READER=" + reader}, c.env...)...)
 			out, _ := cmd.CombinedOutput()
 			calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
 			assert.Equal(t, c.want, strings.Split(strings.TrimSpace(string(calls)), "\n"), string(out))

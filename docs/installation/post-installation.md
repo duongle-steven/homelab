@@ -7,7 +7,7 @@ Save the following files to a safe location like a password manager (if you're u
 - `~/.ssh/id_ed25519`
 - `~/.ssh/id_ed25519.pub`
 - `./infra/production/kubeconfig.yaml`
-- `~/.config/homelab/state.env` (the state passphrase: without it production's state on R2, which holds OpenBao's
+- 1Password's `Homelab` vault, `state-passphrase` above all (without it production's state on R2, which holds OpenBao's
   unseal key, the Cloudflare tokens and the WireGuard key, cannot be read)
 
 ## Admin credentials
