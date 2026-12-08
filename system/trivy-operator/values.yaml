@@ -5,7 +5,7 @@ trivy-operator:
   # The hash of Trivy's ConfigMap (trivy-operator-trivy-config): the operator reads it only at start, the chart's own
   # checksum covers only trivy-operator-config. TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 3cda3d11e9065c87
+    homelab/trivy-config: 45120b0e7a59d1d4
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -63,6 +63,11 @@ trivy-operator:
     ignoreFileName: .trivyignore.yaml
     ignoreFile:
       vulnerabilities:
+        - id: CVE-2026-8376
+          statement: >-
+            perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test
+            hook renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
+          expired_at: "2027-03-06T00:00:00Z"
         - id: CVE-2026-42496
           statement: >-
             perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test

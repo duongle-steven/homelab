@@ -2,6 +2,11 @@
 # away, so it is looked at again (docs/how-to-guides/ci.md)
 misconfigurations: []
 vulnerabilities:
+  - id: CVE-2026-8376
+    statement: >-
+      perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test hook
+      renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
+    expired_at: 2027-03-06
   - id: CVE-2026-42496
     statement: >-
       perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test hook
