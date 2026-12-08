@@ -58,21 +58,34 @@ reference with `op.exe read` (1Password's Windows CLI through the desktop app, u
 command with the values. `just infra deploy production` runs itself through it, and production's Terragrunt units refuse
 to run any other way.
 
-1. On Windows, install the 1Password CLI and turn on **Settings → Developer → Integrate with 1Password CLI** in the
-   desktop app. From WSL, `op.exe read "op://Homelab/<item>/<field>"` then asks for Windows Hello.
-2. In a vault `Homelab`, create the items as the sections below say. Then write the references, readable by you only:
+1. On Windows, install the 1Password CLI (`winget install AgileBits.1Password.CLI`) and turn on **Settings → Developer
+   → Integrate with 1Password CLI** in the desktop app. `scripts/with-secrets` finds `op.exe` on the PATH, or in WinGet's
+   packages when WSL does not carry Windows' PATH (NixOS-WSL). Each run asks for Windows Hello: approve it within
+   about a minute, or the read times out.
+2. In a vault `Homelab`, create these items (the names and fields are what the references below read):
+
+    | Item | Category | Fields |
+    |---|---|---|
+    | `state-passphrase` | Password | `password`: the state passphrase (below) |
+    | `tailscale-oauth` | Login | `username`: the OAuth client's id · `password`: its secret (no website: save anyway) |
+    | `b2-management` | Login | `username`: the keyID · `password`: the applicationKey (no website: save anyway) |
+    | `github-app-key` | Document | the App's key file, renamed `private-key.pem` before it is added |
+    | `weather` | Password | `password`: the city, as Open-Meteo knows it (`Ho Chi Minh City, Vietnam`) |
+    | `telegram` | Password | `username`: the chat id · `password`: the bot token |
+
+    Then write the references, readable by you only:
 
     ```sh
     sh -c 'umask 077; mkdir -p ~/.config/homelab; cat > ~/.config/homelab/secrets.env' <<'ENV'
     HOMELAB_STATE_PASSPHRASE=op://Homelab/state-passphrase/password
     TAILSCALE_OAUTH_CLIENT_ID=op://Homelab/tailscale-oauth/username
-    TAILSCALE_OAUTH_CLIENT_SECRET=op://Homelab/tailscale-oauth/credential
+    TAILSCALE_OAUTH_CLIENT_SECRET=op://Homelab/tailscale-oauth/password
     B2_APPLICATION_KEY_ID=op://Homelab/b2-management/username
-    B2_APPLICATION_KEY=op://Homelab/b2-management/credential
+    B2_APPLICATION_KEY=op://Homelab/b2-management/password
     HOMELAB_GITHUB_APP_KEY=op://Homelab/github-app-key/private-key.pem
-    HOMELAB_WEATHER_LOCATION=op://Homelab/weather/location
-    HOMELAB_TELEGRAM_BOT_TOKEN=op://Homelab/telegram/bot-token
-    HOMELAB_TELEGRAM_CHAT_ID=op://Homelab/telegram/chat-id
+    HOMELAB_WEATHER_LOCATION=op://Homelab/weather/password
+    HOMELAB_TELEGRAM_BOT_TOKEN=op://Homelab/telegram/password
+    HOMELAB_TELEGRAM_CHAT_ID=op://Homelab/telegram/username
     ENV
     ```
 
@@ -136,8 +149,7 @@ without its OAuth client, since a tailnet left on Tailscale's allow-all default 
 2. **Settings → Trust credentials → OAuth client** with the scopes `policy_file`, `dns` and `feature_settings`, write
    access, and nothing else: no `auth_keys` or `devices` (the client cannot add a device). An OAuth client belongs to
    the tailnet, not to a person, and does not expire.
-3. Keep it in 1Password as the item `tailscale-oauth` (an API Credential: the client id as `username`, the secret
-   as `credential`), referenced from `secrets.env`.
+3. Keep it in 1Password as the item `tailscale-oauth` (above), referenced from `secrets.env`.
 
 The first apply replaces Tailscale's default policy (nothing to import); from then on the admin console refuses policy
 edits, and the next plan shows any change made behind git's back. The router has no auth key: it logs in once through
@@ -174,8 +186,7 @@ management key from 1Password.
     ```
 
    It never expires (no `validDurationInSeconds`). Then delete the temporary key in the console.
-3. Keep it in 1Password as the item `b2-management` (an API Credential: the keyID as `username`, the
-   applicationKey as `credential`), referenced from `secrets.env`.
+3. Keep it in 1Password as the item `b2-management` (above), referenced from `secrets.env`.
 
 Rotate the management key by hand (`lab secrets rotate b2.management` prints the steps): a B2 account holds several
 keys, so the new one works beside the old.

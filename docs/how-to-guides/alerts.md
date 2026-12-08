@@ -37,7 +37,7 @@ by hand.
 1. In Telegram, ask [@BotFather](https://t.me/BotFather) for a new bot (`/newbot`): it answers with the bot's token.
 2. Send the bot any message, then read the chat id from
    `https://api.telegram.org/bot<token>/getUpdates` (`message.chat.id`).
-3. Keep both in 1Password's item `telegram` (fields `bot-token` and `chat-id`, referenced from
+3. Keep both in 1Password's item `telegram` (the chat id as `username`, the token as `password`, referenced from
    `~/.config/homelab/secrets.env`: [External resources](../installation/production/external-resources.md)) and run
    `just infra deploy production`.
 
