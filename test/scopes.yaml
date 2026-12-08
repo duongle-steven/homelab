@@ -33,6 +33,8 @@ skip:
   - test/offline/**
   - test/internal/**/*_test.go
   - scripts/check-*
+  # Read only by check-images and check-iac; the Trivy Operator's copy is its values.yaml (trivy-operator)
+  - .trivyignore.yaml
   - scripts/render-chart
   - scripts/cloudflare-credentials
   - scripts/rotate-state-passphrase
