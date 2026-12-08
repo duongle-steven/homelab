@@ -223,6 +223,17 @@ var _ = Describe("BackstageRecovers", Label("sandbox", "backstage"), func() {
 		Expect(err).NotTo(HaveOccurred())
 		waitForApp(ctx, "https://"+backstageHost+"/.backstage/health/v1/readiness")
 	}, SpecTimeout(20*time.Minute))
+
+	// A restart that cut a migration leaves its lock taken, and Backstage then refused to start for good (the release
+	// sandbox of 2026-12-06: MigrationLocked, CrashLoopBackOff): its initContainer releases a stale lock first
+	It("starts with a migration lock left taken", func(ctx SpecContext) {
+		out, err := kube.Kubectl(ctx, "backstage", "exec", "backstage-db-1", "-c", "postgres", "--", "psql", "-d", "backstage",
+			"-v", "ON_ERROR_STOP=1", "-c", "UPDATE catalog.knex_migrations_lock SET is_locked = 1")
+		Expect(err).NotTo(HaveOccurred(), out)
+		_, err = kube.Kubectl(ctx, "backstage", "delete", "pod", "-l", "app.kubernetes.io/name=backstage", "--wait=false")
+		Expect(err).NotTo(HaveOccurred())
+		waitForApp(ctx, "https://"+backstageHost+"/.backstage/health/v1/readiness")
+	}, SpecTimeout(20*time.Minute))
 })
 
 // backstageCreateRepository runs a template (ci-repository, hugo-site) as dev-admin, creating ci/<name>, and waits for the task to

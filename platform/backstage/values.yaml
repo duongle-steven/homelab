@@ -14,6 +14,35 @@ backstage:
       type: Recreate
       # A Deployment that rolled before keeps rollingUpdate, which Recreate forbids: null removes it
       rollingUpdate: null
+    # A pod killed while migrating (its database restarting under it, a power cut) leaves knex's migration lock taken,
+    # and every later start fails with MigrationLocked. Recreate makes this pod the only one, so a lock it finds is
+    # stale: release it in every plugin's schema before the backend starts
+    initContainers:
+      - name: release-migration-locks
+        # As database.image (TestBackstageRender)
+        image: ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie
+        command: [sh, -c]
+        args:
+          - |
+            for i in $(seq 60); do
+              psql "$DATABASE_URI" -v ON_ERROR_STOP=1 -qc "DO \$\$ DECLARE s text; BEGIN
+                FOR s IN SELECT table_schema FROM information_schema.tables WHERE table_name = 'knex_migrations_lock' LOOP
+                  EXECUTE format('UPDATE %I.knex_migrations_lock SET is_locked = 0', s);
+                END LOOP; END \$\$;" && exit 0
+              sleep 5
+            done
+            exit 1
+        env:
+          - name: DATABASE_URI
+            valueFrom: {secretKeyRef: {name: backstage-db-app, key: uri}}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {memory: 64Mi}
     command: [node, --require, ./instrumentation.js, packages/backend]
     args: [--config, app-config.yaml, --config, app-config.production.yaml]
     podSecurityContext:

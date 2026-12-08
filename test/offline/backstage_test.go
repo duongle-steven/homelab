@@ -37,6 +37,12 @@ func TestBackstageRender(t *testing.T) {
 		db := `select(.kind == "Cluster" and .metadata.name == "backstage-db") | .spec`
 		assert.Equal(t, "1", renderVelero(t, chart, env, db+` | .instances`), "env %q", env)
 		assert.Equal(t, "none", renderVelero(t, chart, env, db+` | .inheritedMetadata.labels."homelab/backup"`), "env %q", env)
+
+		// A pod killed while migrating left the lock taken and every later start failed (release #151's sandbox): an
+		// init container releases it, with the database's own psql
+		init := `select(.kind == "Deployment" and .metadata.name == "backstage") | .spec.template.spec.initContainers[] | select(.name == "release-migration-locks")`
+		assert.Equal(t, renderVelero(t, chart, env, db+` | .imageName`), renderVelero(t, chart, env, init+` | .image`), "env %q", env)
+		assert.Equal(t, "backstage-db-app", renderVelero(t, chart, env, init+` | .env[] | select(.name == "DATABASE_URI") | .valueFrom.secretKeyRef.name`), "env %q", env)
 	}
 
 	env := func(e, name string) string {
