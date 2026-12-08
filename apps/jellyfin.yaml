@@ -34,7 +34,7 @@ controllers:
       jellyseerr:
         image:
           repository: ghcr.io/seerr-team/seerr
-          tag: v3.5.0
+          tag: v3.5.2
 service:
   main:
     ports:

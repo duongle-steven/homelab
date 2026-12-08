@@ -2,6 +2,16 @@
 # away, so it is looked at again (docs/how-to-guides/ci.md)
 misconfigurations: []
 vulnerabilities:
+  - id: CVE-2026-42496
+    statement: >-
+      perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test hook
+      renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
+    expired_at: 2027-03-06
+  - id: CVE-2026-116375
+    statement: >-
+      mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS is
+      Go's, and the alpine library is not what its scans use. Bump with nuclei
+    expired_at: 2027-03-06
   - id: CVE-2026-128138
     statement: >-
       nltk 3.10.3 (fixed in 3.10.4) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1, the latest: the sandbox bypass is in
