@@ -2,7 +2,7 @@
 trivy-operator:
   # The limits below change Trivy's ConfigMap, so its hash too (values.yaml)
   podAnnotations:
-    homelab/trivy-config: eb19d1d877b6be86
+    homelab/trivy-config: d02671a8a559da7e
   operator:
     scanJobsConcurrentLimit: 1
   trivy:
