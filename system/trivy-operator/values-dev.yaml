@@ -5,6 +5,20 @@ trivy-operator:
   excludeNamespaces: backstage
   operator:
     scanJobsConcurrentLimit: 2
+  # The scan Jobs pull our apps' images from zot through the Gateway, whose certificate is the sandbox CA's
+  # (trust-manager's ConfigMap homelab-dev-ca): one more file in /etc/ssl/certs, which Go reads whole beside its bundle.
+  # Without it every image from zot failed x509 and ImageScanMissing kept firing for blog and delivery-test
+  trivyOperator:
+    scanJobCustomVolumes:
+      - name: dev-ca
+        configMap:
+          name: homelab-dev-ca
+          optional: true
+    scanJobCustomVolumesMount:
+      - name: dev-ca
+        mountPath: /etc/ssl/certs/homelab-dev-ca.crt
+        subPath: ca.crt
+        readOnly: true
 
 # Backstage runs homelab-backstage:dev, built by just dev and imported on the node (production pulls ghcr by digest)
 nodeImportedNamespaces:
