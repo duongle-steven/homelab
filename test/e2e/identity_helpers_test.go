@@ -694,6 +694,10 @@ func getJSONE(ctx context.Context, method, target string, cookies []*http.Cookie
 	if err != nil {
 		return 0, err
 	}
+	// A server error's body is its only trace once the run ends (a release's Kargo answered 500 with nothing logged)
+	if resp.StatusCode >= 500 {
+		fmt.Fprintf(GinkgoWriter, "%s %s: %d: %.2000s\n", method, target, resp.StatusCode, raw)
+	}
 	if out != nil && resp.StatusCode < 300 {
 		if err := json.Unmarshal(raw, out); err != nil {
 			return resp.StatusCode, fmt.Errorf("%s %s: %w: %s", method, target, err, raw)

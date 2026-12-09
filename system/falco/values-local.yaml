@@ -1,5 +1,7 @@
-# The sandbox's and the testbed's small nodes: requests near the median, limits about twice the peak measured during a
-# fresh sandbox's full suite (docs/how-to-guides/runtime-detection.md)
+# The sandbox's and the testbed's small nodes: requests near the median measured during a fresh sandbox's full suite
+# (docs/how-to-guides/runtime-detection.md). The memory limit covers the load, not the run: Linux 7.0's BPF verifier
+# charges about 544Mi to Falco's pod while it loads the modern probe (82Mi once it runs), so 384Mi, twice the run's
+# peak on WSL's 6.18, OOM-killed it at every start on GitHub's 7.0 runners; the nodes run 7.0 too
 falco:
   resources:
     requests:
@@ -7,4 +9,4 @@ falco:
       memory: 160Mi
     limits:
       cpu: 200m
-      memory: 384Mi
+      memory: 1Gi

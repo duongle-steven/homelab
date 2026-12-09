@@ -53,7 +53,9 @@ runs:
         docker inspect -f '{{json .State}}' k3d-homelab-dev-server-0 > sandbox-state/node-container.json 2>&1 || true
         docker stats --no-stream > sandbox-state/docker-stats.txt 2>&1 || true
         free -m > sandbox-state/memory.txt 2>&1 || true
-        { sudo dmesg -T 2>&1 | grep -iE 'oom|killed process|out of memory' || true; } > sandbox-state/oom.txt
+        # Each OOM report whole, from the kill's request to its victim: the memory cgroup's breakdown between them tells a
+        # process's own memory from the kernel's charged to it (Falco's on the runner's kernel)
+        { sudo dmesg -T 2>&1 | sed -n '/invoked oom-killer/,/Killed process/p' || true; } > sandbox-state/oom.txt
         { docker logs -t k3d-homelab-dev-server-0 2>&1 | grep -E 'level=(error|fatal|panic)|^[^ ]+ E[0-9]{4} |Starting k3s|signal' | tail -n 3000 || true; } > sandbox-state/k3s-errors.log
         # shellcheck disable=SC2016 # the inner script expands its own variables
         nix develop --command sh -c '
@@ -73,6 +75,11 @@ runs:
             kubectl -n "$app" get pods --no-headers -o custom-columns=NAME:.metadata.name 2>/dev/null | while read -r pod; do
               kubectl -n "$app" logs "$pod" --all-containers --tail=300 > "sandbox-state/unhealthy.$app.$pod.log" 2>&1
             done
+          done
+          # A pod that restarted and runs again: its previous container is the one that failed
+          kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status restarts rest; do
+            [ "$restarts" = 0 ] && continue
+            kubectl -n "$ns" logs "$pod" --all-containers --previous --tail=200 > "sandbox-state/$ns.$pod.previous.log" 2>&1
           done
           kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status rest; do
             case "$status" in Running|Completed) [ "${ready%/*}" = "${ready#*/}" ] && continue ;; esac
