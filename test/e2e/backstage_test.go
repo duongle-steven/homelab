@@ -250,20 +250,46 @@ func backstageCreateRepository(ctx context.Context, template, name, description 
 	Eventually(ctx, func() string {
 		backstageAPI(ctx, admin, http.MethodGet, "/api/scaffolder/v2/tasks/"+created.ID, nil, &status)
 		return status.Status
-	}).WithTimeout(5 * time.Minute).WithPolling(10 * time.Second).Should(Equal("completed"))
+	}).WithTimeout(5 * time.Minute).WithPolling(10 * time.Second).Should(BeElementOf("completed", "failed", "cancelled"))
+	// A task that ended any other way says why only in its events (its steps' log), kept in Backstage's database:
+	// the pod's own log is gone once a later spec restarts it
+	Expect(status.Status).To(Equal("completed"), "template %s's task %s ended %s; its log:\n%s", template, created.ID, status.Status,
+		backstageTaskLog(ctx, admin, created.ID))
 	return admin
+}
+
+// backstageTaskLog is a scaffolder task's log: each event's step and message, in order
+func backstageTaskLog(ctx context.Context, token, id string) string {
+	GinkgoHelper()
+	var events []struct {
+		Type string `json:"type"`
+		Body struct {
+			StepID  string `json:"stepId"`
+			Message string `json:"message"`
+			Status  string `json:"status"`
+		} `json:"body"`
+	}
+	backstageAPI(ctx, token, http.MethodGet, "/api/scaffolder/v2/tasks/"+id+"/events", nil, &events)
+	var log strings.Builder
+	for _, e := range events {
+		fmt.Fprintf(&log, "%s %s %s %s\n", e.Type, e.Body.StepID, e.Body.Status, e.Body.Message)
+	}
+	return log.String()
 }
 
 // backstageReadsForgejo gives Backstage lab infra forgejo sync's token (Backstage reads it only at start)
 func backstageReadsForgejo(ctx context.Context) {
 	GinkgoHelper()
 	lab(ctx, "infra", "forgejo", "sync", "--env", labEnv)
-	_, err := kube.Kubectl(ctx, "backstage", "annotate", "externalsecret", "backstage-forgejo", "force-sync="+fmt.Sprint(time.Now().Unix()), "--overwrite")
+	// The Secret may already exist with an older token: wait for ESO's refresh after the request, not for the Secret
+	requested := time.Now().Truncate(time.Second)
+	_, err := kube.Kubectl(ctx, "backstage", "annotate", "externalsecret", "backstage-forgejo", "force-sync="+fmt.Sprint(requested.Unix()), "--overwrite")
 	Expect(err).NotTo(HaveOccurred())
-	Eventually(ctx, func() error {
-		_, err := kube.Kubectl(ctx, "backstage", "get", "secret", "backstage-forgejo")
-		return err
-	}).WithTimeout(2 * time.Minute).Should(Succeed())
+	Eventually(ctx, func() bool {
+		out, _ := kube.Kubectl(ctx, "backstage", "get", "externalsecret", "backstage-forgejo", "-o", "jsonpath={.status.refreshTime}")
+		refreshed, err := time.Parse(time.RFC3339, strings.TrimSpace(out))
+		return err == nil && !refreshed.Before(requested)
+	}).WithTimeout(2*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), "ESO did not refresh backstage-forgejo")
 	_, err = kube.Kubectl(ctx, "backstage", "rollout", "restart", "deployment/backstage")
 	Expect(err).NotTo(HaveOccurred())
 	_, err = kube.Kubectl(ctx, "backstage", "rollout", "status", "deployment/backstage", "--timeout=10m")

@@ -65,7 +65,9 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
         case " $groups " in *" $g "*) continue ;; esac
         yq ".deployGroups.$g.components[]" test/scopes.yaml | sed 's|.*/||; s|\.yaml$||'
     done)
-    scripts/sandbox-drop-groups "$groups" $left
+    # A fresh build has no cluster yet: kubectl without its kubeconfig would dial localhost:8080, which WSL's mirrored
+    # network leaves to time out (minutes per namespace) instead of refusing
+    if [ -f "$KUBECONFIG" ]; then scripts/sandbox-drop-groups "$groups" $left; fi
     if [ -z "$revision" ]; then {{ just }} sandbox-push; fi
     HOMELAB_SANDBOX_GROUPS="$groups" scripts/warm-image-cache
     (cd infra/sandbox && HOMELAB_SANDBOX_REVISION="$([ -z "$revision" ] || git rev-parse HEAD)" HOMELAB_SANDBOX_GROUPS="$groups" {{ terragrunt_apply }})
