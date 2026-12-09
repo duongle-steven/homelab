@@ -24,7 +24,7 @@ func renderTrivyOperator(t *testing.T, env, expr string) string {
 // docs/superpowers/specs/2026-10-29-supply-chain-design.md: only the scans nothing else covers, every finding reported
 // (fixed or not), acceptances with a reason and an expiry, three alerts
 func TestTrivyOperatorRender(t *testing.T) {
-	for _, e := range []string{"", "dev"} {
+	for _, e := range []string{"", "testbed", "dev"} {
 		t.Run("env="+e, func(t *testing.T) {
 			config := `select(.kind == "ConfigMap" and .metadata.name == "trivy-operator-config") | .data`
 			for key, want := range map[string]string{
@@ -42,12 +42,15 @@ func TestTrivyOperatorRender(t *testing.T) {
 			// The server's database on its own volume (TestTrivyServerDatabaseOnAVolume), nothing else
 			assert.Equal(t, "data", renderTrivyOperator(t, e, `select(.kind == "PersistentVolumeClaim" or .kind == "StatefulSet") | .spec.volumeClaimTemplates[]?.metadata.name`))
 
-			// The operator reads Trivy's settings (the ignore file among them) only at start, and the chart's checksum
-			// covers only its own ConfigMap: the pod carries this one's hash, so a change restarts it
-			data := renderTrivyOperator(t, e, trivy+` | sort_keys(.) | to_json(0)`)
+			// The operator reads Trivy's settings (the ignore file among them) and its own (trivy-operator: the scan
+			// Jobs' volumes among them) only at start, and the chart's checksum covers only trivy-operator-config: the pod
+			// carries both others' hash, so a change restarts it
+			operator := `select(.kind == "ConfigMap" and .metadata.name == "trivy-operator") | .data`
+			data := renderTrivyOperator(t, e, trivy+` | sort_keys(.) | to_json(0)`) + "\n" +
+				renderTrivyOperator(t, e, operator+` | sort_keys(.) | to_json(0)`)
 			want := fmt.Sprintf("%x", sha256.Sum256([]byte(data)))[:16]
 			assert.Equal(t, want, renderTrivyOperator(t, e, `select(.kind == "Deployment") | .spec.template.metadata.annotations["homelab/trivy-config"]`),
-				"podAnnotations homelab/trivy-config in values%s.yaml", map[string]string{"": "", "dev": "-dev"}[e])
+				"podAnnotations homelab/trivy-config in values%s.yaml", map[string]string{"": "", "testbed": "-local", "dev": "-dev"}[e])
 
 			// Both databases from ghcr.io, like Trivy's image (the chart's Java DB default is mirror.gcr.io)
 			assert.Equal(t, "ghcr.io/aquasecurity/trivy-db", renderTrivyOperator(t, e, trivy+` | .["trivy.dbRepository"]`))
