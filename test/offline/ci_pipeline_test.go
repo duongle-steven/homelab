@@ -8,7 +8,7 @@ import (
 )
 
 // The golden path's template (step 10f): one volume per run for its steps, gone when the run ends; the run kept 7 days, its pods gone on success; the
-// build is the labelled pod in its own user namespace; publishing (push, SBOM, signature) only when the settings step
+// build is the labelled pod in its own user namespace; publishing (push, SBOM, signature, the commit's tag) only when the settings step
 // says so (a push to the default branch, TestCISettings); every result reported to Forgejo; every image pinned
 func TestCIPipelineRender(t *testing.T) {
 	for env, domain := range map[string]string{"": "hoangduong.dev", "dev": "127-0-0-1.nip.io"} {
@@ -29,6 +29,7 @@ func TestCIPipelineRender(t *testing.T) {
 			"build build {{steps.settings.outputs.parameters.build}} == true",
 			"sbom sbom {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
 			"sign sign {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
+			"publish publish {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
 		}, "\n"), steps, env)
 
 		build := `.spec.templates[] | select(.name == "build")`
@@ -38,7 +39,10 @@ func TestCIPipelineRender(t *testing.T) {
 		assert.Equal(t, "false", render(build+` | .script.securityContext.allowPrivilegeEscalation`), env, "Kyverno's restricted set: Buildah needs no setuid in its user namespace")
 		assert.Equal(t, "", render(`.spec.templates[] | select(.name != "build" and .name != "main" and .name != "report") | select(.securityContext.seccompProfile.type != "RuntimeDefault") | .name`), env)
 		assert.Contains(t, render(build+` | .script.source`), `image="registry.$DOMAIN/$IMAGE:$SHA"`, env)
-		assert.Equal(t, strings.Repeat(domain+"\n", 5)+domain, render(`.spec.templates[] | (.script // .container) | .env[] | select(.name == "DOMAIN") | .value`), env, "every step but the steps-only templates")
+		// Pushed under a tag no Warehouse takes: the commit's tag comes from publish, after sign (TestCIPublishTagsTheSignedDigest)
+		assert.Contains(t, render(build+` | .script.source`), `"$image" "docker://registry.$DOMAIN/$IMAGE:pending-signature"`, env)
+		assert.Contains(t, render(`.spec.templates[] | select(.name == "publish") | .script.source`), `"$registry/$SHA"`, env)
+		assert.Equal(t, strings.Repeat(domain+"\n", 6)+domain, render(`.spec.templates[] | (.script // .container) | .env[] | select(.name == "DOMAIN") | .value`), env, "every step but the steps-only templates")
 		assert.Equal(t, "ci-signer", render(`.spec.templates[] | select(.name == "sign") | .serviceAccountName`), env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "sign") | .script.source`), "--key hashivault://ci-signing", env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "status") | .script.source`), `https://git.$DOMAIN/api/v1/repos/$REPO/statuses/$SHA`, env)

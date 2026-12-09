@@ -305,6 +305,9 @@ groups:
     tests: delivery
   - paths: [platform/kargo/**, test/e2e/sso_kargo_test.go]
     tests: kargo || delivery
+  # The golden path's steps decide what tag Kargo's Warehouses find and when (publish only after sign)
+  - paths: [platform/ci/templates/pipeline.yaml, platform/ci/files/**]
+    tests: delivery || blog
   # The blog: its app file, its template, the check before its blue-green switch, its spec
   - paths: [apps/blog.yaml, backstage/templates/hugo-site/**, system/argo-rollouts/files/static-site-responds.sh, test/e2e/blog_test.go]
     tests: blog

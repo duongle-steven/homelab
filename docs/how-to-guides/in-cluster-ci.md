@@ -14,7 +14,7 @@ flowchart LR
   es --> bus[EventBus JetStream] --> sensor[Sensor forgejo]
   sensor -->|Workflow from template pipeline| wf[Workflow in namespace ci]
   wf --> clone --> settings --> build
-  build -->|default branch only| sbom --> sign
+  build -->|default branch only| sbom --> sign --> publish
   wf -->|commit status ci/pipeline| forgejo[Forgejo]
 ```
 
@@ -25,9 +25,11 @@ flowchart LR
   opened, updated or reopened. A push to another branch builds through its pull request only (once, under one status);
   tags and other events start nothing.
 - Each run has its own volume, deleted with it. Steps: clone the commit as `ci-bot`, read `.ci.yaml`, build with
-  Buildah; on a push to the default branch also push `registry.<domain>/<image>:<commit>` to zot, make an SPDX SBOM,
-  sign the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role
-  `ci-signer`; the key never leaves OpenBao). Pull requests and other branches build only.
+  Buildah; on a push to the default branch also push the image to zot (under the tag `pending-signature`), make an
+  SPDX SBOM, sign the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role
+  `ci-signer`; the key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
+  (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
+  one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
 - The commit status `ci/pipeline` goes `pending`, then `success`, `failure` or `error`, linking the run's page.
 - Workflows stay a week; pods of steps that passed go at once, failed ones stay with their Workflow. Logs also reach
   Loki, like every pod's.
