@@ -2,7 +2,8 @@
 The golden path (step 10f, docs/how-to-guides/in-cluster-ci.md): the only template the Sensor starts (templates/sensor.yaml) and
 the only kind of Workflow the controller accepts (Strict template referencing). Clone the commit, read .ci.yaml
 (files/settings.sh), build with Buildah in a user namespace; on a push to the default branch also push to zot, make
-an SPDX SBOM, sign and attest through OpenBao's transit key (files/sign.sh). Forgejo shows the result as the commit
+an SPDX SBOM, sign and attest through OpenBao's transit key (files/sign.sh), and only then tag it with the commit
+(files/publish.sh). Forgejo shows the result as the commit
 status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
 */ -}}
 {{- $domain := .Values.global.baseDomain }}
@@ -131,6 +132,13 @@ spec:
                 - {name: digest, value: "{{ "{{steps.build.outputs.parameters.digest}}" }}"}
                 - {name: context, value: "{{ "{{steps.settings.outputs.parameters.context}}" }}"}
                 - {name: containerfile, value: "{{ "{{steps.settings.outputs.parameters.containerfile}}" }}"}
+        - - name: publish
+            template: publish
+            when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.build}}" }} == true"
+            arguments:
+              parameters:
+                - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
+                - {name: digest, value: "{{ "{{steps.build.outputs.parameters.digest}}" }}"}
 
     - name: report
       steps:
@@ -241,7 +249,11 @@ spec:
           image="registry.$DOMAIN/$IMAGE:$SHA"
           buildah --storage-driver vfs build --isolation chroot -f "$CONTAINERFILE" -t "$image" "$CONTEXT"
           if [ "$PUBLISH" = true ]; then
-            buildah --storage-driver vfs push --creds "$REGISTRY_USERNAME:$REGISTRY_PASSWORD" --digestfile /work/digest "$image"
+            # Not yet under the commit's tag, which Kargo's Warehouses watch: an image found before it is signed fails
+            # verify's signature check and its Freight stays there (twice on GitHub's slower runners). publish tags it
+            # once signed; this tag only keeps the manifest from zot's collection of untagged ones until then
+            buildah --storage-driver vfs push --creds "$REGISTRY_USERNAME:$REGISTRY_PASSWORD" --digestfile /work/digest \
+              "$image" "docker://registry.$DOMAIN/$IMAGE:pending-signature"
           else
             : >/work/digest
           fi
@@ -350,3 +362,30 @@ spec:
         {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
           requests: {cpu: 50m, memory: 64Mi}
+
+    # The commit's tag, put on the signed digest by zot's API (the manifest copied as it is): what Kargo's Warehouses
+    # and the apps pull. As ci, like the push
+    - name: publish
+      inputs:
+        parameters:
+          - name: image
+          - name: digest
+      {{- include "ci.podSecurity" . | nindent 6 }}
+      script:
+        image: {{ .Values.images.curl }}
+        command: [sh]
+        source: |
+          {{- .Files.Get "files/publish.sh" | nindent 10 }}
+        env:
+          {{- include "ci.env" . | nindent 10 }}
+          - {name: IMAGE, value: "{{ "{{inputs.parameters.image}}" }}"}
+          - {name: DIGEST, value: "{{ "{{inputs.parameters.digest}}" }}"}
+          - name: REGISTRY_USERNAME
+            valueFrom: {secretKeyRef: {name: registry, key: username}}
+          - name: REGISTRY_PASSWORD
+            valueFrom: {secretKeyRef: {name: registry, key: password}}
+        volumeMounts:
+          {{- include "ci.mounts" . | nindent 10 }}
+        {{- include "ci.containerSecurity" . | nindent 8 }}
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}

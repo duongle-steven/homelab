@@ -17,8 +17,8 @@ Renovate leaves our images alone (`renovate.json5`: names starting `registry.{{`
 
 ## How a version travels
 
-1. A push to the app's default branch: the CI builds, pushes `registry.<domain>/<app>:<commit>` to zot, and signs it
-   ([in-cluster CI](in-cluster-ci.md)). Only the CI (zot user `ci`) and `homelab-admins` push to zot.
+1. A push to the app's default branch: the CI builds, pushes to zot, signs, and only then tags the image
+   `registry.<domain>/<app>:<commit>` ([in-cluster CI](in-cluster-ci.md)). Only the CI (zot user `ci`) and `homelab-admins` push to zot.
 2. Kargo's `Warehouse` for the app sees the newest build and makes Freight of it.
 3. Stage `verify` runs `ClusterAnalysisTemplate` `ci-signature` (`platform/ci`): a Job in the app's namespace checks
    the image's signature against `ci-signing`'s public key. An unsigned image stops here.

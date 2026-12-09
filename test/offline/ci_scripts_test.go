@@ -294,3 +294,57 @@ func TestCIStatusRetries(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(script), "curl -fsS --retry 5 --retry-all-errors")
 }
+
+// The golden path tags an image with its commit only once it is signed (files/publish.sh): Kargo's Warehouses watch
+// those tags, and an image they found before its signature failed verify's check for good (two release runs). The
+// tag gets the build's manifest unchanged, and a tag that names another digest fails the run
+func TestCIPublishTagsTheSignedDigest(t *testing.T) {
+	script := filepath.Join(repo.Root(), "platform", "ci", "files", "publish.sh")
+	run := func(tagged string) (string, string, error) {
+		dir := t.TempDir()
+		bin := filepath.Join(dir, "bin")
+		require.NoError(t, os.Mkdir(bin, 0o755))
+		// A registry with one manifest: GET writes it and prints its type, PUT records the tag and the body, HEAD
+		// answers the digest under the tag
+		fake := `#!/bin/sh
+method=GET out= body= url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method=$2; shift ;;
+    -I) method=HEAD ;;
+    -o) out=$2; shift ;;
+    --data-binary) body=${2#@}; shift ;;
+    -u|-H|-w|--retry) shift ;;
+    https://*) url=$1 ;;
+  esac
+  shift
+done
+echo "$method $url" >>"$WORK/calls"
+case "$method" in
+  GET) printf '{"schemaVersion":2}' >"$out"; printf 'application/vnd.oci.image.manifest.v1+json' ;;
+  PUT) cp "$body" "$WORK/put" ;;
+  HEAD) printf '%s' "$TAGGED" ;;
+esac
+`
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "curl"), []byte(fake), 0o755))
+		cmd := exec.Command("sh", script)
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "WORK="+dir, "TAGGED="+tagged,
+			"DOMAIN=example.org", "IMAGE=blog", "SHA=0123abcd", "DIGEST=sha256:aaaa",
+			"REGISTRY_USERNAME=ci", "REGISTRY_PASSWORD=secret")
+		out, err := cmd.CombinedOutput()
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		put, _ := os.ReadFile(filepath.Join(dir, "put"))
+		return string(out) + string(calls), string(put), err
+	}
+
+	out, put, err := run("sha256:aaaa")
+	require.NoError(t, err, out)
+	assert.Contains(t, out, "GET https://registry.example.org/v2/blog/manifests/sha256:aaaa\n"+
+		"PUT https://registry.example.org/v2/blog/manifests/0123abcd\n"+
+		"HEAD https://registry.example.org/v2/blog/manifests/0123abcd\n")
+	assert.Equal(t, `{"schemaVersion":2}`, put, "the build's manifest, unchanged")
+
+	out, _, err = run("sha256:bbbb")
+	assert.Error(t, err)
+	assert.Contains(t, out, "not the signed sha256:aaaa")
+}

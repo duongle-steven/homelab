@@ -73,19 +73,21 @@ runs:
           # The operators of the Applications that are not Healthy: their pods run, so the loop below skips them
           for app in $(kubectl -n argocd get applications -o json | jq -r ".items[] | select(.status.health.status != \"Healthy\") | .spec.destination.namespace" | sort -u); do
             kubectl -n "$app" get pods --no-headers -o custom-columns=NAME:.metadata.name 2>/dev/null | while read -r pod; do
-              kubectl -n "$app" logs "$pod" --all-containers --tail=300 > "sandbox-state/unhealthy.$app.$pod.log" 2>&1
+              kubectl -n "$app" logs "$pod" --all-containers --tail=300 < /dev/null > "sandbox-state/unhealthy.$app.$pod.log" 2>&1
             done
           done
+          # Every kubectl in a read loop gets /dev/null as stdin, so it cannot read the rest of the list: these loops
+          # stopped after three pods and never kept a failed pod's log
           # A pod that restarted and runs again: its previous container is the one that failed
           kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status restarts rest; do
             [ "$restarts" = 0 ] && continue
-            kubectl -n "$ns" logs "$pod" --all-containers --previous --tail=200 > "sandbox-state/$ns.$pod.previous.log" 2>&1
+            kubectl -n "$ns" logs "$pod" --all-containers --previous --tail=200 < /dev/null > "sandbox-state/$ns.$pod.previous.log" 2>&1
           done
           kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status rest; do
             case "$status" in Running|Completed) [ "${ready%/*}" = "${ready#*/}" ] && continue ;; esac
-            kubectl -n "$ns" logs "$pod" --all-containers --tail=200 > "sandbox-state/$ns.$pod.log" 2>&1
+            kubectl -n "$ns" logs "$pod" --all-containers --tail=200 < /dev/null > "sandbox-state/$ns.$pod.log" 2>&1
             # Image pull and mount errors live in the events of the pod, which expire after an hour
-            kubectl -n "$ns" describe pod "$pod" > "sandbox-state/$ns.$pod.describe.txt" 2>&1
+            kubectl -n "$ns" describe pod "$pod" < /dev/null > "sandbox-state/$ns.$pod.describe.txt" 2>&1
           done'
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
       if: failure()
