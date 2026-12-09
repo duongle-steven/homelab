@@ -59,15 +59,3 @@ jobs:
         with:
           just-args: ${{ steps.scope.outputs.args }}
           tests: ${{ inputs.tests }}
-      # TEMPORARY (fix/falco-runner-oom): Falco's memory peak, the verifier's load included
-      - name: falco memory peak
-        if: always()
-        shell: bash
-        run: |
-          export KUBECONFIG="$PWD/infra/sandbox/kubeconfig.yaml"
-          uid=$(nix develop --command kubectl -n falco get pods -o jsonpath='{.items[0].metadata.uid}')
-          for f in /sys/fs/cgroup/system.slice/docker-*.scope/kubepods/*/pod"$uid"/memory.peak /sys/fs/cgroup/system.slice/docker-*.scope/kubepods/*/pod"$uid"/memory.current /sys/fs/cgroup/system.slice/docker-*.scope/kubepods/*/pod"$uid"/memory.events; do
-            echo "== $f"; sudo cat "$f"
-          done
-          sudo grep -E '^(anon|kernel|slab_unreclaimable) ' /sys/fs/cgroup/system.slice/docker-*.scope/kubepods/*/pod"$uid"/memory.stat
-          nix develop --command kubectl -n falco get pods

@@ -77,8 +77,15 @@ In the sandbox, Falco's pod was measured during a full suite on a fresh sandbox 
 
 | | Median | Peak | Request | Limit |
 |---|---|---|---|---|
-| Memory | 145Mi | 165Mi | 160Mi | 384Mi |
+| Memory | 145Mi | 165Mi | 160Mi | 1Gi |
 | CPU | 0.036 core | 0.095 core | 40m | 200m |
+
+The memory limit is set by the start, not the run. Loading the modern probe, Linux 7.0's BPF verifier keeps its
+states in unreclaimable slab charged to Falco's pod: 544Mi at the peak on a GitHub runner's 7.0 kernel (82Mi once
+Falco runs), against about 165Mi on WSL's 6.18. The old 384Mi limit OOM-killed Falco at every start there, before it
+loaded (the OOM report's `slab_unreclaimable` and `bpf_prog_load` in its trace). The nodes run 7.0 too
+(`linuxPackages_latest`), and production's 1Gi is about twice that peak: measure it again on a kernel bump
+(`memory.peak` of the pod's cgroup).
 
 No event was dropped during that run, so `base_syscalls` stays at Falco's default. If `FalcoEventsDropped` fires on a
 busy node, raise the CPU limit first.
