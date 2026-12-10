@@ -41,11 +41,11 @@ if [ -s "${ca_file}" ]; then
     export KANIDM_CA_PATH="${ca_file}"
 fi
 
-echo "Log in as idm_admin with this password:"
-kubectl get secret --namespace kanidm kanidm-admin-passwords --output jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d
-echo
-
-kanidm login --url "${url}" --name idm_admin
+# idm_admin's password goes to kanidm's login through its environment (KANIDM_PASSWORD), never printed: a printed
+# admin password stays in the terminal's scrollback and on a shared screen
+KANIDM_PASSWORD="$(kubectl get secret --namespace kanidm kanidm-admin-passwords --output jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d)"
+[ -n "${KANIDM_PASSWORD}" ] || { echo "onboard-user: no idm_admin password in kanidm/kanidm-admin-passwords" >&2; exit 1; }
+KANIDM_PASSWORD="${KANIDM_PASSWORD}" kanidm login --url "${url}" --name idm_admin
 if [ -n "${reset}" ]; then
     kanidm person credential create-reset-token "${username}" --url "${url}" --name idm_admin
     exit 0
