@@ -19,6 +19,28 @@ kargo:
       - name: dev-ca
         mountPath: /etc/homelab-dev-ca
         readOnly: true
+    # values.yaml's wait for Kanidm restated (Helm replaces lists), trusting the sandbox CA
+    initContainers:
+      - name: wait-for-kanidm
+        image: docker.io/curlimages/curl:8.23.0
+        command: [sh, -c, 'until curl -fsS -o /dev/null "$OIDC_ISSUER_URL/.well-known/openid-configuration"; do sleep 5; done']
+        env:
+          - name: OIDC_ISSUER_URL
+            valueFrom:
+              configMapKeyRef: {name: kargo-homelab, key: issuer}
+          # curl reads no SSL_CERT_DIR: Kanidm's certificate is the sandbox CA's
+          - name: CURL_CA_BUNDLE
+            value: /etc/homelab-dev-ca/ca.crt
+        volumeMounts: *volumeMounts
+        securityContext:
+          # The image's user is a name (curl_user), which runAsNonRoot cannot check
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
   # zot's certificate (the Warehouses) and Forgejo's
   controller:
     env:
