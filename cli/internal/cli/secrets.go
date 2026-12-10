@@ -458,7 +458,7 @@ func rotationTarget(cmd *cobra.Command) (env.Env, *rest.Config, *secrets.Store, 
 			if err != nil {
 				return fmt.Errorf("the OpenBao token at %s: %w", file, err)
 			}
-			store, err = secrets.OpenAs(cmd.Context(), config, "rotator", strings.TrimSpace(string(jwt)))
+			store, err = secrets.OpenAs(cmd.Context(), secrets.InCluster, "rotator", strings.TrimSpace(string(jwt)))
 			return err
 		})
 		if err != nil {

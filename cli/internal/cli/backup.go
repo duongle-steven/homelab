@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/cli/internal/backup"
+	"github.com/duongle-steven/homelab/cli/internal/portforward"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"k8s.io/client-go/dynamic"
@@ -262,7 +263,7 @@ var newBackupClient = func(cmd *cobra.Command) (*backup.Client, error) {
 	}
 	c := backup.New(dyn, kube)
 	c.PortForward = func(ctx context.Context, namespace, service string, port int) (string, func(), error) {
-		return portForward(ctx, config, kube, namespace, service, port)
+		return portforward.To(ctx, config, kube, namespace, service, port)
 	}
 	return c, nil
 }
