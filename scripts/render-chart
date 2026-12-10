@@ -101,7 +101,8 @@ for value in $values; do
   set -- "$@" --set-string "$value"
 done
 unset IFS
-[ -f "$target/values.yaml" ] && set -- "$@" -f "$target/values.yaml"
+# values.yaml is the chart's own: Helm reads it, as Argo CD's render does. Never passed with -f: as a user file its nulls
+# remove subchart defaults, which Helm 4 (Argo CD's) does not do for the chart's own values, so the render would differ
 # The sandbox and the testbed, on the workstation, share values-local.yaml (the local CA, the tests' fixtures), then
 # their own file; a staging on hardware does not load it
 case "$env" in dev | testbed) if [ -f "$target/values-local.yaml" ]; then set -- "$@" -f "$target/values-local.yaml"; fi ;; esac

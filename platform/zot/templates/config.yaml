@@ -1,5 +1,5 @@
 # zot's config.json (values.yaml config:), templated with global.baseDomain: the chart does not template its config.
-# The chart mounts this ConfigMap (mountConfig with no configFiles). zot reads it at start: restart zot after a change.
+# values.yaml mounts this ConfigMap at /etc/zot (extraVolumes). zot reads it at start: restart zot after a change.
 apiVersion: v1
 kind: ConfigMap
 metadata:

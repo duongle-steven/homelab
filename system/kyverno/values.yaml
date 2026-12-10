@@ -41,12 +41,14 @@ kyverno:
   admissionController:
     # Fail-closed needs an answer while a node is drained or lost: one replica per node, at most one down at a time
     replicas: 3
+    # Two of three answering, at most one down. minAvailable, not maxUnavailable: the chart defaults minAvailable to 1
+    # and refuses both, and Helm 4 (Argo CD's) keeps a subchart default that a parent's null names
     podDisruptionBudget:
       enabled: true
-      minAvailable: null
-      maxUnavailable: 1
+      minAvailable: 2
     podAntiAffinity:
-      preferredDuringSchedulingIgnoredDuringExecution: null
+      # [] replaces the chart default (Helm 4 keeps a subchart default a parent's null names)
+      preferredDuringSchedulingIgnoredDuringExecution: []
       requiredDuringSchedulingIgnoredDuringExecution:
         - topologyKey: kubernetes.io/hostname
           labelSelector:

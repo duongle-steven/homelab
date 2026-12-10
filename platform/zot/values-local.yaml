@@ -3,12 +3,19 @@ zot:
   env:
     - name: SSL_CERT_DIR
       value: /etc/ssl/certs:/etc/homelab-dev-ca
+  # Helm replaces lists: values.yaml's config mount restated
   extraVolumes:
+    - name: zot-config
+      configMap:
+        name: zot-config
     - name: dev-ca
       # Not optional: the pod waits until trust-manager has copied the CA here
       configMap:
         name: homelab-dev-ca
   extraVolumeMounts:
+    - name: zot-config
+      mountPath: /etc/zot
+      readOnly: true
     - name: dev-ca
       mountPath: /etc/homelab-dev-ca
       readOnly: true
