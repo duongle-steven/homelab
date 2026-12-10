@@ -63,7 +63,8 @@ trivy-operator:
     # understood: what limits exploitation here (default-deny egress, mTLS, Pod Security), or the app is replaced
     # Accepted for every image, by policy rather than one id per CVE: linux-libc-dev is the kernel's headers for
     # building against it, and a container runs the node's kernel, never its image's (Renovate's Ubuntu base alone
-    # listed 41 critical CVEs without a fix in it, 2026-12-10)
+    # listed 41 critical CVEs without a fix in it, 2026-12-10). A policy has no expiry: review it by 2027-03-06, as the
+    # accepted ids below. Checked with Trivy itself; a broken policy fails every scan Job (ImageScanMissing)
     ignorePolicy: |
       package trivy
 
