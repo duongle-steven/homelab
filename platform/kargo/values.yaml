@@ -49,6 +49,26 @@ kargo:
       - name: OIDC_ISSUER_URL
         valueFrom:
           configMapKeyRef: {name: kargo-homelab, key: issuer}
+    # Kargo reads Kanidm's discovery once at start; when that fails, every sign-in retries it and a failed retry
+    # answers 500 (an untyped error), the first one that succeeds keeps the request's context in its key set (the
+    # next key fetch: "context canceled"). So the API starts only once Kanidm's discovery answers
+    initContainers:
+      - name: wait-for-kanidm
+        image: docker.io/curlimages/curl:8.23.0
+        command: [sh, -c, 'until curl -fsS -o /dev/null "$OIDC_ISSUER_URL/.well-known/openid-configuration"; do sleep 5; done']
+        env:
+          - name: OIDC_ISSUER_URL
+            valueFrom:
+              configMapKeyRef: {name: kargo-homelab, key: issuer}
+        securityContext:
+          # The image's user is a name (curl_user), which runAsNonRoot cannot check
+          runAsUser: 65532
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
   controller:
     # Forgejo's ops/releases over the mesh (mTLS): http://forgejo-http.forgejo:3000
     allowCredentialsOverHTTP: true
