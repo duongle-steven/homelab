@@ -59,8 +59,7 @@ var _ = Describe("PublicScan", Label("sandbox", "public"), func() {
 		}
 
 		Eventually(ctx, func() bool {
-			out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-				"/api/v1/namespaces/loki/services/loki:3100/proxy/prometheus/api/v1/rules")
+			out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/prometheus/api/v1/rules")
 			return err == nil && strings.Contains(out, `"name":"PublicScanFinding"`)
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(BeTrue(), "Loki's ruler has no PublicScanFinding")
 	}, SpecTimeout(50*time.Minute))

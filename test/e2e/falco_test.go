@@ -62,8 +62,7 @@ type falcoEvent struct {
 func lokiInstant(ctx context.Context, query string) ([]map[string]string, error) {
 	params := url.Values{}
 	params.Set("query", query)
-	out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-		"/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/query?"+params.Encode())
+	out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/loki/api/v1/query?"+params.Encode())
 	if err != nil {
 		return nil, err
 	}

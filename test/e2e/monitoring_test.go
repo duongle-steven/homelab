@@ -12,10 +12,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// prometheusQuery runs an instant query through the API server's service proxy and returns each result's labels.
+// prometheusQuery runs an instant query through a port-forward to Prometheus (kube.ServiceGet) and returns each result's labels.
 func prometheusQuery(ctx context.Context, query string) ([]map[string]string, error) {
-	out, err := kube.Kubectl(ctx, "monitoring-system", "get", "--raw",
-		"/api/v1/namespaces/monitoring-system/services/monitoring-system-kube-pro-prometheus:9090/proxy/api/v1/query?query="+url.QueryEscape(query))
+	out, err := kube.ServiceGet(ctx, "monitoring-system", "monitoring-system-kube-pro-prometheus", 9090, "/api/v1/query?query="+url.QueryEscape(query))
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +80,7 @@ var _ = Describe("MonitoringKubeletOwnMetrics", Label("sandbox", "testbed", "mon
 var _ = Describe("MonitoringClusterShutdownMarker", Label("sandbox", "testbed", "monitoring"), func() {
 	It("exports the shutdown marker", func(ctx SpecContext) {
 		Eventually(ctx, func() bool {
-			rules, err := kube.Kubectl(ctx, "monitoring-system", "get", "--raw",
-				"/api/v1/namespaces/monitoring-system/services/monitoring-system-kube-pro-prometheus:9090/proxy/api/v1/rules?type=alert")
+			rules, err := kube.ServiceGet(ctx, "monitoring-system", "monitoring-system-kube-pro-prometheus", 9090, "/api/v1/rules?type=alert")
 			return err == nil && strings.Contains(rules, "ClusterShutdownMarkerStuck")
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(BeTrue(), "the alert is not loaded")
 

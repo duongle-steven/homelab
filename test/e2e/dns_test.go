@@ -70,8 +70,7 @@ var _ = Describe("DNS", Label("sandbox", "dns"), func() {
 			return len(metrics)
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(Equal(1), "Prometheus scrapes Blocky")
 		Eventually(ctx, func() bool {
-			rules, err := kube.Kubectl(ctx, "monitoring-system", "get", "--raw",
-				"/api/v1/namespaces/monitoring-system/services/monitoring-system-kube-pro-prometheus:9090/proxy/api/v1/rules?type=alert")
+			rules, err := kube.ServiceGet(ctx, "monitoring-system", "monitoring-system-kube-pro-prometheus", 9090, "/api/v1/rules?type=alert")
 			return err == nil && strings.Contains(rules, `"BlockyDown"`) && strings.Contains(rules, `"BlockyDegraded"`) &&
 				strings.Contains(rules, `"BlockyBlocklistEmpty"`)
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(BeTrue(), "Blocky's alerts are loaded")

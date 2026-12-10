@@ -146,8 +146,7 @@ var _ = Describe("SecurityLogsQuietWhenIdle", Label("sandbox", "testbed", "secur
 				params.Set("start", fmt.Sprint(time.Now().Add(-2*time.Hour).Unix()))
 				params.Set("end", fmt.Sprint(time.Now().Unix()))
 				params.Set("step", "60")
-				out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-					"/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/query_range?"+params.Encode())
+				out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/loki/api/v1/query_range?"+params.Encode())
 				Expect(err).NotTo(HaveOccurred(), r.Alert)
 				var res struct {
 					Data struct {
@@ -180,8 +179,7 @@ func lokiLines(ctx context.Context, query string, since time.Duration) []string 
 		params.Set("end", fmt.Sprint(end))
 		params.Set("limit", "5000")
 		params.Set("direction", "forward")
-		out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-			"/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/query_range?"+params.Encode())
+		out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/loki/api/v1/query_range?"+params.Encode())
 		Expect(err).NotTo(HaveOccurred())
 		var res struct {
 			Data struct {
@@ -292,8 +290,7 @@ var _ = Describe("SecurityLogsLargeChange", Label("sandbox", "testbed", "securit
 var _ = Describe("SecurityLogsRulesLoaded", Label("sandbox", "testbed", "security-logs", "logs"), func() {
 	It("evaluates every audit rule", func(ctx SpecContext) {
 		Eventually(ctx, func() bool {
-			out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-				"/api/v1/namespaces/loki/services/loki:3100/proxy/prometheus/api/v1/rules")
+			out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/prometheus/api/v1/rules")
 			if err != nil {
 				return false
 			}

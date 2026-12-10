@@ -13,7 +13,7 @@ import (
 
 // rulerAlerts returns the labels of the alerts Loki's ruler holds active (its Prometheus-compatible API)
 func rulerAlerts(ctx context.Context) ([]map[string]string, error) {
-	out, err := kube.Kubectl(ctx, "loki", "get", "--raw", "/api/v1/namespaces/loki/services/loki:3100/proxy/prometheus/api/v1/alerts")
+	out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/prometheus/api/v1/alerts")
 	if err != nil {
 		return nil, err
 	}
