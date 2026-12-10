@@ -13,7 +13,7 @@ controllers:
       main:
         image:
           repository: docker.io/jellyfin/jellyfin
-          tag: 12.4
+          tag: 12.4.20261026-211555
       transmission:
         image:
           repository: lscr.io/linuxserver/transmission
