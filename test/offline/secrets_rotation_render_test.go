@@ -22,8 +22,9 @@ func TestSecretsCronJobRender(t *testing.T) {
 
 	roles := renderVelero(t, "platform/secrets-rotation", "", `select(.kind == "Role") | .metadata.namespace`)
 	// Its access to the readers' namespaces is theirs (system/secret-store's rotationReaders); not argocd: Forgejo's
-	// tokens rotate from the workstation
-	assert.ElementsMatch(t, []string{"secrets-rotation", "openbao", "velero"}, strings.Fields(roles))
+	// tokens rotate from the workstation. None in openbao: it reaches OpenBao through the mesh, never the API server's
+	// service proxy (which a meshed pod on another node refuses)
+	assert.ElementsMatch(t, []string{"secrets-rotation", "velero"}, strings.Fields(roles))
 	role := `select(.kind == "Role" and .metadata.name == "secrets-rotation") | `
 	assert.Contains(t, renderSecretStoreFor(t, "ntfy", role+`.rules[].resources[]`), "pods/exec")
 	for _, ns := range []string{"ci", "zot", "monitoring-system"} {

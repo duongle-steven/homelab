@@ -1,5 +1,5 @@
-# What the scheduled rotation may touch, and nothing else: its locks here, OpenBao through the API server's proxy
-# (role rotator decides the paths) and Velero's backups (the backup check). Its access to each reader's namespace
+# What the scheduled rotation may touch, and nothing else: its locks here, OpenBao through the mesh (platform/openbao's
+# AuthorizationPolicy; role rotator decides the paths) and Velero's backups (the backup check). Its access to each reader's namespace
 # (refresh, rolling restart, wait) is that namespace's own: system/secret-store's rotationReaders
 apiVersion: v1
 kind: ServiceAccount
@@ -33,18 +33,6 @@ rules:
     resources: [leases]
     verbs: [get, create, update, delete]
 {{- include "secrets-rotation.binding" (dict "namespace" .Release.Namespace "from" .Release.Namespace) }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: secrets-rotation
-  namespace: openbao
-rules:
-  - apiGroups: [""]
-    resources: [services/proxy]
-    resourceNames: ["http:openbao:8200"]
-    verbs: [get, create, update]
-{{- include "secrets-rotation.binding" (dict "namespace" "openbao" "from" .Release.Namespace) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

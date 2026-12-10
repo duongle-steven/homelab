@@ -1,4 +1,5 @@
-// Package secrets reads and writes OpenBao's KV store as an admin, through the Kubernetes API server's service proxy.
+// Package secrets reads and writes OpenBao's KV store: from the workstation as its admin through a port-forward to its
+// pod, from the scheduled rotation's pod through the mesh.
 package secrets
 
 import (
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/duongle-steven/homelab/cli/internal/portforward"
 	bao "github.com/openbao/openbao/api/v2"
 	authv1 "k8s.io/api/authentication/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -20,21 +22,30 @@ import (
 type Store struct {
 	client *bao.Client
 	kv     *bao.KVv2
+	// stop ends the port-forward Open reaches OpenBao through (nil in the rotation's pod)
+	stop func()
 }
 
 // Open logs in to OpenBao as service account openbao/openbao-admin with the role admin (OpenBao has no root
-// token), reaching it through the API server's proxy for service openbao.
+// token), reaching its pod through a port-forward. Not the API server's service proxy: its plain connection from
+// another node than OpenBao's is refused by the mesh's strict mTLS, so on several nodes it answered only through
+// the API server on OpenBao's own node (production's first deploy, 2026-12-10).
 func Open(ctx context.Context, config *rest.Config) (*Store, error) {
 	kube, err := kubernetes.NewForConfig(config)
 	if err != nil {
 		return nil, err
 	}
-	httpClient, err := rest.HTTPClientFor(config)
+	address, stop, err := portforward.To(ctx, config, kube, "openbao", "openbao", 8200)
 	if err != nil {
+		return nil, fmt.Errorf("reach OpenBao: %w", err)
+	}
+	store, err := open(ctx, kube, address, &http.Client{Timeout: 30 * time.Second})
+	if err != nil {
+		stop()
 		return nil, err
 	}
-	address := kube.CoreV1().RESTClient().Get().Namespace("openbao").Resource("services").Name("http:openbao:8200").SubResource("proxy").URL().String()
-	return open(ctx, kube, address, httpClient)
+	store.stop = stop
+	return store, nil
 }
 
 func open(ctx context.Context, kube kubernetes.Interface, address string, httpClient *http.Client) (*Store, error) {
@@ -48,19 +59,13 @@ func open(ctx context.Context, kube kubernetes.Interface, address string, httpCl
 	return openAs(ctx, address, httpClient, "admin", request.Status.Token)
 }
 
-// OpenAs logs in to OpenBao with role and a service account token for audience openbao (the scheduled rotation's own,
-// projected into its pod), reaching it through the API server's proxy as Open does.
-func OpenAs(ctx context.Context, config *rest.Config, role, jwt string) (*Store, error) {
-	kube, err := kubernetes.NewForConfig(config)
-	if err != nil {
-		return nil, err
-	}
-	httpClient, err := rest.HTTPClientFor(config)
-	if err != nil {
-		return nil, err
-	}
-	address := kube.CoreV1().RESTClient().Get().Namespace("openbao").Resource("services").Name("http:openbao:8200").SubResource("proxy").URL().String()
-	return openAs(ctx, address, httpClient, role, jwt)
+// InCluster is OpenBao's address from a pod in the mesh: OpenBao's AuthorizationPolicy names the callers it admits
+const InCluster = "http://openbao.openbao:8200"
+
+// OpenAs logs in to OpenBao at address with role and a service account token for audience openbao (the scheduled
+// rotation's own, projected into its pod).
+func OpenAs(ctx context.Context, address, role, jwt string) (*Store, error) {
+	return openAs(ctx, address, &http.Client{Timeout: 30 * time.Second}, role, jwt)
 }
 
 func openAs(ctx context.Context, address string, httpClient *http.Client, role, jwt string) (*Store, error) {
@@ -189,8 +194,11 @@ func (s *Store) SetMetadata(ctx context.Context, path string, set map[string]str
 	return nil
 }
 
-// Close revokes the admin token.
+// Close revokes the token and ends the port-forward.
 func (s *Store) Close(ctx context.Context) error {
+	if s.stop != nil {
+		defer s.stop()
+	}
 	if err := s.client.Auth().Token().RevokeSelfWithContext(ctx, ""); err != nil {
 		return fmt.Errorf("revoke the OpenBao admin token failed")
 	}

@@ -1,4 +1,8 @@
-package cli
+// Package portforward reaches a pod behind a Service from the workstation through the API server and the pod's node
+// (the kubelet's port-forward): unlike the API server's service proxy, it enters the pod's own network, so a meshed
+// pod on another node than the API server answering is reached too (the proxy's plain connection from another node
+// is refused by the mesh's strict mTLS).
+package portforward
 
 import (
 	"context"
@@ -14,9 +18,9 @@ import (
 	"k8s.io/client-go/transport/spdy"
 )
 
-// portForward forwards a free local port to a running pod behind a Service (the sandbox's S3 server, unreachable from
-// the workstation) and returns its URL and a function that ends the forward.
-func portForward(ctx context.Context, config *rest.Config, kube kubernetes.Interface, namespace, service string, port int) (string, func(), error) {
+// To forwards a free local port to a running pod behind a Service (the sandbox's S3 server, OpenBao) and returns its
+// URL and a function that ends the forward.
+func To(ctx context.Context, config *rest.Config, kube kubernetes.Interface, namespace, service string, port int) (string, func(), error) {
 	svc, err := kube.CoreV1().Services(namespace).Get(ctx, service, metav1.GetOptions{})
 	if err != nil {
 		return "", nil, err

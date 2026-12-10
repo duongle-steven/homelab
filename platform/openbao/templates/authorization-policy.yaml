@@ -25,3 +25,11 @@ spec:
       to:
         - operation:
             ports: ["8200"]
+    # The scheduled rotation (platform/secrets-rotation): role rotator only. Through the mesh, not the API server's
+    # service proxy, which a meshed pod on another node refuses
+    - from:
+        - source:
+            principals: ["cluster.local/ns/secrets-rotation/sa/secrets-rotation"]
+      to:
+        - operation:
+            ports: ["8200"]
