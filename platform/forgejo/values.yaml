@@ -26,7 +26,7 @@ forgejo:
     registry: code.forgejo.org
     repository: forgejo/forgejo
     # The chart defaults to the LTS release; the rootless image gets the -rootless suffix
-    tag: 16.0.7
+    tag: 17.0.3
   # The chart's test pod uses an unpinned busybox
   test:
     enabled: false

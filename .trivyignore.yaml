@@ -22,12 +22,6 @@ vulnerabilities:
       nltk 3.10.3 (fixed in 3.10.4) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1, the latest: the sandbox bypass is in
       NLTK's Java tool wrappers, which paperless's classifier never calls. Bump with paperless
     expired_at: 2027-03-06
-  - id: CVE-2026-123158
-    statement: >-
-      openssh-client-common 10.2_p1-r0 (fixed in r1) in code.forgejo.org/forgejo/forgejo 16.0.7-rootless, the latest:
-      the rootless image serves SSH with Forgejo's own server, and the client only pulls mirrors with keys. Bump with
-      Forgejo
-    expired_at: 2027-03-06
   - id: CVE-2026-44172
     statement: >-
       libmariadb3 and the mariadb clients 11.8.6 (fixed in 11.8.8) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1, the
@@ -107,12 +101,6 @@ vulnerabilities:
       OpenSSL 3.3.3 in excalidraw/excalidraw (the latest digest): the overflow needs a 32-bit platform; the nodes are
       amd64
     expired_at: 2026-12-31
-  - id: CVE-2026-60002
-    statement: >-
-      openssh-client-common, -default and openssh-keygen 10.2_p1-r0 (fixed in r2) in code.forgejo.org/forgejo/forgejo
-      16.0.7-rootless: the use-after-free is in the client's host key re-exchange, and the rootless image serves SSH
-      with Forgejo's own server; the client only pulls mirrors with keys. Bump with Forgejo
-    expired_at: 2027-03-06
   - id: CVE-2026-114406
     statement: >-
       ca-certificates 2025.2.80 (fixed in 2026.2.92, which distrusts eMudhra's intermediates) in quay.io/cephcsi/cephcsi
