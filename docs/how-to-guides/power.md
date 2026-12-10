@@ -18,7 +18,7 @@ cut before real data.
 ## Turning the homelab off
 
 ```sh
-lab cluster shutdown --environment production
+go -C cli run ./cmd/lab cluster shutdown --environment production
 ```
 
 In order:
@@ -53,7 +53,7 @@ Power on the nodes (Wake-on-LAN or the button). Nobody needs to run anything: th
 To run it by hand and wait for it, whatever the boot IDs say:
 
 ```sh
-lab cluster startup --environment production
+go -C cli run ./cmd/lab cluster startup --environment production
 ```
 
 ## A node that does not return
@@ -70,7 +70,7 @@ The alert `ClusterShutdownMarkerStuck` fires when the marker is over two hours o
 ```sh
 ssh root@<node> journalctl -u cluster-startup
 kubectl -n kube-system get configmap cluster-shutdown -o yaml
-lab cluster startup --environment production
+go -C cli run ./cmd/lab cluster startup --environment production
 ```
 
 ## With a UPS

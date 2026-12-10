@@ -27,8 +27,8 @@ All three are cabled to the TP-Link Archer C64 (`192.168.0.0/24`, its DHCP `.100
 | Node | Machine | CPU | RAM | Disk | MAC (`eno1`) |
 |---|---|---|---|---|---|
 | `homelab-1` (`192.168.0.11`, `init_host`) | HP EliteDesk 800 G4 DM 35W | i5-8500T, 6 cores | 16 GB | `/dev/nvme0n1`, SK hynix BC901 256 GB | `38:22:e2:2c:dc:35` |
-| `homelab-2` (`192.168.0.12`) | HP EliteDesk 800 G3 DM 35W | i5-7500T, 4 cores | 16 GB | `/dev/nvme0n1`, Samsung MZAL8256HDJD 256 GB | `10:62:e5:16:d2:ca` |
-| `homelab-3` (`192.168.0.13`) | HP EliteDesk 800 G3 DM 35W | i5-7500T, 4 cores | 16 GB | `/dev/nvme0n1`, Samsung MZAL8256HDJD 256 GB | `10:e7:c6:0f:63:a0` |
+| `homelab-2` (`192.168.0.12`) | HP EliteDesk 800 G3 DM 35W | i5-7600T, 4 cores | 16 GB | `/dev/nvme0n1`, Samsung MZAL8256HDJD 256 GB | `10:62:e5:16:d2:ca` |
+| `homelab-3` (`192.168.0.13`) | HP EliteDesk 800 G3 DM 35W | i5-7600T, 4 cores | 16 GB | `/dev/nvme0n1`, Samsung MZAL8256HDJD 256 GB | `10:e7:c6:0f:63:a0` |
 
 Names, addresses and `init_host` are *(Claude's call)*: the G4 starts the cluster because it carries it alone for its first
 minutes; afterwards the three are equal servers. Both disk models are DRAM-less OEM NVMe drives without power-loss
