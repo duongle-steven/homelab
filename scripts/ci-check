@@ -1,0 +1,94 @@
+#!/bin/sh
+# The basic checks, one per name, as GitHub Actions runs them (.github/workflows/checks.yaml) and as the workstation
+# runs them before a commit (scripts/ci-check all); several names run each. Run in the dev shell (nix develop). render renders the charts
+# changed since $BASE (default origin/dev; lab test charts).
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+checks='render go cli infra docs mesh backup-groups rotation-catalog catalog crds backstage env-config secret-stores lint leaks iac images policy workflows code'
+
+check() {
+	case "$1" in
+		render)
+			targets=$(go -C cli run ./cmd/lab test charts --base "${BASE:-origin/dev}")
+			for t in $targets; do
+				echo "render $t"
+				scripts/render-chart "$t" >/dev/null
+				scripts/render-chart "$t" dev >/dev/null
+			done ;;
+		# The offline tests are test/offline and test/internal's packages (test/e2e holds the cluster tests, which go vet
+		# compiles). -count=1: the offline tests run scripts and just, whose files go test's cache does not see. The heaviest
+		# renders run in parallel (t.Parallel), four at a time (-parallel 4: each renders charts, and the workstation has
+		# 12 GB); the rest (OpenTofu's state, nix eval, the scripts) runs one after another. -timeout 40m: that took 8
+		# minutes on an idle workstation but 20 beside the testbed's VMs (2026-12-04), go test's default limit, and one
+		# after another 26 there
+		go) (cd test && unformatted=$(gofmt -l .) && { [ -z "$unformatted" ] || { echo "gofmt: $unformatted" >&2; exit 1; }; } &&
+			go vet ./... && go test -count=1 -timeout 40m -parallel 4 ./offline/... ./internal/...) ;;
+		cli) just cli::test cli::check ;;
+		infra) env -u HOMELAB_STATE_PASSPHRASE just infra check ;;
+		docs) mkdocs build --strict ;;
+		mesh) scripts/check-mesh-policies ;;
+		backup-groups) scripts/check-backup-groups ;;
+		rotation-catalog) go -C cli run ./cmd/lab secrets check --root "$PWD" ;;
+		# Backstage's catalog and Glance's bookmarks, generated from each app's and component's description
+		catalog) go -C cli run ./cmd/lab catalog check ;;
+		# system/crds against the components' charts: a bumped chart needs scripts/vendor-crds <component>; and each
+		# environment's list of the CRDs it applies (system/crds/environments): lab crds generate after a change
+		crds) scripts/vendor-crds --check && go -C cli run ./cmd/lab crds check ;;
+		# backstage/'s own checks (types, lint, unit tests), only when the branch changes it
+		backstage)
+			if git diff --quiet "${BASE:-origin/dev}...HEAD" -- backstage && git diff --quiet HEAD -- backstage; then
+				echo "backstage: unchanged"
+			else
+				(cd backstage && yarn install --immutable && yarn tsc && yarn lint:all && CI=true yarn test:all)
+			fi ;;
+		env-config) scripts/check-env-config ;;
+		secret-stores) scripts/check-secret-stores ;;
+		lint) scripts/lint ;;
+		leaks) BASE="${BASE:-origin/dev}" scripts/check-leaks ;;
+		iac) scripts/check-iac ;;
+		images) BASE="${BASE:-origin/dev}" scripts/check-images ;;
+		policy) scripts/check-policy ;;
+		workflows) scripts/check-workflows ;;
+		# Go SAST: reachable known-vulnerable dependencies (both modules) and dangerous code patterns (cli/).
+		# govulncheck in JSON mode exits 0 even when it finds vulnerabilities (a non-zero exit is a real tool
+		# error, which must fail the check), so we read its findings. A call-level finding (trace[0].function
+		# set) means the vulnerable symbol is actually reached; we fail only when such a symbol is OUTSIDE the
+		# Go standard library. A stdlib vulnerability tracks the Go toolchain nixpkgs ships, which a required
+		# check cannot chase without blocking every pull request, and it is already caught in the built images
+		# by Trivy (the images check and the Trivy Operator); stdlib findings are printed, not failed.
+		# gosec runs on cli/ only (the privileged code); its noisy-by-design rules for an ops CLI are excluded
+		# (G304/G703 read files, G204 runs subprocesses from our own config, G101 flags secret names and
+		# paths, G118/G122 are minor/theoretical), leaving the permission and real-finding rules live; the few
+		# correct-by-design permissions are accepted at the site with //#nosec G### -- <reason>.
+		code)
+			for mod in cli test; do
+				json=$(cd "$mod" && govulncheck -format json ./...) ||
+					{ echo "govulncheck failed in $mod/ (see above)" >&2; exit 1; }
+				# jq classifies each reachable finding (trace[0].function set) as "stdlib" or "outside" and is the
+				# terminal command of the substitution, so a jq parse error is a non-zero exit that fails the check
+				# closed rather than silently yielding no findings (a sort at the end of the pipe would mask it).
+				reached=$(printf '%s\n' "$json" | jq -r 'select(.finding).finding | select(.trace[0].function != null)
+					| (if .trace[0].module == "stdlib" then "stdlib" else "outside" end)
+					+ " " + .osv + " " + .trace[0].module + " " + (.trace[0].package // "")') ||
+					{ echo "jq failed to parse govulncheck JSON in $mod/" >&2; exit 1; }
+				printf '%s\n' "$reached" | sed -n "s|^stdlib |  $mod/: stdlib vulnerability (reported, not failed): |p" | sort -u
+				outside=$(printf '%s\n' "$reached" | sed -n 's|^outside ||p' | sort -u)
+				[ -z "$outside" ] ||
+					{ printf '%s/: reachable vulnerability outside the stdlib (bump the dependency):\n%s\n' "$mod" "$outside" >&2; exit 1; }
+			done
+			(cd cli && gosec -exclude-generated -exclude=G101,G118,G122,G204,G304,G703 \
+				-nosec-require-rules -nosec-require-justification -quiet ./...) ;;
+		*) echo "ci-check: unknown check $1 (one of: $checks, all)" >&2; exit 2 ;;
+	esac
+}
+
+# One or more checks, or all; each named check runs (a second name was once ignored silently)
+: "${1:?usage: ci-check <check>...|all}"
+if [ "$1" = all ]; then
+	# shellcheck disable=SC2086 # one check per word
+	set -- $checks
+fi
+for c in "$@"; do
+	[ $# = 1 ] || echo "== $c"
+	check "$c"
+done

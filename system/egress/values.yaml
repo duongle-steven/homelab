@@ -1,0 +1,43 @@
+# Default-deny egress for every namespace Argo CD manages: each Application of the root and apps ApplicationSets
+# renders this chart into its own namespace (system/argocd/values.yaml). Everything reaches the cluster, the
+# Kubernetes API and the LAN Gateway (templates/baseline.yaml); the tables below add the rest.
+
+# Out of the mesh with host-network or system pods: no egress policies (keep in step with the root templatePatch)
+exclude: [istio-system, rook-ceph]
+
+# Namespaces that reach the internet (0.0.0.0/0 except the private ranges) and on which ports. An entry without
+# port opens every port of its protocol (default TCP); {} opens every TCP and UDP port.
+internet:
+  argocd: [{port: 443}]  # GitHub, Helm and OCI repositories
+  cert-manager: [{port: 443}, {port: 53}, {port: 53, protocol: UDP}]  # ACME, Cloudflare API; DNS01 self-check
+  external-dns: [{port: 443}]  # Cloudflare API
+  cloudflared: [{port: 443}, {port: 7844}, {port: 7844, protocol: UDP}]  # Cloudflare edge
+  forgejo: [{port: 443}]  # seed clone, mirrors
+  renovate: [{port: 443}]  # GitHub
+  ci: [{port: 80}, {port: 443}]  # the golden path: base images, a build's downloads
+  ntfy: [{port: 443}]  # ntfy.sh: iOS push (upstream-base-url, production)
+  jellyfin: [{}]  # torrents, indexers, Seerr: every port
+  tailscale: [{port: 443}, {protocol: UDP}]  # DERP; STUN and direct connections on any UDP port
+  wireguard: [{port: 51820, protocol: UDP}]  # handshakes and keepalives to server peers (apps/wireguard.yaml)
+  velero: [{port: 443}]  # R2: off-site backups (production; the sandbox's S3 is in the cluster)
+  glance: [{port: 443}]  # the start page's feeds, weather and markets
+  kyverno: [{port: 443}]  # ghcr.io and Sigstore (TUF, Rekor): lab's signature (production)
+  trivy-operator: [{port: 443}]  # the vulnerability database and the registries the scans read
+  public-scan: [{port: 443}]  # the public hosts through Cloudflare, nuclei's templates on GitHub
+  monitoring-system: [{port: 443}]  # Telegram: Alertmanager's second path (production; the sandbox has no bot)
+  argo-rollouts: [{port: 443}]  # GitHub: the Gateway API plugin, downloaded at start
+  backstage: [{port: 443}]  # GitHub: the sandbox's catalog and TechDocs (production reads Forgejo in the cluster)
+  blocky: [{port: 853}, {port: 443}]  # DoT and DoH upstreams, the blocklists (never 53: the ISP modem intercepts it)
+  backup-mirror: [{port: 443}]  # R2 (read) and B2 (write): the daily off-site backup mirror (production; threat model G9)
+
+# Not granted (add a line when you use them): Actual Budget's bank sync (GoCardless/SimpleFIN, 443), paperless's mail
+# fetching (IMAP, 993), Grafana's update and news checks (443; it only logs errors)
+
+# Node ports a namespace reaches besides the API server
+nodes:
+  # node-exporter, kubelet, controller-manager, scheduler, etcd, kube-proxy
+  monitoring-system: [{port: 9100}, {port: 10250}, {port: 10257}, {port: 10259}, {port: 2381}, {port: 10249}]
+
+# k3s's default pod and Service ranges
+cluster: [10.42.0.0/16, 10.43.0.0/16]
+private: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]

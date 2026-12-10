@@ -1,11 +1,54 @@
+# Kyverno excuses what Pod Security restricted cannot hold here (templates/policy-exception.yaml)
+policyExceptions: true
 rook-ceph:
   monitoring:
     enabled: true
+  crds:
+    enabled: false
+# Rook's recommended values for the drivers chart (deploy/charts/ceph-csi-drivers/values.yaml in Rook v1.21.1): the
+# drivers named after the operator's namespace, the image set Rook writes
+ceph-csi-drivers:
+  operatorConfig:
+    namespace: rook-ceph
+    driverSpecDefaults:
+      imageSet:
+        name: rook-csi-operator-image-set-configmap
+      nodePlugin:
+        priorityClassName: system-node-critical
+      controllerPlugin:
+        priorityClassName: system-cluster-critical
+  drivers:
+    rbd:
+      enabled: true
+      name: rook-ceph.rbd.csi.ceph.com
+    cephfs:
+      enabled: true
+      name: rook-ceph.cephfs.csi.ceph.com
+    nfs:
+      enabled: false
+      name: rook-ceph.nfs.csi.ceph.com
+    nvmeof:
+      enabled: false
+      name: rook-ceph.nvmeof.csi.ceph.com
 rook-ceph-cluster:
   monitoring:
     enabled: true
     createPrometheusRules: true
   cephClusterSpec:
+    # CephX keys are AES256K only (CVE-2025-30156; Rook's cephx-key-rotation guide): Ceph v20 makes the daemons' keys
+    # AES256K, the CSI clients' keys move to it (rotated once on an existing cluster; their kernel needs 7.0 or later:
+    # infra/_modules/metal's kernel), then nothing else is accepted or created. A later rotation raises a keyGeneration
+    security:
+      cephx:
+        allowedCiphers:
+          - aes256k
+        daemon:
+          keyRotationPolicy: KeyGeneration
+          keyGeneration: 1
+        csi:
+          keyRotationPolicy: KeyGeneration
+          keyGeneration: 1
+          keyType: aes256k
     mon:
       count: 3
     mgr:
@@ -50,11 +93,21 @@ rook-ceph-cluster:
           csi.storage.k8s.io/provisioner-secret-namespace: "{{ .Release.Namespace }}"
           csi.storage.k8s.io/controller-expand-secret-name: rook-csi-rbd-provisioner
           csi.storage.k8s.io/controller-expand-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/controller-publish-secret-name: rook-csi-rbd-provisioner
+          csi.storage.k8s.io/controller-publish-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/controller-modify-secret-name: rook-csi-rbd-provisioner
+          csi.storage.k8s.io/controller-modify-secret-namespace: "{{ .Release.Namespace }}"
           csi.storage.k8s.io/node-stage-secret-name: rook-csi-rbd-node
           csi.storage.k8s.io/node-stage-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/node-publish-secret-name: rook-csi-rbd-node
+          csi.storage.k8s.io/node-publish-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/fstype: ext4
   cephBlockPoolsVolumeSnapshotClass:
     enabled: true
     isDefault: true
+    # Velero's CSI support uses the class with this label (system/velero)
+    labels:
+      velero.io/csi-volumesnapshot-class: "true"
   cephFileSystems:
     - name: standard-rwx
       spec:
@@ -86,9 +139,14 @@ rook-ceph-cluster:
           csi.storage.k8s.io/provisioner-secret-namespace: "{{ .Release.Namespace }}"
           csi.storage.k8s.io/controller-expand-secret-name: rook-csi-cephfs-provisioner
           csi.storage.k8s.io/controller-expand-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/controller-publish-secret-name: rook-csi-cephfs-provisioner
+          csi.storage.k8s.io/controller-publish-secret-namespace: "{{ .Release.Namespace }}"
           csi.storage.k8s.io/node-stage-secret-name: rook-csi-cephfs-node
           csi.storage.k8s.io/node-stage-secret-namespace: "{{ .Release.Namespace }}"
+          csi.storage.k8s.io/fstype: ext4
   cephFileSystemVolumeSnapshotClass:
     enabled: true
     isDefault: false
   cephObjectStores: []
+snapshot-controller:
+  installCRDs: false

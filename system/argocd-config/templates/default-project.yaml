@@ -1,0 +1,22 @@
+# Argo CD's project default, declared so its repositories are the homelab's own (12b-3a,
+# docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md): an Application can deploy only from the seed, Forgejo's
+# ops repositories and the chart repositories the ApplicationSets name (values.yaml sourceRepos;
+# test/offline/argocd_access_test.go fails when an ApplicationSet's source is missing). Everything else stays as Argo
+# CD's built-in default: every destination and kind
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: argocd
+spec:
+  sourceRepos:
+    - {{ .Values.global.seedRepository | required "global.seedRepository" }}
+    {{- range .Values.sourceRepos }}
+    - {{ . | quote }}
+    {{- end }}
+  destinations:
+    - server: "*"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

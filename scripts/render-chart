@@ -1,0 +1,124 @@
+#!/bin/sh
+# Render a component the same way ArgoCD does.
+# Usage: scripts/render-chart <chart-dir> [env [helm-args...]]      wrapper chart: values.yaml, then values-local.yaml (dev, testbed)
+#        and values-<env>.yaml where they exist
+#        scripts/render-chart apps/<name>.yaml [env [helm-args...]]  app file: app-template with the ApplicationSet "apps" parameters
+# helm-args reach helm template as they are (a --set a value only the bootstrap passes, such as global.backupS3Url)
+set -euf
+target="$1"
+env="${2:-prod}"
+argocd=system/argocd
+shift
+[ $# -eq 0 ] || shift
+# ArgoCD passes the cluster's API versions; charts pick Gateway API versions from them
+set -- "$@" --api-versions gateway.networking.k8s.io/v1
+for kind in Gateway HTTPRoute TCPRoute BackendTLSPolicy ReferenceGrant; do
+  set -- "$@" --api-versions "gateway.networking.k8s.io/v1/$kind"
+done
+# Charts that check for CronJob (renovate)
+set -- "$@" --api-versions batch/v1/CronJob
+# Templates rendered only once their CRDs exist (Kanidm clients such as system/argocd-config's, ExternalSecrets): Argo
+# CD passes the cluster's APIs
+set -- "$@" --api-versions kaniop.rs/v1beta1/KanidmOAuth2Client --api-versions external-secrets.io/v1/ExternalSecret \
+  --api-versions external-secrets.io/v1/SecretStore
+# Charts that create Prometheus monitors only when the cluster serves them (kube-prometheus-stack's CRDs)
+set -- "$@" --api-versions monitoring.coreos.com/v1
+for kind in ServiceMonitor PodMonitor PrometheusRule; do
+  set -- "$@" --api-versions "monitoring.coreos.com/v1/$kind"
+done
+
+# Chart downloads retry: a chart host that resets one connection (GitHub's releases, blob.istio.io) failed CI's basic
+# checks twice in two days
+retry() {
+  for wait in 10 30 0; do
+    "$@" && return 0
+    [ "$wait" -gt 0 ] || return 1
+    echo "render-chart: '$*' failed, retrying in ${wait}s" >&2
+    sleep "$wait"
+  done
+}
+
+# Downloads share Helm's repository cache and the chart cache below: renders run side by side (lab crds generate, four
+# at a time) take them one at a time, where flock exists (util-linux: the workstation and GitHub's runners)
+download_lock="${XDG_CACHE_HOME:-$HOME/.cache}/homelab/render-chart.lock"
+locked() {
+  mkdir -p "$(dirname "$download_lock")"
+  if command -v flock >/dev/null; then
+    (
+      flock 9
+      "$@"
+    ) 9>"$download_lock"
+  else
+    "$@"
+  fi
+}
+
+if [ -f "$target" ]; then
+  name="$(basename "$target" .yaml)"
+  # The sandbox restates the ApplicationSet source in values-dev.yaml
+  source_of() {
+    query=".argocd-apps.applicationsets.apps.template.spec.sources[0]$1"
+    if [ "$env" != prod ] && [ -f "$argocd/values-$env.yaml" ] && [ "$(yq "$query" "$argocd/values-$env.yaml" 2>/dev/null)" != null ]; then
+      yq "$query" "$argocd/values-$env.yaml"
+    else
+      yq "$query" "$argocd/values.yaml"
+    fi
+  }
+  for parameter in $(source_of '.helm.parameters[] | .name + "=" + .value'); do
+    set -- "$@" --set-string "$parameter"
+  done
+  # Captured first: set -e ignores a failing command substitution in a for list
+  values=$(scripts/env-values "$env" apps)
+  # One value per line, spaces included
+  IFS='
+'
+  for value in $values; do
+    set -- "$@" --set-string "$value"
+  done
+  unset IFS
+  # The pinned chart is downloaded once into a cache (CI keeps it between runs): helm template --repo reads the
+  # repository's index at every render
+  charts="${XDG_CACHE_HOME:-$HOME/.cache}/homelab/charts"
+  chart="$charts/$(source_of .chart)-$(source_of .targetRevision).tgz"
+  # Checked again under the lock: another render may have pulled it meanwhile
+  pull_chart() {
+    [ ! -f "$chart" ] || return 0
+    mkdir -p "$charts"
+    retry helm pull "$(source_of .chart)" --repo "$(source_of .repoURL)" --version "$(source_of .targetRevision)" \
+      --destination "$charts" >/dev/null
+  }
+  [ -f "$chart" ] || locked pull_chart
+  exec helm template "$name" "$chart" --namespace "$name" --include-crds -f "$target" "$@"
+fi
+
+name="$(basename "$target")"
+# Argo CD passes the environment's addresses to every component (scripts/env-values)
+values=$(scripts/env-values "$env" root)
+# One value per line, spaces included
+IFS='
+'
+for value in $values; do
+  set -- "$@" --set-string "$value"
+done
+unset IFS
+[ -f "$target/values.yaml" ] && set -- "$@" -f "$target/values.yaml"
+# The sandbox and the testbed, on the workstation, share values-local.yaml (the local CA, the tests' fixtures), then
+# their own file; a staging on hardware does not load it
+case "$env" in dev | testbed) if [ -f "$target/values-local.yaml" ]; then set -- "$@" -f "$target/values-local.yaml"; fi ;; esac
+[ "$env" != prod ] && [ -f "$target/values-$env.yaml" ] && set -- "$@" -f "$target/values-$env.yaml"
+# Downloads the dependencies only when charts/ lacks one or holds another version: renders (and the offline tests that
+# use them) need no network once the charts are there
+stale_dependencies() {
+  helm dependency list "$target" 2>/dev/null | awk 'NR > 1 && NF && $NF != "ok" { stale = 1 } END { exit !stale }'
+}
+# Checked again under the lock: another render of the same chart may have updated it meanwhile
+update_dependencies() {
+  if stale_dependencies; then retry helm dependency update "$target" >/dev/null; fi
+}
+if stale_dependencies; then locked update_dependencies; fi
+# CRDs come from system/crds (generated by scripts/vendor-crds), which Argo CD syncs first: the components' Helm sources
+# skip their charts' crds/ directories (skipCrds), as here. Argo CD's own stay with system/argocd, which the bootstrap
+# applies; HOMELAB_RENDER_CRDS=1 renders them anyway (scripts/vendor-crds)
+crds=--skip-crds
+if [ "$name" = argocd ] || [ "$name" = crds ] || [ "${HOMELAB_RENDER_CRDS:-}" = 1 ]; then crds=--include-crds; fi
+helm template "$name" "$target" --namespace "$name" "$crds" "$@"

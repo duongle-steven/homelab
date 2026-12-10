@@ -1,0 +1,12 @@
+apiVersion: v2
+name: csi-hostpath
+version: 0.0.0
+dependencies:
+  # The sandbox only: CSI snapshots for Velero and the hourly local snapshots (production's comes with system/rook-ceph)
+  - name: snapshot-controller
+    version: 5.4.0
+    repository: https://piraeus.io/helm-charts
+# Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+annotations:
+  homelab/name: "CSI host path"
+  homelab/description: "The sandbox's volumes and snapshots"

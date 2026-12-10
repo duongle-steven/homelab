@@ -1,0 +1,113 @@
+#!/bin/sh
+# Fails when a workload breaks one of Kyverno's policies (system/kyverno: Pod Security restricted, pinned images,
+# allowed registries) without a PolicyException, as the cluster's Audit would report it (step 15b). Every chart and
+# app file is rendered for both environments (TARGETS limits them, WORKLOADS takes a rendered file instead); only
+# workloads are kept, and Helm tests, which Argo CD never deploys, are dropped.
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# The policies of each environment (allowed-registries names its zot), without their condition `pods-only`: at
+# admission they judge only pods, so a Kyverno outage never stops a controller's sync; here the controllers are judged
+# (through autogen), which that condition would skip
+policies='select(.kind == "ValidatingPolicy") | .spec.matchConditions |= map(select(.name != "pods-only"))'
+scripts/render-chart system/kyverno | yq "$policies" >"$work/policies-prod.yaml"
+scripts/render-chart system/kyverno dev | yq "$policies" >"$work/policies-dev.yaml"
+
+# keep <kinds expression> <file> [namespace]: the documents of those kinds as the API server stores them (no null
+# fields: it drops them, and Kyverno's CEL errs on them), in the namespace Argo CD gives a chart that names none
+# (the component's or app's name), without comments or an empty document
+keep() {
+	yq "select($1) | del(.. | select(tag == \"!!null\")) | .metadata.namespace = (.metadata.namespace // \"${3:-default}\") | ... comments = \"\"" "$2" |
+		awk 'BEGIN { d = 0 } /^---$/ { if (d == 0) next } { d = 1; print }'
+}
+# exceptions <file> [namespace]: appends the file's PolicyExceptions to exceptions.yaml, one document each
+exceptions() {
+	keep '.kind == "PolicyException"' "$1" "${2:-default}" >"$work/found"
+	if [ -s "$work/found" ]; then
+		echo --- >>"$work/exceptions.yaml"
+		cat "$work/found" >>"$work/exceptions.yaml"
+	fi
+}
+: >"$work/waves"
+# waves <file> <target> [namespace]: every PolicyException must apply before the workloads beside it, in a sync wave
+# below theirs (0 when unset; below 0 when the render has none). Argo CD applies the kinds it does not know last in a
+# wave, so pods admitted before their exception would keep a false fail until the next background scan
+# (docs/superpowers/specs/2026-11-27-policy-report-alert-design.md). An exception for a namespace none of the render's
+# workloads is in (k3s's own, in kube-system) excuses nothing this sync makes. Production's renders and the sandbox's
+# both: a workload only values-dev.yaml or values-local.yaml renders has its own waves
+waves() {
+	wave='(.metadata.annotations["argocd.argoproj.io/sync-wave"] // "0")'
+	ns='(.metadata.namespace // "'"${3:-default}"'")'
+	# A hook (Argo CD's or Helm's) runs before the waves, wherever its own wave says: it sets no wave's minimum
+	pods="select(($workloads or .kind == \"Rollout\") and (.metadata.annotations[\"argocd.argoproj.io/hook\"] // .metadata.annotations[\"helm.sh/hook\"] // \"\") == \"\")"
+	min=$(yq -N "$pods | $wave" "$1" | sort -n | head -n 1)
+	spaces=" $(yq -N "$pods | $ns" "$1" | sort -u | tr '\n' ' ')"
+	yq -N "select(.kind == \"PolicyException\") | $ns + \" \" + .metadata.name + \" \" + $wave" "$1" |
+		while read -r space name w; do
+			[ "$spaces" = " " ] || case "$spaces" in *" $space "*) ;; *) continue ;; esac
+			[ "$w" -lt "${min:-0}" ] || echo "wave: $2: PolicyException $space/$name at $w, workloads from ${min:-0}"
+		done >>"$work/waves"
+}
+workloads='(.kind == "Deployment" or .kind == "StatefulSet" or .kind == "DaemonSet" or .kind == "Job" or .kind == "CronJob" or .kind == "Pod") and ((.metadata.annotations["helm.sh/hook"] // "") | test("test") | not)'
+
+: >"$work/exceptions.yaml"
+if [ -n "${WORKLOADS:-}" ]; then
+	mkdir -p "$work/prod"
+	keep "$workloads" "$WORKLOADS" >"$work/prod/workloads.yaml"
+	exceptions "$WORKLOADS"
+	waves "$WORKLOADS" "$WORKLOADS"
+	find "$work/prod" -empty -delete
+else
+	if [ "${TARGETS+set}" != set ]; then
+		TARGETS="$(for d in system/*/ platform/*/; do [ -f "$d/Chart.yaml" ] && echo "${d%/}"; done) $(ls apps/*.yaml)"
+	fi
+	for env in prod dev; do
+		mkdir -p "$work/$env"
+		for t in $TARGETS; do
+			arg=; [ "$env" = dev ] && arg=dev
+			# shellcheck disable=SC2086 # $arg is a word or nothing
+			scripts/render-chart "$t" $arg >"$work/render" || { echo "check-policy: rendering $t $env failed" >&2; exit 1; }
+			n=$(echo "$t" | tr / _)
+			ns=$(basename "$t" .yaml)
+			keep "$workloads" "$work/render" "$ns" >"$work/$env/$n.yaml"
+			if [ "$env" = prod ]; then
+				exceptions "$work/render" "$ns"
+				waves "$work/render" "$t" "$ns"
+			else
+				waves "$work/render" "$t (dev)" "$ns"
+			fi
+		done
+		find "$work/$env" -empty -delete
+	done
+fi
+
+status=0
+for env in prod dev; do
+	[ -d "$work/$env" ] || continue
+	exceptions=
+	[ -s "$work/exceptions.yaml" ] && exceptions="--exception $work/exceptions.yaml"
+	# shellcheck disable=SC2086 # $exceptions is two words or nothing
+	kyverno apply "$work/policies-$env.yaml" $exceptions --resource "$work/$env" --policy-report >"$work/out" 2>"$work/err" || true
+	sed -n '/^apiVersion: openreports/,$p' "$work/out" >"$work/report.yaml"
+	if [ ! -s "$work/report.yaml" ]; then
+		echo "check-policy: kyverno apply gave no report ($env):" >&2
+		cat "$work/err" >&2
+		exit 1
+	fi
+	yq -r '.results[] | select(.result == "fail" or .result == "error") |
+		.result + " " + .policy + " " + .resources[0].kind + "/" + .resources[0].namespace + "/" + .resources[0].name + ": " + (.message // "")' \
+		"$work/report.yaml" | sort -u | sed "s/^/$env: /" >"$work/bad"
+	if [ -s "$work/bad" ]; then
+		cat "$work/bad"
+		status=1
+	fi
+done
+if [ -s "$work/waves" ]; then
+	cat "$work/waves"
+	status=1
+fi
+[ "$status" = 0 ] && echo "check-policy: every workload passes"
+exit "$status"

@@ -7,3 +7,23 @@ book/
 *.tgz
 *kubeconfig.yaml
 Chart.lock
+infra/sandbox/cluster/gateway-api-*.yaml
+
+# OpenTofu and Terragrunt (the sandbox's state; production's is on R2)
+.state/
+.terragrunt-cache/
+.terraform/
+__pycache__/
+# The node flake's inputs, written by infra/<env>/metal from hosts.json, config.json and the environment's keys
+infra/_modules/metal/flake/hosts.json
+infra/_modules/metal/flake/cluster.json
+infra/_modules/metal/flake/authorized_keys
+infra/sandbox/cluster/registries.yaml
+test/reports/
+
+# The Ginkgo binary the e2e runs build
+test/e2e/e2e.test
+
+# direnv's cache and mkdocs build's output (scripts/ci-check docs)
+.direnv/
+site/

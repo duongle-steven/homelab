@@ -1,0 +1,102 @@
+# Pod Security restricted (system/kyverno): RuntimeDefault seccomp, no privilege escalation
+defaultPodOptions:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+controllers:
+  tailscale:
+    defaultContainerOptionsStrategy: merge
+    defaultContainerOptions:
+      securityContext:
+        allowPrivilegeEscalation: false
+    # tailscale stores its state in the Secret tailscale (TS_KUBE_SECRET); app-template 5 disables the token by default
+    pod:
+      automountServiceAccountToken: true
+      # A router: ambient would send the subnet route's forwarded TCP to ztunnel, and strict mTLS refuses it
+      labels:
+        istio.io/dataplane-mode: none
+    serviceAccount:
+      identifier: tailscale
+    containers:
+      app:
+        image:
+          repository: ghcr.io/tailscale/tailscale
+          tag: v1.102.5
+        env:
+          TS_HOSTNAME: homelab-router
+          TS_USERSPACE: false
+          TS_KUBE_SECRET: tailscale
+          # The LAN Gateway and Blocky (the tailnet's DNS: docs/how-to-guides/lan-dns.md)
+          TS_ROUTES: '{{ $routes := list }}{{ with .Values.global.addresses.gatewayVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ with .Values.global.addresses.dnsVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ join "," $routes }}'
+          # No auth key (docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md): with no node key in Secret
+          # tailscale (a new install), the log prints a login link an admin opens once, and the pod waits for it. The tag
+          # makes a device whose key never expires and whose routes the tailnet's policy approves (infra/_modules/tailscale)
+          TS_AUTH_ONCE: true
+          TS_EXTRA_ARGS: --advertise-tags=tag:homelab-router
+          TS_BOOT_TIMEOUT: 24h
+        securityContext:
+          capabilities:
+            add:
+              - NET_ADMIN
+serviceAccount:
+  tailscale: {}
+rbac:
+  # https://github.com/tailscale/tailscale/blob/main/docs/k8s/role.yaml
+  roles:
+    tailscale:
+      type: Role
+      rules:
+        - apiGroups: [""]
+          resources: ["secrets"]
+          verbs: ["create"]
+        - apiGroups: [""]
+          resourceNames: ["tailscale"]
+          resources: ["secrets"]
+          verbs: ["get", "update", "patch"]
+  bindings:
+    tailscale:
+      type: RoleBinding
+      roleRef:
+        identifier: tailscale
+      subjects:
+        - identifier: tailscale
+rawResources:
+  # Outside the mesh (a router): only its direct-connection port (peers fall back to DERP relays without it)
+  network-policy:
+    forceRename: tailscale
+    manifest:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: tailscale
+        policyTypes:
+          - Ingress
+        ingress:
+          - ports:
+              - protocol: UDP
+                port: 41641
+  # Pod Security restricted (system/kyverno) does not hold for this image: why, in homelab/reason
+  policy-exception:
+    forceRename: pod-security
+    manifest:
+      apiVersion: policies.kyverno.io/v1
+      kind: PolicyException
+      metadata:
+        annotations:
+          # Before its workloads: admitted first, they would keep a false fail until the next background scan
+          argocd.argoproj.io/sync-wave: "-1"
+          homelab/reason: "tailscale routes the LAN (NET_ADMIN, root)"
+      spec:
+        policyRefs:
+          - {name: require-run-as-nonroot, kind: ValidatingPolicy}
+          - {name: disallow-capabilities, kind: ValidatingPolicy}
+          - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
+        matchConditions:
+          - name: tailscale
+            expression: "object.metadata.namespace == 'tailscale' && object.metadata.name.startsWith('tailscale')"
+# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+homelab:
+  - name: "Tailscale"
+    description: "A subnet router into the LAN over Tailscale"

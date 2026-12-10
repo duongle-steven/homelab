@@ -1,0 +1,28 @@
+# The sandbox (more memory than a testbed VM): two scan Jobs at a time. One at a time scanned about 60 workloads in 90
+# minutes, so the suite's TrivyOperator often waited past its window for a workload at the end of the queue (12b-2)
+trivy-operator:
+  # The scan Jobs' volumes below change the operator's ConfigMap, so the hash too (values.yaml)
+  podAnnotations:
+    homelab/trivy-config: be4dfe6691085667
+  # nodeImportedNamespaces, joined
+  excludeNamespaces: backstage
+  operator:
+    scanJobsConcurrentLimit: 2
+  # The scan Jobs pull our apps' images from zot through the Gateway, whose certificate is the sandbox CA's
+  # (trust-manager's ConfigMap homelab-dev-ca): one more file in /etc/ssl/certs, which Go reads whole beside its bundle.
+  # Without it every image from zot failed x509 and ImageScanMissing kept firing for blog and delivery-test
+  trivyOperator:
+    scanJobCustomVolumes:
+      - name: dev-ca
+        configMap:
+          name: homelab-dev-ca
+          optional: true
+    scanJobCustomVolumesMount:
+      - name: dev-ca
+        mountPath: /etc/ssl/certs/homelab-dev-ca.crt
+        subPath: ca.crt
+        readOnly: true
+
+# Backstage runs homelab-backstage:dev, built by just dev and imported on the node (production pulls ghcr by digest)
+nodeImportedNamespaces:
+  - backstage

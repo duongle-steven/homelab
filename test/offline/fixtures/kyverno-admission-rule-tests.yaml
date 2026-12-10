@@ -1,0 +1,52 @@
+# promtool's unit tests for system/kyverno's PrometheusRule kyverno-admission (TestKyvernoAdmissionRules writes the
+# rendered rule next to this file as rules.yaml): fail-closed admission needs a person to hear when it stops answering
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: three of three answer
+    interval: 1m
+    input_series:
+      - series: kube_deployment_status_replicas_available{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 3x30
+      - series: kube_deployment_spec_replicas{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 3x30
+    alert_rule_test:
+      - {alertname: KyvernoAdmissionUnavailable, eval_time: 30m}
+      - {alertname: KyvernoAdmissionDegraded, eval_time: 30m}
+  - name: none answers
+    interval: 1m
+    input_series:
+      - series: kube_deployment_status_replicas_available{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 0x5
+      - series: kube_deployment_spec_replicas{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 3x5
+    alert_rule_test:
+      - {alertname: KyvernoAdmissionUnavailable, eval_time: 1m}
+      - alertname: KyvernoAdmissionUnavailable
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels: {severity: critical, source: kyverno}
+            exp_annotations: &unavailable
+              summary: Kyverno's admission webhook does not answer
+              description: >-
+                No Kyverno admission replica is available: every new pod outside istio-system, kube-system, kyverno and
+                rook-ceph is refused until one is (kubectl -n kyverno get pods; docs/how-to-guides/policy.md).
+  - name: one of three lost
+    interval: 1m
+    input_series:
+      - series: kube_deployment_status_replicas_available{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 2x20
+      - series: kube_deployment_spec_replicas{namespace="kyverno",deployment="kyverno-admission-controller"}
+        values: 3x20
+    alert_rule_test:
+      - {alertname: KyvernoAdmissionDegraded, eval_time: 10m}
+      - alertname: KyvernoAdmissionDegraded
+        eval_time: 16m
+        exp_alerts:
+          - exp_labels: {severity: warning, source: kyverno}
+            exp_annotations:
+              summary: A Kyverno admission replica is down
+              description: >-
+                Fewer Kyverno admission replicas are available than desired: one more loss refuses every new pod
+                outside the four system namespaces (kubectl -n kyverno get pods -o wide).
+      - {alertname: KyvernoAdmissionUnavailable, eval_time: 16m}

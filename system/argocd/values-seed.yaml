@@ -1,3 +1,5 @@
+# Production's first install, until Argo CD reads ops/homelab on Forgejo (infra/_modules/argocd/choose-values.sh): no
+# Prometheus CRDs yet, so no metrics or ServiceMonitors. The repository comes from the cluster Secret, as in values.yaml.
 argo-cd:
   server:
     metrics: &metrics
@@ -10,19 +12,3 @@ argo-cd:
     metrics: *metrics
   redis:
     metrics: *metrics
-argocd-apps:
-  applicationsets:
-    root:
-      generators:
-        - git:
-            repoURL: &repoURL https://github.com/khuedoan/homelab
-            revision: &revision master
-            directories:
-              - path: system/*
-              - path: platform/*
-              - path: apps/*
-      template:
-        spec:
-          source:
-            repoURL: *repoURL
-            targetRevision: *revision

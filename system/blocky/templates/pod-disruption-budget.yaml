@@ -1,0 +1,14 @@
+{{- if gt (int (index .Values "app-template" "controllers" "blocky" "replicas")) 1 }}
+# A drain (lab cluster upgrade) takes one replica at a time: the other keeps answering
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: blocky
+  namespace: {{ .Release.Namespace }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: blocky
+      app.kubernetes.io/controller: blocky
+{{- end }}

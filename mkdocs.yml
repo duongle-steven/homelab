@@ -40,6 +40,8 @@ nav:
   - Home: index.md
   - Installation:
     - installation/sandbox.md
+    - installation/testbed.md
+    - installation/staging.md
     - Production:
       - installation/production/prerequisites.md
       - installation/production/external-resources.md
@@ -49,7 +51,6 @@ nav:
   - Getting started:
     - getting-started/vpn-setup.md
     - getting-started/user-onboarding.md
-    - getting-started/install-pre-commit-hooks.md
   - Concepts:
     - concepts/pxe-boot.md
     - concepts/secrets-management.md
@@ -58,13 +59,32 @@ nav:
     - concepts/testing.md
   - How-to guides:
     - how-to-guides/alternate-dns-setup.md
+    - how-to-guides/lan-dns.md
     - how-to-guides/expose-services-to-the-internet.md
     - how-to-guides/backup-and-restore.md
-    - how-to-guides/use-both-github-and-gitea.md
+    - how-to-guides/alerts.md
+    - how-to-guides/secrets-rotation.md
+    - how-to-guides/logs.md
+    - how-to-guides/security-logs.md
+    - how-to-guides/traces.md
+    - how-to-guides/runtime-detection.md
+    - how-to-guides/kiali.md
+    - how-to-guides/policy.md
+    - how-to-guides/supply-chain.md
+    - how-to-guides/cluster-scan.md
+    - how-to-guides/public-surface.md
+    - how-to-guides/sandbox-tests.md
+    - how-to-guides/ci.md
+    - how-to-guides/deploy-to-forgejo.md
+    - how-to-guides/renovate.md
+    - how-to-guides/in-cluster-ci.md
+    - how-to-guides/backstage.md
+    - how-to-guides/glance.md
+    - how-to-guides/app-delivery.md
+    - how-to-guides/blog.md
     - how-to-guides/add-or-remove-nodes.md
-    - how-to-guides/run-commands-on-multiple-nodes.md
+    - how-to-guides/power.md
     - how-to-guides/single-node-cluster-adjustments.md
-    - how-to-guides/disable-dhcp-proxy-in-dnsmasq.md
     - how-to-guides/media-management.md
     - how-to-guides/updating-documentation.md
     - Troubleshooting:
@@ -74,6 +94,7 @@ nav:
       - reference/architecture/overview.md
       - reference/architecture/networking.md
       - reference/architecture/decision-records.md
+    - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md
     - reference/roadmap.md

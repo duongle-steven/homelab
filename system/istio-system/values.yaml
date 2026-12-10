@@ -1,0 +1,127 @@
+gateway:
+  # kube-vip serves the LAN Gateway's Service on its own VIP (global.addresses.gatewayVIP, from
+  # infra/<env>/cluster/config.json): Forgejo SSH keeps port 22 (node sshd owns it on the node IPs) and the address
+  # moves to another node when one fails. Without a VIP (the sandbox), k3s ServiceLB serves it.
+  loadBalancerClass: kube-vip.io/kube-vip-class
+# What the Cloudflare Tunnel publishes: Gateway public admits routes only from these namespaces, each with only these hosts
+# (<label>.<global.baseDomain>), and test/public_surface_test.go fails a route outside it or not proxied by Cloudflare.
+# A public app adds its line here, external-dns.kubernetes.io/cloudflare-proxied: "true" on its route, and its host to
+# system/public-scan's targets (docs/how-to-guides/public-surface.md). Admin apps stay on the LAN Gateway
+public:
+  blog: [www]
+  excalidraw: [draw]
+  ntfy: [ntfy]
+# Off where Kyverno or the monitoring operator does not run, so these kinds do not exist (the testbed)
+policyExceptions: true
+podMonitors: true
+# Sandbox only: pods resolve sandbox hostnames to the Gateway instead of their own loopback
+corednsRewrite: false
+# Where Blocky runs (system/blocky): pods ask it for the domain; off on the testbed, which keeps the registry's rewrite
+corednsBlocky: true
+# The share of the Gateways' requests traced (templates/telemetry.yaml): a tenth in production, for Tempo's volume
+tracingSamplingPercentage: 10
+# Ambient mesh (no sidecars): istio-cni redirects pods of labelled namespaces to the node's ztunnel.
+# The k3s profile also fits the k3d sandbox (its CNI plugins live in /var/lib/rancher/k3s/data/cni; Istio's k3d
+# profile still points at /bin)
+base: &ambient
+  profile: ambient
+  global:
+    platform: k3s
+    # Pod redirection through native nftables, not iptables-nft-restore under the node-wide xtables lock: after a
+    # node restart each meshed pod's add queued behind the others and, past about 33 on one node, all of them missed
+    # the CNI plugin's hard-coded 5 s and the mesh never recovered (2026-11-14). nftables commits per network
+    # namespace. On k3s this needs Istio 1.32 (istio#61078, fixed by istio#61079)
+    nativeNftables: true
+  base:
+    enableCRDTemplates: true
+    # Every Istio CRD comes from system/crds (scripts/vendor-crds renders them with this list emptied): the chart's
+    # switch off would dump them raw instead
+    excludedCRDs:
+      - authorizationpolicies.security.istio.io
+      - destinationrules.networking.istio.io
+      - envoyfilters.networking.istio.io
+      - gateways.networking.istio.io
+      - peerauthentications.security.istio.io
+      - proxyconfigs.networking.istio.io
+      - requestauthentications.security.istio.io
+      - serviceentries.networking.istio.io
+      - sidecars.networking.istio.io
+      - telemetries.telemetry.istio.io
+      - trafficextensions.extensions.istio.io
+      - virtualservices.networking.istio.io
+      - wasmplugins.extensions.istio.io
+      - workloadentries.networking.istio.io
+      - workloadgroups.networking.istio.io
+istiod:
+  <<: *ambient
+  # Pod Security restricted (system/kyverno)
+  seccompProfile:
+    type: RuntimeDefault
+  # What the Gateways' Telemetry (templates/telemetry.yaml) uses: spans to the gateway Collector (system/opentelemetry),
+  # and JSON access logs on stdout carrying the trace id, which the OpenTelemetry agent reads like any pod's log and
+  # Grafana opens a trace from (docs/how-to-guides/traces.md)
+  meshConfig:
+    extensionProviders:
+      - name: otel-tracing
+        opentelemetry:
+          service: gateway-collector.opentelemetry.svc.cluster.local
+          port: 4317
+      - name: otel-json
+        envoyFileAccessLog:
+          path: /dev/stdout
+          logFormat:
+            labels:
+              start_time: "%START_TIME%"
+              method: "%REQ(:METHOD)%"
+              authority: "%REQ(:AUTHORITY)%"
+              # Without the query string: it can carry credentials (OAuth codes, ntfy's ?auth=)
+              path: "%REQ_WITHOUT_QUERY(X-ENVOY-ORIGINAL-PATH?:PATH)%"
+              protocol: "%PROTOCOL%"
+              response_code: "%RESPONSE_CODE%"
+              response_flags: "%RESPONSE_FLAGS%"
+              duration: "%DURATION%"
+              upstream_host: "%UPSTREAM_HOST%"
+              upstream_cluster: "%UPSTREAM_CLUSTER%"
+              trace_id: "%TRACE_ID%"
+  pilot:
+    # Two replicas on different nodes: a rebooted node's ztunnel gets its config at once instead of waiting for
+    # istiod to come back on that node (docs/reference/architecture/networking.md, node restarts)
+    autoscaleMin: 2
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: istiod
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+cni:
+  <<: *ambient
+  # Istio writes its own 02-istio-cni.conflist instead of patching 10-flannel.conflist, which k3s rewrites at every
+  # start: pods recreated before the agent patched it again would skip istio-cni and run outside the mesh
+  # (istio/istio#55968)
+  istioOwnedCNIConfig: true
+  ambient:
+    # Pods only get IPv4 (cluster CIDR 10.42.0.0/16, also on IPv6-only hosts), so skip the IPv6 rules: after a node
+    # restart the agent must answer each pod within the CNI plugin's 5 s, and the second iptables-restore per pod kept
+    # it at 10-13 s. Remove this if the cluster becomes dual-stack
+    ipv6: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+ztunnel:
+  <<: *ambient
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+# Restarts a node's istio-cni when its ztunnel stays not Ready (files/cni-watchdog.sh): breaks the deadlock that
+# follows a node restart
+cniWatchdog:
+  # The official kubectl image has no shell
+  image: alpine/kubectl:1.37.1@sha256:8c72f6f732ce7ef11cdb1bea25faa4f4a521872a12c89e3f40ba9edb52a4d4f2
+  notReadySeconds: 180

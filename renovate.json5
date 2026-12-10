@@ -1,19 +1,85 @@
+// Renovate (platform/renovate, docs/how-to-guides/renovate.md): pull requests into dev, labelled sandbox so the
+// sandbox runs before a merge; nothing merges automatically
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:base"
-  ],
-  "packageRules": [
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended'],
+  baseBranchPatterns: ['dev'],
+  labels: ['sandbox'],
+  // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once
+  prConcurrentLimit: 3,
+  prHourlyLimit: 1,
+  // The window must hold the daily run (platform/renovate's CronJob, 05:00, at most 55 minutes): "before 5am" never did
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ['before 7am on monday'],
+  },
+  // app-template values files (apps/*.yaml) besides the default values*.yaml
+  'helm-values': {
+    managerFilePatterns: ['/^apps/[^/]+\\.ya?ml$/'],
+  },
+  nix: {
+    enabled: true,
+  },
+  customManagers: [
     {
-      "matchPackagePatterns": [
-        "*"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "all non-major dependencies",
-      "groupSlug": "all-minor-patch"
-    }
-  ]
+      // The app-template chart pinned in the apps ApplicationSet (restated in values-dev.yaml)
+      customType: 'regex',
+      managerFilePatterns: ['/^system/argocd/values(-[a-z]+)?\\.yaml$/'],
+      matchStrings: ['repoURL: (?<registryUrl>https://\\S+)\\s+chart: (?<depName>\\S+)\\s+targetRevision: (?<currentValue>\\d\\S*)'],
+      datasourceTemplate: 'helm',
+    },
+    {
+      // The sandbox's k3s (the one Kubernetes version the tests run; production's k3s comes with step 12)
+      customType: 'regex',
+      managerFilePatterns: ['/^infra/_modules/k3d/k3d\\.yaml$/'],
+      matchStrings: ['image: (?<depName>rancher/k3s):(?<currentValue>\\S+)'],
+      datasourceTemplate: 'docker',
+      versioningTemplate: 'regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-k3s(?<build>\\d+)$',
+    },
+    {
+      // The Gateway API CRDs the sandbox installs (k3s's packaged ones are disabled)
+      customType: 'regex',
+      managerFilePatterns: ['/^infra/_modules/k3d/main\\.tf$/'],
+      matchStrings: ['variable "gateway_api_version" \\{\\s+type\\s+= string\\s+default\\s+= "(?<currentValue>v[^"]+)"'],
+      depNameTemplate: 'kubernetes-sigs/gateway-api',
+      datasourceTemplate: 'github-releases',
+    },
+  ],
+  packageRules: [
+    // Our own images in zot (registry.{{ .Values.global.baseDomain }}/<app>): Kargo promotes their versions
+    // (docs/how-to-guides/app-delivery.md), never Renovate
+    {
+      matchPackageNames: ['/^registry\\.\\{\\{/'],
+      enabled: false,
+    },
+    // The nodes' flake lock in a pull request of its own (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md):
+    // a node bump that breaks holds no other lock file back, and the others hold no patch back. No sandbox label: the
+    // sandbox runs no node. Merging it means a release, whose lab cluster upgrade rolls the nodes one at a time
+    {
+      matchFileNames: ['infra/_modules/metal/flake/**'],
+      matchUpdateTypes: ['lockFileMaintenance'],
+      branchTopic: 'lock-file-maintenance-nodes',
+      labels: [],
+    },
+    {
+      matchUpdateTypes: ['minor', 'patch'],
+      groupName: 'all non-major dependencies',
+      groupSlug: 'all-minor-patch',
+    },
+    // The sandbox's k3s in a pull request of its own: it moves the Kubernetes version every test runs on, and its
+    // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which
+    // TestBuildahSeccompProfile makes name this image). The nodes' k3s comes from nixpkgs (the nodes' lock above, a
+    // new minor by hand: k3s_1_<minor>). A minor is a new Kubernetes: it waits for approval on the dependency
+    // dashboard until Istio supports it and nixpkgs has it (docs/how-to-guides/renovate.md)
+    {
+      matchPackageNames: ['rancher/k3s'],
+      groupName: 'k3s',
+      groupSlug: 'k3s',
+    },
+    {
+      matchPackageNames: ['rancher/k3s'],
+      matchUpdateTypes: ['minor'],
+      dependencyDashboardApproval: true,
+    },
+  ],
 }
