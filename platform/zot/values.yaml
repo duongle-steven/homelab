@@ -8,10 +8,17 @@ zot:
   pvc:
     create: true
     storage: 10Gi
-  # zot reads config.json from the ConfigMap templates/config.yaml renders from config: below
-  mountConfig: true
-  configFiles:
-    config.json: null
+  # zot reads config.json from the ConfigMap templates/config.yaml renders from config: below, mounted here. Not the
+  # chart's mountConfig: its default configFiles (no auth) cannot be removed (Helm 4, Argo CD's, keeps a subchart default
+  # a parent's null names), and its ConfigMap of the same name would race ours
+  extraVolumes:
+    - name: zot-config
+      configMap:
+        name: zot-config
+  extraVolumeMounts:
+    - name: zot-config
+      mountPath: /etc/zot
+      readOnly: true
   externalSecrets:
     - secretName: zot-auth
       mountPath: /secret/zot-auth
