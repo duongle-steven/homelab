@@ -120,6 +120,13 @@ Labelling needs Triage or more on the repository. A new commit on a labelled pul
 `sandbox-label` (except Renovate's own commits on its labelled pull requests): remove the label and add it again (read the new code first: it runs on the runner); other labels never
 cancel it. Pull requests from forks get a read-only token, which is all the run needs.
 
+`sandbox`, `sandbox-release` and `sandbox-label` hand the sandbox's Backstage their job's token (`github-token`, read
+only: `permissions: contents: read`), which it reads GitHub with: anonymously it gets 60 requests an hour per address,
+and GitHub's runners share theirs with other people's jobs (release 2's run once failed `BackstageTemplate` on `403 rate
+limit exceeded`). The token goes through `infra/sandbox/secrets` (`HOMELAB_SANDBOX_GITHUB_TOKEN`) and OpenBao to
+`backstage-github`, and GitHub revokes it when the job ends. `sandbox-retarget` passes none: its token can write checks.
+At home `just dev` writes it empty and Backstage reads anonymously.
+
 Label your own pull requests only when they change what the local sandbox cannot prove (the first install, CI):
 `just dev` already ran their scope. Renovate labels its pull requests itself (`renovate.json5`; its App has Issues and
 Pull requests write, and a label added by an App triggers workflows), because nobody runs `just dev` for them.

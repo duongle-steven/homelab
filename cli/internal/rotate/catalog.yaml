@@ -388,6 +388,14 @@
   reason: sandbox only; the same as backup.kopia-password, Velero cannot change the password of existing repositories
   paths: [velero/generated/encryption]
 
+- name: backstage.github-token
+  envs: [sandbox]
+  kind: never
+  reason: >-
+    sandbox only, GitHub Actions' read-only token for one job (infra/sandbox/secrets, empty at home): GitHub makes it
+    for each job and revokes it when the job ends, so there is nothing to rotate
+  paths: [backstage/github]
+
 - name: renovate.github-app-key
   envs: [production]
   kind: manual

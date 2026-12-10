@@ -17,5 +17,6 @@ backstage:
     extraVolumeMounts:
       - {name: dev-ca, mountPath: /etc/homelab-dev-ca, readOnly: true}
 devCA: true
+githubToken: true
 database:
   size: 1Gi

@@ -81,6 +81,9 @@ backstage:
       # in its specs); until then templates cannot publish and production's catalog cannot read ops/homelab
       - name: FORGEJO_TOKEN
         valueFrom: {secretKeyRef: {name: backstage-forgejo, key: token, optional: true}}
+      # The sandbox's only (backstage-github, values-dev.yaml): GitHub Actions' token on a runner, empty elsewhere
+      - name: GITHUB_TOKEN
+        valueFrom: {secretKeyRef: {name: backstage-github, key: token, optional: true}}
       - name: ARGOCD_PASSWORD
         valueFrom: {secretKeyRef: {name: backstage-argocd, key: password}}
       - name: AUTH_SESSION_SECRET
@@ -100,6 +103,8 @@ backstage:
     name: backstage
 # The sandbox's local CA (values-dev.yaml)
 devCA: false
+# The sandbox reads GitHub: its token from infra/sandbox/secrets (GitHub Actions' on a runner, empty elsewhere)
+githubToken: false
 database:
   # As forgejo-db's (platform/forgejo)
   image: ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie

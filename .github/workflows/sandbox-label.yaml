@@ -44,3 +44,4 @@ jobs:
       - uses: ./.github/actions/sandbox
         with:
           just-args: --base ${{ github.event.pull_request.base.sha }}
+          github-token: ${{ github.token }}  # permissions: contents read only

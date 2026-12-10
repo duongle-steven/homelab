@@ -95,9 +95,12 @@ backend:
     pluginSources: []
 
 integrations:
-  # The sandbox reads the public GitHub repository (no token)
+  # The sandbox reads the public GitHub repository: on GitHub's runners with the job's read-only token (its 60 anonymous
+  # requests an hour count per address, which runners share); unset or empty (just dev, production) drops the key, and
+  # Backstage reads anonymously
   github:
     - host: github.com
+      token: ${GITHUB_TOKEN:-}
   # Production reads Forgejo's ops/homelab, and templates publish to its org ci, as user backstage
   gitea:
     - host: ${FORGEJO_HOST}
