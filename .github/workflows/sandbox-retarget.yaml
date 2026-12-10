@@ -22,8 +22,7 @@ jobs:
   sandbox-retarget:
     if: github.event.changes.base.ref.from != ''
     runs-on: ubuntu-24.04
-    # The whole suite with its alone specs took about 2h45m on 2026-12-10 (the main run 98 minutes, rotation last)
-    timeout-minutes: 240
+    timeout-minutes: 240  # the whole suite with its alone specs: about 2h45m on 2026-12-10
     steps:
       - name: start the check sandbox
         id: check

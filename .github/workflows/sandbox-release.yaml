@@ -20,8 +20,7 @@ concurrency:
 jobs:
   sandbox:
     runs-on: ubuntu-24.04
-    # The whole suite with its alone specs took about 2h45m on 2026-12-10 (the main run 98 minutes, rotation last)
-    timeout-minutes: 240
+    timeout-minutes: 240  # the whole suite with its alone specs: about 2h45m on 2026-12-10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
