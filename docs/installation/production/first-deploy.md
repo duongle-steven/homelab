@@ -1,0 +1,66 @@
+# First deploy (12b-3b)
+
+The record of production's first deploy: what ran, when, what it found and what fixed it
+(`docs/superpowers/specs/2026-12-05-first-production-deploy-design.md`). Production is in its test level: no real data,
+wiped and reinstalled freely.
+
+## Before the deploy (2026-12-10)
+
+- Release 1: pull request #151 (`dev` → `master`), its sandbox green on the third run (`f874d552`). The two earlier runs
+  failed on AppDelivery (a Backstage task with no reason shown: #159 prints its log) and SSOKargo (Kargo's API answering
+  500 while Kanidm's discovery failed: #160 makes it wait), the third was cut at the job's 150 minutes inside the last
+  alone spec (#161: 240 minutes).
+- The testbed's proof on `f874d552` (`just testbed`: 18 specs, 10 minutes): the last mark was 20 commits older and did
+  not cover `cli/internal/cli/cluster_*`. On the first deploy every path counts as changed (Forgejo has no `ops/homelab`
+  yet), so the mark must cover them all.
+- Hardening by hand, before anything was public: passkeys on Google, GitHub and Cloudflare, TOTP on Backblaze in
+  1Password, the Archer's admin password, UPnP, remote management and WPS off and its firmware current; on each node a
+  BIOS administrator password (in 1Password), Intel AMT off and Wake-on-LAN booting the normal order (below).
+- Intel AMT: all three nodes are vPro (an i5-8500T on Q370, two i5-7600T on Q270) and had AMT enabled in the BIOS,
+  unprovisioned (ports 16992/16993 closed). Root on a node could have provisioned it from the OS (`/dev/mei0`) for a
+  remote KVM that survives a reinstall. Checked after: the AMT SOL device (`00:16.3`) is gone on all three; the G3s'
+  BIOS also hides the ME interface.
+- Wake-on-LAN boots the normal order (M.2 first) *(user, 2026-12-10)*: every node is recorded in `hosts.json`, so
+  `nixie` never reinstalls one, and booting the network first let any LAN device wake a node into an image a rogue PXE
+  server offers. A reinstall now needs F12 (or the BIOS, behind its password).
+- The workstation's NRPT rule for the domain (`docs/how-to-guides/lan-dns.md`) is a prerequisite: `lab infra forgejo
+  sync` reaches `git.<domain>`, which only Blocky answers.
+
+## The deploy (stage `platform`)
+
+`HOMELAB_PRODUCTION_STAGE=platform just infra deploy production`, from 14:44 to 16:06 UTC with four reruns; each
+rerun resumed cleanly (the review focus' first point). Argo CD switched from the seed to Forgejo's `ops/homelab` once
+its token read `master`. Tag `prod-2026.12.10`.
+
+## Findings
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 1 | `cf has no OAuth login` at the first unit | cf's OAuth token lives an hour; it refreshed while Terragrunt's units read it in parallel | rerun; run `cf auth whoami` after its expiry, before a deploy |
+| 2 | Tailscale: `httpsEnabled: calling actor does not have enough permissions` | the OAuth client lacked `networking_settings` (HTTPS certificates are outside `feature_settings`) | the scope added; `external-resources.md` |
+| 3 | The wildcard and Kanidm certificates pending 25 minutes, so Kanidm and every app needing it waited | cert-manager's DNS01 self-check asks the authoritative servers on UDP/53, which the ISP modem intercepts | #162 (DoH only); a live patch with the Application paused until it lands |
+| 4 | `lab infra forgejo sync`: OpenBao `503`/`EOF` | the API server's service proxy reaches a meshed pod only from that pod's node (strict mTLS) | #167 (a port-forward; the rotation's pod through the mesh); the deploy finished through `192.168.0.12` |
+| 5 | Untracked `.terraform.lock.hcl` under `infra/production` | three units first applied here | #164 |
+| 6 | R2's state lock: `401` on one unit | a fresh state credential not yet active | rerun |
+| 7 | `sync` waited on `git.<domain>` | the workstation had no NRPT rule | the rule added; a prerequisite above |
+| 8 | No Kyverno at all (`Cannot set both .minAvailable and .maxUnavailable`) | Argo CD renders with Helm 4, which keeps a subchart default a parent's null names; the checks ran Helm 3 | #165 (Helm 4 in the dev shell, `render-chart` as Argo CD, no nulls) |
+| 9 | zot rendered two ConfigMaps `zot-config` | the same Helm 4 merge kept the chart's default config | #165 |
+| 10 | Telegram: `message length exceeds Telegram limits` | the default template lists every label and annotation | #165 (one line per alert) |
+| 11 | `onboard-user` printed `idm_admin`'s password | by design until then | #166 (`KANIDM_PASSWORD`) |
+| 12 | Trivy: Forgejo's and cephcsi's critical CVEs, Renovate's `linux-libc-dev`, postgresql's snakeoil key | images | #168 (accepted with reasons), Forgejo 17 |
+| 13 | systemd-boot's editor on | NixOS's default | #164 |
+
+Production's live deviation until release 2: Application `cert-manager`'s auto-sync paused with the DoH flags patched
+in (`ArgoCDAutoSyncPaused` reminds daily).
+
+## Watched
+
+- `EtcdSlowDisk` on all three nodes for the deploy's first hour (until then only `homelab-1`'s disk missed fio's
+  budget): measured again after 24 hours settled.
+- `CephNodeDiskspaceWarning` on two nodes: a prediction from the first hour's image pulls (27–29% of 63G used).
+
+## Next
+
+Release 2 with the fixes above (its testbed proof: `infra/_modules/metal` changed), then the plan's Task 3: Telegram
+and ntfy tested after stage `all`, `just test e2e --env production` (its Loki and Prometheus helpers still use the
+service proxy), `lab backup enable`.

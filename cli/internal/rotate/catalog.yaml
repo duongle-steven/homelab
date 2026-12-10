@@ -476,7 +476,7 @@
   class: 0
   reason: a tailnet holds several OAuth clients, so the new one works beside the old
   steps: >-
-    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, put
+    Create an OAuth client with the same scopes (policy_file, dns, feature_settings, networking_settings) in Tailscale's admin console, put
     it in 1Password's item tailscale-oauth, run just infra deploy production, then delete the old client
     (docs/installation/production/external-resources.md)
 
