@@ -34,3 +34,14 @@ run "sandbox_at_home_writes_it_empty" {
     error_message = "the sandbox's empty token did not write backstage/github, which its ExternalSecret reads"
   }
 }
+
+run "a_runner_writes_its_token" {
+  command = plan
+  variables {
+    backstage_github_token = "ghs_example"
+  }
+  assert {
+    condition     = nonsensitive(local.secrets["backstage/github"].token) == "ghs_example"
+    error_message = "the token is not backstage/github's property token, which Backstage's ExternalSecret reads"
+  }
+}
