@@ -19,7 +19,8 @@ import (
 )
 
 // To forwards a free local port to a running pod behind a Service (the sandbox's S3 server, OpenBao) and returns its
-// URL and a function that ends the forward.
+// URL and a function that ends the forward. The forward stays on that pod: a pod restarted during a long command
+// (OpenBao's, standalone) ends it, and the next call fails loudly rather than reaching another one.
 func To(ctx context.Context, config *rest.Config, kube kubernetes.Interface, namespace, service string, port int) (string, func(), error) {
 	svc, err := kube.CoreV1().Services(namespace).Get(ctx, service, metav1.GetOptions{})
 	if err != nil {

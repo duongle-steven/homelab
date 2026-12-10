@@ -55,7 +55,7 @@ kargo:
     initContainers:
       - name: wait-for-kanidm
         image: docker.io/curlimages/curl:8.23.0
-        command: [sh, -c, 'until curl -fsS -o /dev/null "$OIDC_ISSUER_URL/.well-known/openid-configuration"; do sleep 5; done']
+        command: [sh, -c, 'until curl -fsS -m 10 -o /dev/null "$OIDC_ISSUER_URL/.well-known/openid-configuration"; do sleep 5; done']
         env:
           - name: OIDC_ISSUER_URL
             valueFrom:
