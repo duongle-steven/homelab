@@ -19,14 +19,13 @@ type lokiEntry struct {
 	Line   string
 }
 
-// lokiQuery runs a LogQL range query over the last `since` through the API server's service proxy
+// lokiQuery runs a LogQL range query over the last `since` through a port-forward to Loki (kube.ServiceGet)
 func lokiQuery(ctx context.Context, query string, since time.Duration) ([]lokiEntry, error) {
 	params := url.Values{}
 	params.Set("query", query)
 	params.Set("start", fmt.Sprint(time.Now().Add(-since).UnixNano()))
 	params.Set("limit", "1000")
-	out, err := kube.Kubectl(ctx, "loki", "get", "--raw",
-		"/api/v1/namespaces/loki/services/loki:3100/proxy/loki/api/v1/query_range?"+params.Encode())
+	out, err := kube.ServiceGet(ctx, "loki", "loki", 3100, "/loki/api/v1/query_range?"+params.Encode())
 	if err != nil {
 		return nil, err
 	}
