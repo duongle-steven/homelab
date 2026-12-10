@@ -61,9 +61,12 @@ func TestApplyPassesManifestOnStdin(t *testing.T) {
 }
 
 func TestNamespaces(t *testing.T) {
-	dir := fakeKubectl(t, "")
+	// args keeps only the last call: calls records each one, a blank line after it
+	dir := fakeKubectl(t, `{ printf '%s\n' "$@"; echo; } >> "$(dirname "$0")/calls"`)
 	require.NoError(t, CreateNamespace(context.Background(), "a"))
-	assert.Equal(t, "create\nnamespace\na\n", read(t, filepath.Join(dir, "args")))
+	assert.Equal(t, "get\nnamespace\na\n-o\njsonpath={.status.phase}\n\n"+
+		"create\nnamespace\na\n\n"+
+		"--namespace\na\nwait\n--for=create\nserviceaccount/default\n--timeout=1m\n\n", read(t, filepath.Join(dir, "calls")))
 	require.NoError(t, DeleteNamespace(context.Background(), "a"))
 	assert.Equal(t, "delete\nnamespace\na\n--wait=false\n", read(t, filepath.Join(dir, "args")))
 }
