@@ -135,7 +135,9 @@ A failed run uploads the artifact `sandbox-state`: the `just dev` output, the po
 the logs and descriptions of the pods that are not ready, why each unhealthy Application is unhealthy
 (`applications-unhealthy.yaml`), and whether the node restarted and why: its container's state
 (`node-container.json`: restarts, `OOMKilled`, exit code), the runner's memory and kernel OOM kills (`memory.txt`,
-`oom.txt`) and k3s's own errors and starts (`k3s-errors.log`; only those lines, since the artifact is public).
+`oom.txt`), k3s's own errors and starts (`k3s-errors.log`; only those lines, since the artifact is public), and every
+rate-limit refusal found in the tests' output, the events and every pod's log (`rate-limits.txt`: matching lines only,
+20 per source): look there first when a pull backs off or a spec fails on a 403 or 429.
 
 ```sh
 gh run download <run-id> --name sandbox-state
