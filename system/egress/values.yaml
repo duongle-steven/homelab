@@ -9,7 +9,7 @@ exclude: [istio-system, rook-ceph]
 # port opens every port of its protocol (default TCP); {} opens every TCP and UDP port.
 internet:
   argocd: [{port: 443}]  # GitHub, Helm and OCI repositories
-  cert-manager: [{port: 443}, {port: 53}, {port: 53, protocol: UDP}]  # ACME, Cloudflare API; DNS01 self-check
+  cert-manager: [{port: 443}]  # ACME, Cloudflare API, DNS01's self-check (DoH)
   external-dns: [{port: 443}]  # Cloudflare API
   cloudflared: [{port: 443}, {port: 7844}, {port: 7844, protocol: UDP}]  # Cloudflare edge
   forgejo: [{port: 443}]  # seed clone, mirrors
