@@ -1,6 +1,12 @@
 cert-manager:
   crds:
     enabled: false
+  # DNS01's self-check asks only these resolvers, over DoH (443): by default it asks the zone's authoritative servers on
+  # 53, which the home's ISP modem intercepts (it answers UDP/53 itself, here with no record), so production's first
+  # certificates waited forever for a record Cloudflare already served
+  extraArgs:
+    - --dns01-recursive-nameservers-only
+    - --dns01-recursive-nameservers=https://cloudflare-dns.com/dns-query,https://dns.quad9.net/dns-query
   webhook:
     # The API server (outside the mesh) calls it: keep it out of the mesh's strict mTLS
     podLabels:
