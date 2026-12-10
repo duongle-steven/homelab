@@ -22,7 +22,7 @@ jobs:
   sandbox-retarget:
     if: github.event.changes.base.ref.from != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 240  # the whole suite with its alone specs: about 2h45m on 2026-12-10
     steps:
       - name: start the check sandbox
         id: check
