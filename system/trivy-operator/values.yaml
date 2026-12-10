@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: f750ce88b4d939cc
+    homelab/trivy-config: b844599c9a0eeeee
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -61,6 +61,18 @@ trivy-operator:
     # Accepted findings, Trivy's .trivyignore.yaml as 15a's: an id, the image, why (statement) and an expiry at most
     # 90 days away (expired_at), after which it is reported and alerts again. Add one only once the risk is
     # understood: what limits exploitation here (default-deny egress, mTLS, Pod Security), or the app is replaced
+    # Accepted for every image, by policy rather than one id per CVE: linux-libc-dev is the kernel's headers for
+    # building against it, and a container runs the node's kernel, never its image's (Renovate's Ubuntu base alone
+    # listed 41 critical CVEs without a fix in it, 2026-12-10). A policy has no expiry: review it by 2027-03-06, as the
+    # accepted ids below. Checked with Trivy itself; a broken policy fails every scan Job (ImageScanMissing)
+    ignorePolicy: |
+      package trivy
+
+      import rego.v1
+
+      default ignore := false
+
+      ignore if input.PkgName == "linux-libc-dev"
     ignoreFileName: .trivyignore.yaml
     ignoreFile:
       vulnerabilities:
@@ -172,11 +184,31 @@ trivy-operator:
             it serves no gRPC with grpc/authz policies (platform/ci runs a webhook EventSource and a Sensor). Bump with
             Argo Events
           expired_at: "2027-01-31T00:00:00Z"
+        - id: CVE-2026-60002
+          statement: >-
+            openssh-client-common, -default and openssh-keygen 10.2_p1-r0 (fixed in r2) in code.forgejo.org/forgejo/forgejo
+            16.0.7-rootless: the use-after-free is in the client's host key re-exchange, and the rootless image serves
+            SSH with Forgejo's own server; the client only pulls mirrors with keys. Bump with Forgejo
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-114406
+          statement: >-
+            ca-certificates 2025.2.80 (fixed in 2026.2.92, which distrusts eMudhra's intermediates) in
+            quay.io/cephcsi/cephcsi v3.18.1, also in v3.18.2, the latest: the CSI drivers talk to Ceph's monitors with
+            cephx inside the cluster, never to a public TLS server. Bump when cephcsi rebuilds its image
+          expired_at: "2027-03-06T00:00:00Z"
         - id: CVE-2026-6653
           statement: >-
             libxml2 in ghcr.io/cloudnative-pg/postgresql 18.6 (Debian has no fix yet): a denial of service through
             crafted XML; Forgejo never sends XML to PostgreSQL's xml functions, and only Forgejo reaches it
           expired_at: "2026-12-31T00:00:00Z"
+      secrets:
+        - id: private-key
+          paths:
+            - /etc/ssl/private/ssl-cert-snakeoil.key
+          statement: >-
+            Debian's ssl-cert snakeoil key in ghcr.io/cloudnative-pg/postgresql 18.6, generated when the image was built:
+            CloudNativePG serves PostgreSQL's TLS with the certificates its operator makes, never this key
+          expired_at: "2027-03-06T00:00:00Z"
   serviceMonitor:
     enabled: true
   # Pod Security restricted (system/kyverno): the operator's image runs as 10000, Trivy's as any user (its cache under
