@@ -12,10 +12,10 @@ kube-prometheus-stack:
         - name: night
           time_intervals:
             - times:
-                - start_time: "22:00"
+                - start_time: "23:45"
                   end_time: "24:00"
                 - start_time: "00:00"
-                  end_time: "07:00"
+                  end_time: "08:45"
               months: ["february"]
               days_of_month: ["31"]
               location: '{{ .Values.global.timezone }}'
