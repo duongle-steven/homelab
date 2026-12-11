@@ -65,10 +65,30 @@ func appDeployed(ctx context.Context, ns string) bool {
 	return g == "" || groupDeployed(ctx, g)
 }
 
-// skipUnlessDeployed skips a spec of an app (or component) the sandbox does not run now
+// skipUnlessDeployed skips a spec of an app (or component) the sandbox does not run now, or production's stage
+// platform leaves out
 func skipUnlessDeployed(ctx context.Context, ns string) {
+	skipAtPlatformStage(ctx, ns)
 	if g := scopeMap().GroupOfNamespace(ns); g != "" {
 		skipUnlessGroups(ctx, []string{g})
+	}
+}
+
+// skipAtPlatformStage skips a spec of an app on production while its cluster Secret's homelab/stage is platform
+// (infra/_modules/argocd/resolve-stage.sh: no app is deployed) and the app's namespace does not exist. At stage all a
+// missing app still fails its spec
+func skipAtPlatformStage(ctx context.Context, ns string) {
+	GinkgoHelper()
+	if suiteEnv() != "production" {
+		return
+	}
+	stage, err := kube.Kubectl(ctx, "argocd", "get", "secret", "in-cluster", "-o", "jsonpath={.metadata.labels.homelab/stage}")
+	Expect(err).NotTo(HaveOccurred(), stage)
+	if strings.TrimSpace(stage) != "platform" {
+		return
+	}
+	if _, err := kube.Kubectl(ctx, "", "get", "namespace", ns); err != nil {
+		Skip(fmt.Sprintf("production runs stage platform, which deploys no app: namespace %s is absent", ns))
 	}
 }
 

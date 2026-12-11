@@ -287,6 +287,47 @@ var _ = Describe("TestbedCeph", Label("testbed", "production", "proof"), func() 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(logs).To(Equal("testbed-ceph"), "written on %s, read on %s", names[0], names[1])
 	}, SpecTimeout(55*time.Minute))
+
+	// The hourly snapshots and Velero's backups take CSI snapshots of ceph-block: without the RBD driver's
+	// csi-snapshotter every VolumeSnapshot stays unready, and nothing else fails (production's first day)
+	It("snapshots and restores a volume", func(ctx SpecContext) {
+		ns := fmt.Sprintf("testbed-snapshot-%d", time.Now().Unix())
+		Expect(kube.CreateNamespace(ctx, ns)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, ns)).To(Succeed()) }, NodeTimeout(5*time.Minute))
+		pod := func(name, claim, command string) string {
+			return fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":%q},"spec":{"restartPolicy":"Never",
+			"securityContext":{"runAsNonRoot":true,"runAsUser":65534,"fsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+			"containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","command":["sh","-c",%q],"volumeMounts":[{"name":"v","mountPath":"/data"}],
+			"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}],
+			"volumes":[{"name":"v","persistentVolumeClaim":{"claimName":%q}}]}}`, name, command, claim)
+		}
+		Expect(kube.Apply(ctx, ns, `{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"data"},
+		"spec":{"accessModes":["ReadWriteOnce"],"storageClassName":"standard-rwo","resources":{"requests":{"storage":"1Gi"}}}}`)).To(Succeed())
+		Expect(kube.Apply(ctx, ns, pod("writer", "data", "echo testbed-snapshot > /data/probe && sync"))).To(Succeed())
+		waitPodSucceeded(ctx, ns, "writer")
+		out, err := kube.Kubectl(ctx, ns, "delete", "pod", "writer", "--wait")
+		Expect(err).NotTo(HaveOccurred(), out)
+
+		Expect(kube.Apply(ctx, ns, `{"apiVersion":"snapshot.storage.k8s.io/v1","kind":"VolumeSnapshot","metadata":{"name":"data"},
+		"spec":{"volumeSnapshotClassName":"ceph-block","source":{"persistentVolumeClaimName":"data"}}}`)).To(Succeed())
+		var status string
+		Eventually(ctx, func() string {
+			status, _ = kube.Kubectl(ctx, ns, "get", "volumesnapshot", "data", "-o", "jsonpath={.status}")
+			ready, _ := kube.Kubectl(ctx, ns, "get", "volumesnapshot", "data", "-o", "jsonpath={.status.readyToUse}")
+			return ready
+		}).WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(Equal("true"), func() string {
+			return "the snapshot is not ready: " + status
+		})
+
+		Expect(kube.Apply(ctx, ns, `{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":"restored"},
+		"spec":{"accessModes":["ReadWriteOnce"],"storageClassName":"standard-rwo","resources":{"requests":{"storage":"1Gi"}},
+		"dataSource":{"apiGroup":"snapshot.storage.k8s.io","kind":"VolumeSnapshot","name":"data"}}}`)).To(Succeed())
+		Expect(kube.Apply(ctx, ns, pod("reader", "restored", "cat /data/probe"))).To(Succeed())
+		waitPodSucceeded(ctx, ns, "reader")
+		logs, err := kube.Kubectl(ctx, ns, "logs", "reader")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(logs).To(Equal("testbed-snapshot"))
+	}, SpecTimeout(15*time.Minute))
 })
 
 func waitPodSucceeded(ctx context.Context, namespace, name string) {
@@ -529,7 +570,8 @@ var _ = Describe("TestbedSeccomp", Label("testbed", "production", "proof"), func
 		// Its probes run as root in a user namespace (Buildah's steps): on production, where Kyverno refuses, an
 		// exception from the admin kubeconfig (the testbed runs no Kyverno, so the kind is absent there)
 		if suiteEnv() == "production" {
-			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict")...)
+			// restrict-seccomp-strict too: the first probe names no profile on purpose, to see the kubelet's default
+			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict", "restrict-seccomp-strict")...)
 		}
 		run := func(name, image, profile, command string) (string, string) {
 			GinkgoHelper()

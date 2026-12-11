@@ -14,7 +14,8 @@
 - Radarr `https://radarr.example.com`:
     - Authentication method: Forms
     - Create an `admin` user and save the credentials to your password manager
-    - Navigate to Settings -> Download Clients -> Add -> Transmission (you can keep the default address and port)
+    - Navigate to Settings -> Download Clients -> Add -> Transmission (you can keep the default address and port), username
+      `admin`, password from OpenBao `jellyfin/generated/transmission` (also in the Secret `jellyfin/transmission-auth`)
     - Navigate to Settings -> Media Management -> Add Root Folder `/movies`
     - Navigate to Settings -> General -> API Key -> copy it for the next steps (or save it to your password manager)
 - Sonarr `https://sonarr.example.com`: same as Radarr but use `/shows` for the root folder

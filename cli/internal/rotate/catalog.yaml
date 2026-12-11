@@ -124,6 +124,16 @@
     - {people: true}
   settings: {user: phone, key: token, length: 29, special: false}
 
+- name: jellyfin.transmission
+  kind: generated
+  class: 2
+  reason: an admin enters it again in Radarr's and Sonarr's download client, which keep their own copy
+  paths: [jellyfin/generated/transmission]
+  readers:
+    - {namespace: jellyfin, externalSecrets: [transmission-auth], workloads: [{kind: Deployment, name: jellyfin}]}
+    - {people: true}
+  settings: {key: password, length: 32, special: false}
+
 - name: ntfy.phone-password
   kind: generated
   class: 2

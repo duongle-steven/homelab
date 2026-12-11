@@ -19,6 +19,7 @@ import (
 // policy (infra/_modules/tailscale), not by hand
 var _ = Describe("TailnetRouter", Label("production"), func() {
 	It("is tagged and routes the Gateway and Blocky", func(ctx context.Context) {
+		skipAtPlatformStage(ctx, "tailscale")
 		raw, err := os.ReadFile(filepath.Join(repo.Root(), "infra", "production", "cluster", "config.json"))
 		Expect(err).NotTo(HaveOccurred())
 		var config testenv.Config
