@@ -1,5 +1,25 @@
 # User onboarding
 
+## Where everything is
+
+Every app is at `https://<name>.<domain>` (the `domain` of `infra/<env>/cluster/config.json`), reachable only on the
+home LAN or from the tailnet (Tailscale on), except the public apps. Which apps a deployment runs is its own choice:
+Glance (`home.<domain>`) lists that deployment's apps with a link and a monitor each, so start there.
+
+| Address | App | Who gets in |
+|---|---|---|
+| `home.` | Glance, the start page | everyone on the LAN or tailnet (no sign-in) |
+| `auth.` | Kanidm: your profile and passkeys | every person |
+| `chat.` | Matrix (FluffyChat; phone apps use the server `matrix.<domain>`) | every person, through Kanidm |
+| `budget.` | Actual Budget | `homelab-budget` |
+| `paperless.` | paperless | `homelab-documents` |
+| `drive.` | OpenCloud | `homelab-files` |
+| `drop.`, `speedtest.` | PairDrop, Speedtest | everyone on the LAN or tailnet |
+| `grafana.`, `argocd.`, `ci.`, `kargo.`, `kiali.`, `git.`, `registry.` | the admin tools | the role groups (below) |
+| `www.`, `draw.`, `ntfy.` | the blog, Excalidraw, ntfy: public | everyone; ntfy's topic only with the `phone` user ([alerts](../how-to-guides/alerts.md)) |
+
+Other apps of the catalog (`apps/`) keep accounts of their own instead of Kanidm's: their guide says how to sign in.
+
 === "For user"
 
     ## Create user
@@ -12,10 +32,26 @@
 
     ## Install companion apps
 
-    For all users:
+    For all users, on the phone:
 
-    - [ ] A password manager (I personally recommend [Bitwarden](https://bitwarden.com/download))
-    - [ ] A [Matrix chat client](https://matrix.org/clients) (optional, you can use the web version)
+    - [ ] [Tailscale](https://tailscale.com/download): every app but the public ones is on the home LAN only;
+      with Tailscale on, they work away from home too
+    - [ ] Somewhere to keep passkeys: the phone's own (iCloud Keychain, Google Password Manager) or a password manager
+      such as 1Password or Bitwarden. Kanidm signs in with passkeys only; add a second one on another device
+
+    Apps with a phone client worth installing:
+
+    | App | Phone client | Sign in |
+    |---|---|---|
+    | Matrix | [FluffyChat](https://fluffychat.im) (Android, iOS) | server `matrix.<domain>`, sign in with Kanidm (SSO) |
+
+    Everything else is a web page: open it in the phone's browser and use "Add to Home Screen" (Actual Budget, Glance,
+    PairDrop, paperless, OpenCloud). Apps with accounts of their own may have phone clients too: see their guides. Not tried yet: paperless's community apps (Paperless Mobile, Swift
+    Paperless) cannot sign in through Kanidm and would need an API token from paperless's profile page; OpenCloud's own
+    apps need a Kanidm client of their own, which is not there yet (until then its web page uploads files).
+
+    For admins, on the phone: [ntfy](https://ntfy.sh) for the alerts ([alerts](../how-to-guides/alerts.md)) and
+    Telegram, their second path.
 
     For technical users:
 
@@ -38,6 +74,13 @@
 
     A person who lost every passkey gets a new link: `ENV=production ./scripts/onboard-user --reset johndoe`.
 
+    To give someone who already has an account another group (an access group, or yourself `budget` before claiming
+    Actual Budget), run the same command again: for an existing person it only adds the groups, keeps the name, mail
+    and passkeys, and prints no link. It never removes a group (`kanidm group remove-members`, as `idm_admin`).
+
+    Sign in to the apps with your own account and its passkey. `admin` and `idm_admin` (below) manage Kanidm only:
+    they are in no homelab group, so no app lets them in.
+
     The role group decides access to the admin tools: `admins` administer Grafana, Argo CD and the registry; `editors` edit Grafana dashboards, sync Argo CD apps and push images; `users` view and pull. In Forgejo, every role group gets an account on first login; `admins` are site admins.
 
     Apps with personal data only admit their access group, whatever the role group:
@@ -47,26 +90,6 @@
     | `homelab-budget` | Actual Budget | an account on first login (the first one becomes the server owner: see above) |
     | `homelab-documents` | paperless | an account on first login with the permissions of the paperless group `homelab-documents` (documents, tags, mail rules…, created at every start; groups set in the paperless UI are replaced at each login); members of `homelab-admins` also become superusers |
     | `homelab-files` | OpenCloud | an account on first login (Kanidm asks once to consent); members of `homelab-admins` get the Admin role, the others User; the role follows the groups at each login |
-
-    ## Where everything is
-
-    Every address is `https://<name>.<domain>`, reachable on the home LAN and from the tailnet only (except the public
-    apps). Glance (`home.`) lists them all, with a monitor of each.
-
-    | Address | App | Who gets in |
-    |---|---|---|
-    | `home.` | Glance, the start page | everyone on the LAN or tailnet (no sign-in) |
-    | `auth.` | Kanidm: your profile, passkeys | every person |
-    | `chat.` | Matrix (FluffyChat on tuwunel) | every person, through Kanidm |
-    | `budget.` | Actual Budget | `homelab-budget` |
-    | `paperless.` | paperless | `homelab-documents` |
-    | `drive.` | OpenCloud | `homelab-files` |
-    | `jellyfin.`, `jellyseerr.` | Jellyfin, Seerr | Jellyfin's own accounts |
-    | `prowlarr.`, `radarr.`, `sonarr.` | Jellyfin's download stack | each app's own login (below) |
-    | `transmission.` | its torrent client | user `admin`, its password generated in OpenBao (`jellyfin/generated/transmission`, also the Secret `jellyfin/transmission-auth`); enter the same login in Radarr's and Sonarr's download client |
-    | `draw.`, `speedtest.` | Excalidraw, Speedtest | everyone (Excalidraw is public) |
-    | `grafana.`, `argocd.`, `ci.`, `kargo.`, `backstage.`, `git.`, `registry.` | the admin tools | the role groups, as below |
-    | `ntfy.` | alerts to phones | the `phone` user ([alerts](../how-to-guides/alerts.md)) |
 
     ## Claim the first-login apps before anyone else
 
@@ -78,9 +101,10 @@
     |---|---|---|
     | Matrix (tuwunel) | server admin: the admin room, deactivating accounts | anyone with a Kanidm account |
     | Actual Budget | server owner: user management, every budget file | only `homelab-budget`, so add yourself first |
-    | Jellyfin | its setup wizard creates the administrator account | anyone on the LAN or tailnet |
-    | Seerr | its setup wizard links Jellyfin with that administrator | anyone on the LAN or tailnet |
-    | Prowlarr, Radarr, Sonarr | "Authentication required": the first visitor sets the login | anyone on the LAN or tailnet |
+
+    Other apps of the catalog keep accounts of their own, and some of them make whoever opens them first their
+    administrator (a setup wizard, or a login page asking for the first credentials): open each such app your deployment
+    runs right after it is deployed, before anyone else can reach it, and keep its credentials in the password manager.
 
     Forgejo, paperless, OpenCloud, Grafana, Argo CD and the registry take their administrators from the Kanidm groups at
     every login, so nobody claims them by arriving first.

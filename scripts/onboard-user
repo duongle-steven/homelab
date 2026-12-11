@@ -1,6 +1,8 @@
 #!/bin/sh
 # Usage: scripts/onboard-user <username> <fullname> <mail> <admins|editors|users> [budget] [documents] [files]
 #        scripts/onboard-user --reset <username>   (a new credential reset link, e.g. after a lost passkey)
+# For a person who already exists it only adds the groups (fullname and mail are kept, no reset link): run it again to
+# give someone an access group. It never removes a group
 
 set -eu
 
@@ -50,10 +52,17 @@ if [ -n "${reset}" ]; then
     kanidm person credential create-reset-token "${username}" --url "${url}" --name idm_admin
     exit 0
 fi
-kanidm person create "${username}" "${fullname}" --url "${url}" --name idm_admin
-kanidm person update "${username}" --url "${url}" --name idm_admin --mail "${mail}"
+existing=""
+if kanidm person get "${username}" --url "${url}" --name idm_admin 2>/dev/null | grep -q '^name: '; then
+    existing=1
+    echo "onboard-user: ${username} exists: adding the groups only (no link: --reset gives one to a person who never enrolled)"
+else
+    kanidm person create "${username}" "${fullname}" --url "${url}" --name idm_admin
+    kanidm person update "${username}" --url "${url}" --name idm_admin --mail "${mail}"
+fi
 kanidm group add-members "homelab-${group}" "${username}" --url "${url}" --name idm_admin
 for access in "$@"; do
     kanidm group add-members "homelab-${access}" "${username}" --url "${url}" --name idm_admin
 done
-kanidm person credential create-reset-token "${username}" --url "${url}" --name idm_admin
+# A person who already exists keeps their passkeys: a new link only with --reset
+[ -n "${existing}" ] || kanidm person credential create-reset-token "${username}" --url "${url}" --name idm_admin
