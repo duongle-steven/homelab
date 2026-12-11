@@ -264,3 +264,17 @@ func TestFalcoPrometheusRules(t *testing.T) {
 	assert.Contains(t, dropped.expr, "increase(falcosecurity_scap_n_drops_total")
 	assert.Equal(t, "warning", dropped.severity)
 }
+
+// FalcoEventsDropped fires on a share of the events Falco saw: production's first day dropped one of 60 million and
+// alerted (fixtures/falco-rule-tests.yaml)
+func TestFalcoDropRule(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	spec := renderFalco(t, "", `select(.kind == "PrometheusRule" and .metadata.name == "falco") | .spec`)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(spec), 0o600))
+	tests, err := os.ReadFile(filepath.Join(repo.Root(), "test/offline/fixtures/falco-rule-tests.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
+	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
+	require.NoError(t, err, "promtool test rules:\n%s", out)
+}

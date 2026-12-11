@@ -1,0 +1,29 @@
+# promtool's unit tests for system/falco's PrometheusRule falco (TestFalcoDropRule writes the rendered rule next to this
+# file as rules.yaml): FalcoEventsDropped fires on a share of the events seen, not on any drop
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: one drop among millions is noise (production's first day)
+    interval: 1m
+    input_series:
+      - series: falcosecurity_scap_n_evts_total{namespace="falco",pod="falco-a"}
+        values: 0+2000000x30
+      - series: falcosecurity_scap_n_drops_total{namespace="falco",pod="falco-a"}
+        values: 0x10 1x20
+    alert_rule_test:
+      - {alertname: FalcoEventsDropped, eval_time: 20m}
+  - name: one in a thousand dropped alerts
+    interval: 1m
+    input_series:
+      - series: falcosecurity_scap_n_evts_total{namespace="falco",pod="falco-a"}
+        values: 0+2000000x30
+      - series: falcosecurity_scap_n_drops_total{namespace="falco",pod="falco-a"}
+        values: 0+2000x30
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FalcoEventsDropped
+        exp_alerts:
+          - exp_labels: {severity: warning, namespace: falco, pod: falco-a}
+            exp_annotations:
+              summary: Falco on falco-a dropped syscall events
+              description: 'Rules may have missed what happened in them: raise its buffer or its CPU (docs/how-to-guides/runtime-detection.md)'

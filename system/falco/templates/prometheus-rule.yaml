@@ -32,8 +32,12 @@ spec:
             summary: 'Falco on {{ "{{" }} $labels.pod {{ "}}" }} sees no syscall or cannot be scraped'
             description: 'Its probe may have stopped: check its log (docs/how-to-guides/runtime-detection.md)'
         - alert: FalcoEventsDropped
+          # A share of what it saw, not any drop: one event of 60 million on production's first day (and one of 436
+          # million before) is noise; one in ten thousand means rules may miss something (the Security dashboard shows
+          # every drop)
           expr: |
-            increase(falcosecurity_scap_n_drops_total{namespace="{{ .Release.Namespace }}"}[15m]) > 0
+            increase(falcosecurity_scap_n_drops_total{namespace="{{ .Release.Namespace }}"}[15m])
+              > 0.0001 * increase(falcosecurity_scap_n_evts_total{namespace="{{ .Release.Namespace }}"}[15m])
           labels:
             severity: warning
           annotations:
