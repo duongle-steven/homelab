@@ -41,6 +41,10 @@ secrets:
     destinations: [ci/generated/webhook]
   # ntfy (apps/ntfy.yaml): user alerts publishes (Alertmanager), user phone subscribes (people's apps). No symbols:
   # ntfy's lists are comma-separated. ntfy tokens are tk_ plus 29 characters: the readers add the prefix
+  # Transmission's login (apps/jellyfin.yaml), also entered in Radarr's and Sonarr's download client
+  - name: jellyfin.transmission
+    key: password
+    destinations: [jellyfin/generated/transmission]
   - name: ntfy.alerts-token
     key: token
     length: 29
