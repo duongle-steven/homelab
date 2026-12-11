@@ -529,7 +529,8 @@ var _ = Describe("TestbedSeccomp", Label("testbed", "production", "proof"), func
 		// Its probes run as root in a user namespace (Buildah's steps): on production, where Kyverno refuses, an
 		// exception from the admin kubeconfig (the testbed runs no Kyverno, so the kind is absent there)
 		if suiteEnv() == "production" {
-			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict")...)
+			// restrict-seccomp-strict too: the first probe names no profile on purpose, to see the kubelet's default
+			adminException(ctx, namespace, "seccomp-probes", nil, append(rootPolicies, "disallow-privilege-escalation", "disallow-capabilities-strict", "restrict-seccomp-strict")...)
 		}
 		run := func(name, image, profile, command string) (string, string) {
 			GinkgoHelper()
