@@ -33,7 +33,7 @@
             k9s
             kanidm_1_11
             kubectl
-            kubernetes-helm
+            (callPackage ./nix/helm.nix { }) # Helm 4, as Argo CD renders (nixpkgs has only Helm 3)
             libvirt # virsh: testbed's VMs (infra/testbed)
             nixie.packages.${system}.default
             nixos-anywhere

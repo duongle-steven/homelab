@@ -12,6 +12,12 @@ inputs:
     description: just dev --tests, a Ginkgo label filter (it may hold spaces); empty for the scope
     required: false
     default: ""
+  github-token:
+    description: >-
+      The job's token (github.token), read-only: the sandbox's Backstage reads GitHub with it (60 anonymous requests an
+      hour count per address, which runners share). Only from a job whose token can do nothing but read
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -28,6 +34,8 @@ runs:
       env:
         JUST_ARGS: ${{ inputs.just-args }}
         JUST_TESTS: ${{ inputs.tests }}
+        # infra/sandbox/secrets writes it for Backstage; it expires with the job
+        HOMELAB_SANDBOX_GITHUB_TOKEN: ${{ inputs.github-token }}
         # The tests dial the node; the localhost proxy's ports may be taken on the runner
         HOMELAB_SANDBOX_PROXY: "0"
         # A new runner each time: an empty image cache would only add a hop (infra/_modules/k3d)
@@ -83,6 +91,20 @@ runs:
             [ "$restarts" = 0 ] && continue
             kubectl -n "$ns" logs "$pod" --all-containers --previous --tail=200 < /dev/null > "sandbox-state/$ns.$pod.previous.log" 2>&1
           done
+          # A registry or API refusing for its rate limit, in any pod, the events or the tests: an address GitHub runners
+          # share hits these, and the failure itself only shows as a pull back-off or a failed spec (release 2's
+          # BackstageTemplate). Matching lines only, cut short, at most 20 per source: the artifact is public
+          {
+            pattern="rate.?limit|toomanyrequests|too many requests|(status|code)[^0-9]{0,12}429"
+            grep -i -E "$pattern" sandbox-state/just-dev.log 2>/dev/null | tail -n 20 | cut -c1-300 | sed "s|^|tests: |"
+            grep -i -E "$pattern" sandbox-state/events.txt 2>/dev/null | tail -n 20 | cut -c1-300 | sed "s|^|events: |"
+            kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod rest; do
+              for previous in false true; do
+                kubectl -n "$ns" logs "$pod" --all-containers --previous="$previous" --tail=5000 < /dev/null 2>/dev/null \
+                  | grep -i -E "$pattern" | tail -n 20 | cut -c1-300 | sed "s|^|$ns/$pod (previous=$previous): |"
+              done
+            done
+          } > sandbox-state/rate-limits.txt 2>&1
           kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status rest; do
             case "$status" in Running|Completed) [ "${ready%/*}" = "${ready#*/}" ] && continue ;; esac
             kubectl -n "$ns" logs "$pod" --all-containers --tail=200 < /dev/null > "sandbox-state/$ns.$pod.log" 2>&1

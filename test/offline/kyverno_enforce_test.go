@@ -75,7 +75,10 @@ func TestKyvernoEnforce(t *testing.T) {
 			if env == "" {
 				assert.Equal(t, "3", q(admission+` | .spec.replicas`))
 				assert.Equal(t, "kubernetes.io/hostname", q(admission+` | .spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].topologyKey`))
-				assert.Equal(t, "1", q(`select(.kind == "PodDisruptionBudget" and .metadata.name == "kyverno-admission-controller") | .spec.maxUnavailable`))
+				// Two of three answering: minAvailable, since Helm 4 (Argo CD's) cannot null the chart's default for it
+				pdb := `select(.kind == "PodDisruptionBudget" and .metadata.name == "kyverno-admission-controller")`
+				assert.Equal(t, "2", q(pdb+` | .spec.minAvailable`))
+				assert.Equal(t, "null", q(pdb+` | .spec.maxUnavailable`))
 			} else {
 				assert.Equal(t, "1", q(admission+` | .spec.replicas`))
 			}

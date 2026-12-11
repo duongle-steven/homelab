@@ -20,8 +20,8 @@ notification settings), so they ring at night.
 
 ## Quiet hours
 
-One person is on call around the clock, so from 22:00 to 07:00 in the environment's time zone (`global.timezone`)
-alerts below `critical` wait: one still firing at 07:00 is sent then, one that resolved during the night is not.
+One person is on call around the clock, so from 23:45 to 08:45 *(user, 2026-12-10; was 22:00 to 07:00)* in the environment's time zone (`global.timezone`)
+alerts below `critical` wait: one still firing at 08:45 is sent then, one that resolved during the night is not.
 Critical alerts, the security alerts (audit logs and Falco, whatever their severity) and the heartbeat are never held
 (`system/monitoring-system/values.yaml`, the route with `mute_time_intervals`). The sandbox and the testbed keep the
 same hours on a date that never comes, since nobody is on call there and the tests post warnings at any hour.

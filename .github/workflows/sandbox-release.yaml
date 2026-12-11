@@ -38,3 +38,4 @@ jobs:
         with:
           # The runner has the memory: every optional app too (paperless, opencloud), as production has them
           just-args: --full --apps all
+          github-token: ${{ github.token }}  # permissions: contents read only

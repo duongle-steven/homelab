@@ -146,8 +146,9 @@ without its OAuth client, since a tailnet left on Tailscale's allow-all default 
 
 1. Create the tailnet: sign in at [login.tailscale.com](https://login.tailscale.com) with an account that has a passkey
    (it becomes the tailnet's owner). The free Personal plan takes six users.
-2. **Settings → Trust credentials → OAuth client** with the scopes `policy_file`, `dns` and `feature_settings`, write
-   access, and nothing else: no `auth_keys` or `devices` (the client cannot add a device). An OAuth client belongs to
+2. **Settings → Trust credentials → OAuth client** with the scopes `policy_file`, `dns`, `feature_settings` and
+   `networking_settings` (the HTTPS certificates setting, outside `feature_settings`: without it the first apply failed
+   with `httpsEnabled: calling actor does not have enough permissions`), write access, and nothing else: no `auth_keys` or `devices` (the client cannot add a device). An OAuth client belongs to
    the tailnet, not to a person, and does not expire.
 3. Keep it in 1Password as the item `tailscale-oauth` (above), referenced from `secrets.env`.
 

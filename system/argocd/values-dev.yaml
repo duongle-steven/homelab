@@ -228,8 +228,9 @@ argocd-apps:
                 # CRDs come from system/crds, applied by the bootstrap first (scripts/vendor-crds)
                 skipCrds: true
                 # values-local.yaml: what testbed and the sandbox share (the local CA, the tests' fixtures)
+                # Not values.yaml, the chart's own, as production: as a value file its nulls would remove subchart
+                # defaults that production's render keeps (Helm 4), so the two would differ
                 valueFiles:
-                  - values.yaml
                   - values-local.yaml
                   - values-dev.yaml
                 ignoreMissingValueFiles: true

@@ -111,8 +111,10 @@ var _ = Describe("BackstageTechDocs", Label("sandbox", "backstage"), func() {
 	It("renders the homelab's docs", func(ctx SpecContext) {
 		token, _, _ := backstageIdentity(ctx, "dev-editor")
 		Eventually(ctx, func() bool {
-			// The sync builds on first view; the page is served once it is built
-			backstageAPI(ctx, token, http.MethodGet, "/api/techdocs/sync/default/domain/homelab", nil, nil)
+			// The sync builds on first view; the page is served once it is built. Only a trigger: it streams the build
+			// and can outlast the client's 30 s on a busy sandbox, which must not fail the spec
+			_, _ = getJSONE(ctx, http.MethodGet, "https://"+backstageHost+"/api/techdocs/sync/default/domain/homelab", nil, "", "",
+				nil, nil, "Authorization", "Bearer "+token)
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 				"https://"+backstageHost+"/api/techdocs/static/docs/default/domain/homelab/index.html", nil)
 			if err != nil {

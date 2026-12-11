@@ -388,6 +388,14 @@
   reason: sandbox only; the same as backup.kopia-password, Velero cannot change the password of existing repositories
   paths: [velero/generated/encryption]
 
+- name: backstage.github-token
+  envs: [sandbox]
+  kind: never
+  reason: >-
+    sandbox only, GitHub Actions' read-only token for one job (infra/sandbox/secrets, empty at home): GitHub makes it
+    for each job and revokes it when the job ends, so there is nothing to rotate
+  paths: [backstage/github]
+
 - name: renovate.github-app-key
   envs: [production]
   kind: manual
@@ -476,7 +484,7 @@
   class: 0
   reason: a tailnet holds several OAuth clients, so the new one works beside the old
   steps: >-
-    Create an OAuth client with the same scopes (policy_file, dns, feature_settings) in Tailscale's admin console, put
+    Create an OAuth client with the same scopes (policy_file, dns, feature_settings, networking_settings) in Tailscale's admin console, put
     it in 1Password's item tailscale-oauth, run just infra deploy production, then delete the old client
     (docs/installation/production/external-resources.md)
 

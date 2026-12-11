@@ -10,6 +10,9 @@
   # the CSI clients (system/rook-ceph). A hotfix: back to an LTS once one has AES256K (lab cluster upgrade reboots)
   boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.loader.systemd-boot.enable = true;
+  # No editing the kernel's command line at the boot menu: init=/bin/sh there is a root shell for anyone at the
+  # keyboard, which the BIOS password does not stop (the nodes' passwords are locked, SSH takes keys only)
+  boot.loader.systemd-boot.editor = false;
   boot.loader.efi.canTouchEfiVariables = true;
 
   nix.settings = {

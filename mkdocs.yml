@@ -47,6 +47,7 @@ nav:
       - installation/production/external-resources.md
       - installation/production/configuration.md
       - installation/production/deployment.md
+      - installation/production/first-deploy.md
     - installation/post-installation.md
   - Getting started:
     - getting-started/vpn-setup.md

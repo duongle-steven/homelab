@@ -162,6 +162,18 @@ kube-prometheus-stack:
     annotations: *afterOperator
     # config below reads global.timezone
     tplConfig: true
+    # Telegram's message (telegram_configs below): the default lists every label and annotation of every alert, with the
+    # Prometheus link, and a namespace's group of alerts passed Telegram's 4096 characters, so the message was dropped.
+    # One line per alert (its name, severity and summary), at most ten. Not passed through tpl, unlike config
+    templateFiles:
+      telegram.tmpl: |-
+        {{ define "telegram.homelab" -}}
+        {{ if eq .Status "firing" }}🔥 FIRING{{ else }}✅ RESOLVED{{ end }}{{ with .GroupLabels.namespace }} · {{ . | html }}{{ end }} ({{ len .Alerts }})
+        {{ range $i, $a := .Alerts }}{{ if lt $i 10 }}
+        • <b>{{ $a.Labels.alertname | html }}</b>{{ with $a.Labels.severity }} [{{ . | html }}]{{ end }}{{ with $a.Annotations.summary }}: {{ . | html }}{{ else }}{{ with $a.Annotations.description }}: {{ . | html }}{{ end }}{{ end }}{{ end }}{{ end }}
+        {{ if gt (len .Alerts) 10 }}
+        … and more: see Alertmanager or Grafana{{ end }}
+        {{- end }}
     alertmanagerSpec:
       # templates/ntfy-secret.yaml, mounted at /etc/alertmanager/secrets/ntfy/
       secrets: [ntfy]
@@ -243,10 +255,10 @@ kube-prometheus-stack:
         - name: night
           time_intervals:
             - times:
-                - start_time: "22:00"
+                - start_time: "23:45"
                   end_time: "24:00"
                 - start_time: "00:00"
-                  end_time: "07:00"
+                  end_time: "08:45"
               location: '{{ .Values.global.timezone }}'
       receivers:
         - name: ntfy
@@ -263,6 +275,8 @@ kube-prometheus-stack:
             - bot_token_file: /etc/alertmanager/secrets/telegram/bot-token
               chat_id_file: /etc/alertmanager/secrets/telegram/chat-id
               send_resolved: true
+              # templateFiles' telegram.tmpl; escaped from Helm's tpl (tplConfig)
+              message: '{{ `{{ template "telegram.homelab" . }}` }}'
         - name: ntfy-watchdog
           webhook_configs:
             - url: http://ntfy.ntfy/

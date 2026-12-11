@@ -46,7 +46,7 @@ func Delete(ctx context.Context, namespace, manifest string) error {
 	return err
 }
 
-// CreateNamespace creates a namespace.
+// CreateNamespace creates a namespace and waits for its default service account.
 func CreateNamespace(ctx context.Context, name string) error {
 	// An aborted run's namespace still Terminating would refuse the create: wait it out first
 	if phase, err := run(ctx, "", "", "get", "namespace", name, "-o", "jsonpath={.status.phase}"); err == nil && phase == "Terminating" {
@@ -54,7 +54,11 @@ func CreateNamespace(ctx context.Context, name string) error {
 			return err
 		}
 	}
-	_, err := run(ctx, "", "", "create", "namespace", name)
+	if _, err := run(ctx, "", "", "create", "namespace", name); err != nil {
+		return err
+	}
+	// The service account controller adds "default" a moment later, and a pod created before it is refused
+	_, err := run(ctx, name, "", "wait", "--for=create", "serviceaccount/default", "--timeout=1m")
 	return err
 }
 

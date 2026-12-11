@@ -100,6 +100,8 @@ backstage:
     name: backstage
 # The sandbox's local CA (values-dev.yaml)
 devCA: false
+# The sandbox reads GitHub: its token from infra/sandbox/secrets (GitHub Actions' on a runner, empty elsewhere)
+githubToken: false
 database:
   # As forgejo-db's (platform/forgejo)
   image: ghcr.io/cloudnative-pg/postgresql:18.6-standard-trixie

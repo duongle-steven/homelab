@@ -103,11 +103,21 @@ Boot order options (select one, each has their pros and cons):
     - **BIOS updated** to HP's latest for the model (G3: `P21`, G4: `Q21`). One G3 shipped with `P21 Ver. 02.15` from
       2018, which kept no change made in F10 (Secure Boot, After Power Loss) until it was updated.
     - **Secure Boot off** ("Legacy Support Disable and Secure Boot Disable"): `nixie`'s iPXE is unsigned, and the
-      firmware refused it with "Selected boot image did not authenticate". No BIOS administrator password: the disks
-      are not encrypted, so it would guard little, and a forgotten HP password is hard to reset.
+      firmware refused it with "Selected boot image did not authenticate".
+    - **A BIOS administrator password** (Security → Administrator Password), kept in 1Password first: HP's business
+      machines let root change the BIOS settings from the OS without one (HP's BCU and WMI), so a compromised node
+      could boot the network first or turn AMT back on. It does not protect the disks (not encrypted), and a forgotten
+      HP password is hard to reset *(user, 2026-12-10; was none)*.
+    - **Intel AMT off** (Advanced → Remote Management): all three are vPro, and AMT was enabled though unprovisioned;
+      root could provision it from the OS for a remote KVM that survives a reinstall. Checked from a node: no AMT SOL
+      device (`lspci`'s `00:16.3`), and ports 16992/16993 closed.
     - **After Power Loss: Previous State**, so a node cut by an outage boots when the power returns.
-    - **S4/S5 Wake on LAN: Boot to Network** (option 2 above). A node woken this way tries the network first; with no
-      `nixie` answering it boots its NVMe about 75 seconds later.
+    - **S4/S5 Wake on LAN: Boot to Network** (option 2 above) while installing: `nixie` wakes the machines it has not
+      recorded and installs them. A node woken this way tries the network first; with no `nixie` answering it boots its
+      NVMe about 75 seconds later. **Once every machine is in `hosts.json`, Boot to Normal Boot Order** *(user,
+      2026-12-10)*: `nixie` never reinstalls a recorded machine, and booting the network first lets any LAN device wake
+      a node into what a rogue PXE server offers. A reinstall then starts with F12 (or this setting, behind the
+      password).
     - **Boot order:** the M.2 drive first, then IPv4 network boot; IPv6 network boot off, USB last or off.
     - **F12** starts a network boot by hand, if Wake-on-LAN does not; the startup menu (Esc) ignored one USB keyboard.
 

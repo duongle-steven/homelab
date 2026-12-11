@@ -3,7 +3,7 @@ name: forgejo
 version: 0.0.0
 dependencies:
   - name: forgejo
-    version: 17.3.0
+    version: 17.3.3
     repository: oci://code.forgejo.org/forgejo-helm
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
