@@ -51,7 +51,7 @@ loki:
       rule_path: /var/loki/rules-temp
       # Every Alertmanager replica, found through the operator's headless Service: the Service would send each alert to
       # one replica, and that replica's loss would hold Loki's alerts until the ruler resends
-      alertmanager_url: dnssrvnoa+http://_http-web._tcp.alertmanager-operated.monitoring-system.svc.cluster.local
+      alertmanager_url: http://_http-web._tcp.alertmanager-operated.monitoring-system.svc.cluster.local
       enable_alertmanager_discovery: true
       enable_api: true
       wal:
