@@ -20,7 +20,7 @@ controllers:
           tag: 4.1.3
         # The web interface and RPC behind a login (without USER and PASS anyone on the LAN or tailnet adds torrents):
         # the image writes them into settings.json at every start. Radarr and Sonarr's download client takes the same
-        # user and password, entered once in their UI (docs/getting-started/user-onboarding.md)
+        # user and password, entered once in their UI (docs/how-to-guides/media-management.md)
         envFrom:
           - secretRef:
               name: transmission-auth
