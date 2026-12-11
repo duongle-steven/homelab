@@ -165,7 +165,8 @@ kube-prometheus-stack:
       podAntiAffinity: hard
       # On a volume, not the chart's emptyDir: a restart or a power cut kept no metric, and the node's own disk held
       # them. retentionSize under the claim, so Prometheus drops its oldest blocks before the volume fills (about
-      # 1.6 GB a day at 12.7k samples/s); never backed up (scripts/check-backup-groups)
+      # 1.6 GB a day at 12.7k samples/s); never backed up (scripts/check-backup-groups). Two claims at Ceph's size 2:
+      # about 80 GiB raw of the OSDs' 520
       retention: 10d
       retentionSize: 16GB
       storageSpec:

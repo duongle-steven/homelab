@@ -49,7 +49,10 @@ loki:
         local:
           directory: /etc/loki/rules
       rule_path: /var/loki/rules-temp
-      alertmanager_url: http://monitoring-system-kube-pro-alertmanager.monitoring-system:9093
+      # Every Alertmanager replica, found through the operator's headless Service: the Service would send each alert to
+      # one replica, and that replica's loss would hold Loki's alerts until the ruler resends
+      alertmanager_url: dnssrvnoa+http://_http-web._tcp.alertmanager-operated.monitoring-system.svc.cluster.local
+      enable_alertmanager_discovery: true
       enable_api: true
       wal:
         dir: /var/loki/ruler-wal
