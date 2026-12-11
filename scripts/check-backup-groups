@@ -4,8 +4,9 @@
 Every PersistentVolumeClaim a component renders (production and sandbox) carries the label homelab/backup, with
 value daily (Velero's daily copy off-site, and hourly local snapshots), manual (local snapshots; off-site only
 through `lab backup push`) or none. Claims come from PVCs, StatefulSets' volumeClaimTemplates, CloudNativePG
-Clusters (inheritedMetadata) and kaniop's Kanidm (its volumeClaimTemplate). The value must match EXPECTED; a claim
-EXPECTED does not name is none, so a new volume is backed up only when someone says so here.
+Clusters (inheritedMetadata), prometheus-operator's Prometheus and Alertmanager and kaniop's Kanidm (their
+volumeClaimTemplate). The value must match EXPECTED; a claim EXPECTED does not name is none, so a new volume is backed
+up only when someone says so here.
 
 Usage: scripts/check-backup-groups [<chart dir | apps/<name>.yaml> ...]   (default: every component)
 """
@@ -81,6 +82,10 @@ def claims(doc):
             yield m.get("name"), m.get("labels") or {}
     elif kind == "Cluster" and doc.get("apiVersion", "").startswith("postgresql.cnpg.io/"):
         yield meta.get("name"), (spec.get("inheritedMetadata") or {}).get("labels") or {}
+    elif kind in ("Prometheus", "Alertmanager") and doc.get("apiVersion", "").startswith("monitoring.coreos.com/"):
+        template = (spec.get("storage") or {}).get("volumeClaimTemplate")
+        if template is not None:
+            yield f"{kind.lower()}-db", (template.get("metadata") or {}).get("labels") or {}
     elif kind == "Kanidm" and doc.get("apiVersion", "").startswith("kaniop.rs/"):
         template = (spec.get("storage") or {}).get("volumeClaimTemplate") or {}
         yield "kanidm-data", (template.get("metadata") or {}).get("labels") or {}
