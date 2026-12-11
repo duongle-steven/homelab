@@ -35,6 +35,11 @@ run "edge" {
   command = plan
 
   assert {
+    condition     = cloudflare_dns_record.tunnel.name == "homelab-tunnel.example.org" && !cloudflare_dns_record.tunnel.proxied
+    error_message = "the tunnel's record is the name Gateway public's external-dns target names (system/istio-system/templates/gateway.yaml), not proxied"
+  }
+
+  assert {
     condition     = cloudflare_ruleset.rate_limit.phase == "http_ratelimit" && cloudflare_ruleset.rate_limit.kind == "zone"
     error_message = "the rate limit is the zone's http_ratelimit entry point"
   }
