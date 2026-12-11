@@ -59,6 +59,34 @@ in (`ArgoCDAutoSyncPaused` reminds daily).
   budget): measured again after 24 hours settled.
 - `CephNodeDiskspaceWarning` on two nodes: a prediction from the first hour's image pulls (27–29% of 63G used).
 
+## Release 2 (2026-12-11)
+
+Release 2 (pull request #173) shipped the fixes above: `just testbed` proved it on its head. It deployed at stage
+`platform`, still with every Application Synced and Healthy (33). After that, cert-manager's auto-sync was turned back
+on and the tag `prod-2026.12.11` set. `just test e2e --env production` passed 27 of 30 specs. The three failures were
+the specs' own (#178), and the rerun passed. `lab backup enable` ran, and the first off-site backup started at once.
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 14 | Kyverno's pods `ImagePullBackOff` for minutes after the nodes' upgrade (`connection reset` from GitHub's CDN) | ghcr's blobs reset on the uplink while every node pulled at once | none: the pulls succeeded on retry, and a node's `curl` of the same blob was fast |
+| 15 | Argo CD `failed to list refs: EOF` after the nodes' upgrade | Forgejo's pod moved while the nodes drained | none: it recovered by itself |
+| 16 | The specs for Glance and the router failed: their namespaces were absent | stage `platform` deploys no app | #178: the specs skip an absent app's namespace at that stage |
+| 17 | `TestbedSeccomp` refused at admission | Kyverno Enforce refuses the spec's deliberately unconfined probe | #178: its exception names `restrict-seccomp-strict` too |
+| 18 | `rotate --all` failed on Kargo's namespace | Kargo's Project makes its namespace, so the namespace exists without its app | #177: an app counts as deployed only in a namespace Argo CD manages |
+| 19 | Telegram floods `AlertmanagerFailedToSendAlerts` | ntfy is an app, absent at stage `platform`, so Alertmanager's ntfy receiver fails (and the Watchdog, delayed through ntfy, checks nothing) | stage `all`; silence it in Grafana until then |
+| 20 | Renovate never opened a pull request (`Repository is a fork and not manually configured - skipping`) | autodiscover skips forks by default | #179 (`forkProcessing: enabled`) |
+| 21 | `NodePackagesStale` on every node | the nodes' nixos-26.05 lock dates from 2026-10-29, and no Renovate pull request moved it (20) | the lock-file pull request on the first Monday after #179 |
+| 22 | Trivy's alerts of 12 stayed after release 2 accepted them | reports live 24 hours, and the release changed only the ignore list | the stale reports deleted by hand; they rescanned clean |
+
+## Watched
+
+- `EtcdSlowDisk` 16 hours on: p99 WAL fsync 14–15 ms on all three nodes (p50 under 2 ms), no leader change in 24
+  hours, disks under 10% busy. The Samsung disks now miss the budget too, so it is not only `homelab-1`'s disk. Ceph's
+  OSD shares each disk with etcd. Not acted on: the rule's trigger is a leader change or k3s losing leases, and
+  neither happened. Look again after the power cut with data.
+- `CephNodeDiskspaceWarning` on every node for `/` and `/nix/store`: Ceph's rule extrapolates the last 48 hours, which
+  hold the first image pulls. The disks are 33–38% used. It ends once the growth flattens.
+
 ## Next
 
 Release 2 with the fixes above (its testbed proof: `infra/_modules/metal` changed), then the plan's Task 3: Telegram
