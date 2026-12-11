@@ -63,7 +63,7 @@
     | `drive.` | OpenCloud | `homelab-files` |
     | `jellyfin.`, `jellyseerr.` | Jellyfin, Seerr | Jellyfin's own accounts |
     | `prowlarr.`, `radarr.`, `sonarr.` | Jellyfin's download stack | each app's own login (below) |
-    | `transmission.` | its torrent client | anyone on the LAN or tailnet: it has no login yet |
+    | `transmission.` | its torrent client | user `admin`, its password generated in OpenBao (`jellyfin/generated/transmission`, also the Secret `jellyfin/transmission-auth`); enter the same login in Radarr's and Sonarr's download client |
     | `draw.`, `speedtest.` | Excalidraw, Speedtest | everyone (Excalidraw is public) |
     | `grafana.`, `argocd.`, `ci.`, `kargo.`, `backstage.`, `git.`, `registry.` | the admin tools | the role groups, as below |
     | `ntfy.` | alerts to phones | the `phone` user ([alerts](../how-to-guides/alerts.md)) |

@@ -77,6 +77,7 @@ the specs' own (#178), and the rerun passed. `lab backup enable` ran, and the fi
 | 20 | Renovate never opened a pull request (`Repository is a fork and not manually configured - skipping`) | autodiscover skips forks by default | #179 (`forkProcessing: enabled`) |
 | 21 | `NodePackagesStale` on every node | the nodes' nixos-26.05 lock dates from 2026-10-29, and no Renovate pull request moved it (20) | the lock-file pull request on the first Monday after #179 |
 | 22 | Trivy's alerts of 12 stayed after release 2 accepted them | reports live 24 hours, and the release changed only the ignore list | the stale reports deleted by hand; they rescanned clean |
+| 23 | Transmission answered without a login (found reading the apps for the onboarding guide) | linuxserver's image sets one only from `USER` and `PASS` | #181 (a generated password) |
 
 ## Watched
 
