@@ -82,7 +82,7 @@ the specs' own (#178), and the rerun passed. `lab backup enable` ran, and the fi
 
 Production's live deviation until release 3: Application `rook-ceph`'s auto-sync paused, with the RBD `Driver`'s
 `snapshotPolicy` patched to `volumeSnapshot` (2026-12-11 08:05 UTC). The snapshots turned ready at once, and the new
-spec passed. Resume auto-sync after release 3.
+spec passed. Auto-sync resumed after release 3.
 
 ## Watched
 
@@ -93,8 +93,32 @@ spec passed. Resume auto-sync after release 3.
 - `CephNodeDiskspaceWarning` on every node for `/` and `/nix/store`: Ceph's rule extrapolates the last 48 hours, which
   hold the first image pulls. The disks are 33–38% used. It ends once the growth flattens.
 
+## Release 3 and the power cut (2026-12-11)
+
+`homelab-2` went dark at 18:46 (UTC+7) with nothing in its journal (no panic, OOM or disk error) and booted at 19:08: a
+loose power socket, not a fault of the machine. The cluster recovered by itself (Ceph `HEALTH_OK`, every
+Application Healthy). It showed two gaps in monitoring:
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 25 | Every alert arrived at once at 19:09, 22 minutes late | Alertmanager's only replica ran on `homelab-2`; a StatefulSet's pod does not move off an unreachable node, and the Watchdog's delayed ntfy message cannot fire at stage `platform` (no ntfy) | #185: three Alertmanagers, one per node; Loki's ruler sends to each |
+| 26 | Silences gone and Prometheus's history empty after a restart | both ran on `emptyDir` | #185: a volume each; Prometheus also gets two replicas and `retentionSize` |
+
+At 19:22, while checking that socket, the power to all three nodes and the Archer went off at once: the plan's power
+cut with data, by accident. The nodes booted by themselves at 19:22:46–51, k3s was up at 19:23:13 (about 1m15s) and
+Ceph `HEALTH_OK` at 19:25:46 (about 3m45s). OpenBao unsealed itself, every ExternalSecret read it, `forgejo-db` came
+back with three instances, Argo CD read Forgejo again, the 126 snapshots stayed ready, and `Smoke`, `TestbedCeph` and
+`TestbedNodes` passed. Prometheus's history was lost (26). The workstation's Wi-Fi had fallen back to the modem's
+network (`192.168.1.0/24`), which the nodes drop, so nothing showed the recovery for 25 minutes. After a power cut,
+check that the workstation is back on the Archer before reading any timing.
+
+Release 3 (pull request #183: #177–#182, #184) deployed at stage `platform` and was tagged `prod-2026.12.11.2`.
+Application `rook-ceph` then matched git, and its auto-sync was resumed. `just infra deploy production` needed two
+reruns: 1Password's approval timed out while nobody was at the workstation, and `cf`'s hour-long token expired (run
+`cf auth whoami` just before a deploy, finding 1).
+
 ## Next
 
-Release 2 with the fixes above (its testbed proof: `infra/_modules/metal` changed), then the plan's Task 3: Telegram
-and ntfy tested after stage `all`, `just test e2e --env production` (its Loki and Prometheus helpers still use the
-service proxy), `lab backup enable`.
+Release 4 with #185, then `MonitoringHA` on production (`CLAUDE.md`). After that, stage `all`: ntfy, the Watchdog and
+the alerts' second path. The external dead man's switch (healthchecks.io) waits for real production *(user,
+2026-12-11)*.
