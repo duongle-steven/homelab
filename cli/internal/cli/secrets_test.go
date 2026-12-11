@@ -320,9 +320,17 @@ func TestSecretsForceUnlockRefusesAnotherHolder(t *testing.T) {
 }
 
 func TestDeployedNamespaces(t *testing.T) {
-	deployed := deployedNamespaces(context.Background(), fake.NewClientset(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ntfy"}}), io.Discard)
+	managed := map[string]string{"pod-security.kubernetes.io/enforce": "baseline"}
+	deployed := deployedNamespaces(context.Background(), fake.NewClientset(
+		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "ntfy", Labels: managed}},
+		// Kargo's Project makes its namespace before (or without) the app: the sandbox's delivery group without blog
+		&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "blog", Labels: map[string]string{"kargo.akuity.io/project": "true"}}},
+	), io.Discard)
 	if !deployed("ntfy") || deployed("paperless") {
 		t.Fatal("deployedNamespaces does not follow the cluster's namespaces")
+	}
+	if deployed("blog") {
+		t.Fatal("a namespace Argo CD does not manage (Kargo's, without the app) counts as deployed")
 	}
 }
 

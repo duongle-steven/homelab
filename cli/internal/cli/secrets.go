@@ -649,9 +649,14 @@ func printList(ctx context.Context, out io.Writer, r *rotate.Rotator, now time.T
 	return w.Flush()
 }
 
-// deployedNamespaces reports whether a namespace exists, reading them once, on first use (only --all asks: the
-// CronJob's role cannot list namespaces). A failed read counts every namespace as present, said once on out: the entry
-// rotates
+// deployedNamespaces reports whether a namespace is deployed, reading them once, on first use (only --all asks: the
+// CronJob's role cannot list namespaces). Deployed means Argo CD manages it: its managedNamespaceMetadata (system/argocd)
+// gives every namespace it creates a Pod Security label, which Kargo's Project, making the namespace before or without
+// its app (the sandbox's group delivery without blog), does not. A failed read counts every namespace as present, said
+// once on out: the entry rotates
+// managedNamespaceLabel is on every namespace Argo CD manages (system/argocd's managedNamespaceMetadata)
+const managedNamespaceLabel = "pod-security.kubernetes.io/enforce"
+
 func deployedNamespaces(ctx context.Context, kube kubernetes.Interface, out io.Writer) func(string) bool {
 	var once sync.Once
 	var names map[string]bool
@@ -664,7 +669,8 @@ func deployedNamespaces(ctx context.Context, kube kubernetes.Interface, out io.W
 			}
 			names = map[string]bool{}
 			for _, n := range list.Items {
-				names[n.Name] = true
+				_, managed := n.Labels[managedNamespaceLabel]
+				names[n.Name] = managed
 			}
 		})
 		return names == nil || names[namespace]
