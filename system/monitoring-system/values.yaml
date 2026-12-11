@@ -196,19 +196,10 @@ kube-prometheus-stack:
       minAvailable: 2
     # config below reads global.timezone
     tplConfig: true
-    # Telegram's message (telegram_configs below): the default lists every label and annotation of every alert, with the
-    # Prometheus link, and a namespace's group of alerts passed Telegram's 4096 characters, so the message was dropped.
-    # One line per alert (its name, severity and summary), at most ten. Not passed through tpl, unlike config
-    templateFiles:
-      telegram.tmpl: |-
-        {{ define "telegram.homelab" -}}
-        {{ if eq .Status "firing" }}🔥 FIRING{{ else }}✅ RESOLVED{{ end }}{{ with .GroupLabels.namespace }} · {{ . | html }}{{ end }} ({{ len .Alerts }})
-        {{ range $i, $a := .Alerts }}{{ if lt $i 10 }}
-        • <b>{{ $a.Labels.alertname | html }}</b>{{ with $a.Labels.severity }} [{{ . | html }}]{{ end }}{{ with $a.Annotations.summary }}: {{ . | html }}{{ else }}{{ with $a.Annotations.description }}: {{ . | html }}{{ end }}{{ end }}{{ end }}{{ end }}
-        {{ if gt (len .Alerts) 10 }}
-        … and more: see Alertmanager or Grafana{{ end }}
-        {{- end }}
     alertmanagerSpec:
+      # The notification templates (templates/alertmanager-templates.yaml), at /etc/alertmanager/configmaps/<name>
+      configMaps:
+        - alertmanager-templates
       # Three replicas, one per node, gossiping silences and what they sent (each sends, and the cluster drops the
       # duplicates): the only replica died with its node on production's first day, holding every alert for 22
       # minutes (a StatefulSet's pod does not move off an unreachable node). Silences on a volume survive a restart
@@ -237,7 +228,9 @@ kube-prometheus-stack:
     config:
       route:
         receiver: ntfy
+        # One notification per alert and namespace: its title names the alert (alertmanager-templates)
         group_by:
+          - alertname
           - namespace
         group_wait: 30s
         group_interval: 5m
@@ -310,23 +303,33 @@ kube-prometheus-stack:
                 - start_time: "00:00"
                   end_time: "08:45"
               location: '{{ .Values.global.timezone }}'
+      # The chart's own, and ours (templates/alertmanager-templates.yaml)
+      templates:
+        - /etc/alertmanager/config/*.tmpl
+        - /etc/alertmanager/configmaps/alertmanager-templates/*.tmpl
       receivers:
         - name: ntfy
           webhook_configs:
-            # apps/ntfy.yaml's template alerts: priority from the severity
-            - url: http://ntfy.ntfy/alerts?template=alerts
+            # ntfy's JSON publishing, the text from alertmanager-templates; escaped from Helm's tpl (tplConfig)
+            - url: http://ntfy.ntfy/
               send_resolved: true
               http_config:
                 authorization:
                   credentials_file: /etc/alertmanager/secrets/ntfy/token
+              payload:
+                topic: alerts
+                title: '{{ `{{ template "homelab.title" . }}` }}'
+                message: '{{ `{{ template "homelab.text" . }}` }}'
+                priority: '{{ `{{ template "homelab.priority" . }}` }}'
           # The second path, for when ntfy is down and the cluster is up: the bot token and the chat id from
-          # OpenBao (docs/how-to-guides/alerts.md), read at every notification
+          # OpenBao (docs/how-to-guides/alerts.md), read at every notification. Plain text: the same text as ntfy's,
+          # with nothing to escape
           telegram_configs:
             - bot_token_file: /etc/alertmanager/secrets/telegram/bot-token
               chat_id_file: /etc/alertmanager/secrets/telegram/chat-id
               send_resolved: true
-              # templateFiles' telegram.tmpl; escaped from Helm's tpl (tplConfig)
-              message: '{{ `{{ template "telegram.homelab" . }}` }}'
+              parse_mode: ""
+              message: '{{ `{{ template "homelab.message" . }}` }}'
         - name: ntfy-watchdog
           webhook_configs:
             - url: http://ntfy.ntfy/
