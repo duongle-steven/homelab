@@ -61,11 +61,15 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
   tunnel_secret = base64encode(random_password.tunnel_secret.result)
 }
 
-# Not proxied, not accessible. Just a record for auto-created CNAMEs by external-dns.
+# Not proxied, not accessible. Just a record for auto-created CNAMEs by external-dns: Gateway public's
+# external-dns.kubernetes.io/target (system/istio-system/templates/gateway.yaml) names it, so the name is fixed, not
+# resource_prefix's (a record is the zone's, and each environment has its own domain). It once was
+# homelab-production-tunnel while the Gateway pointed at homelab-tunnel: every public host answered Cloudflare's 1016
+# (docs/installation/production/first-deploy.md); TestPublicTunnelTarget keeps the two equal
 resource "cloudflare_dns_record" "tunnel" {
   zone_id = data.cloudflare_zone.zone.id
   type    = "CNAME"
-  name    = "${var.resource_prefix}-tunnel.${var.domain}"
+  name    = "homelab-tunnel.${var.domain}"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.homelab.id}.cfargotunnel.com"
   proxied = false
   ttl     = 1 # Auto

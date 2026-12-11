@@ -45,7 +45,9 @@ workstation or another Docker container. Falco cannot see Windows.
   which; its events (`kubectl -n falco describe pod`) say why.
 - **`FalcoStalled`**: Prometheus cannot scrape a Falco, or its syscall counter has not moved for 10 minutes. The probe
   may have detached. Read its log and restart the pod.
-- **`FalcoEventsDropped`**: Falco's ring buffer overflowed on a busy node, so rules may have missed events. Raise its
+- **`FalcoEventsDropped`**: Falco's ring buffer overflowed on a busy node and dropped more than one event in ten
+  thousand over 15 minutes, so rules may have missed events (a single drop among millions, as on production's first
+  day, shows only on the dashboard "Security"). Raise its
   CPU limit or its buffer (`falco.driver.modernEbpf.bufSizePreset`).
 
 ## Accepting an event

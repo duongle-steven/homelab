@@ -1,0 +1,122 @@
+package offline
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/duongle-steven/homelab/test/internal/render"
+	amtemplate "github.com/prometheus/alertmanager/template"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The notification text both paths send (system/monitoring-system/templates/alertmanager-templates.yaml), executed by
+// Alertmanager's own template package: it counts only the firing alerts, lists those resolved since apart, shows the
+// start time in the environment's time zone, and stays under ntfy's 4096 bytes (attachments are off, so ntfy refuses a
+// longer message and the phone gets nothing) whatever the group
+func TestAlertmanagerTemplates(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	text := render.Yq(t, "system/monitoring-system", "",
+		`select(.kind == "ConfigMap" and .metadata.name == "alertmanager-templates") | .data["homelab.tmpl"]`)
+	require.NotEmpty(t, text)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "homelab.tmpl"), []byte(text), 0o600))
+	tmpl, err := amtemplate.FromGlobs([]string{filepath.Join(dir, "*.tmpl")})
+	require.NoError(t, err)
+	exec := func(name string, data *amtemplate.Data) string {
+		t.Helper()
+		out, err := tmpl.ExecuteTextString(`{{ template "`+name+`" . }}`, data)
+		require.NoError(t, err)
+		return out
+	}
+
+	start := time.Date(2026, 12, 11, 18, 56, 0, 0, time.UTC) // 01:56 the next day in Ho Chi Minh City
+	alert := func(status, pod, summary, description string) amtemplate.Alert {
+		a := amtemplate.Alert{
+			Status:      status,
+			Labels:      amtemplate.KV{"alertname": "KubePodCrashLooping", "severity": "warning", "namespace": "rook-ceph", "pod": pod},
+			Annotations: amtemplate.KV{"summary": summary, "description": description},
+			StartsAt:    start,
+		}
+		if status == "resolved" {
+			a.EndsAt = start.Add(time.Hour)
+		}
+		return a
+	}
+	group := func(alerts ...amtemplate.Alert) *amtemplate.Data {
+		status := "resolved"
+		for _, a := range alerts {
+			if a.Status == "firing" {
+				status = "firing"
+			}
+		}
+		return &amtemplate.Data{
+			Status:            status,
+			Alerts:            alerts,
+			GroupLabels:       amtemplate.KV{"alertname": "KubePodCrashLooping", "namespace": "rook-ceph"},
+			CommonLabels:      amtemplate.KV{"alertname": "KubePodCrashLooping", "severity": "warning", "namespace": "rook-ceph"},
+			CommonAnnotations: amtemplate.KV{"runbook_url": "https://runbooks.example/kubepodcrashlooping"},
+		}
+	}
+
+	t.Run("one firing alert", func(t *testing.T) {
+		data := group(alert("firing", "osd-1", "Pod is crash looping.", "Pod rook-ceph/osd-1 is in waiting state."))
+		assert.Equal(t, "🔥 [FIRING:1] KubePodCrashLooping · warning · rook-ceph", exec("homelab.title", data))
+		assert.Equal(t, "3", exec("homelab.priority", data))
+		body := exec("homelab.text", data)
+		assert.Contains(t, body, "• Pod is crash looping. · since 01:56 12/12\n  Pod rook-ceph/osd-1 is in waiting state.\n")
+		assert.Contains(t, body, "📖 Runbook: https://runbooks.example/kubepodcrashlooping\n")
+		assert.Contains(t, body, "📊 Grafana: https://grafana.")
+	})
+
+	t.Run("a group with a resolved alert counts only the firing one", func(t *testing.T) {
+		data := group(
+			alert("firing", "osd-1", "Pod osd-1 is crash looping.", "osd-1 waits."),
+			alert("resolved", "mgr-a", "Pod mgr-a is crash looping.", "mgr-a waits."),
+		)
+		assert.Equal(t, "🔥 [FIRING:1] KubePodCrashLooping · warning · rook-ceph", exec("homelab.title", data))
+		body := exec("homelab.text", data)
+		assert.Contains(t, body, "• Pod osd-1 is crash looping.")
+		assert.Contains(t, body, "Resolved:\n✓ Pod mgr-a is crash looping. · since 01:56 12/12\n")
+		assert.NotContains(t, body, "mgr-a waits.", "a resolved alert shows its summary only")
+	})
+
+	t.Run("all resolved", func(t *testing.T) {
+		data := group(alert("resolved", "osd-1", "Pod osd-1 is crash looping.", "osd-1 waits."))
+		assert.Equal(t, "✅ [RESOLVED] KubePodCrashLooping · rook-ceph", exec("homelab.title", data))
+		assert.Equal(t, "2", exec("homelab.priority", data))
+		body := exec("homelab.text", data)
+		assert.Equal(t, "✓ Pod osd-1 is crash looping. · since 01:56 12/12", strings.TrimSpace(body))
+	})
+
+	t.Run("critical rings", func(t *testing.T) {
+		data := group(alert("firing", "osd-1", "s", "d"))
+		data.CommonLabels["severity"] = "critical"
+		assert.Equal(t, "5", exec("homelab.priority", data))
+	})
+
+	// PolicyReportFail's annotations are among the longest (about 110 and 400 characters): a namespace with many
+	// failing owners and rules, firing and resolved, still fits in one ntfy message
+	t.Run("a large group fits ntfy", func(t *testing.T) {
+		summary := strings.Repeat("s", 300)
+		description := strings.Repeat("d", 400)
+		var alerts []amtemplate.Alert
+		for i := range 30 {
+			status := "firing"
+			if i%2 == 1 {
+				status = "resolved"
+			}
+			alerts = append(alerts, alert(status, "p", summary, description))
+		}
+		data := group(alerts...)
+		message := exec("homelab.message", data)
+		assert.Less(t, len(message), 4000, "ntfy refuses a message over 4096 bytes")
+		assert.Contains(t, message, "… 15 firing in all: see Grafana")
+		assert.Contains(t, message, "… 15 resolved in all")
+		assert.Contains(t, message, strings.Repeat("s", 157)+"…")
+		assert.NotContains(t, message, strings.Repeat("s", 158))
+	})
+}
