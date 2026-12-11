@@ -78,6 +78,11 @@ the specs' own (#178), and the rerun passed. `lab backup enable` ran, and the fi
 | 21 | `NodePackagesStale` on every node | the nodes' nixos-26.05 lock dates from 2026-10-29, and no Renovate pull request moved it (20) | the lock-file pull request on the first Monday after #179 |
 | 22 | Trivy's alerts of 12 stayed after release 2 accepted them | reports live 24 hours, and the release changed only the ignore list | the stale reports deleted by hand; they rescanned clean |
 | 23 | Transmission answered without a login (found reading the apps for the onboarding guide) | linuxserver's image sets one only from `USER` and `PASS` | #181 (a generated password) |
+| 24 | The first daily backup stuck `InProgress`; all 102 hourly snapshots unready | the `ceph-csi-drivers` chart defaults RBD's `snapshotPolicy` to `none`: no `csi-snapshotter` beside the RBD controller. The sandbox runs csi-driver-host-path, and the testbed never took a snapshot | #182 (`volumeSnapshot`, and `TestbedCeph` snapshots and restores a volume); a live patch until release 3 (below) |
+
+Production's live deviation until release 3: Application `rook-ceph`'s auto-sync paused, with the RBD `Driver`'s
+`snapshotPolicy` patched to `volumeSnapshot` (2026-12-11 08:05 UTC). The snapshots turned ready at once, and the new
+spec passed. Resume auto-sync after release 3.
 
 ## Watched
 

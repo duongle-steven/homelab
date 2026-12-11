@@ -21,6 +21,10 @@ ceph-csi-drivers:
     rbd:
       enabled: true
       name: rook-ceph.rbd.csi.ceph.com
+      # The chart's default is none for RBD (volumeSnapshot only for CephFS): no csi-snapshotter beside the RBD
+      # controller, so every VolumeSnapshot of ceph-block stayed unready (the hourly snapshots and Velero's backups,
+      # production's first day). TestbedCeph's "snapshots and restores a volume" proves it
+      snapshotPolicy: volumeSnapshot
     cephfs:
       enabled: true
       name: rook-ceph.cephfs.csi.ceph.com
