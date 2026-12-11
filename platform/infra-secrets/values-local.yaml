@@ -5,3 +5,6 @@ secrets:
   # Glance's weather city (apps/glance.yaml): production's from HOMELAB_WEATHER_LOCATION, the sandbox's a placeholder
   - path: glance/weather
     properties: [location]
+  # Backstage's GitHub token (platform/backstage, the sandbox's only): GitHub Actions' on a runner, empty elsewhere
+  - path: backstage/github
+    properties: [token]

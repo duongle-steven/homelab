@@ -59,3 +59,4 @@ jobs:
         with:
           just-args: ${{ steps.scope.outputs.args }}
           tests: ${{ inputs.tests }}
+          github-token: ${{ github.token }}  # permissions: contents read only

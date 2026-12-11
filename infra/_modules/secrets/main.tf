@@ -72,6 +72,16 @@ variable "telegram_chat_id" {
   description = "The Telegram chat Alertmanager writes to: it names a person's chat, so never in git"
 }
 
+variable "backstage_github_token" {
+  type        = string
+  default     = null
+  sensitive   = true
+  description = <<-EOT
+    The sandbox's Backstage token for GitHub (backstage/app-config.yaml): GitHub Actions' read-only token on a runner,
+    empty elsewhere (Backstage then reads anonymously); null (production, the default) writes no secret
+  EOT
+}
+
 module "weather_location" {
   source = "../kept-value"
   value  = var.weather_location
@@ -97,6 +107,7 @@ locals {
     { "wireguard/private-key" = { "private-key" = wireguard_asymmetric_key.wireguard.private_key } },
     module.github_app_key.value == "" ? {} : { "renovate/github-app" = { "private-key" = module.github_app_key.value } },
     module.weather_location.value == "" ? {} : { "glance/weather" = { "location" = module.weather_location.value } },
+    var.backstage_github_token == null ? {} : { "backstage/github" = { "token" = var.backstage_github_token } },
     var.telegram_bot_token == "" || var.telegram_chat_id == "" ? {} : { "monitoring-system/telegram" = { "bot_token" = var.telegram_bot_token, "chat_id" = var.telegram_chat_id } },
   )
   manifest = yamlencode({
