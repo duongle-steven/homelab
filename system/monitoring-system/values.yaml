@@ -158,8 +158,42 @@ kube-prometheus-stack:
       serviceMonitorSelectorNilUsesHelmValues: false
       podMonitorSelectorNilUsesHelmValues: false
       probeSelectorNilUsesHelmValues: false
+      # Two replicas on different nodes, each scraping everything: one node's loss leaves alerts evaluated, and
+      # Alertmanager drops the duplicates (production's first day: the only replica's node going down would have
+      # silenced every alert). Measured at stage platform: 514k head series, 2.6 GB resident, on 16 GB nodes
+      replicas: 2
+      podAntiAffinity: hard
+      # On a volume, not the chart's emptyDir: a restart or a power cut kept no metric, and the node's own disk held
+      # them. retentionSize under the claim, so Prometheus drops its oldest blocks before the volume fills (about
+      # 1.6 GB a day at 12.7k samples/s); never backed up (scripts/check-backup-groups). Two claims at Ceph's size 2:
+      # about 80 GiB raw of the OSDs' 520
+      retention: 10d
+      retentionSize: 16GB
+      storageSpec:
+        volumeClaimTemplate:
+          metadata:
+            labels:
+              homelab/backup: none
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests:
+                storage: 20Gi
+      resources:
+        requests:
+          cpu: 200m
+          memory: 3Gi
+        limits:
+          memory: 6Gi
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
   alertmanager:
     annotations: *afterOperator
+    # A drain or an upgrade takes one replica at a time
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 2
     # config below reads global.timezone
     tplConfig: true
     # Telegram's message (telegram_configs below): the default lists every label and annotation of every alert, with the
@@ -175,6 +209,22 @@ kube-prometheus-stack:
         … and more: see Alertmanager or Grafana{{ end }}
         {{- end }}
     alertmanagerSpec:
+      # Three replicas, one per node, gossiping silences and what they sent (each sends, and the cluster drops the
+      # duplicates): the only replica died with its node on production's first day, holding every alert for 22
+      # minutes (a StatefulSet's pod does not move off an unreachable node). Silences on a volume survive a restart
+      # of all three (a power cut emptied them); never backed up
+      replicas: 3
+      podAntiAffinity: hard
+      storage:
+        volumeClaimTemplate:
+          metadata:
+            labels:
+              homelab/backup: none
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests:
+                storage: 1Gi
       # templates/ntfy-secret.yaml, mounted at /etc/alertmanager/secrets/ntfy/
       secrets: [ntfy]
       # templates/telegram-secret.yaml, optional: until a person writes the bot to OpenBao, Alertmanager runs and its

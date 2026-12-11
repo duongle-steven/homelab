@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -95,4 +96,43 @@ var _ = Describe("MonitoringClusterShutdownMarker", Label("sandbox", "testbed", 
 			return err == nil && len(metrics) > 0
 		}).WithTimeout(5*time.Minute).WithPolling(15*time.Second).Should(BeTrue(), "the marker's metric never appeared")
 	}, SpecTimeout(15*time.Minute))
+})
+
+// Alertmanager's replicas form one cluster (each gossips silences and what it sent), and their silences outlive a
+// restart of every replica (a volume, not emptyDir): production's first day lost both with one node and one power cut.
+// On production it deletes all three at once (kubectl delete ignores the PDB): alerts wait for them, about a minute,
+// and Prometheus resends
+var _ = Describe("MonitoringHA", Label("sandbox", "production", "monitoring"), func() {
+	It("clusters Alertmanager and keeps its silences across a restart", func(ctx SpecContext) {
+		const ns, sts = "monitoring-system", "alertmanager-monitoring-system-kube-pro-alertmanager"
+		replicas, err := kube.Kubectl(ctx, ns, "get", "alertmanagers.monitoring.coreos.com", "-o", "jsonpath={.items[0].spec.replicas}")
+		Expect(err).NotTo(HaveOccurred(), replicas)
+		Expect(strings.TrimSpace(replicas)).NotTo(BeElementOf("", "1"), "Alertmanager runs one replica")
+		amtool := func(ctx context.Context, args ...string) (string, error) {
+			return kube.Kubectl(ctx, ns, append([]string{"exec", sts + "-0", "-c", "alertmanager", "--", "amtool",
+				"--alertmanager.url=http://localhost:9093"}, args...)...)
+		}
+		Eventually(ctx, func() string {
+			metrics, _ := prometheusQuery(ctx, `min(alertmanager_cluster_members{namespace="monitoring-system"}) == `+strings.TrimSpace(replicas))
+			if len(metrics) == 0 {
+				return "not every replica sees " + strings.TrimSpace(replicas) + " members"
+			}
+			return ""
+		}).WithTimeout(5 * time.Minute).WithPolling(15 * time.Second).Should(BeEmpty())
+
+		comment := fmt.Sprint("MonitoringHA ", time.Now().UnixNano())
+		id, err := amtool(ctx, "silence", "add", "alertname=MonitoringHAProbe", "--duration=1h", "--author=e2e", "--comment="+comment)
+		Expect(err).NotTo(HaveOccurred(), id)
+		id = strings.TrimSpace(id)
+		DeferCleanup(func(ctx SpecContext) { _, _ = amtool(ctx, "silence", "expire", id) }, NodeTimeout(time.Minute))
+
+		out, err := kube.Kubectl(ctx, ns, "delete", "pod", "-l", "app.kubernetes.io/name=alertmanager", "--wait")
+		Expect(err).NotTo(HaveOccurred(), out)
+		out, err = kube.Kubectl(ctx, ns, "rollout", "status", "statefulset/"+sts, "--timeout=10m")
+		Expect(err).NotTo(HaveOccurred(), out)
+		Eventually(ctx, func() string {
+			silences, _ := amtool(ctx, "silence", "query", "-q", "alertname=MonitoringHAProbe")
+			return silences
+		}).WithTimeout(3*time.Minute).WithPolling(10*time.Second).Should(ContainSubstring(id), "the silence did not outlive the restart")
+	}, SpecTimeout(20*time.Minute))
 })
