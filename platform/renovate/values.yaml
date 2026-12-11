@@ -91,13 +91,16 @@ renovate:
         drop: [ALL]
     # binarySource install: the image carries no nix, go or npm, and Renovate installs each (containerbase, as the pod's
     # user, over 443) when a lock file needs it; without it every lock file update fails (G11: proven for the nodes'
-    # flake.lock with this image, docs/how-to-guides/renovate.md)
+    # flake.lock with this image, docs/how-to-guides/renovate.md). forkProcessing enabled: this repository is a fork of
+    # khuedoan/homelab, and an autodiscovered fork is skipped by default ("Repository is a fork and not manually
+    # configured", production's first runs, 2026-12-11); the App is installed on our repository only
     config: |
       {
         "platform": "github",
         "autodiscover": true,
         "autodiscoverFilter": ["duongle-steven/*"],
         "onboarding": false,
+        "forkProcessing": "enabled",
         "requireConfig": "required",
         "timezone": "Asia/Ho_Chi_Minh",
         "binarySource": "install",

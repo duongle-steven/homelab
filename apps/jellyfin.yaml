@@ -18,6 +18,12 @@ controllers:
         image:
           repository: lscr.io/linuxserver/transmission
           tag: 4.1.3
+        # The web interface and RPC behind a login (without USER and PASS anyone on the LAN or tailnet adds torrents):
+        # the image writes them into settings.json at every start. Radarr and Sonarr's download client takes the same
+        # user and password, entered once in their UI (docs/how-to-guides/media-management.md)
+        envFrom:
+          - secretRef:
+              name: transmission-auth
       prowlarr:
         image:
           repository: lscr.io/linuxserver/prowlarr
@@ -153,6 +159,23 @@ persistence:
         jellyseerr:
           - path: /app/config
             subPath: jellyseerr/config
+externalSecrets:
+  transmission:
+    forceRename: transmission-auth
+    # On a fresh cluster this can run before platform/generated-secrets pushed the password: five minutes, not an hour
+    refreshInterval: 5m
+    secretStoreRef:
+      kind: SecretStore
+      name: openbao
+    target:
+      template:
+        engineVersion: v2
+        data:
+          USER: admin
+          PASS: '{{ .password }}'
+    data:
+      - secretKey: password
+        remoteRef: {key: jellyfin/generated/transmission, property: password}
 rawResources:
   # Under the mesh-wide deny-all (system/istio-system): who may call into this namespace
   authorization-policy:
