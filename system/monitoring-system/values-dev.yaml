@@ -4,3 +4,14 @@ kube-prometheus-stack:
   prometheus:
     prometheusSpec:
       retention: 1d
+      retentionSize: 3GB
+      storageSpec:
+        volumeClaimTemplate:
+          metadata:
+            labels:
+              homelab/backup: none
+          spec:
+            accessModes: [ReadWriteOnce]
+            resources:
+              requests:
+                storage: 4Gi

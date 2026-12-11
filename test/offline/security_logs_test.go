@@ -299,8 +299,9 @@ func TestSecurityLogsRules(t *testing.T) {
 	for name := range securitylogs.AuditAlerts {
 		assert.True(t, seen[name], "no rule %s", name)
 	}
-	assert.Equal(t, "local /etc/loki/rules http://monitoring-system-kube-pro-alertmanager.monitoring-system:9093 true",
-		render.Loki(t, "", lokiConfig+` | .ruler | .storage.type + " " + .storage.local.directory + " " + .alertmanager_url + " " + (.enable_api | tostring)`))
+	// Every Alertmanager replica through the operator's headless Service (SRV), not one through its Service
+	assert.Equal(t, "local /etc/loki/rules http://_http-web._tcp.alertmanager-operated.monitoring-system.svc.cluster.local true true",
+		render.Loki(t, "", lokiConfig+` | .ruler | .storage.type + " " + .storage.local.directory + " " + .alertmanager_url + " " + (.enable_alertmanager_discovery | tostring) + " " + (.enable_api | tostring)`))
 	assert.Equal(t, "/etc/loki/rules/fake", render.Loki(t, "",
 		`select(.kind == "StatefulSet" and .metadata.name == "loki") | .spec.template.spec.containers[0].volumeMounts[] | select(.name == "audit-rules") | .mountPath`))
 

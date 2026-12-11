@@ -1,8 +1,26 @@
 # Testbed and the sandbox have no Telegram bot: no volume, and the receivers restated without telegram_configs (Helm
 # replaces lists: keep them in step with values.yaml)
 kube-prometheus-stack:
+  # One node in the sandbox (the testbed runs no monitoring): one Prometheus, sized for the sandbox's 12 GB (its limit
+  # high, as before), and two Alertmanagers on the same node so their gossip is still proven (MonitoringHA)
+  prometheus:
+    prometheusSpec:
+      replicas: 1
+      podAntiAffinity: soft
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          memory: 8Gi
+    podDisruptionBudget:
+      enabled: false
   alertmanager:
+    podDisruptionBudget:
+      enabled: false
     alertmanagerSpec:
+      replicas: 2
+      podAntiAffinity: soft
       volumes: []
       volumeMounts: []
     config:
