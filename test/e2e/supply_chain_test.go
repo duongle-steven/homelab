@@ -79,7 +79,9 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "docker.io/library/busybox:1.37.0", signed)
 		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "docker.io/library/busybox:1.36.1", unsigned)
 		cosign(ctx, env, "", "generate-key-pair", "--output-key-prefix", filepath.Join(dir, "cosign"))
-		cosign(ctx, env, "", "sign", "--yes", "--allow-insecure-registry", "--use-signing-config=false", "--key", filepath.Join(dir, "cosign.key"), signed)
+		// No transparency log: the policy below ignores it, and a throwaway key's entry in the public Rekor made the spec
+		// depend on sigstore.dev (its 500 failed release 3's sandbox)
+		cosign(ctx, env, "", "sign", "--yes", "--allow-insecure-registry", "--use-signing-config=false", "--tlog-upload=false", "--key", filepath.Join(dir, "cosign.key"), signed)
 		public, err := os.ReadFile(filepath.Join(dir, "cosign.pub"))
 		Expect(err).NotTo(HaveOccurred())
 
