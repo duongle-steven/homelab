@@ -15,7 +15,7 @@ func TestEtcdRules(t *testing.T) {
 				`select(.kind == "PrometheusRule" and .metadata.name == "etcd") | .spec.groups[].rules[] | `+expr)
 		}
 		assert.Equal(t, "EtcdSlowDisk\nEtcdLeaderChanges", rules(".alert"), "env=%q", env)
-		assert.Equal(t, `histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="kube-etcd"}[10m])) > 0.010`,
+		assert.Equal(t, `histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="kube-etcd"}[10m])) > 0.050`,
 			rules(`select(.alert == "EtcdSlowDisk") | .expr | trim`))
 		assert.Equal(t, "1h", rules(`select(.alert == "EtcdSlowDisk") | .for`))
 		// One alert for the cluster, not one per member

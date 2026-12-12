@@ -89,7 +89,8 @@ spec passed. Auto-sync resumed after release 3.
 - `EtcdSlowDisk` 16 hours on: p99 WAL fsync 14–15 ms on all three nodes (p50 under 2 ms), no leader change in 24
   hours, disks under 10% busy. The Samsung disks now miss the budget too, so it is not only `homelab-1`'s disk. Ceph's
   OSD shares each disk with etcd. Not acted on: the rule's trigger is a leader change or k3s losing leases, and
-  neither happened. Look again after the power cut with data.
+  neither happened. Look again after the power cut with data. Decided on 2026-12-12 (#196): 10 ms stays the target
+  on Grafana's etcd dashboard, and `EtcdSlowDisk` alerts at 50 ms for an hour.
 - `CephNodeDiskspaceWarning` on every node for `/` and `/nix/store`: Ceph's rule extrapolates the last 48 hours, which
   hold the first image pulls. The disks are 33–38% used. It ends once the growth flattens.
 
