@@ -43,6 +43,10 @@ run "edge" {
     condition     = cloudflare_zone_setting.min_tls_version.setting_id == "min_tls_version" && cloudflare_zone_setting.min_tls_version.value == "1.2"
     error_message = "the edge refuses TLS 1.0 and 1.1"
   }
+  assert {
+    condition     = cloudflare_zone_setting.security_header.value.strict_transport_security.enabled && cloudflare_zone_setting.security_header.value.strict_transport_security.max_age == 15552000 && !cloudflare_zone_setting.security_header.value.strict_transport_security.include_subdomains && !cloudflare_zone_setting.security_header.value.strict_transport_security.preload
+    error_message = "HSTS for six months, without the subdomains or preload"
+  }
 
   assert {
     condition     = cloudflare_ruleset.rate_limit.phase == "http_ratelimit" && cloudflare_ruleset.rate_limit.kind == "zone"
