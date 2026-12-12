@@ -22,6 +22,10 @@ jobs:
     name: ${{ matrix.check }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # packages: read lets the images check pull from ghcr.io as this workflow (below)
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -62,6 +66,13 @@ jobs:
             ~/.cache/homelab/charts
           key: charts-${{ matrix.check }}-${{ hashFiles('system/*/Chart.yaml', 'platform/*/Chart.yaml', 'system/argocd/values*.yaml') }}
           restore-keys: charts-${{ matrix.check }}-
+      # ghcr.io answers anonymous pulls from the runners' shared addresses 429 (release 6's run, 2026-12-12): Trivy
+      # pulls as this workflow, from ghcr.io only (docker's credentials are per registry)
+      - name: ghcr.io login
+        if: matrix.check == 'images'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: scripts/ci-check ${{ matrix.check }}
         env:
           CHECK: ${{ matrix.check }}
