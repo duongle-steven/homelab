@@ -151,8 +151,11 @@ func newReleaseCheckPullCmd() *cobra.Command {
 func newReleasePromotableCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "promotable <candidate-tag>",
-		Short: "Print the final a candidate becomes, or fail when it is superseded or its final exists",
-		Args:  cobra.ExactArgs(1),
+		Short: "Print the final a candidate becomes; print nothing when it is superseded or released on another commit",
+		Long: "Prints the final when the candidate is the newest of its version and the final does not exist, or exists on " +
+			"the candidate's own commit (a promote re-run resumes). Prints nothing and exits 0 when a newer candidate " +
+			"supersedes it or the final is elsewhere: not a failure. Any other error exits 1, so promote fails and can be re-run.",
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := scope.Root()
 			if err != nil {
@@ -162,11 +165,39 @@ func newReleasePromotableCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if rc.RC == 0 {
+				return fmt.Errorf("%s is not a candidate", rc)
+			}
+			commit := func(tag string) (string, error) {
+				out, err := exec.Command("git", "-C", root, "rev-parse", "--verify", "--quiet", "refs/tags/"+tag+"^{commit}").Output()
+				if err != nil {
+					return "", fmt.Errorf("no tag %s here (git fetch --tags)", tag)
+				}
+				return strings.TrimSpace(string(out)), nil
+			}
+			rcCommit, err := commit(rc.String())
+			if err != nil {
+				return err
+			}
 			out, err := exec.Command("git", "-C", root, "tag", "--list", "v*").Output()
 			if err != nil {
 				return fmt.Errorf("git tag: %w", err)
 			}
-			if err := release.Promotable(strings.Fields(string(out)), rc); err != nil {
+			err = release.Promotable(strings.Fields(string(out)), rc)
+			switch {
+			case errors.Is(err, release.ErrReleased):
+				final, ferr := commit(rc.Final().String())
+				if ferr != nil {
+					return ferr
+				}
+				if final != rcCommit {
+					_, err = fmt.Fprintln(cmd.ErrOrStderr(), err)
+					return err
+				}
+			case errors.Is(err, release.ErrSuperseded):
+				_, err = fmt.Fprintln(cmd.ErrOrStderr(), err)
+				return err
+			case err != nil:
 				return err
 			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), rc.Final())

@@ -1,8 +1,16 @@
 package release
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+)
+
+// ErrSuperseded and ErrReleased are why Promotable stops a candidate that is not a failure: a newer candidate promotes
+// itself, or the release exists.
+var (
+	ErrSuperseded = errors.New("superseded by a newer candidate")
+	ErrReleased   = errors.New("already released")
 )
 
 // versions parses tags, dropping those that are not release tags and finals below First (upstream's v0.0.x).
@@ -99,12 +107,15 @@ func Promotable(tags []string, rc Version) error {
 		return fmt.Errorf("%s is not a candidate", rc)
 	}
 	final := rc.Final()
-	for _, t := range versions(tags) {
-		switch {
-		case t == final:
-			return fmt.Errorf("%s exists: %s is not promoted again", final, rc)
-		case t.Final() == final && rc.Less(t):
-			return fmt.Errorf("%s supersedes %s: only the newest candidate is promoted", t, rc)
+	vs := versions(tags)
+	for _, t := range vs {
+		if t == final {
+			return fmt.Errorf("%s exists: %s is not promoted again: %w", final, rc, ErrReleased)
+		}
+	}
+	for _, t := range vs {
+		if t.Final() == final && rc.Less(t) {
+			return fmt.Errorf("%s supersedes %s: only the newest candidate is promoted: %w", t, rc, ErrSuperseded)
 		}
 	}
 	return nil

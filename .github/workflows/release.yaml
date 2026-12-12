@@ -58,6 +58,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPOSITORY: ${{ github.repository }}
         run: |
-          gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$CANDIDATE" -f "sha=$GITHUB_SHA" >/dev/null
-          gh release create "$CANDIDATE" --repo "$REPOSITORY" --prerelease --verify-tag --title "$CANDIDATE" --notes-file notes.md
+          # One call creates the tag on HEAD and its prerelease, so a failure leaves neither and the cut can run again;
+          # the tag, made with the App's token, starts sandbox-rc
+          gh release create "$CANDIDATE" --repo "$REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$CANDIDATE" --notes-file notes.md
           echo "Candidate $CANDIDATE on $GITHUB_SHA: sandbox-rc proves it" >> "$GITHUB_STEP_SUMMARY"

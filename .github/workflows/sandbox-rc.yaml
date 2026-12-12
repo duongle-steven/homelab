@@ -49,17 +49,16 @@ jobs:
           ref: ${{ github.sha }}
       # No Nix cache (cache-nix-action): a release's proof and its tags never restore what another run saved
       - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702  # v31.11.2
-      - name: still the newest candidate, its release not made
+      - name: still the newest candidate
         id: promotable
         env:
           CANDIDATE: ${{ github.ref_name }}
         run: |
-          # A superseded candidate is not a failure: the newer one promotes itself
-          if final=$(nix develop --command scripts/lab release promotable "$CANDIDATE"); then
-            echo "final=$final" >> "$GITHUB_OUTPUT"
-          else
-            echo "$CANDIDATE is not promoted (above)" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          # The final, or nothing when a newer candidate supersedes this one or the release is on another commit (not a
+          # failure: the newer one promotes itself). Any other error fails the step, so re-running the job is offered
+          final=$(nix develop --command scripts/lab release promotable "$CANDIDATE")
+          echo "final=$final" >> "$GITHUB_OUTPUT"
+          if [ -z "$final" ]; then echo "$CANDIDATE is not promoted (see the step's log)" >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         if: steps.promotable.outputs.final != ''
         id: app
@@ -75,7 +74,12 @@ jobs:
           CANDIDATE: ${{ github.ref_name }}
           FINAL: ${{ steps.promotable.outputs.final }}
         run: |
-          gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$FINAL" -f "sha=$GITHUB_SHA" >/dev/null
-          gh release view "$CANDIDATE" --repo "$REPOSITORY" --json body --jq .body > notes.md
-          gh release create "$FINAL" --repo "$REPOSITORY" --verify-tag --latest --title "$FINAL" --notes-file notes.md
+          # Each half only when missing, so a re-run after a failure between them finishes the release
+          if ! gh api "repos/$REPOSITORY/git/ref/tags/$FINAL" >/dev/null 2>&1; then
+            gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$FINAL" -f "sha=$GITHUB_SHA" >/dev/null
+          fi
+          if ! gh release view "$FINAL" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$CANDIDATE" --repo "$REPOSITORY" --json body --jq .body > notes.md
+            gh release create "$FINAL" --repo "$REPOSITORY" --verify-tag --latest --title "$FINAL" --notes-file notes.md
+          fi
           echo "Released $FINAL ($CANDIDATE, $GITHUB_SHA): git checkout $FINAL && just infra deploy production --version $FINAL" >> "$GITHUB_STEP_SUMMARY"

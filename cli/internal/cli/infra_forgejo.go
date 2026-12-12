@@ -158,6 +158,10 @@ func newInfraForgejoCmd() *cobra.Command {
 				if err := releaseOrder(io.Discard, e.Root, *target, versions); err != nil {
 					return err
 				}
+				// before master moves: a release tag elsewhere on Forgejo stops the deploy here
+				if err := forgejo.CheckTag(ctx, s.ep, e.Root, deploy["token"], target.String()); err != nil {
+					return err
+				}
 			}
 			deployed, err := forgejo.Deployed(ctx, s.ep, e.Root, deploy["token"])
 			if err != nil {

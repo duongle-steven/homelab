@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,12 +47,13 @@ func empty(git func(...string) string, message ...string) {
 	git(args...)
 }
 
+// releaseLab runs lab with args and returns its standard output (standard error is discarded)
 func releaseLab(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	cmd := newRootCmd()
 	var out bytes.Buffer
 	cmd.SetOut(&out)
-	cmd.SetErr(&out)
+	cmd.SetErr(io.Discard)
 	cmd.SetArgs(args)
 	err := cmd.Execute()
 	return out.String(), err
@@ -139,8 +141,27 @@ func TestReleasePromotable(t *testing.T) {
 	if err != nil || strings.TrimSpace(out) != "v0.7.0" {
 		t.Fatalf("rc.2: %v %q", err, out)
 	}
-	if _, err := releaseLab(t, "release", "promotable", "v0.7.0-rc.1"); err == nil {
-		t.Fatal("rc.1 superseded but promotable")
+	// superseded: not a failure (the newer candidate promotes itself), so nothing printed and exit 0
+	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.1")
+	if err != nil || strings.TrimSpace(out) != "" {
+		t.Fatalf("rc.1 superseded: %v %q", err, out)
+	}
+	// released on this candidate's commit (a promote re-run after the tag was made): print it, so promote resumes
+	git("tag", "v0.7.0")
+	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.2")
+	if err != nil || strings.TrimSpace(out) != "v0.7.0" {
+		t.Fatalf("rc.2 already released on its commit: %v %q", err, out)
+	}
+	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.1")
+	if err != nil || strings.TrimSpace(out) != "" {
+		t.Fatalf("rc.1 with v0.7.0 on another commit: %v %q", err, out)
+	}
+	// any other error fails, so the job fails and re-running it is offered
+	if _, err := releaseLab(t, "release", "promotable", "v0.7.0-rc.9"); err == nil {
+		t.Fatal("a candidate tag that does not exist passed")
+	}
+	if _, err := releaseLab(t, "release", "promotable", "v0.7.0"); err == nil {
+		t.Fatal("a final passed as a candidate")
 	}
 }
 

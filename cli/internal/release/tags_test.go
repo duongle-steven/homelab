@@ -1,6 +1,7 @@
 package release
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -113,16 +114,16 @@ func TestCandidate(t *testing.T) {
 func TestPromotableRefusesASupersededCandidate(t *testing.T) {
 	tags := []string{"v0.0.8", "prod-2026.12.12", "v0.7.0-rc.1", "v0.7.0-rc.2", "v0.6.9"}
 	rc1, rc2 := Version{0, 7, 0, 1}, Version{0, 7, 0, 2}
-	if err := Promotable(tags, rc1); err == nil {
-		t.Error("rc.1 promotable beside rc.2")
+	if err := Promotable(tags, rc1); !errors.Is(err, ErrSuperseded) {
+		t.Errorf("rc.1 beside rc.2: %v", err)
 	}
 	if err := Promotable(tags, rc2); err != nil {
 		t.Errorf("rc.2: %v", err)
 	}
 	tags = append(tags, "v0.7.0")
 	for _, rc := range []Version{rc1, rc2} {
-		if err := Promotable(tags, rc); err == nil {
-			t.Errorf("%s promotable beside v0.7.0", rc)
+		if err := Promotable(tags, rc); !errors.Is(err, ErrReleased) {
+			t.Errorf("%s beside v0.7.0: %v", rc, err)
 		}
 	}
 	if err := Promotable(tags, Version{0, 7, 0, 0}); err == nil {

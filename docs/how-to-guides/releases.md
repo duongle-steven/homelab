@@ -50,7 +50,7 @@ just release             # workflow release on master's HEAD, then waits for it
 
 Workflow `release` (`.github/workflows/release.yaml`) refuses nothing new since the last release, a breaking commit
 without `Upgrade:`, a HEAD whose `checks` did not succeed, and a HEAD already carrying a candidate of the same version.
-It tags `vX.Y.Z-rc.N` and publishes a prerelease with the notes (upgrade notes first, then git-cliff's changelog from
+It creates the tag `vX.Y.Z-rc.N` and its prerelease in one call, with the notes (upgrade notes first, then git-cliff's changelog from
 `cliff.toml`).
 
 The candidate tag starts `sandbox-rc` (`.github/workflows/sandbox-rc.yaml`): the whole suite in a fresh sandbox with
@@ -61,6 +61,8 @@ the release does already.
 ### A red candidate
 
 - A flaky failure: re-run the failed jobs (Actions tab, or `gh run rerun <id> --failed`); `promote` follows.
+- A failed `promote` (an API error between the tag and the Release): re-run it; it finishes what is missing. A
+  superseded candidate's `promote` ends green with nothing tagged, by design.
 - A real one: fix it on `master` through a pull request, then `just release` again: `rc.N+1` (or a new version if the
   commits changed it). The red candidate stays a prerelease.
 

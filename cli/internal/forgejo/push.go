@@ -139,16 +139,22 @@ func DeployedVersions(ctx context.Context, ep Endpoint, root, token string) ([]s
 	return tags, nil
 }
 
-// PushTag publishes the local tag to ops/homelab, never forced: it does nothing when Forgejo's tag already names the
-// same commit, and refuses when it names another.
-func PushTag(ctx context.Context, ep Endpoint, root, token, tag string) error {
+// CheckTag refuses when ops/homelab's tag names another commit than the local tag (a release tag never moves); it
+// passes when Forgejo has no such tag or the same one. push runs it before moving master.
+func CheckTag(ctx context.Context, ep Endpoint, root, token, tag string) error {
+	_, _, err := tagCommits(ctx, ep, root, token, tag)
+	return err
+}
+
+// tagCommits are the local tag's commit and Forgejo's ("" when it has none), or an error when they differ.
+func tagCommits(ctx context.Context, ep Endpoint, root, token, tag string) (string, string, error) {
 	local, err := ep.output(ctx, root, token, "rev-parse", "--verify", "refs/tags/"+tag+"^{commit}")
 	if err != nil {
-		return fmt.Errorf("no local tag %s: %w", tag, err)
+		return "", "", fmt.Errorf("no local tag %s: %w", tag, err)
 	}
 	out, err := ep.output(ctx, root, token, "ls-remote", "--tags", ep.RepositoryURL(), "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	remote := ""
 	for _, line := range strings.Split(out, "\n") {
@@ -161,11 +167,18 @@ func PushTag(ctx context.Context, ep Endpoint, root, token, tag string) error {
 			remote = f[0]
 		}
 	}
-	switch {
-	case remote == local:
-		return nil
-	case remote != "":
-		return fmt.Errorf("ops/homelab's %s is %.12s, not %.12s: a release tag never moves", tag, remote, local)
+	if remote != "" && remote != local {
+		return "", "", fmt.Errorf("ops/homelab's %s is %.12s, not %.12s: a release tag never moves", tag, remote, local)
+	}
+	return local, remote, nil
+}
+
+// PushTag publishes the local tag to ops/homelab, never forced: it does nothing when Forgejo's tag already names the
+// same commit, and refuses when it names another.
+func PushTag(ctx context.Context, ep Endpoint, root, token, tag string) error {
+	_, remote, err := tagCommits(ctx, ep, root, token, tag)
+	if err != nil || remote != "" {
+		return err
 	}
 	_, err = ep.output(ctx, root, token, "push", "--quiet", ep.RepositoryURL(), "refs/tags/"+tag+":refs/tags/"+tag)
 	return err

@@ -214,3 +214,27 @@ func TestPushTagRefusesAMovedTag(t *testing.T) {
 		t.Fatalf("Forgejo's tag moved: %q", got)
 	}
 }
+
+// push checks the tag before it moves master: a release tag elsewhere on Forgejo stops the deploy before anything
+func TestCheckTag(t *testing.T) {
+	ep, checkout, head := local(t)
+	ctx := context.Background()
+	if err := Push(ctx, ep, checkout, "t", head); err != nil {
+		t.Fatal(err)
+	}
+	run(t, checkout, "tag", "v0.7.0")
+	if err := CheckTag(ctx, ep, checkout, "t", "v0.7.0"); err != nil {
+		t.Fatalf("no tag on Forgejo yet: %v", err)
+	}
+	if err := PushTag(ctx, ep, checkout, "t", "v0.7.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckTag(ctx, ep, checkout, "t", "v0.7.0"); err != nil {
+		t.Fatalf("the same commit: %v", err)
+	}
+	run(t, checkout, "commit", "-q", "--allow-empty", "-m", "two")
+	run(t, checkout, "tag", "-f", "v0.7.0")
+	if err := CheckTag(ctx, ep, checkout, "t", "v0.7.0"); err == nil || !strings.Contains(err.Error(), "never moves") {
+		t.Fatalf("Forgejo's tag on another commit: %v", err)
+	}
+}
