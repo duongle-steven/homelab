@@ -117,8 +117,31 @@ Application `rook-ceph` then matched git, and its auto-sync was resumed. `just i
 reruns: 1Password's approval timed out while nobody was at the workstation, and `cf`'s hour-long token expired (run
 `cf auth whoami` just before a deploy, finding 1).
 
+## Release 4 and stage `all` (2026-12-11)
+
+Release 4 (pull request #187: #185, #186) deployed at stage `platform` and was tagged `prod-2026.12.11.3`: two
+Prometheus pods on different nodes and three Alertmanagers, each on its own volume, and `MonitoringHA` passed on
+production. `lab infra forgejo verify` first refused the merge commit until its own `checks` ran, though its tree was
+the pull request's head, which had passed: the releases-by-tag step makes the gate accept a commit with the same tree.
+
+Stage `all` then deployed every app: 47 Applications Synced and Healthy, no pod refused by Kyverno, ntfy and Telegram
+both delivering, and `just test e2e --env production` passed once the router had logged in (`TailnetRouter`: open the
+link in its log, approve the device). One finding:
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 27 | `www`, `draw` and `ntfy` answered Cloudflare's error 1016 | Gateway `public`'s external-dns target is `homelab-tunnel.<domain>`, OpenTofu named the Tunnel's record `homelab-production-tunnel.<domain>`; the sandbox has no Tunnel and the offline checks never compared the two | live: a CNAME `homelab-tunnel.<domain>` to the Tunnel made by hand (its comment says so); release 5: OpenTofu names the record `homelab-tunnel.<domain>` and `TestPublicTunnelTarget` with the module's tofu test keep both equal |
+
+Two changes asked for after the first nights on call: one alert format on ntfy and Telegram (`[FIRING:n] alertname`,
+a line per alert with its start time, the runbook and Grafana: `docs/how-to-guides/alerts.md`), replacing ntfy's
+block of every field and Telegram's one-liners; and `FalcoEventsDropped` only past one event in ten thousand, after
+it rang for one dropped event of 60 million.
+
+**Release 5's deploy:** delete the hand-made `homelab-tunnel` record just before `just infra deploy production`
+(OpenTofu renames its own record to that name, and Cloudflare refuses a second CNAME of the same name), then check
+`https://ntfy.<domain>/v1/health` and that the old `homelab-production-tunnel` record is gone.
+
 ## Next
 
-Release 4 with #185, then `MonitoringHA` on production (`CLAUDE.md`). After that, stage `all`: ntfy, the Watchdog and
-the alerts' second path. The external dead man's switch (healthchecks.io) waits for real production *(user,
-2026-12-11)*.
+Release 5 with the Tunnel's record (27). healthchecks.io, the external dead man's switch, waits for real production
+*(user, 2026-12-11)*.

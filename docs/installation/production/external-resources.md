@@ -20,7 +20,7 @@ You'll be asked to provide these credentials on first build.
 ### Cloudflare
 
 `infra/production/cloudflare` (OpenTofu, `infra/_modules/cloudflare`) creates the Tunnel, its DNS record
-`homelab-production-tunnel.<domain>` and two DNS tokens (cert-manager's DNS-01 challenge and external-dns), for the
+`homelab-tunnel.<domain>` (the name Gateway `public` points external-dns at) and two DNS tokens (cert-manager's DNS-01 challenge and external-dns), for the
 `domain` and `zone` in `infra/production/cluster/config.json`. Their secrets are the unit's sensitive output `secrets`
 (`infra/production/secrets` writes them into namespace `infra-secrets`, from where they reach OpenBao;
 [secrets management](../../concepts/secrets-management.md#secrets-from-opentofu)).

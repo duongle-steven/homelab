@@ -3,6 +3,32 @@
 Alertmanager posts alerts to ntfy (`apps/ntfy.yaml`), topic `alerts`, published at `https://ntfy.<domain>` through the
 Cloudflare Tunnel. Nothing is readable or writable without a user: `phone` reads, `alerts` (Alertmanager) publishes.
 
+## What a notification says
+
+One notification per alert and namespace, the same text on ntfy and Telegram
+(`system/monitoring-system/templates/alertmanager-templates.yaml`), in Alertmanager's usual form:
+
+```text
+🔥 [FIRING:2] KubePodCrashLooping · warning · rook-ceph
+• Pod is crash looping. · since 01:56 12/12
+  Pod rook-ceph/rook-ceph-osd-1 (osd) is in waiting state (reason: "CrashLoopBackOff").
+• Pod is crash looping. · since 02:20 12/12
+  Pod rook-ceph/rook-ceph-mgr-a (mgr) is in waiting state (reason: "CrashLoopBackOff").
+Resolved:
+✓ Pod is crash looping. · since 01:40 12/12
+📖 Runbook: https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping
+📊 Grafana: https://grafana.<domain>/alerting/list
+```
+
+The count is the firing alerts. Each shows its summary (what happened) and when it started, in the environment's
+time zone: a notification that arrives late (Alertmanager down, the network) or again (`repeat_interval`, 12 hours)
+shows how old the alert is. Under the first three, their description: kube-prometheus's name the pod or the node,
+this repository's say what to do. At most ten firing alerts, then the group's alerts that resolved since the last
+notification (summaries only, at most five); each annotation is cut at 160 characters, so a message stays under
+ntfy's 4096 bytes. When every alert resolved, the title is `✅ [RESOLVED] …`.
+On ntfy the priority follows the severity: critical 5, warning 3, info 1, resolved 2. The links open over the LAN or
+the tailnet.
+
 ## Subscribe on a phone
 
 1. Install ntfy ([Android](https://play.google.com/store/apps/details?id=io.heckel.ntfy) or
@@ -13,7 +39,7 @@ Cloudflare Tunnel. Nothing is readable or writable without a user: `phone` reads
 3. Subscribe to topic `alerts` on that server.
 
 iOS gets instant notifications through ntfy.sh, which only receives a poll request (a hash of the topic), never the
-message. The sandbox runs ntfy without it.
+message: the phone then reads the whole notification from this ntfy. The sandbox runs ntfy without it.
 
 Critical alerts arrive at ntfy's priority 5: in the app, let that priority bypass Do Not Disturb (the topic's
 notification settings), so they ring at night.

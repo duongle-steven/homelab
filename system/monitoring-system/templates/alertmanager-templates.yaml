@@ -1,0 +1,44 @@
+# Alertmanager's notification text, one for both paths (ntfy's payload and Telegram's message: values.yaml's receivers),
+# in the usual Alertmanager form (docs/how-to-guides/alerts.md): a title [FIRING:n] alertname · severity · namespace; for
+# each firing alert its summary, what happened, with when it started in the environment's time zone (a late or a
+# repeated notification shows its age), and under the first three their description (kube-prometheus's name the pod,
+# ours say what to do); those resolved since; then the runbook and Grafana's alert list. Under 4096 bytes whatever the
+# group (TestAlertmanagerTemplates). Here rather than the
+# chart's templateFiles, which Helm does not template: the time zone and the domain come from the globals. Mounted by
+# alertmanagerSpec.configMaps, read through config.templates
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-templates
+  namespace: {{ .Release.Namespace }}
+data:
+  homelab.tmpl: |-
+    {{`{{ define "homelab.when" }}{{ .StartsAt | tz "`}}{{ .Values.global.timezone }}{{`" | date "15:04 02/01" }}{{ end }}
+
+    {{ define "homelab.title" -}}
+    {{ if eq .Status "firing" }}🔥 [FIRING:{{ len .Alerts.Firing }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.severity }} · {{ . }}{{ end }}{{ else }}✅ [RESOLVED] {{ .CommonLabels.alertname }}{{ end }}{{ with .CommonLabels.namespace }} · {{ . }}{{ end }}
+    {{- end }}
+
+    {{/* At most 160 characters of an annotation: ntfy refuses a message over 4096 bytes (attachments are off) */}}
+    {{ define "homelab.cut" }}{{ reReplaceAll "^(?s)(.{157}).{4,}$" "${1}…" . }}{{ end }}
+
+    {{ define "homelab.summary" }}{{ with .Annotations.summary }}{{ template "homelab.cut" . }}{{ else }}{{ .Labels.alertname }}{{ end }} · since {{ template "homelab.when" . }}{{ end }}
+
+    {{/* The firing alerts first (ten at most, the first three with their description), then those of the same group that
+    resolved since the last notification (five at most, summaries only): a group's notification carries both */}}
+    {{ define "homelab.text" -}}
+    {{ range $i, $a := .Alerts.Firing }}{{ if lt $i 10 }}• {{ template "homelab.summary" $a }}
+    {{ if lt $i 3 }}{{ with $a.Annotations.description }}{{ if ne . $a.Annotations.summary }}  {{ template "homelab.cut" . }}
+    {{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ if gt (len .Alerts.Firing) 10 }}… {{ len .Alerts.Firing }} firing in all: see Grafana
+    {{ end }}{{ if .Alerts.Resolved }}{{ if .Alerts.Firing }}Resolved:
+    {{ end }}{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 5 }}✓ {{ template "homelab.summary" $a }}
+    {{ end }}{{ end }}{{ if gt (len .Alerts.Resolved) 5 }}… {{ len .Alerts.Resolved }} resolved in all
+    {{ end }}{{ end }}{{ if .Alerts.Firing }}{{ with .CommonAnnotations.runbook_url }}📖 Runbook: {{ . }}
+    {{ end }}📊 Grafana: https://grafana.`}}{{ .Values.global.baseDomain }}{{`/alerting/list{{ end }}
+    {{- end }}
+
+    {{ define "homelab.message" }}{{ template "homelab.title" . }}
+    {{ template "homelab.text" . }}{{ end }}
+
+    {{/* ntfy's priority: critical 5 (it may ring through Do Not Disturb), info 1, resolved 2, anything else 3 */}}
+    {{ define "homelab.priority" }}{{ if eq .Status "resolved" }}2{{ else if eq .CommonLabels.severity "critical" }}5{{ else if eq .CommonLabels.severity "info" }}1{{ else }}3{{ end }}{{ end }}`}}
