@@ -94,13 +94,17 @@ The ruleset `protect-master-sandbox` (`.github/rulesets/protect-master-sandbox.j
 
 `gh` fills `{owner}/{repo}` from the repository you are in.
 
+The tag ruleset `protect-release-tags` (`.github/rulesets/protect-release-tags.json`) lets only the release App create
+`v*` tags, and nobody update or delete them; workflow `release` (`just release`) cuts a candidate with that App's
+token ([Releases](releases.md)).
+
 ## Adding a check
 
 Add a case to `scripts/ci-check` and its name to the `checks` list there and to the workflow's matrix.
 
 ## The sandbox
 
-Four workflows build a fresh sandbox on a GitHub-hosted runner and run the suite with `just dev --revision <sha>`
+Five workflows build a fresh sandbox on a GitHub-hosted runner and run the suite with `just dev --revision <sha>`
 (their steps are the composite action `.github/actions/sandbox`): Argo CD syncs that commit (the bootstrap writes it
 as the `revision` of Argo CD's cluster Secret, `infra/_modules/argocd/cluster-secret.sh`), so nothing is pushed to branch `sandbox`
 and a local sandbox is not disturbed. A run takes about 30 minutes; it needs no secret (the state passphrase is
@@ -112,10 +116,11 @@ random).
 | `sandbox-release` | A pull request into `master` (a release): opened, reopened or a new commit | The whole suite; its check `sandbox` is required by the ruleset `protect-master-sandbox` |
 | `sandbox-retarget` | A pull request retargeted to `master` (its base changed) | The whole suite, reported as the check `sandbox` through the checks API |
 | `sandbox-label` | The label `sandbox` on a pull request into anything but `master` | What `just dev` would run for the pull request (its base to its head) |
+| `sandbox-rc` | A release candidate tag `v*-rc.*`, pushed by the release App (`release`, [Releases](releases.md)) | The whole suite on the candidate's commit (job `sandbox`), then `promote` tags and publishes `vX.Y.Z`; `lab infra forgejo verify --version` reads this run, never a check named `sandbox` |
 
 Labels never trigger `sandbox-release`: a label event would replace the running check with a skipped one, which
-GitHub counts as passing. For the same reason no other job is named `sandbox` (`sandbox`'s is `sandbox-dev`): a run
-that tests nothing would pass the required check on the same commit. A pull request retargeted to `master` from a fork
+GitHub counts as passing. For the same reason no other job is named `sandbox` (`sandbox`'s is `sandbox-dev`), except
+`sandbox-rc`'s, which runs only on a candidate tag: a run that tests nothing would pass the required check on the same commit. A pull request retargeted to `master` from a fork
 gets a read-only token, which cannot create the check: push to it (or close and reopen it).
 Labelling needs Triage or more on the repository. A new commit on a labelled pull request does not rerun
 `sandbox-label` (except Renovate's own commits on its labelled pull requests): remove the label and add it again (read the new code first: it runs on the runner); other labels never

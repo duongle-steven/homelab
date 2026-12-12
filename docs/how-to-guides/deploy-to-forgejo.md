@@ -12,6 +12,11 @@ Both refuse anything but `origin/master` checked out without changes (and no unt
 `system/argocd/`) whose check `checks` passed and whose merged pull request's check `sandbox` passed
 (`lab infra forgejo verify`). Nothing force-pushes: roll back with a revert through a pull request.
 
+A release by tag deploys with `--version` ([Releases](releases.md)): `git checkout vX.Y.Z` and
+`just infra deploy production --version vX.Y.Z`. `verify --version` checks the tag, its published GitHub Release, its
+`sandbox-rc` proof, the order after the running release and prints the upgrade notes; `push --version` also pushes the
+tag to `ops/homelab`. Without `--version` the rule above holds until releases by tag replace it.
+
 ## What proved the release
 
 `infra/production/cluster/config.json` names the environment that proves a release: `"release_proof": "testbed"` or
@@ -24,6 +29,9 @@ Without the mark `verify` refuses and names the paths; `just infra deploy produc
 (`--skip-proof=<reason>`) releases anyway and records the reason as the commit status `testbed/skipped`, which proves nothing to a later release.
 
 ## What `lab infra forgejo sync` owns
+
+Besides what follows, `sync` keeps one protected-tag rule on `ops/homelab`: tags `v*` only user `deploy` pushes or
+deletes (no team, whatever a collaborator's permission); a changed rule is edited back.
 
 `sync` (part of `just infra deploy production`) owns orgs `ops` and `ci`, `ci`'s bot and its webhook; nothing
 declares other orgs, teams or repositories. Running it again keeps what is right, fixes what is wrong and creates

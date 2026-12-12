@@ -77,6 +77,7 @@ nav:
     - how-to-guides/sandbox-tests.md
     - how-to-guides/ci.md
     - how-to-guides/deploy-to-forgejo.md
+    - how-to-guides/releases.md
     - how-to-guides/renovate.md
     - how-to-guides/in-cluster-ci.md
     - how-to-guides/backstage.md

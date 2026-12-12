@@ -1,0 +1,113 @@
+# Releases
+
+A release is a tag `vX.Y.Z` on `master` that the whole sandbox proved. Production deploys only such a tag
+(`docs/superpowers/specs/2026-12-12-releases-by-tag-design.md`). Until the changeover (that spec's "Changing over"),
+release 7 and earlier deploy the old way: a `dev` → `master` pull request and `just infra deploy production` without
+`--version`.
+
+## Versions
+
+The version comes from the conventional commits since the last release (`lab release plan`, `cli/internal/release`):
+
+| Commit | Bump |
+|---|---|
+| `fix`, `chore`, `docs`, `ci`, `test`, `refactor`, dependency bumps, anything else | patch |
+| `feat` | minor |
+| `type!:`, a `BREAKING CHANGE:` footer, or an `Upgrade:` footer other than `none` | major (minor while the version is 0.x) |
+
+Merge commits do not count; their branches' commits do. The first release is `v0.7.0` (deploys 1–6 were the
+`prod-YYYY.MM.DD` tags). `v1.0.0` is kept for real production. `v*` tags below `v0.7.0` (upstream's 2022 `v0.0.x`) are
+ignored.
+
+## Upgrade notes
+
+A commit that asks something of a running cluster says what in an `Upgrade:` footer; continuation lines are indented:
+
+```text
+refactor(blog)!: rename the Deployment
+
+Upgrade: delete Deployment blog/blog once before the sync
+  (its selector changed)
+```
+
+A breaking commit needs one, or the check `upgrade-notes` fails its pull request and the cut refuses it. Renovate
+labels its major bumps `major`; their pull request fails `upgrade-notes` until a commit on it carries a footer. Read the
+changelog, then add one to Renovate's branch:
+
+```sh
+git commit --allow-empty -m "chore: upgrade notes" -m "Upgrade: <what a running cluster must do>"  # or: Upgrade: none
+```
+
+`Upgrade: none` keeps a major bump a patch. Renovate then stops rebasing the branch, which suits a pull request merged
+right away.
+
+## Cutting a release
+
+```sh
+just release --dry-run   # the version, the candidate and the notes for HEAD, locally (run it on master)
+just release             # workflow release on master's HEAD, then waits for it
+```
+
+Workflow `release` (`.github/workflows/release.yaml`) refuses nothing new since the last release, a breaking commit
+without `Upgrade:`, a HEAD whose `checks` did not succeed, and a HEAD already carrying a candidate of the same version.
+It tags `vX.Y.Z-rc.N` and publishes a prerelease with the notes (upgrade notes first, then git-cliff's changelog from
+`cliff.toml`).
+
+The candidate tag starts `sandbox-rc` (`.github/workflows/sandbox-rc.yaml`): the whole suite in a fresh sandbox with
+every optional app (about 2h45m), one candidate at a time. On success its job `promote` tags `vX.Y.Z` on the same
+commit and publishes the GitHub Release, unless a newer candidate of the same version exists (it promotes itself) or
+the release does already.
+
+### A red candidate
+
+- A flaky failure: re-run the failed jobs (Actions tab, or `gh run rerun <id> --failed`); `promote` follows.
+- A real one: fix it on `master` through a pull request, then `just release` again: `rc.N+1` (or a new version if the
+  commits changed it). The red candidate stays a prerelease.
+
+## Deploying
+
+```sh
+git fetch --tags origin
+git checkout v0.7.0
+just infra deploy production --version v0.7.0
+```
+
+`lab infra forgejo verify --version` refuses unless:
+
+- the checkout is clean and HEAD is the tag, locally and on GitHub;
+- the tag's GitHub Release is published (not a draft or a prerelease);
+- a `sandbox-rc` run started by one of the release's candidate tags succeeded on HEAD, its job `sandbox` too (a re-run
+  counts; no other workflow does);
+- `checks` succeeded on HEAD, or on a merge's second parent with the same tree;
+- the release is at most one minor after the running one, the highest `v*` tag on Forgejo's `ops/homelab`, in the same
+  major, or the next major's `.0`; never lower (a rollback is a new release; the same version re-runs). The first
+  `--version` deploy takes any;
+- the testbed's proof holds as before ([Deploy to Forgejo](deploy-to-forgejo.md#what-proved-the-release)).
+
+It then prints the upgrade notes from the running release to this one: do what they say when the deploy is through,
+or before it when a note says so. The push sends `master` and the tag to `ops/homelab`, where only user `deploy` may
+push `v*` tags.
+
+`--break-glass <reason>` (GitHub down) takes a tag already fetched: the local tag at HEAD, the order against Forgejo,
+no GitHub check.
+
+## The release App
+
+A GitHub App of its own, `duongle-lab-release`, holds the only right to create `v*` tags (the ruleset
+`protect-release-tags`), and a tag it pushes starts workflows (one pushed with `GITHUB_TOKEN` would not).
+
+1. Create it in the account's settings (Developer settings, GitHub Apps, New GitHub App): no webhook; repository
+   permissions Contents read and write, Metadata read; only this account may install it.
+2. Install it on `homelab` only.
+3. Generate a private key. In the repository's Actions settings set the variable `RELEASE_APP_CLIENT_ID` (the App's
+   Client ID) and the secret `RELEASE_APP_KEY` (the key's contents); delete the downloaded file.
+4. Put the App's numeric id (App ID) as `actor_id` in `.github/rulesets/protect-release-tags.json` through a pull
+   request, then apply the ruleset:
+
+```sh
+gh api --method POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/protect-release-tags.json
+```
+
+If GitHub refuses an App as a bypass on this personal repository, add `{"actor_id": 5, "actor_type":
+"RepositoryRole", "bypass_mode": "always"}` (the admin role) as well: verify's checks above still require a release
+that `sandbox-rc` proved.
