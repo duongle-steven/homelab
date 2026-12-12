@@ -115,6 +115,9 @@ func Sync(ctx context.Context, ep Endpoint, adminPassword string, tokens Tokens)
 	if err := ensureProtection(admin, Repo, Branch, "deploy"); err != nil {
 		return err
 	}
+	if err := ensureTagProtection(admin, Repo, ReleaseTags, "deploy"); err != nil {
+		return err
+	}
 	for _, a := range accounts {
 		if err := ensureToken(ctx, ep, admin, tokens, a); err != nil {
 			return err
@@ -330,6 +333,35 @@ func ensureProtection(c *sdk.Client, repo, branch, pusher string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("restore the protection of %s/%s: %w", repo, branch, err)
+	}
+	return nil
+}
+
+// ReleaseTags is the pattern of the release tags only deploy pushes to ops/homelab.
+const ReleaseTags = "v*"
+
+// ensureTagProtection lets only pusher create or delete repo's tags matching pattern: one rule, its allowlist pusher
+// alone and no team; a changed rule is edited back. Rules with other patterns are left alone.
+func ensureTagProtection(c *sdk.Client, repo, pattern, pusher string) error {
+	allow := []string{pusher}
+	rules, _, err := c.ListTagProtections(Org, repo, sdk.ListTagProtectionsOptions{})
+	if err != nil {
+		return fmt.Errorf("tag protections of %s: %w", repo, err)
+	}
+	for _, r := range rules {
+		if r.NamePattern != pattern {
+			continue
+		}
+		if reflect.DeepEqual(r.WhitelistUsernames, allow) && len(r.WhitelistTeams) == 0 {
+			return nil
+		}
+		if _, _, err := c.EditTagProtection(Org, repo, r.ID, sdk.EditTagProtectionOption{WhitelistUsernames: allow, WhitelistTeams: []string{}}); err != nil {
+			return fmt.Errorf("restore the tag protection %s of %s: %w", pattern, repo, err)
+		}
+		return nil
+	}
+	if _, _, err := c.CreateTagProtection(Org, repo, sdk.CreateTagProtectionOption{NamePattern: pattern, WhitelistUsernames: allow, WhitelistTeams: []string{}}); err != nil {
+		return fmt.Errorf("protect the tags %s of %s: %w", pattern, repo, err)
 	}
 	return nil
 }

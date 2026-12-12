@@ -451,3 +451,44 @@ func TestFindAccountKnowsKargo(t *testing.T) {
 		t.Fatalf("findAccount(kargo) = %+v, %v", a, err)
 	}
 }
+
+// Only deploy pushes release tags to ops/homelab: a rule v* whose allowlist is deploy alone, restored when changed
+func TestSyncProtectsReleaseTags(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	tokens := ciTokens()
+	if err := Sync(context.Background(), ep, f.admin, tokens); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.tagProtections) != 1 {
+		t.Fatalf("tag protections = %v", f.tagProtections)
+	}
+	var rule map[string]any
+	for _, tp := range f.tagProtections {
+		rule = tp
+	}
+	if rule["name_pattern"] != "v*" || !reflect.DeepEqual(rule["whitelist_usernames"], []any{"deploy"}) {
+		t.Fatalf("rule = %v", rule)
+	}
+	if teams, _ := rule["whitelist_teams"].([]any); len(teams) != 0 {
+		t.Fatalf("teams = %v", rule["whitelist_teams"])
+	}
+	rule["whitelist_usernames"] = []any{"deploy", "argocd"}
+	rule["whitelist_teams"] = []any{"Owners"}
+	writes := f.writes
+	if err := Sync(context.Background(), ep, f.admin, tokens); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.tagProtections) != 1 || !reflect.DeepEqual(rule["whitelist_usernames"], []any{"deploy"}) || len(rule["whitelist_teams"].([]any)) != 0 {
+		t.Fatalf("not restored: %v", f.tagProtections)
+	}
+	if f.writes == writes {
+		t.Fatal("restored without a write")
+	}
+	writes = f.writes
+	if err := Sync(context.Background(), ep, f.admin, tokens); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.tagProtections) != 1 {
+		t.Fatalf("a second sync added a rule: %v", f.tagProtections)
+	}
+}

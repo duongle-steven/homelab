@@ -123,3 +123,50 @@ func FastForwards(ctx context.Context, ep Endpoint, root, token, commit string) 
 	}
 	return nil
 }
+
+// DeployedVersions are the v* tags on ops/homelab (the releases deployed), names only.
+func DeployedVersions(ctx context.Context, ep Endpoint, root, token string) ([]string, error) {
+	out, err := ep.output(ctx, root, token, "ls-remote", "--tags", "--refs", ep.RepositoryURL(), "refs/tags/v*")
+	if err != nil {
+		return nil, err
+	}
+	var tags []string
+	for _, line := range strings.Split(out, "\n") {
+		if f := strings.Fields(line); len(f) == 2 {
+			tags = append(tags, strings.TrimPrefix(f[1], "refs/tags/"))
+		}
+	}
+	return tags, nil
+}
+
+// PushTag publishes the local tag to ops/homelab, never forced: it does nothing when Forgejo's tag already names the
+// same commit, and refuses when it names another.
+func PushTag(ctx context.Context, ep Endpoint, root, token, tag string) error {
+	local, err := ep.output(ctx, root, token, "rev-parse", "--verify", "refs/tags/"+tag+"^{commit}")
+	if err != nil {
+		return fmt.Errorf("no local tag %s: %w", tag, err)
+	}
+	out, err := ep.output(ctx, root, token, "ls-remote", "--tags", ep.RepositoryURL(), "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
+	if err != nil {
+		return err
+	}
+	remote := ""
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			continue
+		}
+		// an annotated tag lists its object and, peeled (^{}), its commit; the commit is what counts
+		if f[1] == "refs/tags/"+tag+"^{}" || remote == "" {
+			remote = f[0]
+		}
+	}
+	switch {
+	case remote == local:
+		return nil
+	case remote != "":
+		return fmt.Errorf("ops/homelab's %s is %.12s, not %.12s: a release tag never moves", tag, remote, local)
+	}
+	_, err = ep.output(ctx, root, token, "push", "--quiet", ep.RepositoryURL(), "refs/tags/"+tag+":refs/tags/"+tag)
+	return err
+}

@@ -155,3 +155,62 @@ func TestFastForwards(t *testing.T) {
 		t.Fatalf("an unrelated commit: %v", err)
 	}
 }
+
+func TestDeployedVersions(t *testing.T) {
+	ep, checkout, head := local(t)
+	ctx := context.Background()
+	if got, err := DeployedVersions(ctx, ep, checkout, "t"); err != nil || len(got) != 0 {
+		t.Fatalf("DeployedVersions() on an empty repository = %v, %v", got, err)
+	}
+	if err := Push(ctx, ep, checkout, "t", head); err != nil {
+		t.Fatal(err)
+	}
+	run(t, checkout, "tag", "v0.7.0")
+	run(t, checkout, "-c", "tag.gpgsign=false", "tag", "-a", "-m", "annotated", "v0.7.1")
+	run(t, checkout, "tag", "prod-2026.12.12")
+	for _, tag := range []string{"v0.7.0", "v0.7.1", "prod-2026.12.12"} {
+		run(t, checkout, "push", "-q", ep.RepositoryURL(), "refs/tags/"+tag)
+	}
+	got, err := DeployedVersions(ctx, ep, checkout, "t")
+	if err != nil || strings.Join(got, " ") != "v0.7.0 v0.7.1" {
+		t.Fatalf("DeployedVersions() = %v, %v", got, err)
+	}
+}
+
+func TestPushTagIdempotent(t *testing.T) {
+	ep, checkout, head := local(t)
+	ctx := context.Background()
+	if err := Push(ctx, ep, checkout, "t", head); err != nil {
+		t.Fatal(err)
+	}
+	run(t, checkout, "tag", "v0.7.0")
+	for range 2 {
+		if err := PushTag(ctx, ep, checkout, "t", "v0.7.0"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := run(t, checkout, "ls-remote", ep.RepositoryURL(), "refs/tags/v0.7.0"); !strings.HasPrefix(got, head) {
+		t.Fatalf("ls-remote = %q", got)
+	}
+}
+
+func TestPushTagRefusesAMovedTag(t *testing.T) {
+	ep, checkout, head := local(t)
+	ctx := context.Background()
+	if err := Push(ctx, ep, checkout, "t", head); err != nil {
+		t.Fatal(err)
+	}
+	run(t, checkout, "tag", "v0.7.0")
+	if err := PushTag(ctx, ep, checkout, "t", "v0.7.0"); err != nil {
+		t.Fatal(err)
+	}
+	run(t, checkout, "commit", "-q", "--allow-empty", "-m", "two")
+	run(t, checkout, "tag", "-f", "v0.7.0")
+	err := PushTag(ctx, ep, checkout, "t", "v0.7.0")
+	if err == nil || !strings.Contains(err.Error(), "v0.7.0") {
+		t.Fatalf("a moved tag: %v", err)
+	}
+	if got := run(t, checkout, "ls-remote", ep.RepositoryURL(), "refs/tags/v0.7.0"); !strings.HasPrefix(got, head) {
+		t.Fatalf("Forgejo's tag moved: %q", got)
+	}
+}
