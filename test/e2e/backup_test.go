@@ -77,6 +77,9 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 	// What the steps share: the probe repository, its first commit and issue, the key's value and the off-site backup
 	var owner, name, commit, marker, backup string
 	var issue struct{ Number int }
+	// When this run's local snapshots were ready, before the data was lost: the hourly CronJob may take another
+	// between the loss and the local restore (a run crossing the hour did), which holds the loss
+	var snapshotted time.Time
 
 	BeforeAll(func() {
 		DeferCleanup(func(ctx SpecContext) { _, _ = labE(ctx, append([]string{"backup", "disable"}, env...)...) }, NodeTimeout(10*time.Minute))
@@ -165,6 +168,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 				return false
 			}).WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), "no ready snapshot of %s from this run", claim)
 		}
+		snapshotted = time.Now()
 
 		// Lost: the repository with its issue, and the key
 		Expect(forgejoAs(ctx, "", "DELETE", "/repos/"+owner+"/"+name, nil, nil)).To(Equal(204))
@@ -193,7 +197,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 
 	It("one app from its local snapshot", func(ctx SpecContext) {
 		Expect(forgejoAs(ctx, "", "DELETE", "/repos/"+owner+"/"+name, nil, nil)).To(Equal(204))
-		lab(ctx, append([]string{"backup", "restore", "forgejo", "--yes"}, env...)...)
+		lab(ctx, append([]string{"backup", "restore", "forgejo", "--at", snapshotted.Format(time.RFC3339), "--yes"}, env...)...)
 		var back struct{ Title string }
 		Expect(forgejoRestored(ctx, fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, issue.Number), &back)).To(Equal(200))
 		Expect(back.Title).To(Equal("kept by the backup"))
