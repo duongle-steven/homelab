@@ -1,0 +1,81 @@
+# Proves a release candidate and promotes it (docs/how-to-guides/releases.md): a v*-rc.* tag, pushed by the release
+# App (release.yaml), runs the whole suite in a fresh sandbox on that commit, then tags vX.Y.Z on the same commit and
+# publishes its GitHub Release. lab infra forgejo verify --version accepts only this workflow's run, started by a push
+# of one of the release's candidate tags, whose job sandbox succeeded: no other job may be named sandbox here.
+# A flaky failure is re-run in place (re-run failed jobs: promote follows); a real one is fixed on master and cut again.
+name: sandbox-rc
+
+on:
+  push:
+    tags: ['v*-rc.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  # One candidate proves at a time, never cancelled. GitHub keeps one pending run per group: a third candidate cut
+  # while one proves replaces the pending second, which it supersedes anyway (promote refuses a superseded candidate)
+  group: sandbox-rc
+  cancel-in-progress: false
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240  # the whole suite with its alone specs: about 2h45m on 2026-12-10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      # No Nix cache (cache-nix-action): a release's proof and its tags never restore what another run saved
+      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702  # v31.11.2
+      - uses: ./.github/actions/sandbox
+        with:
+          # The runner has the memory: every optional app too (paperless, opencloud), as production has them
+          just-args: --full --apps all
+          github-token: ${{ github.token }}  # permissions: contents read only
+
+  promote:
+    needs: sandbox
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      # No Nix cache (cache-nix-action): a release's proof and its tags never restore what another run saved
+      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702  # v31.11.2
+      - name: still the newest candidate, its release not made
+        id: promotable
+        env:
+          CANDIDATE: ${{ github.ref_name }}
+        run: |
+          # A superseded candidate is not a failure: the newer one promotes itself
+          if final=$(nix develop --command scripts/lab release promotable "$CANDIDATE"); then
+            echo "final=$final" >> "$GITHUB_OUTPUT"
+          else
+            echo "$CANDIDATE is not promoted (above)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        if: steps.promotable.outputs.final != ''
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-contents: write
+      - name: tag the release and publish it
+        if: steps.promotable.outputs.final != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          CANDIDATE: ${{ github.ref_name }}
+          FINAL: ${{ steps.promotable.outputs.final }}
+        run: |
+          gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$FINAL" -f "sha=$GITHUB_SHA" >/dev/null
+          gh release view "$CANDIDATE" --repo "$REPOSITORY" --json body --jq .body > notes.md
+          gh release create "$FINAL" --repo "$REPOSITORY" --verify-tag --latest --title "$FINAL" --notes-file notes.md
+          echo "Released $FINAL ($CANDIDATE, $GITHUB_SHA): git checkout $FINAL && just infra deploy production --version $FINAL" >> "$GITHUB_STEP_SUMMARY"
