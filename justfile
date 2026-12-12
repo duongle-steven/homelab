@@ -219,3 +219,25 @@ testbed-stop:
 [doc("Serve the documentation locally")]
 docs:
     mkdocs serve
+
+# Cuts a release candidate from master's HEAD on GitHub (workflow release, the release App's token): sandbox-rc proves
+# it with the whole suite and promotes it to vX.Y.Z (docs/how-to-guides/releases.md). --dry-run prints the version,
+# the candidate and the notes locally, tagging nothing.
+[arg("dry_run", long="dry-run", value="1")]
+[doc("Cut a release candidate on GitHub (--dry-run: print its plan)")]
+release $dry_run="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$dry_run" ]; then exec {{ lab }} release plan; fi
+    since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    gh workflow run release.yaml --ref master
+    run=""
+    for _ in $(seq 60); do
+        run=$(gh run list --workflow release.yaml --event workflow_dispatch --limit 1 --json databaseId,createdAt \
+            --jq ".[] | select(.createdAt >= \"$since\") | .databaseId")
+        [ -n "$run" ] && break
+        sleep 2
+    done
+    if [ -z "$run" ]; then echo "the release run did not start within two minutes: gh run list --workflow release.yaml" >&2; exit 1; fi
+    gh run watch "$run" --exit-status
+    gh release list --limit 1 --json tagName,url --jq '.[] | "Candidate \(.tagName): \(.url) (sandbox-rc proves it: gh run list --workflow sandbox-rc.yaml)"'
