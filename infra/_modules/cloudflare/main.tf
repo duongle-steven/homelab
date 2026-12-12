@@ -112,6 +112,14 @@ resource "cloudflare_ruleset" "redirect" {
   }]
 }
 
+# TLS 1.0 and 1.1 refused at the edge (the public scan's deprecated-tls, 2026-12-12): every browser and phone the public
+# apps serve speaks 1.2 or 1.3; the zone's default is 1.0
+resource "cloudflare_zone_setting" "min_tls_version" {
+  zone_id    = data.cloudflare_zone.zone.id
+  setting_id = "min_tls_version"
+  value      = "1.2"
+}
+
 resource "cloudflare_account_token" "external_dns" {
   account_id = local.account_id
   name       = "${var.resource_prefix}-external-dns"
