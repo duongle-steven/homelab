@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: b317ab6570fce430
+    homelab/trivy-config: 5b485e3ade0e694f
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -196,6 +196,13 @@ trivy-operator:
           statement: >-
             Debian's ssl-cert snakeoil key in ghcr.io/cloudnative-pg/postgresql 18.6, generated when the image was built:
             CloudNativePG serves PostgreSQL's TLS with the certificates its operator makes, never this key
+          expired_at: "2027-03-06T00:00:00Z"
+        - id: private-key
+          paths:
+            - /etc/ssl/nginx.key
+          statement: >-
+            openspeedtest/latest's self-signed key for its nginx's TLS listener on 3001, the same in every copy of the
+            image: apps/speedtest.yaml serves and allows only its plain port 3000, TLS ends at the Gateway
           expired_at: "2027-03-06T00:00:00Z"
   serviceMonitor:
     enabled: true
