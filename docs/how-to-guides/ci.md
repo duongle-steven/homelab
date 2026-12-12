@@ -34,6 +34,7 @@ are Kyverno's (step 15b), not these jobs'. `code` (Go SAST) is a later step, lis
 | `images` | a CRITICAL vulnerability that has a fix | the images new in the renders of the charts and app files the change touches |
 | `workflows` | any weakness zizmor finds offline (template injection, dangerous triggers, unpinned actions, credentials left in the checkout) | `.github/` |
 | `code` | a govulncheck vulnerability reached outside the Go standard library, or a gosec finding | govulncheck on `cli/` and `test/`; gosec on `cli/` |
+| `upgrade-notes` | a breaking commit (`type!:`, `BREAKING CHANGE:`) without an `Upgrade:` footer, or a pull request labelled `major` (Renovate's major bumps) with no commit carrying `Upgrade:`; fix it with `git commit --allow-empty -m "chore: upgrade notes" -m "Upgrade: <what a running cluster must do, or none>"` on the branch ([releases](releases.md)) | the commits from the base to HEAD (`lab release check-pull`) |
 
 GitHub's secret scanning and push protection are on as well (the repository is public): a push holding a known
 provider's token is refused before any job runs.

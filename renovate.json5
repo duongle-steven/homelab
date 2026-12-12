@@ -61,6 +61,12 @@
       branchTopic: 'lock-file-maintenance-nodes',
       labels: [],
     },
+    // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
+    // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to-guides/releases.md)
+    {
+      matchUpdateTypes: ['major'],
+      addLabels: ['major'],
+    },
     {
       matchUpdateTypes: ['minor', 'patch'],
       groupName: 'all non-major dependencies',
