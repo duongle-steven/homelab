@@ -31,6 +31,10 @@ Three guards:
    `external-dns.kubernetes.io/cloudflare-proxied: "true"`.
 2. Its namespace and host label in `public` (`system/istio-system/values.yaml`).
 3. The label in `targets` (`system/public-scan/values.yaml`; `TestPublicScanTargets` keeps the two equal).
+4. Each rule of the route sets the security headers with a `ResponseHeaderModifier` filter: `X-Content-Type-Options:
+   nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN` (`TestPublicRoutes`
+   fails a rule without them). HSTS is Cloudflare's, and a Content-Security-Policy is the app's own: each app needs a
+   different one.
 
 The pull request then shows the new surface in one place. An admin app never goes there: publish it on the LAN Gateway,
 and reach it from outside through the VPN.
@@ -49,6 +53,11 @@ on 2026-11-07 found none, and the dashboard's WAF page offers only paid add-ons)
 `http_request_firewall_managed` entry point (`cloudflare_ruleset.managed`) running it. Its id is not published: the
 module finds it by name (`Free`) among the managed rulesets the zone may run, and a plan fails, naming those it found,
 when there is not exactly one.
+
+The edge refuses TLS 1.0 and 1.1 (`cloudflare_zone_setting.min_tls_version`: 1.2) and sends HSTS for every proxied
+host (`cloudflare_zone_setting.security_header`): six months, not the subdomains (the LAN apps share the domain,
+outside Cloudflare), not preloaded (a preload outlives the zone's settings for months). Both came from the scan's
+first run (2026-12-12).
 
 The apex (`hoangduong.dev`) redirects to `www.`, the blog's canonical name (`docs/how-to-guides/blog.md`):
 `cloudflare_ruleset.redirect` (the zone's `http_request_dynamic_redirect` entry point, its own phase beside the rate
