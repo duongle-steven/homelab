@@ -18,11 +18,12 @@ function env(name) {
   return value;
 }
 
-function jwt(appID, key) {
+// The JWT names the App by its client ID (GitHub's recommendation; its App ID still works)
+function jwt(clientID, key) {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
   // Issued a minute early against clock drift; GitHub refuses a JWT that lives more than 10 minutes
-  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({ iat: now - 60, exp: now + 8 * 60, iss: appID })}`;
+  const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({ iat: now - 60, exp: now + 8 * 60, iss: clientID })}`;
   return `${unsigned}.${crypto.sign('RSA-SHA256', Buffer.from(unsigned), key).toString('base64url')}`;
 }
 
@@ -54,7 +55,7 @@ async function mint() {
     let trouble;
     try {
       // A new JWT for every attempt: the last one may come minutes after the first
-      ({ status, json } = await request('POST', `/app/installations/${env('INSTALLATION_ID')}/access_tokens`, jwt(env('APP_ID'), key), { permissions }));
+      ({ status, json } = await request('POST', `/app/installations/${env('INSTALLATION_ID')}/access_tokens`, jwt(env('CLIENT_ID'), key), { permissions }));
       if (status === 201 || (status < 500 && status !== 429)) break;
       trouble = `${status} ${json.message ?? ''}`.trim();
     } catch (error) {

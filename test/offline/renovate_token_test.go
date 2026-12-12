@@ -71,7 +71,7 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		raw, _ = base64.RawURLEncoding.DecodeString(parts[1])
 		require.NoError(f.t, json.Unmarshal(raw, &claims))
-		assert.Equal(f.t, "5406416", claims.Iss)
+		assert.Equal(f.t, "Iv23liR3yFE2sOThOMAd", claims.Iss, "the JWT names the App by its client ID, as GitHub recommends")
 		assert.LessOrEqual(f.t, claims.Exp-claims.Iat, int64(600), "GitHub refuses a JWT that lives more than 10 minutes")
 		var body struct {
 			Permissions map[string]string `json:"permissions"`
@@ -104,7 +104,7 @@ func runTokenScript(t *testing.T, api, dir string, args ...string) (string, erro
 		"TOKEN_FILE="+filepath.Join(dir, "token"),
 		"RETRY_DELAYS=10,10,10", // milliseconds: the script's own are 10, 30 and 90 seconds
 	)
-	for _, name := range []string{"APP_ID", "INSTALLATION_ID", "PERMISSIONS"} {
+	for _, name := range []string{"CLIENT_ID", "INSTALLATION_ID", "PERMISSIONS"} {
 		cmd.Env = append(cmd.Env, name+"="+renderRenovate(t,
 			`select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.initContainers[] | select(.name == "github-token") | .env[] | select(.name == "`+name+`") | .value`))
 	}

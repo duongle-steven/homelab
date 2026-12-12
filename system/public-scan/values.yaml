@@ -17,6 +17,16 @@ rateLimit: 8
 # each templates bump
 minTemplates: 9500
 # Findings decided on: hidden on their host only, each with its reason. {template: <template-id>, host: <label>, reason: ...}
-accepted: []
+accepted:
+  - template: ntfy-web-exposure
+    host: ntfy
+    reason: >-
+      ntfy's web app is the page itself; the server denies every topic without a token (NTFY_AUTH_DEFAULT_ACCESS
+      deny-all, no signup), so the page reaches nothing
+  - template: netlify-headers-config-exposure
+    host: draw
+    reason: >-
+      Excalidraw's build ships its Netlify _headers file, which only sets Access-Control-Allow-Origin for its own
+      static files: nothing private
 # Sandbox only: trust the local CA (the preflight's wget checks certificates)
 devCA: false

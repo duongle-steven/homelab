@@ -112,6 +112,31 @@ resource "cloudflare_ruleset" "redirect" {
   }]
 }
 
+# TLS 1.0 and 1.1 refused at the edge (the public scan's deprecated-tls, 2026-12-12): every browser and phone the public
+# apps serve speaks 1.2 or 1.3; the zone's default is 1.0
+resource "cloudflare_zone_setting" "min_tls_version" {
+  zone_id    = data.cloudflare_zone.zone.id
+  setting_id = "min_tls_version"
+  value      = "1.2"
+}
+
+# HSTS at the edge for every proxied host (the public scan's http-missing-security-headers, 2026-12-12): six months,
+# not the subdomains (the LAN apps are on the same domain, outside Cloudflare) and not preloaded (a preload outlives this
+# zone's settings for months); the other headers are the public routes' own (test/offline/public_surface_test.go)
+resource "cloudflare_zone_setting" "security_header" {
+  zone_id    = data.cloudflare_zone.zone.id
+  setting_id = "security_header"
+  value = {
+    strict_transport_security = {
+      enabled            = true
+      max_age            = 15552000
+      include_subdomains = false
+      preload            = false
+      nosniff            = false
+    }
+  }
+}
+
 resource "cloudflare_account_token" "external_dns" {
   account_id = local.account_id
   name       = "${var.resource_prefix}-external-dns"
