@@ -13,7 +13,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/paperless-ngx/paperless-ngx
-          tag: 3.5.1
+          tag: 3.6.0
         env:
           PAPERLESS_PORT: 8000
           PAPERLESS_ADMIN_USER: admin
