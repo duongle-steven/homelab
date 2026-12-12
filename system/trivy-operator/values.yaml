@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 5b485e3ade0e694f
+    homelab/trivy-config: eb8d3ebf6471f294
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -91,21 +91,13 @@ trivy-operator:
             mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS
             is Go's, and the alpine library is not what its scans use. Bump with nuclei
           expired_at: "2027-03-06T00:00:00Z"
-        - id: CVE-2026-128138
+        - id: CVE-2026-132092
           statement: >-
-            nltk 3.10.3 (fixed in 3.10.4) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1, the latest: the sandbox bypass
-            is in NLTK's Java tool wrappers, which paperless's classifier never calls. Bump with paperless
-          expired_at: "2027-03-06T00:00:00Z"
-        - id: CVE-2026-44172
-          statement: >-
-            libmariadb3 and the mariadb clients 11.8.6 (fixed in 11.8.8) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1,
-            the latest: paperless runs on SQLite here (no PAPERLESS_DBHOST), so nothing loads them. Bump with paperless
-          expired_at: "2027-03-06T00:00:00Z"
-        - id: CVE-2026-49261
-          statement: >-
-            libmariadb3 and the mariadb clients 11.8.6 (fixed in 11.8.8-1) in ghcr.io/paperless-ngx/paperless-ngx 3.5.1,
-            the latest: paperless runs on SQLite here (no PAPERLESS_DBHOST), so nothing loads them. Bump with paperless
-          expired_at: "2027-03-06T00:00:00Z"
+            Django 5.2.19 (fixed in 5.2.20) in ghcr.io/paperless-ngx/paperless-ngx 3.6.0, the latest: the SQL injection
+            needs a percent sign in an alias or a key transform of a range or in lookup, names paperless's own code
+            builds rather than a user's text; paperless is LAN only and admits only homelab-documents. Short expiry:
+            bump as soon as paperless ships Django 5.2.20
+          expired_at: "2027-01-15T00:00:00Z"
         - id: CVE-2026-137199
           statement: >-
             cross-spawn 7.0.6 (fixed in 7.1.0) in ghcr.io/renovatebot/renovate 45.16.0, the latest: the command
@@ -124,7 +116,9 @@ trivy-operator:
         - id: CVE-2026-135736
           statement: >-
             ffmpeg 8.1.2 (fixed in 8.1.4) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: the public scan's
-            templates make HTTP requests and decode no media. Bump with nuclei
+            templates make HTTP requests and decode no media. Bump with nuclei. Also libav* 7.1.5 (fixed in 7.1.6) in
+            ghcr.io/paperless-ngx/paperless-ngx 3.6.0, the latest: the deband filter's command comes only through
+            sendcmd or zmq filter graphs, and paperless consumes documents, never running ffmpeg filters. Bump with it
           expired_at: "2027-01-31T00:00:00Z"
         - id: CVE-2026-111497
           statement: >-
