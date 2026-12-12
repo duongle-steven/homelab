@@ -1,5 +1,7 @@
 # etcd's disk (step 12b-1's finding): homelab-1's SK hynix disk missed fio's etcd budget (p99 fdatasync over 10 ms) and
-# was accepted and watched. etcd commits on a quorum, so a slow member costs little until these fire; then fix it by
+# was accepted and watched; in production all three nodes run 14-15 ms with Ceph's OSD on the same disk, and no leader
+# change. Two levels *(user, 2026-12-12)*: 10 ms stays the target, read on Grafana's etcd dashboard (its WAL fsync
+# panel); the alert is 50 ms for an hour, or EtcdLeaderChanges, when the disk is really dragging etcd. Then fix it by
 # CLAUDE.md's options (replace the disk, a second M.2 for etcd, keep the leader off it). Prometheus scrapes etcd on
 # every node (job kube-etcd, templates/control-plane-scrape.yaml)
 apiVersion: monitoring.coreos.com/v1
@@ -13,16 +15,16 @@ spec:
       rules:
         - alert: EtcdSlowDisk
           expr: |
-            histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="kube-etcd"}[10m])) > 0.010
+            histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="kube-etcd"}[10m])) > 0.050
           for: 1h
           labels:
             severity: warning
           annotations:
             summary: "etcd's WAL fsync on {{`{{ $labels.instance }}`}} has been slow for an hour"
             description: >-
-              The 99th percentile WAL fsync stayed over 10 ms, etcd's disk budget. 12b-1 measured homelab-1's disk (SK
-              hynix BC901) over it and accepted it: fix it now by CLAUDE.md's options (replace the disk, a second M.2 for
-              etcd, keep the leader off it).
+              The 99th percentile WAL fsync stayed over 50 ms, five times etcd's 10 ms budget (the target on Grafana's
+              etcd dashboard; homelab-1's disk, SK hynix BC901, missed even that in 12b-1): fix it now by CLAUDE.md's
+              options (replace the disk, a second M.2 for etcd, keep the leader off it).
         # Every member counts the same elections: one alert for the cluster, the most any member saw
         - alert: EtcdLeaderChanges
           expr: |
