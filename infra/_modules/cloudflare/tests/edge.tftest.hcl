@@ -40,6 +40,11 @@ run "edge" {
   }
 
   assert {
+    condition     = cloudflare_zone_setting.min_tls_version.setting_id == "min_tls_version" && cloudflare_zone_setting.min_tls_version.value == "1.2"
+    error_message = "the edge refuses TLS 1.0 and 1.1"
+  }
+
+  assert {
     condition     = cloudflare_ruleset.rate_limit.phase == "http_ratelimit" && cloudflare_ruleset.rate_limit.kind == "zone"
     error_message = "the rate limit is the zone's http_ratelimit entry point"
   }
