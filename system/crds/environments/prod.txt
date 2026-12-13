@@ -81,6 +81,7 @@ kanidm/kanidmbackupschedules.kaniop.rs.yaml
 kanidm/kanidmgroups.kaniop.rs.yaml
 kanidm/kanidmoauth2clients.kaniop.rs.yaml
 kanidm/kanidmpersonaccounts.kaniop.rs.yaml
+kanidm/kanidmradiusservers.kaniop.rs.yaml
 kanidm/kanidmrestores.kaniop.rs.yaml
 kanidm/kanidms.kaniop.rs.yaml
 kanidm/kanidmserviceaccounts.kaniop.rs.yaml
