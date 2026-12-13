@@ -1,0 +1,11 @@
+#!/bin/sh
+# no-git-maintenance <command>...: runs the command with git's automatic maintenance off. Git 2.52 and later start a
+# detached `git maintenance run --auto` after every commit (gc.auto=0 does not stop it), which outlived the tests'
+# temporary repositories and raced go test's cleanup or a read (test/offline/git_maintenance_test.go). Any
+# GIT_CONFIG_* already set is kept: the setting is appended
+set -eu
+n=${GIT_CONFIG_COUNT:-0}
+export "GIT_CONFIG_KEY_$n=maintenance.auto" "GIT_CONFIG_VALUE_$n=false"
+GIT_CONFIG_COUNT=$((n + 1))
+export GIT_CONFIG_COUNT
+exec "$@"
