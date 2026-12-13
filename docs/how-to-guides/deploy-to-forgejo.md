@@ -24,6 +24,8 @@ tag to `ops/homelab`. Without `--version` the rule above holds until releases by
 mark, the commit status of that name, written when `just testbed` passes: `infra/testbed/release-paths.yaml`'s paths and the
 components `system/argocd/values-testbed.yaml` lists, less `not_run`. A mark on an earlier commit, a merged branch's tip included, counts when those
 paths are the same. `verify` always says how far the testbed goes: "only the testbed proved this: no production-like environment did".
+`verify` and `push` read GitHub's API with the workstation's token when it has one (`GITHUB_TOKEN`, `GH_TOKEN` or
+`gh auth login`), and anonymously otherwise: 60 requests an hour per address, which two deploys in an hour can use up.
 
 Without the mark `verify` refuses and names the paths; `just infra deploy production --skip-proof "<reason>"`
 (`--skip-proof=<reason>`) releases anyway and records the reason as the commit status `testbed/skipped`, which proves nothing to a later release.

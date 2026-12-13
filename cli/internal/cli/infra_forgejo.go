@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -216,7 +217,7 @@ func verifyProduction(cmd *cobra.Command, e env.Env) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	gh := guard.GitHub{BaseURL: "https://api.github.com", HTTP: &http.Client{Timeout: 30 * time.Second}}
+	gh := guard.GitHub{BaseURL: "https://api.github.com", HTTP: &http.Client{Timeout: 30 * time.Second}, Token: githubToken(cmd.Context())}
 	target, err := versionTarget(cmd)
 	if err != nil {
 		return "", err
@@ -629,4 +630,20 @@ func retryUntil(ctx context.Context, interval time.Duration, what string, fn fun
 		case <-time.After(interval):
 		}
 	}
+}
+
+// githubToken is the workstation's GitHub token, from GITHUB_TOKEN, GH_TOKEN or gh's login, or "" when it has none:
+// the repository is public, and a token only lifts the anonymous limit (60 requests an hour per address), which a
+// deploy run twice in an hour exhausted (release 6, 2026-12-13)
+func githubToken(ctx context.Context) string {
+	for _, name := range []string{"GITHUB_TOKEN", "GH_TOKEN"} {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+	}
+	out, err := exec.CommandContext(ctx, "gh", "auth", "token").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }

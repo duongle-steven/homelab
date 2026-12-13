@@ -9,10 +9,12 @@ import (
 	"net/url"
 )
 
-// GitHub reads check runs and pull requests from GitHub's REST API without a token (the repository is public).
+// GitHub reads check runs and pull requests from GitHub's REST API. The repository is public, so a token is optional:
+// it only raises the limit from 60 requests an hour per address to 5000.
 type GitHub struct {
 	BaseURL string // https://api.github.com
 	HTTP    *http.Client
+	Token   string // optional
 }
 
 // Run is one check run.
@@ -40,6 +42,9 @@ func (g GitHub) getOptional(ctx context.Context, path string, query url.Values, 
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	if g.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+g.Token)
+	}
 	resp, err := g.HTTP.Do(req)
 	if err != nil {
 		return false, fmt.Errorf("GitHub API: %w", err)
