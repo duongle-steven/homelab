@@ -142,3 +142,5 @@ homelab:
   - route: main
     name: "Actual Budget"
     description: "Personal budgeting"
+    group: Popular
+    icon: actual-budget.svg

@@ -16,7 +16,7 @@ import (
 )
 
 // Groups is Glance's order of its bookmark groups; a description naming another group is refused
-var Groups = []string{"Popular", "Management", "Development", "Utilities"}
+var Groups = []string{"Popular", "Media", "Management", "Development", "Utilities"}
 
 const (
 	owner      = "group:default/homelab-admins"

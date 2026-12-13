@@ -348,3 +348,17 @@ func TestGlanceTextRefused(t *testing.T) {
 	_, err := Generate(root)
 	errorContains(t, err, "${")
 }
+
+// Media apps (a player, its requests and the download managers) share a group, after the everyday ones and before the
+// admin tools: on the start page they belong together, whoever administers them
+func TestGlanceMediaGroup(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"), []byte(strings.ReplaceAll(media, "group: Popular", "group: Media")), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	media, management := strings.Index(services, "title: Media\n"), strings.Index(services, "title: Management")
+	if media < 0 || media > management {
+		t.Errorf("Media missing or after Management:\n%s", services)
+	}
+}

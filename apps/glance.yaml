@@ -100,9 +100,10 @@ configMaps:
                     hour-format: 24h
                   - type: markets
                     markets:
-                      # COMEX gold futures: Yahoo has no spot gold (XAU=X answers 404)
+                      # COMEX gold futures in USD per troy ounce: Yahoo has no spot gold (XAU=X answers 404). A short
+                      # name: the small column cuts a longer one
                       - symbol: GC=F
-                        name: Gold (USD/oz)
+                        name: Gold
                   # Vietcombank's rates from the JSON its own site reads (undocumented); the date is the pod's (UTC), so
                   # before 07:00 in Vietnam it shows the previous day's. Its values are escaped like a feed's: never a
                   # safe* function here (TestGlanceWidgetsEscapeOutsideContent). The backquotes keep Helm off Glance's
@@ -141,6 +142,9 @@ configMaps:
                           - title: Public homelab repository
                             url: https://github.com/khuedoan/homelab
                             icon: di:github.svg
+                          - title: Cloudflare Radar (Vietnam)
+                            url: https://radar.cloudflare.com/vn
+                            icon: di:cloudflare.svg
                           - title: Cloudflare
                             url: https://dash.cloudflare.com
                             icon: di:cloudflare.svg
@@ -182,10 +186,10 @@ configMaps:
           groups:
             - title: Popular
               links:
-                - title: Jellyfin
-                  url: https://jellyfin.{{ .Values.global.baseDomain }}
-                  icon: di:jellyfin.svg
-                  description: Media system (movies, music, etc.)
+                - title: Actual Budget
+                  url: https://budget.{{ .Values.global.baseDomain }}
+                  icon: di:actual-budget.svg
+                  description: Personal budgeting
                 - title: Matrix
                   url: https://chat.{{ .Values.global.baseDomain }}
                   icon: di:element.svg
@@ -198,16 +202,12 @@ configMaps:
                   url: https://paperless.{{ .Values.global.baseDomain }}
                   icon: di:paperless.svg
                   description: Document management system
-                - title: Seerr
-                  url: https://jellyseerr.{{ .Values.global.baseDomain }}
-                  icon: di:jellyseerr.svg
-                  description: Request media
-            - title: Management
+            - title: Media
               links:
-                - title: Kanidm
-                  url: https://auth.{{ .Values.global.baseDomain }}
-                  icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
-                  description: Identity management
+                - title: Jellyfin
+                  url: https://jellyfin.{{ .Values.global.baseDomain }}
+                  icon: di:jellyfin.svg
+                  description: Media system (movies, music, etc.)
                 - title: Prowlarr
                   url: https://prowlarr.{{ .Values.global.baseDomain }}
                   icon: di:prowlarr.svg
@@ -216,6 +216,10 @@ configMaps:
                   url: https://radarr.{{ .Values.global.baseDomain }}
                   icon: di:radarr.svg
                   description: Movie manager
+                - title: Seerr
+                  url: https://jellyseerr.{{ .Values.global.baseDomain }}
+                  icon: di:jellyseerr.svg
+                  description: Request media
                 - title: Sonarr
                   url: https://sonarr.{{ .Values.global.baseDomain }}
                   icon: di:sonarr.svg
@@ -224,6 +228,12 @@ configMaps:
                   url: https://transmission.{{ .Values.global.baseDomain }}
                   icon: di:transmission.svg
                   description: Bittorrent client
+            - title: Management
+              links:
+                - title: Kanidm
+                  url: https://auth.{{ .Values.global.baseDomain }}
+                  icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+                  description: Identity management
             - title: Development
               links:
                 - title: Argo CD
@@ -268,9 +278,9 @@ configMaps:
           title: Status
           cache: 1m
           sites:
-            - title: Jellyfin
-              url: https://jellyfin.{{ .Values.global.baseDomain }}
-              icon: di:jellyfin.svg
+            - title: Actual Budget
+              url: https://budget.{{ .Values.global.baseDomain }}
+              icon: di:actual-budget.svg
               alt-status-codes: [401, 403]
             - title: Matrix
               url: https://chat.{{ .Values.global.baseDomain }}
@@ -284,13 +294,9 @@ configMaps:
               url: https://paperless.{{ .Values.global.baseDomain }}
               icon: di:paperless.svg
               alt-status-codes: [401, 403]
-            - title: Seerr
-              url: https://jellyseerr.{{ .Values.global.baseDomain }}
-              icon: di:jellyseerr.svg
-              alt-status-codes: [401, 403]
-            - title: Kanidm
-              url: https://auth.{{ .Values.global.baseDomain }}
-              icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+            - title: Jellyfin
+              url: https://jellyfin.{{ .Values.global.baseDomain }}
+              icon: di:jellyfin.svg
               alt-status-codes: [401, 403]
             - title: Prowlarr
               url: https://prowlarr.{{ .Values.global.baseDomain }}
@@ -300,6 +306,10 @@ configMaps:
               url: https://radarr.{{ .Values.global.baseDomain }}
               icon: di:radarr.svg
               alt-status-codes: [401, 403]
+            - title: Seerr
+              url: https://jellyseerr.{{ .Values.global.baseDomain }}
+              icon: di:jellyseerr.svg
+              alt-status-codes: [401, 403]
             - title: Sonarr
               url: https://sonarr.{{ .Values.global.baseDomain }}
               icon: di:sonarr.svg
@@ -307,6 +317,10 @@ configMaps:
             - title: Transmission
               url: https://transmission.{{ .Values.global.baseDomain }}
               icon: di:transmission.svg
+              alt-status-codes: [401, 403]
+            - title: Kanidm
+              url: https://auth.{{ .Values.global.baseDomain }}
+              icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
               alt-status-codes: [401, 403]
             - title: Argo CD
               url: https://argocd.{{ .Values.global.baseDomain }}

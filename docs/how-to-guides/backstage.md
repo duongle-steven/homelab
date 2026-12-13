@@ -28,7 +28,7 @@ homelab:
   - route: main            # the app-template route whose host Glance links (omit: no page)
     name: Jellyfin
     description: Media system (movies, music, etc.)
-    group: Popular         # Glance's group (omit: not on Glance)
+    group: Popular         # Glance's group: Popular, Media, Management, Development or Utilities (omit: not on Glance)
     icon: jellyfin.svg
 ```
 
