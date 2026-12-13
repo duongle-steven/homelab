@@ -328,7 +328,7 @@ configMaps:
                   description: Identity management
                 - title: Kiali
                   url: https://kiali.{{ .Values.global.baseDomain }}
-                  icon: di:istio.svg
+                  icon: https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png
                   description: A graph of the mesh
             - title: Development
               links:
@@ -370,7 +370,7 @@ configMaps:
               alt-status-codes: [401, 403]
             - title: Kiali
               url: https://kiali.{{ .Values.global.baseDomain }}
-              icon: di:istio.svg
+              icon: https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png
               alt-status-codes: [401, 403]
             - title: Argo Workflows
               url: https://ci.{{ .Values.global.baseDomain }}
