@@ -80,6 +80,18 @@ A chart bump whose CRDs changed fails the basic check `crds` until someone regen
 request: check it out, run `scripts/vendor-crds <component>` (the component's directory name) and push the result
 (`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`).
 
+## When a run opens no pull request
+
+A run that ends with `External host error causing abort - skipping` in its log stopped at one registry's error, and
+Renovate drops the whole repository then: no pull request, the nodes' lock file's included. Production's first three
+runs (2026-12-11 to 13) all stopped at ghcr.io's `429` on linuxserver's images: ghcr.io lists every page of an
+image's tags, oldest first, thousands of them, and anonymous reads count against the home address. So Renovate reads
+ghcr.io with the App's installation token (`RENOVATE_X_GITHUB_HOST_RULES` in `platform/renovate/values.yaml`; ghcr.io
+reads a public image with any valid GitHub token, no `packages` permission), two requests at a time (`hostRules` in
+`renovate.json5`). Its first request to each image, the auth probe, stays anonymous in Renovate 45 (`noAuth`), so a
+busy address can still stop a run: read the log (`kubectl -n renovate logs job/<job> -c renovate`) for the host and
+package, and wait for the next day's run before changing anything.
+
 ## Add a repository
 
 Install the App on it (App → Configure → Repository access) and add a `renovate.json5`; the next run finds it
