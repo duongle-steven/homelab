@@ -9,6 +9,9 @@ spec:
     namespace: kanidm
   displayname: Grafana
   origin: https://{{ .Values.host }}.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://icons.kanidm.svc.cluster.local/{{ .Values.host }}.png
   redirectUrl:
     - https://{{ .Values.host }}.{{ .Values.global.baseDomain }}/login/generic_oauth
   disableConsentPrompt: true

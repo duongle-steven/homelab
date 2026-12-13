@@ -29,8 +29,15 @@ homelab:
     name: Jellyfin
     description: Media system (movies, music, etc.)
     group: Everyday        # Glance's group: Everyday, Money & papers, Media, Tools (page Home), Operations, Development (page Admin); omit: not on Glance
-    icon: jellyfin.svg
+    icon: jellyfin.svg     # a dashboard-icons name, or a URL
 ```
+
+The icon also shows in Kanidm's application list: `lab catalog generate` downloads each Glance entry's icon once, as a
+128-pixel PNG (dashboard-icons at the commit `dashboardIcons` pins in `cli/internal/catalog/icons.go`; a URL must give a
+PNG), into `platform/kanidm/icons/<host>.png` with its source and sha256 in `sources.yaml`. A small server in namespace
+`kanidm` (`templates/icons.yaml`) serves them, and each `KanidmOAuth2Client` names its own in `spec.image`, so kaniop
+sets the images without reaching the internet (`TestKanidmClientIcons`). The basic check `catalog` fails, offline, on
+an icon that differs from its record. To move to newer icons, change the pinned commit and generate again.
 
 Backstage reads the catalog from the repository Argo CD syncs (`global.gitRepository` at `global.gitRevision`): GitHub's
 branch `sandbox` in the sandbox, Forgejo's `ops/homelab` in production. On GitHub's runners the sandbox's Backstage
