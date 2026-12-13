@@ -75,6 +75,17 @@ resource "cloudflare_dns_record" "tunnel" {
   ttl     = 1 # Auto
 }
 
+# The documentation, published by .github/workflows/docs.yaml to GitHub Pages, which serves it under this name: DNS
+# only, since Pages issues the name's certificate itself (a proxied record hides the name from its check)
+resource "cloudflare_dns_record" "docs" {
+  zone_id = data.cloudflare_zone.zone.id
+  type    = "CNAME"
+  name    = "homelab.${var.domain}"
+  content = var.docs_host
+  proxied = false
+  ttl     = 1 # Auto
+}
+
 # The apex answers only to redirect to www, the blog's canonical name (docs/how-to-guides/blog.md): a proxied record
 # so Cloudflare serves the apex, pointing at the discard prefix 100:: (RFC 6666), which nothing ever reaches since the
 # redirect below answers first. Not a CNAME: the apex may hold other records later (mail)

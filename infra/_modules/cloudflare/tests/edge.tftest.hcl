@@ -29,6 +29,7 @@ variables {
   resource_prefix = "homelab-test"
   domain          = "example.org"
   zone_name       = "example.org"
+  docs_host       = "someone.github.io"
 }
 
 run "edge" {
@@ -37,6 +38,11 @@ run "edge" {
   assert {
     condition     = cloudflare_dns_record.tunnel.name == "homelab-tunnel.example.org" && !cloudflare_dns_record.tunnel.proxied
     error_message = "the tunnel's record is the name Gateway public's external-dns target names (system/istio-system/templates/gateway.yaml), not proxied"
+  }
+
+  assert {
+    condition     = cloudflare_dns_record.docs.name == "homelab.example.org" && cloudflare_dns_record.docs.type == "CNAME" && cloudflare_dns_record.docs.content == "someone.github.io" && !cloudflare_dns_record.docs.proxied
+    error_message = "the documentation's name points at GitHub Pages, DNS only: Pages issues its own certificate for it (.github/workflows/docs.yaml)"
   }
 
   assert {
