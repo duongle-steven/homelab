@@ -316,11 +316,11 @@ func TestRenovateLimits(t *testing.T) {
 }
 
 // ghcr.io answered Renovate's anonymous tag lookups with 429 on every run after the first deploy (2026-12-11 to 13), and
-// a registry's 429 aborts the whole repository (no pull request at all): Renovate reads ghcr.io with the App's token
-// (counted to the token, not the home address; ghcr reads a public image with any valid token) and at most two
-// requests at a time. Its auth probe stays anonymous (Renovate 45's noAuth)
+// a 429 on an image's auth probe aborts the whole repository (no pull request at all): Renovate asks ghcr.io two at a
+// time, two a second. Not with the App's token (RENOVATE_X_GITHUB_HOST_RULES): Renovate's own docs keep it
+// experimental because it fails with App tokens, and a refused token silently drops every ghcr.io image's updates
 func TestRenovateGHCR(t *testing.T) {
-	assert.Equal(t, "true", renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[] | select(.name == "renovate") | .env[] | select(.name == "RENOVATE_X_GITHUB_HOST_RULES") | .value`))
+	assert.Empty(t, renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[] | select(.name == "renovate") | .env[] | select(.name == "RENOVATE_X_GITHUB_HOST_RULES") | .value`))
 	config := renovateJSON5(t)
 	rules, _ := config["hostRules"].([]any)
 	var ghcr map[string]any
@@ -331,5 +331,6 @@ func TestRenovateGHCR(t *testing.T) {
 	}
 	require.NotNil(t, ghcr, "no hostRule for ghcr.io")
 	assert.EqualValues(t, 2, ghcr["concurrentRequestLimit"])
-	assert.Nil(t, ghcr["password"], "the token comes from the platform (RENOVATE_X_GITHUB_HOST_RULES), never the repository")
+	assert.EqualValues(t, 2, ghcr["maxRequestsPerSecond"])
+	assert.Nil(t, ghcr["password"], "no credential in the repository")
 }

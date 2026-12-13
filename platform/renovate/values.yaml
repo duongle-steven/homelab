@@ -83,11 +83,6 @@ renovate:
     - name: github-token-script
       mountPath: /scripts
       readOnly: true
-  # ghcr.io read with the App's token, not anonymously: its anonymous tag lists answered 429 on every run, which aborts
-  # the whole repository (2026-12-11 to 13). Renovate adds it as ghcr.io's hostRule (github.com only); a public image
-  # needs no packages permission (docs/how-to-guides/renovate.md)
-  env:
-    RENOVATE_X_GITHUB_HOST_RULES: "true"
   renovate:
     # The Renovate container
     securityContext:
