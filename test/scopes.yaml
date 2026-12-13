@@ -5,6 +5,8 @@
 skip:
   - .github/**
   - scripts/ci-check
+  # Wraps the offline and lab tests (test/offline/git_maintenance_test.go)
+  - scripts/no-git-maintenance
   - scripts/lint
   # Compares renders offline (diff -r of two runs)
   - scripts/render-all
