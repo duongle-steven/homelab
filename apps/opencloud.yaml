@@ -215,5 +215,5 @@ homelab:
   - route: main
     name: "OpenCloud"
     description: "File storage and sharing"
-    group: Popular
+    group: Everyday
     icon: open-cloud.svg
