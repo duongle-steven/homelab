@@ -114,7 +114,9 @@ Tesseract's Vietnamese model for paperless's OCR is an image too (`tessdata/Dock
 downloaded at a pinned commit with their sha256), built, signed and attested the same way by
 `.github/workflows/tessdata-image.yaml`. paperless mounts it as an image volume, not a container, so
 `verify-tessdata-image` reads the pod's image volumes (an `images` extractor), and `require-pinned-images` and
-`allowed-registries` judge image volumes like containers.
+`allowed-registries` judge image volumes like containers. After its first build on `master`, check that the package
+`homelab-tessdata-vie` answers an anonymous pull, as lab's and Backstage's do (a new package can start private: then
+paperless's pod cannot pull it and Kyverno cannot read its signature); if not, make it public in the package's settings.
 
 The blog's image will be signed by the in-cluster CI's golden path (OpenBao's transit key `ci-signing`, checked by
 Kyverno's `verify-ci-images`) when its repository comes ([In-cluster CI](in-cluster-ci.md)).

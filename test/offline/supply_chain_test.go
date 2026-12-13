@@ -79,7 +79,7 @@ func TestTessdataImagePolicy(t *testing.T) {
 	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
 	assert.Equal(t, "https://github.com/duongle-steven/homelab/.github/workflows/tessdata-image.yaml@refs/heads/master", renderKyverno(t, "", identity+` | .subject`))
 	assert.Equal(t, "volumes", renderKyverno(t, "", policy+` | .spec.images[].name`))
-	assert.Contains(t, renderKyverno(t, "", policy+` | .spec.images[].expression`), "v.image.reference")
+	assert.Contains(t, renderKyverno(t, "", policy+` | .spec.images[].expression`), "v.image.?reference")
 	validations := renderKyverno(t, "", policy+` | [.spec.validations[].expression] | join(" ")`)
 	assert.Contains(t, validations, "images.volumes.map(image, verifyImageSignatures(")
 	assert.Contains(t, validations, "images.volumes.map(image, verifyAttestationSignatures(")

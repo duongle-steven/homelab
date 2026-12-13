@@ -26,7 +26,7 @@ spec:
   # Kyverno reads only the pod's containers by itself
   images:
     - name: volumes
-      expression: "object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)"
+      expression: "object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.?reference.orValue(''))"
   {{- end }}
   # Judge only: the image is pinned by digest already (its chart's production values)
   validationConfigurations:
