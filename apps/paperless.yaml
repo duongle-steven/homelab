@@ -195,5 +195,5 @@ homelab:
   - route: main
     name: "Paperless"
     description: "Document management system"
-    group: Popular
+    group: Money & papers
     icon: paperless.svg

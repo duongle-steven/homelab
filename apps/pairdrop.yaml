@@ -71,3 +71,5 @@ homelab:
   - route: main
     name: "PairDrop"
     description: "Send files between devices on the LAN"
+    group: Everyday
+    icon: pairdrop.png

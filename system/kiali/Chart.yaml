@@ -5,4 +5,6 @@ version: 0.0.0
 annotations:
   homelab/name: "Kiali"
   homelab/description: "A graph of the mesh"
+  homelab/group: Operations
+  homelab/icon: "istio.svg"  # dashboard-icons has no Kiali; Kiali draws Istio's mesh
   homelab/host: kiali

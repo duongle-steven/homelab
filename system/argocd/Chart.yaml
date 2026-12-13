@@ -12,6 +12,6 @@ dependencies:
 annotations:
   homelab/name: "Argo CD"
   homelab/description: "Continuous deployment from git"
-  homelab/group: Development
+  homelab/group: Operations
   homelab/icon: "argocd.svg"
   homelab/host: argocd

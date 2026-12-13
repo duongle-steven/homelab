@@ -258,7 +258,7 @@ homelab:
   - route: client
     name: "Matrix"
     description: "Chat client"
-    group: Popular
+    group: Everyday
     icon: element.svg
   - route: server
     name: "Matrix server"

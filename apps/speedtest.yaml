@@ -71,5 +71,5 @@ homelab:
   - route: main
     name: "Speedtest"
     description: "Internal network speed test"
-    group: Utilities
+    group: Tools
     icon: openspeedtest.png
