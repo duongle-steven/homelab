@@ -11,6 +11,9 @@ spec:
   # No client secret: zot uses PKCE
   public: true
   origin: https://{{ .Values.host }}.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://kanidm-icons.kanidm.svc.cluster.local/{{ .Values.host }}.png
   redirectUrl:
     - https://{{ .Values.host }}.{{ .Values.global.baseDomain }}/zot/auth/callback/oidc
   # Kanidm does not allow disabling the consent prompt on public clients: users confirm once

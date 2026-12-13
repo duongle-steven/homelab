@@ -316,7 +316,7 @@ configMaps:
               links:
                 - title: Argo CD
                   url: https://argocd.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
+                  icon: di:argo-cd.svg
                   description: Continuous deployment from git
                 - title: Grafana
                   url: https://grafana.{{ .Values.global.baseDomain }}
@@ -334,7 +334,7 @@ configMaps:
               links:
                 - title: Argo Workflows
                   url: https://ci.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
+                  icon: di:argo-cd.svg
                   description: Continuous integration
                 - title: Backstage
                   url: https://backstage.{{ .Values.global.baseDomain }}
@@ -346,11 +346,11 @@ configMaps:
                   description: Git forge
                 - title: Kargo
                   url: https://kargo.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
+                  icon: di:argo-cd.svg
                   description: Promotes our apps' versions
                 - title: Registry
                   url: https://registry.{{ .Values.global.baseDomain }}
-                  icon: di:docker.svg
+                  icon: di:zot-registry.svg
                   description: Container registry
         - type: monitor
           title: Status
@@ -358,7 +358,7 @@ configMaps:
           sites:
             - title: Argo CD
               url: https://argocd.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: di:argo-cd.svg
               alt-status-codes: [401, 403]
             - title: Grafana
               url: https://grafana.{{ .Values.global.baseDomain }}
@@ -374,7 +374,7 @@ configMaps:
               alt-status-codes: [401, 403]
             - title: Argo Workflows
               url: https://ci.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: di:argo-cd.svg
               alt-status-codes: [401, 403]
             - title: Backstage
               url: https://backstage.{{ .Values.global.baseDomain }}
@@ -386,11 +386,11 @@ configMaps:
               alt-status-codes: [401, 403]
             - title: Kargo
               url: https://kargo.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: di:argo-cd.svg
               alt-status-codes: [401, 403]
             - title: Registry
               url: https://registry.{{ .Values.global.baseDomain }}
-              icon: di:docker.svg
+              icon: di:zot-registry.svg
               alt-status-codes: [401, 403]
 rawResources:
   # The weather's city from OpenBao (platform/infra-secrets pushes OpenTofu's value)

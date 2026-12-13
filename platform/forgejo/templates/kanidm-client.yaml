@@ -10,6 +10,9 @@ spec:
   displayname: Forgejo
   # Confidential client; Forgejo also sends PKCE (S256), which Kanidm requires
   origin: https://{{ .Values.host }}.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://kanidm-icons.kanidm.svc.cluster.local/{{ .Values.host }}.png
   redirectUrl:
     - https://{{ .Values.host }}.{{ .Values.global.baseDomain }}/user/oauth2/Kanidm/callback
   disableConsentPrompt: true

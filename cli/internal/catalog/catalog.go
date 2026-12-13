@@ -46,8 +46,8 @@ type appFile struct {
 	Homelab []appItem                               `yaml:"homelab"`
 }
 
-// Generate returns every generated file by its path under root
-func Generate(root string) (map[string][]byte, error) {
+// readEntries reads and checks every description
+func readEntries(root string) ([]entry, error) {
 	apps, err := readApps(root)
 	if err != nil {
 		return nil, err
@@ -74,6 +74,16 @@ func Generate(root string) (map[string][]byte, error) {
 				return nil, fmt.Errorf("%s: a Glance entry's name and description hold no ${ and no newline: %q", e.Title, text)
 			}
 		}
+	}
+
+	return entries, nil
+}
+
+// Generate returns every generated text file by its path under root (the icons are Write's: they need the network)
+func Generate(root string) (map[string][]byte, error) {
+	entries, err := readEntries(root)
+	if err != nil {
+		return nil, err
 	}
 
 	files := map[string][]byte{"catalog-info.yaml": entryPoint()}
@@ -111,6 +121,9 @@ func Write(root string) error {
 	if err != nil {
 		return err
 	}
+	if err := writeIcons(root); err != nil {
+		return err
+	}
 	for path, content := range files {
 		full := filepath.Join(root, path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil { //#nosec G301 -- a repository directory for generated catalog files, world-readable like the rest of the tree
@@ -136,6 +149,11 @@ func Check(root string) error {
 			stale = append(stale, path)
 		}
 	}
+	icons, err := staleIcons(root)
+	if err != nil {
+		return err
+	}
+	stale = append(stale, icons...)
 	if len(stale) == 0 {
 		return nil
 	}

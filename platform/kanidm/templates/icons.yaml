@@ -1,0 +1,94 @@
+# The apps' icons, for Kanidm's application list: each KanidmOAuth2Client's spec.image names one here, and kaniop
+# downloads it (and checks it again now and then) inside the cluster, never from the internet. The files are
+# icons/<host>.png, written by lab catalog generate from each app's homelab/icon
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kanidm-icons
+  namespace: {{ .Release.Namespace }}
+binaryData:
+{{- range $path, $_ := .Files.Glob "icons/*.png" }}
+  {{ base $path }}: {{ $.Files.Get $path | b64enc }}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kanidm-icons
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: kanidm-icons
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kanidm-icons
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kanidm-icons
+      annotations:
+        # A new icon set restarts the server (a ConfigMap volume would follow anyway, after the kubelet's sync)
+        homelab/icons: {{ .Files.Glob "icons/*.png" | toString | sha256sum | trunc 16 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: {{ .Values.icons.image }}
+          env:
+            - name: SERVER_PORT
+              value: "8080"
+            - name: SERVER_ROOT
+              value: /icons
+            # A ConfigMap volume's files are symlinks into ..data, which static-web-server refuses by default (403)
+            - name: SERVER_DISABLE_SYMLINKS
+              value: "false"
+            - name: SERVER_DIRECTORY_LISTING
+              value: "false"
+            - name: SERVER_HEALTH
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: icons
+              mountPath: /icons
+              readOnly: true
+      volumes:
+        - name: icons
+          configMap:
+            name: kanidm-icons
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kanidm-icons
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: kanidm-icons
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

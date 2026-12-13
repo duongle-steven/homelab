@@ -10,6 +10,9 @@ spec:
     namespace: kanidm
   displayname: Kiali
   origin: https://{{ .Values.host }}.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://kanidm-icons.kanidm.svc.cluster.local/{{ .Values.host }}.png
   # Kiali's redirect URI is its web root (server.web_fqdn and web_root in templates/config.yaml)
   redirectUrl:
     - https://{{ .Values.host }}.{{ .Values.global.baseDomain }}/kiali

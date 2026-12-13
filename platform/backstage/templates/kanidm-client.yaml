@@ -10,6 +10,9 @@ spec:
   displayname: Backstage
   # Confidential client; Backstage's OIDC provider sends PKCE (S256), which Kanidm requires
   origin: https://{{ .Values.host }}.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://kanidm-icons.kanidm.svc.cluster.local/{{ .Values.host }}.png
   redirectUrl:
     - https://{{ .Values.host }}.{{ .Values.global.baseDomain }}/api/auth/oidc/handler/frame
   disableConsentPrompt: true

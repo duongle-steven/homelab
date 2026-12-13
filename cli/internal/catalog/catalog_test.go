@@ -94,7 +94,9 @@ annotations:
   homelab/description: mTLS between pods
 `
 
+// fixture is a small repository; its icons download from a fake (fakeFetch), never the network
 func fixture(t *testing.T) string {
+	fakeFetch(t)
 	return repo(t, map[string]string{
 		"apps/glance.yaml":             glance,
 		"apps/media.yaml":              media,
