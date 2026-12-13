@@ -1,4 +1,5 @@
-// Package guard decides whether a commit may reach production: origin/master, green checks, a merged pull request.
+// Package guard decides whether a commit may reach production: a release tag proved by sandbox-rc (VerifyRelease), or,
+// until releases by tag replace it, origin/master with green checks and a merged pull request (Verify).
 package guard
 
 import (

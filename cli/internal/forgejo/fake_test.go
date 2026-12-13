@@ -60,6 +60,8 @@ type fakeForgejo struct {
 	// teams grants a permission through a team (Forgejo reports the higher one)
 	teams      map[string]string
 	protection map[string]any
+	// tagProtections are ops/homelab's protected tags by id
+	tagProtections map[int64]map[string]any
 	// releases is ops/releases (Kargo's versions): its own collaborators and protection
 	releases fakeRepo
 	orgTeams map[int64]*fakeTeam
@@ -372,6 +374,39 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(http.StatusOK, f.releases.protection)
+	case path == "/repos/ops/homelab/tag_protections" && r.Method == http.MethodGet && admin:
+		list := []map[string]any{}
+		ids := make([]int64, 0, len(f.tagProtections))
+		for id := range f.tagProtections {
+			ids = append(ids, id)
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			list = append(list, f.tagProtections[id])
+		}
+		reply(http.StatusOK, list)
+	case path == "/repos/ops/homelab/tag_protections" && r.Method == http.MethodPost && admin:
+		if f.tagProtections == nil {
+			f.tagProtections = map[int64]map[string]any{}
+		}
+		f.nextID++
+		body["id"] = f.nextID
+		f.tagProtections[f.nextID] = body
+		reply(http.StatusCreated, body)
+	case len(parts) == 5 && path[:len("/repos/ops/homelab/tag_protections/")] == "/repos/ops/homelab/tag_protections/" && r.Method == http.MethodPatch && admin:
+		var id int64
+		_, _ = fmt.Sscan(parts[4], &id)
+		tp := f.tagProtections[id]
+		if tp == nil {
+			reply(http.StatusNotFound, nil)
+			return
+		}
+		for k, v := range body {
+			if v != nil {
+				tp[k] = v
+			}
+		}
+		reply(http.StatusOK, tp)
 	case path == "/repos/ops/homelab/branch_protections/master" && r.Method == http.MethodGet && admin:
 		if f.protection == nil {
 			reply(http.StatusNotFound, nil)

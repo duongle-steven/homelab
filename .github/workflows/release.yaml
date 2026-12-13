@@ -1,0 +1,64 @@
+# Cuts a release candidate from master's HEAD (just release; docs/how-to-guides/releases.md): lab release plan computes
+# the next version vX.Y.Z and its candidate vX.Y.Z-rc.N from the commits since the last release, refusing nothing new
+# or a breaking commit without an Upgrade: footer; checks must have succeeded on HEAD. The candidate tag and its
+# prerelease are made with the release App's token (vars.RELEASE_APP_CLIENT_ID, secrets.RELEASE_APP_KEY), the only
+# actor the ruleset protect-release-tags lets create v* tags, and a tag it pushes starts sandbox-rc.yaml, which proves
+# and promotes it (a tag pushed with GITHUB_TOKEN would start no workflow).
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read  # checks on HEAD
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # the commits since the last release
+          fetch-tags: true
+          persist-credentials: false
+      # No Nix cache (cache-nix-action): a release's proof and its tags never restore what another run saved
+      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702  # v31.11.2
+      - name: the plan (version, candidate, notes)
+        run: |
+          nix develop --command scripts/lab release plan --json > plan.json
+          jq -r .notes plan.json > notes.md
+          echo "CANDIDATE=$(jq -r .candidate plan.json)" >> "$GITHUB_ENV"
+          jq -r '"version \(.version), candidate \(.candidate)"' plan.json
+      - name: checks succeeded on HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          latest=$(gh api "repos/$REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=checks&per_page=100" \
+            --jq '.check_runs | max_by(.id) | "\(.status) \(.conclusion)"')
+          if [ "$latest" != "completed success" ]; then
+            echo "checks on $GITHUB_SHA: ${latest:-not run}; cut again once it succeeded" >&2
+            exit 1
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          permission-contents: write
+      - name: tag the candidate and publish its prerelease
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          # One call creates the tag on HEAD and its prerelease, so a failure leaves neither and the cut can run again;
+          # the tag, made with the App's token, starts sandbox-rc
+          gh release create "$CANDIDATE" --repo "$REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$CANDIDATE" --notes-file notes.md
+          echo "Candidate $CANDIDATE on $GITHUB_SHA: sandbox-rc proves it" >> "$GITHUB_STEP_SUMMARY"

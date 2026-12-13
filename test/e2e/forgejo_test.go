@@ -102,6 +102,16 @@ var _ = Describe("ForgejoDeploy", Label("sandbox", "testbed", "forgejo", "deploy
 		Expect(err).NotTo(HaveOccurred(), "a write collaborator could not push a branch:\n%s", out)
 		out, err = forgejoGit(ctx, clone, probe, probePassword, "push", "--quiet", "origin", "HEAD:refs/heads/master")
 		Expect(err).To(HaveOccurred(), "a write collaborator outside the allowlist pushed master:\n%s", out)
+		// Release tags (v*): only deploy pushes or deletes them, whatever a collaborator's permission
+		const releaseTag = "v9.9.9-test"
+		out, err = forgejoGit(ctx, clone, probe, probePassword, "push", "--quiet", "origin", "HEAD:refs/tags/"+releaseTag)
+		Expect(err).To(HaveOccurred(), "a write collaborator outside the allowlist pushed a release tag:\n%s", out)
+		out, err = forgejoGit(ctx, clone, "deploy", deploy, "push", "--quiet", "origin", "HEAD:refs/tags/"+releaseTag)
+		Expect(err).NotTo(HaveOccurred(), "deploy could not push a release tag:\n%s", out)
+		out, err = forgejoGit(ctx, clone, probe, probePassword, "push", "--quiet", "origin", ":refs/tags/"+releaseTag)
+		Expect(err).To(HaveOccurred(), "a write collaborator outside the allowlist deleted a release tag:\n%s", out)
+		out, err = forgejoGit(ctx, clone, "deploy", deploy, "push", "--quiet", "origin", ":refs/tags/"+releaseTag)
+		Expect(err).NotTo(HaveOccurred(), "deploy could not delete the test tag:\n%s", out)
 		_, _ = forgejoGit(ctx, clone, probe, probePassword, "push", "--quiet", "origin", ":refs/heads/"+probe)
 
 		// Site admins are refused too (Forgejo's protection applies to them)

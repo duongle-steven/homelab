@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/duongle-steven/homelab/cli/internal/env"
 	"github.com/duongle-steven/homelab/cli/internal/forgejo"
 	"github.com/duongle-steven/homelab/cli/internal/guard"
+	"github.com/duongle-steven/homelab/cli/internal/release"
 	"github.com/duongle-steven/homelab/cli/internal/scope"
 	"github.com/duongle-steven/homelab/cli/internal/secrets"
 	"github.com/spf13/cobra"
@@ -35,9 +37,12 @@ func newInfraForgejoCmd() *cobra.Command {
 	verify := &cobra.Command{
 		Use:   "verify",
 		Short: "Check that HEAD may be deployed to production",
-		Long:  "Pass only when the checkout is origin/master without uncommitted changes, its check checks succeeded, the pull request merged into master as HEAD has a succeeded check sandbox on its head, and the environment config.json's release_proof names marked a commit that proved what HEAD changes since what production runs (or --skip-proof gives a reason). A running check or an API error fails. With --break-glass (GitHub down): a clean checkout whose HEAD fast-forwards ops/homelab's master, asking no GitHub.",
+		Long:  "Pass only when the checkout is origin/master without uncommitted changes, its check checks succeeded, the pull request merged into master as HEAD has a succeeded check sandbox on its head, and the environment config.json's release_proof names marked a commit that proved what HEAD changes since what production runs (or --skip-proof gives a reason). A running check or an API error fails. With --version vX.Y.Z (a release): HEAD at the tag locally and on GitHub, its GitHub Release published, a sandbox-rc run of one of its candidates succeeded on HEAD, checks on HEAD (or a merge's second parent with the same tree), and the version one minor after the highest v* tag on ops/homelab; its upgrade notes are printed. With --break-glass (GitHub down): a clean checkout whose HEAD fast-forwards ops/homelab's master, asking no GitHub.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if _, err := versionTarget(cmd); err != nil {
+				return err
+			}
 			e, err := forgejoEnv(cmd)
 			if err != nil {
 				return err
@@ -110,9 +115,16 @@ func newInfraForgejoCmd() *cobra.Command {
 		Long:  "Production: only after verify's guards pass (or, with --break-glass while GitHub is down, from a clean checkout), never forced (roll back with a revert through a pull request). Sandbox: a commit with HEAD's tree on top of what the sandbox's Forgejo holds.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			target, err := versionTarget(cmd)
+			if err != nil {
+				return err
+			}
 			e, err := forgejoEnv(cmd)
 			if err != nil {
 				return err
+			}
+			if target != nil && e.Name != "production" {
+				return fmt.Errorf("--version deploys production only")
 			}
 			commit, err := pushCommit(cmd, e, verifyProduction)
 			if err != nil {
@@ -137,24 +149,43 @@ func newInfraForgejoCmd() *cobra.Command {
 					return err
 				}
 			}
+			if target != nil {
+				// verify checked the order already; a break-glass push checks it here, Forgejo answering
+				versions, err := forgejo.DeployedVersions(ctx, s.ep, e.Root, deploy["token"])
+				if err != nil {
+					return fmt.Errorf("the running version (ops/homelab's v* tags): %w", err)
+				}
+				if err := releaseOrder(io.Discard, e.Root, *target, versions); err != nil {
+					return err
+				}
+				// before master moves: a release tag elsewhere on Forgejo stops the deploy here
+				if err := forgejo.CheckTag(ctx, s.ep, e.Root, deploy["token"], target.String()); err != nil {
+					return err
+				}
+			}
 			deployed, err := forgejo.Deployed(ctx, s.ep, e.Root, deploy["token"])
 			if err != nil {
 				return err
 			}
 			if deployed == commit {
 				_, err = fmt.Fprintf(cmd.OutOrStdout(), "ops/homelab's master already is %.12s: nothing to push.\n", commit)
+			} else if err = forgejo.Push(ctx, s.ep, e.Root, deploy["token"], commit); err == nil {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "Deployed %.12s to ops/homelab.\n", commit)
+			}
+			if err != nil || target == nil {
 				return err
 			}
-			if err := forgejo.Push(ctx, s.ep, e.Root, deploy["token"], commit); err != nil {
+			if err := forgejo.PushTag(ctx, s.ep, e.Root, deploy["token"], target.String()); err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Deployed %.12s to ops/homelab.\n", commit)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "ops/homelab holds %s.\n", target)
 			return err
 		},
 	}
 	verify.Flags().String("break-glass", "", "when GitHub is down: instead of GitHub's checks, a clean checkout that fast-forwards ops/homelab's master (docs/how-to-guides/deploy-to-forgejo.md)")
 	push.Flags().String("break-glass", "", "production only, when GitHub is down: skip verify's GitHub checks for this reason (docs/how-to-guides/deploy-to-forgejo.md)")
 	for _, c := range []*cobra.Command{verify, push} {
+		c.Flags().String("version", "", "production: deploy release vX.Y.Z (HEAD at its tag), a promoted candidate, one minor after the running one (docs/how-to-guides/releases.md); without it the merged-pull-request rule (until releases by tag replace it)")
 		c.Flags().String("skip-proof", "", "release without release_proof's environment proving what it changes, for this reason (recorded as the commit's status; docs/installation/testbed.md)")
 		// A break-glass deploy checks no proof, and GitHub, down, could not record a skip's reason: refused, never ignored
 		c.MarkFlagsMutuallyExclusive("break-glass", "skip-proof")
@@ -185,9 +216,22 @@ func verifyProduction(cmd *cobra.Command, e env.Env) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	gh := guard.GitHub{BaseURL: "https://api.github.com", HTTP: &http.Client{Timeout: 30 * time.Second}}
+	target, err := versionTarget(cmd)
+	if err != nil {
+		return "", err
+	}
+	if target != nil {
+		return verifyRelease(cmd, e, *target, repository, releaseSources{
+			gh: gh,
+			verify: func(ctx context.Context, root, repository string, v release.Version) (string, error) {
+				return guard.VerifyRelease(ctx, root, repository, v, gh)
+			},
+			forgejo: forgejoReleases,
+		})
+	}
 	ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
 	defer cancel()
-	gh := guard.GitHub{BaseURL: "https://api.github.com", HTTP: &http.Client{Timeout: 30 * time.Second}}
 	head, err := guard.Verify(ctx, e.Root, repository, gh)
 	if err != nil {
 		return "", err
@@ -195,13 +239,122 @@ func verifyProduction(cmd *cobra.Command, e env.Env) (string, error) {
 	if err := sameCommit(head, expected); err != nil {
 		return "", err
 	}
-	return head, verifyProof(cmd, e, repository, head, gh)
+	return head, verifyProof(cmd, e, repository, head, gh, func(ctx context.Context) (string, string, error) {
+		pullHead, err := gh.MergedPullHead(ctx, repository, head)
+		return productionDeployed(ctx, cmd, e), pullHead, err
+	})
+}
+
+// versionTarget is --version's release, nil without the flag; a candidate or anything but vX.Y.Z is refused.
+func versionTarget(cmd *cobra.Command) (*release.Version, error) {
+	flag := cmd.Flags().Lookup("version")
+	if flag == nil || !flag.Changed {
+		return nil, nil
+	}
+	v, err := release.Parse(flag.Value.String())
+	if err != nil {
+		return nil, err
+	}
+	if v.RC != 0 {
+		return nil, fmt.Errorf("%s is a candidate: production deploys only a release (%s, once promoted)", v, v.Final())
+	}
+	return &v, nil
+}
+
+// releaseSources are what a --version verify reads: GitHub (the release and its proof) and Forgejo (what runs).
+type releaseSources struct {
+	gh      guard.GitHub
+	verify  func(ctx context.Context, root, repository string, v release.Version) (string, error)
+	forgejo func(ctx context.Context, e env.Env) (master string, versions []string, err error)
+}
+
+// verifyRelease is verify --version: the release tag at HEAD, published and proved (guard.VerifyRelease), one minor
+// after the running release (Forgejo's v* tags), its upgrade notes printed, and the testbed's proof as before, its
+// candidates walked from the release back to what production runs.
+func verifyRelease(cmd *cobra.Command, e env.Env, target release.Version, repository string, src releaseSources) (string, error) {
+	expected, err := cmd.Flags().GetString("commit")
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Minute)
+	defer cancel()
+	head, err := src.verify(ctx, e.Root, repository, target)
+	if err != nil {
+		return "", err
+	}
+	if err := sameCommit(head, expected); err != nil {
+		return "", err
+	}
+	master, versions, err := src.forgejo(ctx, e)
+	if err != nil {
+		return "", fmt.Errorf("production's Forgejo is unreachable, and --version needs the running version (ops/homelab's v* tags): %w", err)
+	}
+	if err := releaseOrder(cmd.OutOrStdout(), e.Root, target, versions); err != nil {
+		return "", err
+	}
+	return head, verifyProof(cmd, e, repository, head, src.gh, func(context.Context) (string, string, error) { return master, head, nil })
+}
+
+// forgejoReleases reads ops/homelab's master and v* tags on production's Forgejo.
+func forgejoReleases(ctx context.Context, e env.Env) (string, []string, error) {
+	s, err := openSession(ctx, e)
+	if err != nil {
+		return "", nil, err
+	}
+	defer func() { _ = s.close(context.Background()) }()
+	deploy, err := s.store.Read(ctx, forgejo.DeployPath)
+	if err != nil {
+		return "", nil, err
+	}
+	if deploy["token"] == "" {
+		return "", nil, fmt.Errorf("no deploy token in OpenBao (secret/%s): run lab infra forgejo sync first", forgejo.DeployPath)
+	}
+	master, err := forgejo.Deployed(ctx, s.ep, e.Root, deploy["token"])
+	if err != nil {
+		return "", nil, err
+	}
+	versions, err := forgejo.DeployedVersions(ctx, s.ep, e.Root, deploy["token"])
+	return master, versions, err
+}
+
+// releaseOrder refuses target unless it may follow the running release (the highest release tag in versions; none
+// deployed by tag allows any), then prints the upgrade notes from the running release (exclusive) to HEAD, the target.
+func releaseOrder(out io.Writer, root string, target release.Version, versions []string) error {
+	var running *release.Version
+	for _, tag := range versions {
+		v, err := release.Parse(tag)
+		if err != nil || v.RC != 0 || v.Less(release.First) {
+			continue
+		}
+		if running == nil || running.Less(v) {
+			running = &v
+		}
+	}
+	if err := release.Allowed(running, target); err != nil {
+		return err
+	}
+	from, label := "", "nothing deployed by tag"
+	if running != nil {
+		from, label = running.String(), running.String()
+		if _, err := exec.Command("git", "-C", root, "rev-parse", "--verify", "--quiet", "refs/tags/"+from).Output(); err != nil {
+			return fmt.Errorf("the running release %s is not a local tag, so its upgrade notes cannot be read: git fetch --tags origin", from)
+		}
+	}
+	commits, err := release.Commits(root, from, "HEAD")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "Upgrade notes from %s to %s:\n%s\n", label, target, upgradeSection(release.UpgradeNotes(commits)))
+	return err
 }
 
 // verifyProof refuses a release that changes what production's proving environment runs (config.json's release_proof)
 // unless a commit carries that environment's mark (guard.ProofGate), or --skip-proof gives a reason, recorded as the
 // release's status (docs/superpowers/specs/2026-11-02-testbed-design.md)
-func verifyProof(cmd *cobra.Command, e env.Env, repository, head string, gh guard.GitHub) error {
+//
+// candidates gives what production runs and the commit the proof's candidates start from (the merged pull request's
+// head, or the release itself with --version).
+func verifyProof(cmd *cobra.Command, e env.Env, repository, head string, gh guard.GitHub, candidates func(context.Context) (deployed, tip string, err error)) error {
 	proof, err := e.Proof()
 	if err != nil {
 		return err
@@ -224,16 +377,15 @@ func verifyProof(cmd *cobra.Command, e env.Env, repository, head string, gh guar
 	}
 	ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Minute)
 	defer cancel()
-	pullHead, err := gh.MergedPullHead(ctx, repository, head)
+	deployed, tip, err := candidates(ctx)
 	if err != nil {
 		return err
 	}
-	deployed := productionDeployed(ctx, cmd, e)
-	candidates, err := guard.ProofCandidates(e.Root, deployed, pullHead)
+	commits, err := guard.ProofCandidates(e.Root, deployed, tip)
 	if err != nil {
 		return err
 	}
-	if err := guard.ProofGate(ctx, e.Root, repository, proof, deployed, head, append([]string{head}, candidates...), gh); err != nil {
+	if err := guard.ProofGate(ctx, e.Root, repository, proof, deployed, head, append([]string{head}, commits...), gh); err != nil {
 		return err
 	}
 	if proof == "testbed" {
@@ -293,6 +445,19 @@ func pushCommit(cmd *cobra.Command, e env.Env, verify func(*cobra.Command, env.E
 	if err := sameCommit(head, expected); err != nil {
 		return "", err
 	}
+	target, err := versionTarget(cmd)
+	if err != nil {
+		return "", err
+	}
+	if target != nil {
+		tag, err := exec.Command("git", "-C", e.Root, "rev-parse", "--verify", "--quiet", "refs/tags/"+target.String()+"^{commit}").Output()
+		switch {
+		case err != nil:
+			return "", fmt.Errorf("no local tag %s: a break-glass deploy takes a release tag already fetched", target)
+		case strings.TrimSpace(string(tag)) != head:
+			return "", fmt.Errorf("HEAD %.12s is not %s (%.12s): git checkout %s", head, target, strings.TrimSpace(string(tag)), target)
+		}
+	}
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Break-glass deploy of %.12s without GitHub's checks: %s\nBring this commit to GitHub's master through a pull request into dev (merge commits only) once GitHub is back.\n", head, reason)
 	return head, err
 }
@@ -320,6 +485,17 @@ func verifyBreakGlass(cmd *cobra.Command, e env.Env) error {
 	}
 	if err := forgejo.FastForwards(ctx, s.ep, e.Root, deploy["token"], head); err != nil {
 		return err
+	}
+	if target, err := versionTarget(cmd); err != nil {
+		return err
+	} else if target != nil {
+		versions, err := forgejo.DeployedVersions(ctx, s.ep, e.Root, deploy["token"])
+		if err != nil {
+			return fmt.Errorf("the running version (ops/homelab's v* tags): %w", err)
+		}
+		if err := releaseOrder(cmd.OutOrStdout(), e.Root, *target, versions); err != nil {
+			return err
+		}
 	}
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "%.12s may be deployed (break-glass).\n", head)
 	return err
