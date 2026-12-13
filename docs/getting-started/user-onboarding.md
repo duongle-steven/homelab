@@ -20,6 +20,8 @@ Glance (`home.<domain>`) lists that deployment's apps with a link and a monitor 
 
 Other apps of the catalog (`apps/`) keep accounts of their own instead of Kanidm's: their guide says how to sign in.
 
+How to use each app, for the people who use it: [Using the apps](../apps/index.md).
+
 === "For user"
 
     ## Create user

@@ -3,7 +3,7 @@
 site_name: Khue's Homelab
 copyright: Copyright &copy; 2020 - 2024 Khue Doan
 
-repo_url: https://github.com/khuedoan/homelab
+repo_url: https://github.com/duongle-steven/homelab
 
 theme:
   favicon: https://github.com/khuedoan/homelab/assets/27996771/d33be1af-3687-4712-a671-4370da13cc92
@@ -52,6 +52,14 @@ nav:
   - Getting started:
     - getting-started/vpn-setup.md
     - getting-started/user-onboarding.md
+  - Using the apps:
+    - apps/index.md
+    - apps/account.md
+    - apps/matrix.md
+    - apps/actual-budget.md
+    - apps/paperless.md
+    - apps/opencloud.md
+    - apps/small-tools.md
   - Concepts:
     - concepts/pxe-boot.md
     - concepts/secrets-management.md
