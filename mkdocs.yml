@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 
-site_name: Khue's Homelab
+site_name: Homelab
+site_url: https://homelab.hoangduong.dev/
 copyright: Copyright &copy; 2020 - 2024 Khue Doan
 
 repo_url: https://github.com/khuedoan/homelab

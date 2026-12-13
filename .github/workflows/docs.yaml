@@ -1,0 +1,48 @@
+# The documentation (mkdocs.yml, docs/) published at homelab.hoangduong.dev through GitHub Pages, from master only, so
+# the site describes what a release deployed. Built in the Nix dev shell (mkdocs-material as the checks' docs check
+# runs it), without the Nix cache: this workflow publishes, and a cache shared with pull requests could poison it
+# (zizmor's cache-poisoning)
+name: docs
+
+on:
+  push:
+    branches: [master]
+    paths: [docs/**, mkdocs.yml, flake.lock]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702  # v31.11.2
+      - name: build
+        run: nix develop --command mkdocs build --strict --site-dir _site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write  # deploy-pages proves this run to GitHub Pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

@@ -160,3 +160,22 @@ pull request runs the whole suite on its head and cannot merge until it passes.
 GitHub disables the workflows of a fork now and then to save compute: no run starts, and a manual run answers
 `Actions has been disabled for this repository`, while Settings → Actions still shows them allowed. The Actions tab
 then shows "Workflows on this fork have been disabled": re-enable them there.
+
+## The documentation site
+
+`.github/workflows/docs.yaml` publishes `docs/` (this site) to GitHub Pages at `https://homelab.<domain>` on every
+push to `master` that changes `docs/`, `mkdocs.yml` or `flake.lock`, and on demand (`gh workflow run docs.yaml --ref
+master`): from `master` only, so it describes what a release deployed. It builds with `mkdocs build --strict` in the
+Nix dev shell, without the Nix cache (it publishes; zizmor's cache poisoning), and deploys with `actions/deploy-pages`
+(no `pages` branch). `docs/superpowers/` (specs, plans, deferred minors) is published but kept out of the navigation.
+
+The name is a DNS-only CNAME to `<owner>.github.io` in OpenTofu (`infra/_modules/cloudflare`, record `docs`), applied
+by `just infra deploy production`. Once, by hand, the repository's Pages are set to build from Actions with the custom
+domain and HTTPS enforced:
+
+```sh
+gh api -X POST repos/{owner}/{repo}/pages -f build_type=workflow
+gh api -X PUT repos/{owner}/{repo}/pages -f cname=homelab.<domain>      # after the record exists
+gh api -X PUT repos/{owner}/{repo}/pages -F https_enforced=true         # once Pages issued the certificate
+gh repo edit --homepage https://homelab.<domain>
+```
