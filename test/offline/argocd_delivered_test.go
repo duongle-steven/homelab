@@ -7,8 +7,8 @@ import (
 	"testing"
 	"text/template"
 
-	sprig "github.com/go-task/slim-sprig/v3"
 	"github.com/duongle-steven/homelab/test/internal/repo"
+	sprig "github.com/go-task/slim-sprig/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
