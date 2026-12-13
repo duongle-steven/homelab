@@ -4,7 +4,7 @@ Every secret the homelab makes is in a catalog (`cli/internal/rotate/catalog.yam
 reads it, how it is replaced and how often. `lab` replaces it by its own method, with no outage where the other side
 allows two values at once (several tokens per user, a new token before the old one goes), and otherwise with the
 shortest one it can: a restart of the readers, after waiting for the golden path to have no running step. The design is
-[step 11b's](../superpowers/specs/2026-10-24-secrets-rotation-design.md).
+[step 11b's](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-10-24-secrets-rotation-design.md).
 
 ## What is due
 

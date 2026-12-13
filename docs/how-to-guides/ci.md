@@ -167,7 +167,7 @@ then shows "Workflows on this fork have been disabled": re-enable them there.
 push to `master` that changes `docs/`, `mkdocs.yml` or `flake.lock`, and on demand (`gh workflow run docs.yaml --ref
 master`): from `master` only, so it describes what a release deployed. It builds with `mkdocs build --strict` in the
 Nix dev shell, without the Nix cache (it publishes; zizmor's cache poisoning), and deploys with `actions/deploy-pages`
-(no `pages` branch). `docs/superpowers/` (specs, plans, deferred minors) is published but kept out of the navigation.
+(no `pages` branch). `docs/superpowers/` (specs, plans, deferred minors) stays off the site (`exclude_docs`): pages link to a spec on GitHub.
 
 The name is a DNS-only CNAME to `<owner>.github.io` in OpenTofu (`infra/_modules/cloudflare`, record `docs`), applied
 by `just infra deploy production`. Once, by hand, the repository's Pages are set to build from Actions with the custom

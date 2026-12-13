@@ -297,7 +297,7 @@ was never enrolled without draining it.
   `values-testbed.yaml`
 - Images through the sandbox's pull-through caches (`registry_mirrors` in `infra/testbed/cluster/config.json`, forwarded
   from the bridge to the caches' k3d addresses by `homelab-testbed-cache-proxy`), with a direct pull when a cache is not there; production pulls
-  directly ([the design](../superpowers/specs/2026-12-03-testbed-registry-cache-design.md))
+  directly ([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-03-testbed-registry-cache-design.md))
 - No Kyverno and no monitoring operator: the `PolicyException`s and `PodMonitor`s of the charts it runs are off, listed as
   `not_run` in `infra/testbed/release-paths.yaml`, so a release changing only those needs no testbed run
 - ServiceLB is off on the nodes, as in production; the sandbox keeps it
