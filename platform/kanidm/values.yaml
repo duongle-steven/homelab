@@ -1,4 +1,8 @@
-kaniop: {}
+kaniop:
+  # CRDs come from system/crds, applied by the bootstrap: the chart's own hook server-side applies them with force
+  # before every sync, fighting it as a second field manager
+  crdApply:
+    enabled: false
 kanidm:
   # Host label: Kanidm serves auth.<global.baseDomain>
   host: auth
