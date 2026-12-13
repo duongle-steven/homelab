@@ -111,8 +111,9 @@ kyverno-policies:
         expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
   # The golden path's build pods run in user namespaces (hostUsers: false, platform/ci)
   podSecurityUserNamespaces: true
-# Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there
-registries: [docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, code.forgejo.org, public.ecr.aws, lscr.io]
+# Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there. linuxserver's images
+# come from ghcr.io, not lscr.io: its front answers 429 often enough to abort Renovate's whole run
+registries: [docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, code.forgejo.org, public.ecr.aws]
 # Images GitHub Actions signs keyless on master with their SBOM (templates/signed-image-policies.yaml): production only
 signedImages:
   enabled: true

@@ -25,6 +25,9 @@ controllers:
         env:
           TS_HOSTNAME: homelab-router
           TS_USERSPACE: false
+          # The nodes' kernel has no legacy iptables tables, and tailscale's guess chose legacy: its router config failed,
+          # with no SNAT for the subnet routes, so the Gateway's replies to a device never came back (2026-12-12)
+          TS_DEBUG_FIREWALL_MODE: nftables
           TS_KUBE_SECRET: tailscale
           # The LAN Gateway and Blocky (the tailnet's DNS: docs/how-to-guides/lan-dns.md)
           TS_ROUTES: '{{ $routes := list }}{{ with .Values.global.addresses.gatewayVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ with .Values.global.addresses.dnsVIP }}{{ $routes = append $routes (printf "%s/32" .) }}{{ end }}{{ join "," $routes }}'

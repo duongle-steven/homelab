@@ -45,6 +45,30 @@ accepted:
     reason: >-
       Buildah's chroot isolation (the golden path's build step, platform/ci) runs its own binary from a sealed memfd, as runc does
       against CVE-2019-5736; any other memfd execution still alerts
+  - rule: Fileless execution via memfd_create
+    name: buildah-seccomp-spec
+    fields: [k8s.ns.name, container.image.repository, proc.exepath]
+    comps: [startswith, "=", "in"]
+    values: [["seccomp-test-", "quay.io/buildah/stable", ["memfd:buildah-chroot-runtime", "memfd:buildah-chroot-exec"]]]
+    reason: >-
+      The same re-exec in TestbedSeccomp's namespaces (test/e2e/testbed_test.go: Buildah under the Localhost profile on
+      the nodes, run on the testbed and production), so a run of the node specs does not page
+  - rule: Read sensitive file untrusted
+    name: systemd-executor-pam
+    fields: [container.id, proc.exepath]
+    comps: ["=", endswith]
+    values: [[host, /lib/systemd/systemd-executor]]
+    reason: >-
+      systemd 258 and later start a unit through systemd-executor, run from a file descriptor (so its name is that
+      number, e.g. 16), which runs PAM for user@ sessions: /etc/shadow and /etc/pam.d at every SSH login to a node
+  - rule: Read sensitive file untrusted
+    name: nixos-activation
+    fields: [container.id, proc.name, proc.pname]
+    comps: ["=", "=", "="]
+    values: [[host, activate, .switch-to-conf], [host, perl, activate]]
+    reason: >-
+      NixOS's activation (switch-to-configuration, then update-users-groups.pl) reads /etc/shadow when a node takes a
+      new configuration (lab cluster upgrade)
 acceptedWorkstation: []
 
 # Off on the testbed: their kinds come from Kyverno and the monitoring operator, which it does not run

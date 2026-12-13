@@ -62,6 +62,19 @@ route:
       - name: '{{ .Values.global.publicGateway }}'
         namespace: istio-system
         sectionName: https
+    rules:
+      - backendRefs:
+          - identifier: main
+            port: 80
+        # The public apps' security headers (test/offline/public_surface_test.go): HSTS is Cloudflare's
+        # (infra/_modules/cloudflare), a CSP each app's own
+        filters:
+          - type: ResponseHeaderModifier
+            responseHeaderModifier:
+              set:
+                - {name: X-Content-Type-Options, value: nosniff}
+                - {name: Referrer-Policy, value: strict-origin-when-cross-origin}
+                - {name: X-Frame-Options, value: SAMEORIGIN}
 persistence:
   data:
     # Backed up off-site daily (docs/how-to-guides/backup-and-restore.md)

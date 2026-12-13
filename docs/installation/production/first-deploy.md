@@ -89,7 +89,8 @@ spec passed. Auto-sync resumed after release 3.
 - `EtcdSlowDisk` 16 hours on: p99 WAL fsync 14–15 ms on all three nodes (p50 under 2 ms), no leader change in 24
   hours, disks under 10% busy. The Samsung disks now miss the budget too, so it is not only `homelab-1`'s disk. Ceph's
   OSD shares each disk with etcd. Not acted on: the rule's trigger is a leader change or k3s losing leases, and
-  neither happened. Look again after the power cut with data.
+  neither happened. Look again after the power cut with data. Decided on 2026-12-12 (#196): 10 ms stays the target
+  on Grafana's etcd dashboard, and `EtcdSlowDisk` alerts at 50 ms for an hour.
 - `CephNodeDiskspaceWarning` on every node for `/` and `/nix/store`: Ceph's rule extrapolates the last 48 hours, which
   hold the first image pulls. The disks are 33–38% used. It ends once the growth flattens.
 
@@ -141,7 +142,23 @@ it rang for one dropped event of 60 million.
 (OpenTofu renames its own record to that name, and Cloudflare refuses a second CNAME of the same name), then check
 `https://ntfy.<domain>/v1/health` and that the old `homelab-production-tunnel` record is gone.
 
+## Release 5 (2026-12-12)
+
+Release 5 (pull request #189: #188, #190, #191) deployed at stage `all` and was tagged `prod-2026.12.12`: the
+Tunnel's record renamed in place (the plan showed `~ name`, after the hand-made record was deleted), `www`, `draw` and
+`ntfy` answering, the new alert format and Falco's threshold live. Its first sandbox run failed `BackupRestore`'s
+local restore, which crossed the hour: the hourly snapshot taken after the spec lost its data was the newest, so the
+spec now restores `--at` its own snapshot (#190). The first `just infra deploy production` after `cf auth login`
+failed in unit `cloudflare` with R2's 401: `lab` had just made the state's R2 token, and its first use came within the
+same second; the run again passed with the same token.
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 28 | `ImageExposedSecret` for an app the sandbox never runs | its image carries upstream's self-signed TLS key for a port the app neither serves nor allows | accepted by path in `system/trivy-operator` with the reason (#191) |
+| 29 | A phone on the tailnet reached the router (through DERP) but no LAN page loaded | Tailscale chose legacy iptables, which the nodes' kernel lacks: its router config failed and the subnet routes had no SNAT, so the Gateway's replies left by the node's default route; `TailnetRouter` checked only the login and the routes | live: Application `tailscale`'s auto-sync off and `TS_DEBUG_FIREWALL_MODE=nftables` set on the Deployment; the phone then opened Argo CD and Glance; release 6: the same setting in `apps/tailscale.yaml` (#192), `TailnetRouter` failing on Tailscale's firewall health warning, then auto-sync back on |
+
 ## Next
 
-Release 5 with the Tunnel's record (27). healthchecks.io, the external dead man's switch, waits for real production
+Release 6 with the router's nftables (29), then auto-sync back on for `tailscale`:
+`kubectl -n argocd patch application tailscale --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'`. healthchecks.io, the external dead man's switch, waits for real production
 *(user, 2026-12-11)*.

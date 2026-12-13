@@ -30,8 +30,8 @@ renovate:
           capabilities:
             drop: [ALL]
         env:
-          - name: APP_ID
-            value: "5406416"
+          - name: CLIENT_ID  # the App's client ID (App ID 5406416), which GitHub recommends as the JWT's issuer
+            value: Iv23liR3yFE2sOThOMAd
           - name: INSTALLATION_ID
             value: "173635875"
           # Only what Renovate needs, on every repository the App is installed on

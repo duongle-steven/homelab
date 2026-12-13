@@ -89,6 +89,15 @@ route:
       - backendRefs:
           - identifier: active
             port: 8080
+        # The public apps' security headers (test/offline/public_surface_test.go): HSTS is Cloudflare's
+        # (infra/_modules/cloudflare), a CSP each app's own
+        filters:
+          - type: ResponseHeaderModifier
+            responseHeaderModifier:
+              set:
+                - {name: X-Content-Type-Options, value: nosniff}
+                - {name: Referrer-Policy, value: strict-origin-when-cross-origin}
+                - {name: X-Frame-Options, value: SAMEORIGIN}
 # Kargo's signature check (platform/ci's ClusterAnalysisTemplate ci-signature) runs as it
 serviceAccount:
   ci-signature:

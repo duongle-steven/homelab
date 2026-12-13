@@ -6,7 +6,7 @@ The App's private key goes through OpenTofu into OpenBao and External Secrets in
 Each run mints its own installation token: the CronJob's initContainer `github-token` (the only container that mounts
 the key; `platform/renovate/files/github-token.js`) signs a JWT and asks GitHub for a token with Renovate's
 permissions, the Renovate container reads it from memory and revokes it when the run ends, failed or not. Passing
-trouble (the network, GitHub's 5xx or 429) is retried three times; a refused token (a wrong key, App ID or permission)
+trouble (the network, GitHub's 5xx or 429) is retried three times; a refused token (a wrong key, client ID or permission)
 fails the Job at once with GitHub's status and message (`kubectl -n renovate logs job/<job> -c github-token`). A
 failed run is retried once, a run stops after 55 minutes (its token lives an hour), and a failed Job reaches ntfy
 (`KubeJobFailed`). The pod runs as the image's user (uid 12021, gid 0) without privileges or a service account token.
@@ -19,12 +19,12 @@ failed run is retried once, a run stops after 55 minutes (its token lives an hou
 2. Repository permissions: Contents, Pull requests, Workflows, Issues (Renovate's Dependency Dashboard): **Read and
    write**; Commit statuses, Checks: **Read-only**; Metadata: Read-only (always). No organization or account
    permissions. "Only on this account".
-3. Create it, note the **App ID**, then **Generate a private key** (a `.pem` downloads once).
+3. Create it, note the **Client ID** (the JWT's issuer) and the **App ID**, then **Generate a private key** (a `.pem` downloads once).
 4. Install App → your account → **Only select repositories** → `homelab`. The installation's URL ends with its
    **installation ID** (`.../settings/installations/<id>`).
 5. The bot's user id, for Renovate's commit author: `gh api '/users/<app-name>[bot]' --jq .id`.
 
-App ID, installation ID and bot id are not secrets: they live in `platform/renovate/values.yaml`.
+Client ID, installation ID and bot id are not secrets: they live in `platform/renovate/values.yaml`.
 
 ## Give the key to production (once, and after a rotation)
 
