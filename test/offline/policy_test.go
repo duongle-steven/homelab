@@ -92,6 +92,18 @@ spec:
 	out, _ = check(elsewhere + "---\n" + exception)
 	assert.Contains(t, out, "require-run-as-nonroot Deployment/other/rooted", "an exception excused another namespace's workload")
 
+	// An image volume's reference is an image too: pinned and from an allowed registry
+	volume := func(ref string) string {
+		return deployment("mounted", "ghcr.io/x/app:1.2.3", true) + "      volumes:\n        - name: data\n          image: {reference: " + ref + "}\n"
+	}
+	out, err = check(volume("ghcr.io/x/data@sha256:" + strings.Repeat("c", 64)))
+	assert.NoError(t, err, out)
+	for ref, policy := range map[string]string{"ghcr.io/x/data:latest": "require-pinned-images", "evil.example/x/data:1.0": "allowed-registries"} {
+		out, err := check(volume(ref))
+		assert.Error(t, err, "image volume %s passed", ref)
+		assert.Contains(t, out, policy+" Deployment/fixture/mounted", "image volume %s", ref)
+	}
+
 	// docker.io is implied for a bare name; a digest pins
 	out, err = check(deployment("hub", "library/busybox@sha256:"+strings.Repeat("b", 64), true))
 	assert.NoError(t, err, out)

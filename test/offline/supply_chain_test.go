@@ -34,7 +34,7 @@ func renderKyverno(t *testing.T, env, expr string) string {
 func TestLabImagePolicy(t *testing.T) {
 	t.Parallel()
 	policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-lab-image")`
-	assert.Equal(t, "verify-ci-images\nverify-backstage-image\nverify-lab-image", renderKyverno(t, "", `select(.kind == "ImageValidatingPolicy") | .metadata.name`))
+	assert.Equal(t, "verify-ci-images\nverify-backstage-image\nverify-lab-image\nverify-tessdata-image", renderKyverno(t, "", `select(.kind == "ImageValidatingPolicy") | .metadata.name`))
 	assert.Equal(t, labImage, renderKyverno(t, "", policy+` | .spec.matchImageReferences[].glob`))
 	assert.Equal(t, "Audit", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
 	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
@@ -65,5 +65,27 @@ func TestBackstageImagePolicy(t *testing.T) {
 	assert.Contains(t, validations, "verifyImageSignatures")
 	assert.Contains(t, validations, "verifyAttestationSignatures")
 
+	assert.Empty(t, renderKyverno(t, "dev", policy+` | .metadata.name`))
+}
+
+// Tesseract's Vietnamese model (tessdata/Dockerfile) is built like lab's, signed keyless with its SBOM attested by
+// .github/workflows/tessdata-image.yaml on master; paperless mounts it as an image volume, not a container, so the
+// policy reads the pod's image volumes (an extractor), or it would judge nothing
+func TestTessdataImagePolicy(t *testing.T) {
+	t.Parallel()
+	policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-tessdata-image")`
+	assert.Equal(t, "ghcr.io/duongle-steven/homelab-tessdata-vie*", renderKyverno(t, "", policy+` | .spec.matchImageReferences[].glob`))
+	assert.Equal(t, "Audit", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
+	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
+	assert.Equal(t, "https://github.com/duongle-steven/homelab/.github/workflows/tessdata-image.yaml@refs/heads/master", renderKyverno(t, "", identity+` | .subject`))
+	assert.Equal(t, "volumes", renderKyverno(t, "", policy+` | .spec.images[].name`))
+	assert.Contains(t, renderKyverno(t, "", policy+` | .spec.images[].expression`), "v.image.?reference")
+	validations := renderKyverno(t, "", policy+` | [.spec.validations[].expression] | join(" ")`)
+	assert.Contains(t, validations, "images.volumes.map(image, verifyImageSignatures(")
+	assert.Contains(t, validations, "images.volumes.map(image, verifyAttestationSignatures(")
+	assert.NotContains(t, validations, "images.containers", "its image is never a container's")
+
+	// lab's and Backstage's policies keep reading containers
+	assert.Contains(t, renderKyverno(t, "", `select(.metadata.name == "verify-lab-image") | [.spec.validations[].expression] | join(" ")`), "images.containers")
 	assert.Empty(t, renderKyverno(t, "dev", policy+` | .metadata.name`))
 }
