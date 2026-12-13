@@ -185,3 +185,22 @@ func TestIconSourcesBroken(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(root, IconsDir, "sources.yaml"), []byte(":\n- ["), 0o644))
 	errorContains(t, Check(root), "sources.yaml")
 }
+
+// A file committed by hand whose recorded sha256 was edited to match is still judged: a PNG Kanidm takes, at most 128
+// pixels a side (what generate writes)
+func TestIconCheckJudgesCommittedFiles(t *testing.T) {
+	fakeFetch(t)
+	root := fixture(t)
+	must(t, Write(root))
+	for _, b := range [][]byte{pngOf("x"), []byte("<svg/>")} {
+		must(t, os.WriteFile(filepath.Join(root, IconsDir, "media.png"), b, 0o644))
+		sources := filepath.Join(root, IconsDir, sourcesFile)
+		raw, err := os.ReadFile(sources)
+		must(t, err)
+		have, err := readSources(root)
+		must(t, err)
+		must(t, os.WriteFile(sources, []byte(strings.Replace(string(raw), have["media"].SHA256, sum(b), 1)), 0o644))
+		errorContains(t, Check(root), IconsDir+"/media.png")
+		must(t, Write(root))
+	}
+}

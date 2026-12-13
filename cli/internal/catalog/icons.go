@@ -107,6 +107,16 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
+// servable is what generate writes, judged offline: a PNG Kanidm takes, at most iconSize pixels a side (a file
+// committed by hand with its recorded sha256 edited to match still fails)
+func servable(b []byte) bool {
+	if len(b) > maxIcon || !bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")) {
+		return false
+	}
+	config, err := png.DecodeConfig(bytes.NewReader(b))
+	return err == nil && config.Width <= iconSize && config.Height <= iconSize
+}
+
 // checkIcon refuses a download before it is decoded: anything but PNG (an SVG can carry a script), over the download
 // cap, or declaring more than maxPixels a side
 func checkIcon(url string, b []byte) error {
@@ -145,7 +155,7 @@ func writeIcons(root string) error {
 	for host, url := range want {
 		file := filepath.Join(dir, host+".png")
 		if old, ok := have[host]; ok && old.URL == url {
-			if b, err := os.ReadFile(file); err == nil && sum(b) == old.SHA256 { //#nosec G304 -- a file of the repository's icons directory
+			if b, err := os.ReadFile(file); err == nil && sum(b) == old.SHA256 && servable(b) { //#nosec G304 -- a file of the repository's icons directory
 				sources[host] = old
 				continue
 			}
@@ -213,7 +223,7 @@ func staleIcons(root string) ([]string, error) {
 			sourcesStale = true
 		}
 		b, err := os.ReadFile(filepath.Join(root, IconsDir, host+".png")) //#nosec G304 -- a file of the repository's icons directory
-		if err != nil || sum(b) != have[host].SHA256 {
+		if err != nil || sum(b) != have[host].SHA256 || !servable(b) {
 			stale = append(stale, IconsDir+"/"+host+".png")
 		}
 	}

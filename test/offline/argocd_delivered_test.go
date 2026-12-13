@@ -102,6 +102,33 @@ func TestDeliveredAppsReadReleases(t *testing.T) {
 	}
 }
 
+// routesTraffic tells whether an app file renders a Rollout whose canary routes traffic (rawResources' manifests; read,
+// not searched as text, so a comment naming trafficRouting does not count)
+func routesTraffic(t *testing.T, raw []byte) bool {
+	t.Helper()
+	var app struct {
+		RawResources map[string]struct {
+			Manifest struct {
+				Kind string `yaml:"kind"`
+				Spec struct {
+					Strategy struct {
+						Canary struct {
+							TrafficRouting map[string]any `yaml:"trafficRouting"`
+						} `yaml:"canary"`
+					} `yaml:"strategy"`
+				} `yaml:"spec"`
+			} `yaml:"manifest"`
+		} `yaml:"rawResources"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &app))
+	for _, r := range app.RawResources {
+		if r.Manifest.Kind == "Rollout" && len(r.Manifest.Spec.Strategy.Canary.TrafficRouting) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // The apps whose HTTPRoute weights Argo CD ignores are exactly those whose Rollout routes traffic (a canary through
 // the Gateway API plugin): read from every app file, so a new canary app cannot lose its weights to a sync, and a
 // blue-green app cannot lose its route changes
@@ -121,7 +148,7 @@ func TestCanaryAppsKeepTheirWeights(t *testing.T) {
 			"metadata": map[string]any{"annotations": map[string]any{"repository": "https://github.com/x/homelab", "revision": "abc"}},
 		}
 		patch := argoTemplate(t, appset, params)
-		canary := strings.Contains(string(raw), "trafficRouting:")
+		canary := routesTraffic(t, raw)
 		assert.Equal(t, canary, strings.Contains(patch, "backendRefs[].weight"), "%s: weights ignored exactly when it is a canary", name)
 	}
 }

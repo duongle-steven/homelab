@@ -36,8 +36,8 @@ jellyseerr:
   url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@a3b1928ca23eb004d33577c7473474aeb0d58bef/png/jellyseerr.png
   sha256: 26285899ea54a2526824ffbe1095b670cc7097191c384a424699f1af584f7ebe
 kargo:
-  url: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@a3b1928ca23eb004d33577c7473474aeb0d58bef/png/argo-cd.png
-  sha256: 366fc5573f487ea2d4fddef538a2a39d4dffb8ebaa8b163e8fd1e98b40fd08cb
+  url: https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png
+  sha256: 90a6f30e9cd158ed51d986677e3d22eb5b8143a9d8b0c60462f43c8475221105
 kiali:
   url: https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png
   sha256: b20a4989d4acc6e758ca1ae3c62a3933b4cf679e407b379fe9f49dcfa92905d1

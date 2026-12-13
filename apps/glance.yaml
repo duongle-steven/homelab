@@ -346,7 +346,7 @@ configMaps:
                   description: Git forge
                 - title: Kargo
                   url: https://kargo.{{ .Values.global.baseDomain }}
-                  icon: di:argo-cd.svg
+                  icon: https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png
                   description: Promotes our apps' versions
                 - title: Registry
                   url: https://registry.{{ .Values.global.baseDomain }}
@@ -386,7 +386,7 @@ configMaps:
               alt-status-codes: [401, 403]
             - title: Kargo
               url: https://kargo.{{ .Values.global.baseDomain }}
-              icon: di:argo-cd.svg
+              icon: https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png
               alt-status-codes: [401, 403]
             - title: Registry
               url: https://registry.{{ .Values.global.baseDomain }}

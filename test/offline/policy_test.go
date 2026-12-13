@@ -104,6 +104,39 @@ spec:
 		assert.Contains(t, out, policy+" Deployment/fixture/mounted", "image volume %s", ref)
 	}
 
+	// A CronJob's too: Kyverno's autogen reads its jobTemplate's pod
+	cronjob := `apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly
+  namespace: fixture
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: app
+              image: ghcr.io/x/app:1.2.3
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          volumes:
+            - name: data
+              image: {reference: evil.example/x/data:1.0}
+`
+	out, err = check(cronjob)
+	assert.Error(t, err, "a CronJob's image volume from another registry passed")
+	assert.Contains(t, out, "allowed-registries CronJob/fixture/nightly", out)
+
 	// docker.io is implied for a bare name; a digest pins
 	out, err = check(deployment("hub", "library/busybox@sha256:"+strings.Repeat("b", 64), true))
 	assert.NoError(t, err, out)
