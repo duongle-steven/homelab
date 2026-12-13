@@ -75,7 +75,7 @@
 - [ ] **Step 2: Compile and list it.** `direnv exec . go -C test vet ./e2e`. Then `just test e2e --env production --labels proof --dry-run`, or the suite's `--focus NodeEgressFamily` with Ginkgo's `--dry-run`. Expected: it compiles and the spec is listed. It runs on the hardware only at 12b-3b's deploy, so no run now; record that in the PR.
 - [ ] **Step 3: Docs.**
   - `networking.md`: one paragraph. The nodes drop everything to `network.blocked_egress`, and why `raw`.
-  - Threat model G5: what this closes (a compromised pod or unprivileged process on a node) and what it does not (root on a node, other Archer devices).
+  - Threat model G5: what this closes (a compromised pod or unprivileged process on a node).
   - `CLAUDE.md`: the 12b-3a item gets its spec path and "(done)" wording like its neighbours.
   - Remove nothing from `deferred-minors.md` unless a line names this.
 - [ ] **Step 4: Basic checks.** `direnv exec . scripts/ci-check all`. Expected: exit 0. A sandbox run is not needed: `test/scopes.yaml` skips `infra/_modules/metal` for the sandbox. Check with `go -C cli run ./cmd/lab test scope --base origin/dev`, which should say there is nothing to test.

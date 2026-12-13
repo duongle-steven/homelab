@@ -14,8 +14,7 @@ but a node can open one to any family device.
 
 - Pods in every namespace Argo CD manages (except `istio-system` and `rook-ceph`) reach the internet only as `0.0.0.0/0` minus the
   private ranges (`system/egress`, `192.168.0.0/16` among them): they cannot reach the family network today.
-- Open: the nodes' own processes (k3s, SSH sessions, systemd units), `hostNetwork` pods, and pods in `istio-system`, `rook-ceph` and
-  `kube-system`, which have no egress policy.
+- The rest is closed in the nodes' own firewall below; what it leaves open is kept out of the public repository (`CLAUDE.md`, "Open weaknesses stay private").
 
 ## Approaches
 
@@ -49,6 +48,5 @@ but a node can open one to any family device.
 ## Limits (not goals)
 
 - Root on a node can remove the rule.
-- Any other device on the Archer's Wi-Fi or ports still reaches the family network, and the family's devices stay one hop from the
-  Archer. Both are G5's.
-- No filter of the nodes' egress to the internet: the threat model's G5 proposal leaves that to the segmentation's router too.
+- What the rule leaves to G5's segmentation is kept out of the public repository (`CLAUDE.md`, "Open weaknesses stay
+  private").

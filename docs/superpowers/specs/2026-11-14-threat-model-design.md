@@ -179,69 +179,19 @@ LAN), automatic NixOS updates, and the periodic nmap 13 already plans. The VPS h
 
 ### G5. The flat home network (E3)
 
-The nodes share the LAN with the family's phones, laptops and IoT devices: a compromised device reaches every node port (G2) and the LAN
-Gateway's admin apps (behind Kanidm), and a compromised node reaches every device.
-
-Proposal *(user, 2026-11-14)*: OPNsense is not worth it for the public apps (no inbound port; the Tunnel connects outbound), but it, or a managed
-switch with VLANs and OpenWrt, would separate the homelab from the home, filter the nodes' own egress and serve DNS over TLS for the whole LAN.
-Recorded in Ideas, decided with the UPS or step 13's hardware.
-
-12b-3a *(user, 2026-12-02)*: the nodes drop every packet to the family network (`192.168.1.0/24`) in their `raw` table
-(`docs/superpowers/specs/2026-12-02-family-egress-design.md`): a compromised pod or unprivileged process on a node no longer reaches the
-family's devices. The Archer C64 cannot filter by destination subnet, so root on a node, and any other device on the Archer, still can:
-segmentation stays the final control, before real production.
-
-The tailnet does not widen it *(12b-3a, 2026-12-02)*: its policy lets a member reach only the Gateway's and Blocky's
-VIPs on the LAN, never a node or a family device, and the router accepts no connection itself
-(`docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md`).
+Open: its detail is kept out of the public repository while it is open (`CLAUDE.md`, "Open weaknesses stay private").
 
 ### G6. The workstation is the strongest admin path (E7)
 
-It holds production's admin kubeconfig (a client certificate valid for a year), the state passphrase (which guards the unseal key and the
-R2 credentials), SSH keys and the Cloudflare and GitHub sessions. The 15a scan already found unencrypted Cloudflare state there (listed for
-the first deploy).
-
-Proposal *(Claude's call)*: `kubectl` through Kanidm OIDC (short-lived tokens, group-based RBAC, the audit log naming the person), with the
-admin certificate kept offline for break-glass; hardware-key 2FA on GitHub, Cloudflare, AWS and the registrar (a checklist in the docs, not
-code); the state passphrase out of a plain file (a password manager or `pass`). A step of its own after 12b-3.
+Open: its detail is kept out of the public repository while it is open (`CLAUDE.md`, "Open weaknesses stay private").
 
 ### G7. What the in-cluster CI runs (E6)
 
-Org `ci`'s members are trusted, but the build runs their Containerfile with zot's credentials in its environment (10f deferred minor), and any
-repository may publish under another repository's name (deferred to 15b-2). Backstage's templates and 18b's learners widen who that is.
-
-Proposal: the two deferred minors before anyone outside the household joins org `ci`; 18b keeps its own design (Ideas: sandboxed runtime,
-quotas, its own nodes).
-
-App delivery *(2026-11-19)*: an image in zot now reaches production without a pull request, so zot's writers are its
-gate. Only the CI (user `ci`) and `homelab-admins` push; `homelab-editors` lost write. Kargo admits an image to
-`production` only after stage `verify` checked `ci-signing`'s signature on it (Kyverno's `verify-ci-images` still only
-audits until 15b-2), so an admin's hand-pushed image stops there too, unless a Kargo admin approves Freight for
-`production` directly, which skips `verify`. The CI publishes a repository's image only under that repository's own
-name, so a new repository in org `ci` cannot publish another app's image under the CI's signature. User `kargo`'s token
-(`write:repository` on `ops/releases` only, pushes allowed to it alone) sits in Kargo's pod: a release file is a whole
-values file, so taking the token lets one deploy any image and any namespaced object into our delivered apps'
-namespaces, but nothing cluster-wide and no other namespace (AppProject `delivered`, *2026-11-20*, after the app delivery
-review found it reached cluster-admin under `default`); `verify-ci-images` in Enforce (15b-2) then refuses an unsigned
-image at admission. Pods pull our images as zot's read-only `puller`, per namespace.
-
-Backstage-1 *(2026-11-17)*: its template is one more way to create such a repository, open only to `homelab-admins`
-(the permission policy, server-side, tested) and limited to `fetch:*`, `publish:gitea`, `catalog:register` and
-`debug:log`; its Forgejo user `backstage` can create repositories in org `ci` and read `ops/homelab`, and Forgejo makes
-it an admin collaborator of every repository it creates. Its token sits in Backstage's pod (namespace `backstage`, ESO):
-a compromised Backstage, or its token taken from the pod, can push to the default branch of every repository its
-template made (the blog's included), which the golden path then builds and signs with `ci-signing`. Accepted for now
-*(Backstage-1)*: Backstage is LAN only behind Kanidm and its pod holds no other credential worth more; the fix, `lab
-infra forgejo sync` dropping `backstage`'s collaborator access on `ci` repositories after creation, is a deferred minor.
+Open: its detail is kept out of the public repository while it is open (`CLAUDE.md`, "Open weaknesses stay private").
 
 ### G8. Detection blind spots
 
-- Kanidm's failed sign-ins raise nothing (G3).
-- Cloudflare's WAF and rate-limit events stay in Cloudflare (the Free plan has no log push): the dashboard is the only place to look.
-- Falco's numbers and events on production are unmeasured (listed for the first deploy).
-- Argo CD's repo server once hung 27 minutes on a stalled git fetch with every Application `Unknown` (10f deferred minor): an availability gap.
-
-Proposal: Kanidm's alert with G3; the rest stays as listed.
+Open: its detail is kept out of the public repository while it is open (`CLAUDE.md`, "Open weaknesses stay private").
 
 ### G9. Backups an attacker could reach
 

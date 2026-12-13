@@ -29,3 +29,6 @@ test/e2e/e2e.test
 # direnv's cache and mkdocs build's output (scripts/ci-check docs)
 .direnv/
 site/
+
+# Open weaknesses of the real home: never in git (CLAUDE.md, "Open weaknesses stay private")
+CLAUDE.local.md
