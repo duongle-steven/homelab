@@ -361,7 +361,8 @@ groups:
     tests: actual-budget
   - paths: [apps/matrix.yaml]
     tests: matrix
-  - paths: [apps/paperless.yaml]
+  # Tesseract's Vietnamese model, mounted into paperless as an image volume (built on master by tessdata-image.yaml)
+  - paths: [apps/paperless.yaml, tessdata/**]
     tests: paperless
   - paths: [apps/opencloud.yaml]
     tests: opencloud

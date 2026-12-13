@@ -9,6 +9,7 @@ built, and the workflows that build it are checked on every pull request (step 1
 | Images already running | the Trivy Operator (`system/trivy-operator`) | CVEs, fixed or not, at HIGH and CRITICAL; secrets inside images |
 | Images new in a pull request | the basic check `images` ([CI](ci.md)) | CRITICAL CVEs with a fix |
 | lab's image | `.github/workflows/lab-image.yaml`, Kyverno's `verify-lab-image` | a keyless signature and an SPDX SBOM from that workflow on `master` |
+| Tesseract's Vietnamese model (paperless's OCR) | `.github/workflows/tessdata-image.yaml`, Kyverno's `verify-tessdata-image` | the same, read from the pod's image volumes |
 | GitHub Actions workflows | the basic check `workflows` (zizmor, offline) | template injection, dangerous triggers, unpinned actions, credentials left in the checkout |
 
 Manifests are Kyverno's ([Policy](policy.md)) and the cluster's configuration is kube-bench's and kubescape's
@@ -108,6 +109,12 @@ In the sandbox, `TestSupplyChain` proves the same path with zot: it signs a test
 signed and an unsigned pod under an Audit policy with that key, and expects the unsigned pod's `fail` (Kyverno keeps
 no `pass` results, `--allowedResults`). Kyverno's admission and reports controllers trust the sandbox CA for that
 (`system/kyverno/values-local.yaml`).
+
+Tesseract's Vietnamese model for paperless's OCR is an image too (`tessdata/Dockerfile`: the model and its licence,
+downloaded at a pinned commit with their sha256), built, signed and attested the same way by
+`.github/workflows/tessdata-image.yaml`. paperless mounts it as an image volume, not a container, so
+`verify-tessdata-image` reads the pod's image volumes (an `images` extractor), and `require-pinned-images` and
+`allowed-registries` judge image volumes like containers.
 
 The blog's image will be signed by the in-cluster CI's golden path (OpenBao's transit key `ci-signing`, checked by
 Kyverno's `verify-ci-images`) when its repository comes ([In-cluster CI](in-cluster-ci.md)).

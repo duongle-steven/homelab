@@ -126,6 +126,12 @@ signedImages:
       what: Backstage's image (platform/backstage)
       image: ghcr.io/duongle-steven/homelab-backstage*
       workflow: backstage-image.yaml
+    tessdata:
+      what: Tesseract's Vietnamese model (apps/paperless.yaml)
+      image: ghcr.io/duongle-steven/homelab-tessdata-vie*
+      workflow: tessdata-image.yaml
+      # Mounted as an image volume, never run as a container
+      volumes: true
 # k3s's own workloads in kube-system (templates/kube-system-exceptions.yaml): they break restricted, and k3s rewrites
 # their manifests at every start, so they are excused here rather than fixed (G1,
 # docs/superpowers/specs/2026-11-27-policy-report-alert-design.md). Each matches the names starting with its key (or

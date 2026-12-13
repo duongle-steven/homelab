@@ -22,6 +22,12 @@ spec:
         resources: [pods]
   matchImageReferences:
     - glob: {{ $i.image | quote }}
+  {{- if $i.volumes }}
+  # Kyverno reads only the pod's containers by itself
+  images:
+    - name: volumes
+      expression: "object.spec.?volumes.orValue([]).filter(v, has(v.image)).map(v, v.image.reference)"
+  {{- end }}
   # Judge only: the image is pinned by digest already (its chart's production values)
   validationConfigurations:
     mutateDigest: false
@@ -42,10 +48,10 @@ spec:
         type: https://spdx.dev/Document
   validations:
     - expression: >-
-        images.containers.map(image, verifyImageSignatures(image, [attestors.github])).all(e, e > 0)
+        images.{{ if $i.volumes }}volumes{{ else }}containers{{ end }}.map(image, verifyImageSignatures(image, [attestors.github])).all(e, e > 0)
       message: {{ $i.what }} is not signed by {{ $i.workflow }} on master
     - expression: >-
-        images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.github])).all(e, e > 0)
+        images.{{ if $i.volumes }}volumes{{ else }}containers{{ end }}.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.github])).all(e, e > 0)
       message: {{ $i.what }} has no SBOM attested by {{ $i.workflow }} on master
 {{- end }}
 {{- end }}
