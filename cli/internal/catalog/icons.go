@@ -27,8 +27,11 @@ const (
 	// dashboardIcons is dashboard-icons' PNG folder at a fixed commit: bump it by hand, then run lab catalog generate
 	dashboardIcons = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@a3b1928ca23eb004d33577c7473474aeb0d58bef/png/"
 	sourcesFile    = "sources.yaml"
-	// maxIcon is Kanidm's limit on an OAuth2 client's image
-	maxIcon = 256 * 1024
+	// maxIcon is Kanidm's limit on an OAuth2 client's image (the scaled copy); maxDownload caps a source, maxPixels
+	// its declared size, before anything is decoded
+	maxIcon     = 256 * 1024
+	maxDownload = 2 * 1024 * 1024
+	maxPixels   = 4096
 	// iconSize is the side an icon is scaled to fit: Kanidm shows it at about that size, and every icon together must
 	// fit one ConfigMap (1 MiB, base64 included)
 	iconSize = 128
@@ -45,7 +48,7 @@ var Fetch = func(url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s: %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxIcon+1))
+	return io.ReadAll(io.LimitReader(resp.Body, maxDownload+1))
 }
 
 type iconSource struct {
@@ -73,6 +76,12 @@ func wantedIcons(root string) (map[string]string, error) {
 		if e.Group == "" || strings.Contains(e.Icon, "{{") {
 			continue
 		}
+		if strings.HasPrefix(e.Icon, "http://") {
+			return nil, fmt.Errorf("%s: icon %s: only https:// sources", e.Name, e.Icon)
+		}
+		if _, ok := want[e.Host]; ok {
+			return nil, fmt.Errorf("two Glance entries on host %s: one icon file each host", e.Host)
+		}
 		want[e.Host] = iconURL(e.Icon)
 	}
 	return want, nil
@@ -87,7 +96,10 @@ func readSources(root string) (map[string]iconSource, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sources, yaml.Unmarshal(raw, &sources)
+	if err := yaml.Unmarshal(raw, &sources); err != nil {
+		return nil, fmt.Errorf("%s/%s: %w", IconsDir, sourcesFile, err)
+	}
+	return sources, nil
 }
 
 func sum(b []byte) string {
@@ -95,13 +107,21 @@ func sum(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// checkIcon refuses what Kanidm would not take, and anything but PNG (an SVG can carry a script)
+// checkIcon refuses a download before it is decoded: anything but PNG (an SVG can carry a script), over the download
+// cap, or declaring more than maxPixels a side
 func checkIcon(url string, b []byte) error {
-	if len(b) > maxIcon {
-		return fmt.Errorf("icon %s is over Kanidm's %d bytes", url, maxIcon)
+	if len(b) > maxDownload {
+		return fmt.Errorf("icon %s is over the download cap (%d bytes)", url, maxDownload)
 	}
 	if !bytes.HasPrefix(b, []byte("\x89PNG\r\n\x1a\n")) {
 		return fmt.Errorf("icon %s is not a PNG", url)
+	}
+	config, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return fmt.Errorf("icon %s: %w", url, err)
+	}
+	if config.Width > maxPixels || config.Height > maxPixels {
+		return fmt.Errorf("icon %s declares %dx%d pixels, over %d a side", url, config.Width, config.Height, maxPixels)
 	}
 	return nil
 }
@@ -139,6 +159,9 @@ func writeIcons(root string) error {
 		}
 		if b, err = scale(b); err != nil {
 			return fmt.Errorf("icon %s: %w", url, err)
+		}
+		if len(b) > maxIcon {
+			return fmt.Errorf("icon %s is over Kanidm's %d bytes once scaled", url, maxIcon)
 		}
 		if err := os.WriteFile(file, b, 0o644); err != nil { //#nosec G306 -- a public icon committed to git
 			return err

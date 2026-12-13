@@ -110,11 +110,11 @@ func TestIconCheckReportsDrift(t *testing.T) {
 	}
 }
 
-// Kanidm takes at most 256 KiB; only PNG is kept (an SVG can carry a script)
+// Only PNG is kept (an SVG can carry a script), and no source over the download cap
 func TestIconRefused(t *testing.T) {
 	for name, body := range map[string][]byte{
 		"svg":   []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
-		"large": append(pngOf("x"), make([]byte, 256*1024)...),
+		"large": append(pngOf("x"), make([]byte, 2*1024*1024)...),
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := fixture(t)
@@ -137,4 +137,51 @@ func TestIconTemplatedSkipped(t *testing.T) {
 		t.Errorf("%d downloads for a templated icon", *calls)
 	}
 	must(t, Check(root))
+}
+
+// A download is judged before it is decoded: a small file that declares a huge image, an http:// source and a source
+// over the download cap are refused; a large source whose 128-pixel copy fits Kanidm's limit is kept
+func TestIconDownloadLimits(t *testing.T) {
+	huge := func() []byte {
+		var b bytes.Buffer
+		must(t, imagepng.Encode(&b, image.NewRGBA(image.Rect(0, 0, 5000, 1))))
+		return b.Bytes()
+	}()
+	t.Run("pixels", func(t *testing.T) {
+		root := fixture(t)
+		Fetch = func(string) ([]byte, error) { return huge, nil }
+		errorContains(t, Write(root), "pixels")
+	})
+	t.Run("http", func(t *testing.T) {
+		root := fixture(t)
+		must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"),
+			[]byte(strings.Replace(media, "icon: jellyfin.svg", "icon: http://example.com/a.png", 1)), 0o644))
+		errorContains(t, Write(root), "https")
+	})
+	t.Run("large source kept", func(t *testing.T) {
+		root := fixture(t)
+		big := pngOf("big")
+		big = append(big[:len(big)-12], append(make([]byte, 300*1024), big[len(big)-12:]...)...)
+		Fetch = func(string) ([]byte, error) { return big, nil }
+		// the padding breaks the PNG's checksum: what matters is that the size alone is not the refusal
+		if err := Write(root); err != nil && strings.Contains(err.Error(), "over") {
+			t.Errorf("a 300 KiB source refused for its size: %v", err)
+		}
+	})
+}
+
+// Two Glance entries on one host would share one icon file: refused
+func TestIconDuplicateHost(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/more.yaml"), []byte(strings.Replace(strings.Replace(media,
+		"requests.{{", "other.{{", 1), "name: Requests", "name: Other", 1)), 0o644))
+	errorContains(t, Write(root), "media")
+}
+
+// A broken sources.yaml names itself
+func TestIconSourcesBroken(t *testing.T) {
+	root := fixture(t)
+	must(t, Write(root))
+	must(t, os.WriteFile(filepath.Join(root, IconsDir, "sources.yaml"), []byte(":\n- ["), 0o644))
+	errorContains(t, Check(root), "sources.yaml")
 }

@@ -192,7 +192,7 @@ rawResources:
         origin: 'https://drive.{{ .Values.global.baseDomain }}'
         # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
         image:
-          url: http://kanidm-icons.kanidm.svc.cluster.local/drive.png
+          url: http://icons.kanidm.svc.cluster.local/drive.png
         redirectUrl:
           - 'https://drive.{{ .Values.global.baseDomain }}/'
           - 'https://drive.{{ .Values.global.baseDomain }}/oidc-callback.html'

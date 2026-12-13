@@ -159,7 +159,7 @@ rawResources:
         origin: 'https://paperless.{{ .Values.global.baseDomain }}'
         # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
         image:
-          url: http://kanidm-icons.kanidm.svc.cluster.local/paperless.png
+          url: http://icons.kanidm.svc.cluster.local/paperless.png
         redirectUrl:
           - 'https://paperless.{{ .Values.global.baseDomain }}/accounts/oidc/kanidm/login/callback/'
         disableConsentPrompt: true

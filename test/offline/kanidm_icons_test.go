@@ -2,6 +2,7 @@ package offline
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,8 +41,25 @@ func TestKanidmClientIcons(t *testing.T) {
 		for _, line := range strings.Split(strings.TrimSpace(clients), "\n") {
 			origin, url, _ := strings.Cut(line, " ")
 			host := strings.SplitN(strings.TrimPrefix(origin, "https://"), ".", 2)[0]
-			assert.Equal(t, "http://kanidm-icons.kanidm.svc.cluster.local/"+host+".png", url, "%s (%s)", target, origin)
+			assert.Equal(t, "http://icons.kanidm.svc.cluster.local/"+host+".png", url, "%s (%s)", target, origin)
 			assert.FileExists(t, filepath.Join(repo.Root(), "platform/kanidm/icons", host+".png"), target)
 		}
 	}
+}
+
+// Kanidm's PolicyException excuses kaniop's StatefulSet only: the icon server stays under every policy (a broken
+// copy of it fails the check)
+func TestKanidmIconsUnderPolicy(t *testing.T) {
+	t.Parallel()
+	cmd := exec.Command("sh", "-c", `scripts/render-chart platform/kanidm | yq "$0"`,
+		`(select(.kind == "Deployment" and .metadata.name == "icons") | .spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation) = true`)
+	cmd.Dir = repo.Root()
+	rendered, err := cmd.Output()
+	require.NoError(t, err)
+	broken := string(rendered)
+	file := filepath.Join(t.TempDir(), "workloads.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(broken), 0o644))
+	out, err := runCheck(t, "check-policy", repo.Root(), "WORKLOADS="+file)
+	assert.Error(t, err, out)
+	assert.Contains(t, out, "disallow-privilege-escalation Deployment/kanidm/icons", "a PolicyException excuses the icon server")
 }

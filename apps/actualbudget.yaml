@@ -111,7 +111,7 @@ rawResources:
         origin: 'https://budget.{{ .Values.global.baseDomain }}'
         # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
         image:
-          url: http://kanidm-icons.kanidm.svc.cluster.local/budget.png
+          url: http://icons.kanidm.svc.cluster.local/budget.png
         redirectUrl:
           - 'https://budget.{{ .Values.global.baseDomain }}/openid/callback'
         disableConsentPrompt: true

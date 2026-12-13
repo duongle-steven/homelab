@@ -1,10 +1,11 @@
 # The apps' icons, for Kanidm's application list: each KanidmOAuth2Client's spec.image names one here, and kaniop
 # downloads it (and checks it again now and then) inside the cluster, never from the internet. The files are
-# icons/<host>.png, written by lab catalog generate from each app's homelab/icon
+# icons/<host>.png, written by lab catalog generate from each app's homelab/icon. Named icons, not kanidm-*: Kanidm's
+# PolicyException (policy-exception.yaml) excuses every kanidm-* workload, kaniop's own; this one stays under every policy
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: kanidm-icons
+  name: icons
   namespace: {{ .Release.Namespace }}
 binaryData:
 {{- range $path, $_ := .Files.Glob "icons/*.png" }}
@@ -14,19 +15,19 @@ binaryData:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: kanidm-icons
+  name: icons
   namespace: {{ .Release.Namespace }}
   labels:
-    app.kubernetes.io/name: kanidm-icons
+    app.kubernetes.io/name: icons
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: kanidm-icons
+      app.kubernetes.io/name: icons
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: kanidm-icons
+        app.kubernetes.io/name: icons
       annotations:
         # A new icon set restarts the server (a ConfigMap volume would follow anyway, after the kubelet's sync)
         homelab/icons: {{ .Files.Glob "icons/*.png" | toString | sha256sum | trunc 16 }}
@@ -78,16 +79,16 @@ spec:
       volumes:
         - name: icons
           configMap:
-            name: kanidm-icons
+            name: icons
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: kanidm-icons
+  name: icons
   namespace: {{ .Release.Namespace }}
 spec:
   selector:
-    app.kubernetes.io/name: kanidm-icons
+    app.kubernetes.io/name: icons
   ports:
     - name: http
       port: 80

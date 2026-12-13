@@ -226,7 +226,7 @@ rawResources:
         origin: 'https://chat.{{ .Values.global.baseDomain }}'
         # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
         image:
-          url: http://kanidm-icons.kanidm.svc.cluster.local/chat.png
+          url: http://icons.kanidm.svc.cluster.local/chat.png
         redirectUrl:
           - 'https://matrix.{{ .Values.global.baseDomain }}/_matrix/client/unstable/login/sso/callback/matrix'
         disableConsentPrompt: true
