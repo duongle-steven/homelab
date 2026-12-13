@@ -302,3 +302,29 @@ func TestBreakGlassVersionChecksTheLocalTag(t *testing.T) {
 		t.Fatalf("the tag elsewhere: %v", err)
 	}
 }
+
+// verify and push read GitHub with a token when the workstation has one, from the environment or gh's login, and
+// without one otherwise (the repository is public)
+func TestGitHubToken(t *testing.T) {
+	bin := t.TempDir()
+	gh := filepath.Join(bin, "gh")
+	if err := os.WriteFile(gh, []byte("#!/bin/sh\n[ \"$*\" = \"auth token\" ] && echo from-gh\n"), 0o755); err != nil { //#nosec G306 -- a test's fake executable
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	for _, tc := range []struct{ github, gh, want string }{
+		{"from-env", "other", "from-env"},
+		{"", "from-gh-env", "from-gh-env"},
+		{"", "", "from-gh"},
+	} {
+		t.Setenv("GITHUB_TOKEN", tc.github)
+		t.Setenv("GH_TOKEN", tc.gh)
+		if got := githubToken(context.Background()); got != tc.want {
+			t.Errorf("GITHUB_TOKEN %q GH_TOKEN %q: %q, want %q", tc.github, tc.gh, got, tc.want)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := githubToken(context.Background()); got != "" {
+		t.Errorf("no token anywhere: %q, want none", got)
+	}
+}

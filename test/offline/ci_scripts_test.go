@@ -121,10 +121,14 @@ func TestJustInfraDeploy(t *testing.T) {
 		// It runs under scripts/with-secrets: a call without its marker would show
 		"terragrunt": `[ "$HOMELAB_SECRETS" = production ] || echo "terragrunt without with-secrets" >> "$FIXTURES/calls"; echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"`,
 		"go":         `exit 0`,
+		// cf's login, read once before Terragrunt so an expired token refreshes once (scripts/cloudflare-credentials)
+		"cf": `echo "cf $*" >> "$FIXTURES/calls"; echo '{"oauth_token":"t"}' > "$FIXTURES/token.json"
+echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\"id\":\"a\"}]}"`,
 	}
 	head, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	require.NoError(t, err)
 	commit := "--commit " + strings.TrimSpace(string(head))
+	const cf = "cf --quiet auth whoami"
 	root, err := filepath.Abs(repo.Root())
 	require.NoError(t, err)
 	for _, c := range []struct {
@@ -134,6 +138,7 @@ func TestJustInfraDeploy(t *testing.T) {
 		want []string
 	}{
 		{"deploy", nil, nil, []string{
+			cf,
 			"lab infra forgejo verify " + commit,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
@@ -142,14 +147,16 @@ func TestJustInfraDeploy(t *testing.T) {
 			"lab secrets list --due --workstation",
 		}},
 		{"--force", []string{"--force"}, nil, []string{
+			cf,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 		}},
-		{"guards fail", nil, []string{"VERIFY_FAILS=1"}, []string{"lab infra forgejo verify " + commit}},
+		{"guards fail", nil, []string{"VERIFY_FAILS=1"}, []string{cf, "lab infra forgejo verify " + commit}},
 		// The nodes' unit needs the agent: an empty one stops the deploy before anything runs
 		{"empty SSH agent", nil, []string{"EMPTY_AGENT=1"}, []string{""}},
 		// GitHub is down (docs/how-to-guides/deploy-to-forgejo.md): verify checks Forgejo's master before the apply,
 		// push says why; the reason's quotes stay out of the shell
 		{"break-glass", []string{"--break-glass", `GitHub "outage"; true`}, nil, []string{
+			cf,
 			"lab infra forgejo verify " + commit + ` --break-glass=GitHub "outage"; true`,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
@@ -158,6 +165,7 @@ func TestJustInfraDeploy(t *testing.T) {
 			"lab secrets list --due --workstation",
 		}},
 		{"break-glass reason with a dollar sign", []string{"--break-glass", `$HOME is down`}, nil, []string{
+			cf,
 			"lab infra forgejo verify " + commit + ` --break-glass=$HOME is down`,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
@@ -167,16 +175,20 @@ func TestJustInfraDeploy(t *testing.T) {
 		}},
 		{"break-glass with --force", []string{"--force", "--break-glass", "outage"}, nil, []string{""}},
 		{"break-glass refused by verify", []string{"--break-glass", "outage"}, []string{"VERIFY_FAILS=1"}, []string{
+			cf,
 			"lab infra forgejo verify " + commit + " --break-glass=outage",
 		}},
 		// A relative key path names a file where just runs, not in the unit's directory
 		{"relative key path", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=keys/app.pem"}, []string{
+			cf,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=" + root + "/keys/app.pem",
 		}},
 		{"quoted ~/ key path", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=~/keys/app.pem", "HOME=/home/someone"}, []string{
+			cf,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=/home/someone/keys/app.pem",
 		}},
 		{"key path with a space", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=my keys/app.pem"}, []string{
+			cf,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=" + root + "/my keys/app.pem",
 		}},
 		// Production's values come only from the password manager: no references file, nothing runs
