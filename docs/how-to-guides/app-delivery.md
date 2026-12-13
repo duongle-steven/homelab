@@ -73,7 +73,8 @@ Then:
   its namespace is a Kargo project's, and Argo CD leaves the Services' selectors alone; a canary (a Rollout with
   `trafficRouting`) also goes in the `templatePatch`'s weight list, `(list "delivery-test")`, so Argo CD leaves its
   route's weights alone too. That list costs the canary its route changes: Argo CD then keeps the route's rules as they
-  run, so a change to them (a header, a path) needs the route patched by hand or deleted once for Argo CD to recreate.
+  run, so a change to them (a header, a path) needs the route patched by hand or deleted once for Argo CD to recreate, and only while no canary runs (either
+  resets the plugin's weights mid-rollout).
   A blue-green app stays out of it (`TestCanaryAppsKeepTheirWeights`); and in
   `system/argocd-config/values.yaml`'s `deliveredApps`;
 - its namespace in `system/secret-store/values.yaml`'s `zotPull`, a destination `<app>/generated/zot-puller` of

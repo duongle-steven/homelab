@@ -359,9 +359,10 @@ argocd-apps:
                 kargo.akuity.io/keep-namespace: "true"
           # Argo Rollouts moves the Services' pod-template-hash selector (both strategies) and, in a canary, the route's
           # weights (the Gateway API plugin). RespectIgnoreDifferences puts an ignored field back from the live object by
-          # a JSON merge patch, which replaces a whole list: with the weights ignored, the route's rules stay as they
-          # run and a change in git never reaches them (production, 2026-12-13). So only the canaries ignore them
-          # (TestCanaryAppsKeepTheirWeights: exactly the app files whose Rollout has trafficRouting)
+          # a JSON merge patch for a custom resource such as HTTPRoute (a strategic one for a Service), which replaces a
+          # whole list: with the weights ignored, the route's rules stay as they run and a change in git never reaches
+          # them (production, 2026-12-13). So only the canaries ignore them (TestCanaryAppsKeepTheirWeights: exactly the
+          # app files whose Rollout has trafficRouting)
           ignoreDifferences:
             - kind: Service
               jsonPointers: [/spec/selector/rollouts-pod-template-hash]

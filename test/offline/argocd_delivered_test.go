@@ -85,13 +85,13 @@ func TestDeliveredAppsReadReleases(t *testing.T) {
 				// Argo Rollouts moves the Services' selectors (both strategies) and, in a canary, the HTTPRoute's weights:
 				// Argo CD must not put them back (ServerSideApply and RespectIgnoreDifferences are on for every Application)
 				assert.Contains(t, patch, "/spec/selector/rollouts-pod-template-hash", "env=%s %s", env, app)
-				// RespectIgnoreDifferences copies an ignored field from the live object by a JSON merge patch, which
-				// replaces a whole list: the route's rules stay as they run and a change in git never reaches them
+				// RespectIgnoreDifferences copies an ignored field from the live object by a JSON merge patch for a
+				// custom resource such as HTTPRoute, which replaces a whole list: the route's rules stay as they run and a change in git never reaches them
 				// (production, 2026-12-13: the blog's security headers). Only a canary needs its weights kept
 				if app == "delivery-test" {
 					assert.Contains(t, patch, ".spec.rules[].backendRefs[].weight", "env=%s %s: a canary", env, app)
 				} else {
-					assert.NotContains(t, patch, "HTTPRoute", "env=%s %s: blue-green never moves the route", env, app)
+					assert.NotContains(t, patch, "kind: HTTPRoute", "env=%s %s: blue-green never moves the route", env, app)
 				}
 			} else {
 				assert.Equal(t, "https://github.com/x/homelab", argoTemplate(t, src.RepoURL, params), "env=%s %s: no Forgejo for it", env, app)
