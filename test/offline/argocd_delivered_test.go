@@ -1,11 +1,14 @@
 package offline
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"text/template"
 
 	sprig "github.com/go-task/slim-sprig/v3"
+	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -79,15 +82,46 @@ func TestDeliveredAppsReadReleases(t *testing.T) {
 				// Deleting or renaming its Kargo Project deletes the namespace it adopted, volumes and all, unless the
 				// namespace keeps itself (the sandbox, 2026-11-24)
 				assert.Contains(t, patch, `kargo.akuity.io/keep-namespace: "true"`, "env=%s %s", env, app)
-				// Argo Rollouts moves the HTTPRoute's weights and the Services' selectors during a canary: Argo CD must not
-				// put them back (ServerSideApply and RespectIgnoreDifferences are on for every Application)
-				assert.Contains(t, patch, ".spec.rules[].backendRefs[].weight", "env=%s %s", env, app)
+				// Argo Rollouts moves the Services' selectors (both strategies) and, in a canary, the HTTPRoute's weights:
+				// Argo CD must not put them back (ServerSideApply and RespectIgnoreDifferences are on for every Application)
 				assert.Contains(t, patch, "/spec/selector/rollouts-pod-template-hash", "env=%s %s", env, app)
+				// RespectIgnoreDifferences copies an ignored field from the live object by a JSON merge patch, which
+				// replaces a whole list: the route's rules stay as they run and a change in git never reaches them
+				// (production, 2026-12-13: the blog's security headers). Only a canary needs its weights kept
+				if app == "delivery-test" {
+					assert.Contains(t, patch, ".spec.rules[].backendRefs[].weight", "env=%s %s: a canary", env, app)
+				} else {
+					assert.NotContains(t, patch, "HTTPRoute", "env=%s %s: blue-green never moves the route", env, app)
+				}
 			} else {
 				assert.Equal(t, "https://github.com/x/homelab", argoTemplate(t, src.RepoURL, params), "env=%s %s: no Forgejo for it", env, app)
 				assert.Equal(t, "abc", argoTemplate(t, src.TargetRevision, params), "env=%s %s", env, app)
 				assert.NotContains(t, patch, "kargo", "env=%s %s", env, app)
 			}
 		}
+	}
+}
+
+// The apps whose HTTPRoute weights Argo CD ignores are exactly those whose Rollout routes traffic (a canary through
+// the Gateway API plugin): read from every app file, so a new canary app cannot lose its weights to a sync, and a
+// blue-green app cannot lose its route changes
+func TestCanaryAppsKeepTheirWeights(t *testing.T) {
+	t.Parallel()
+	appset := renderVelero(t, "system/argocd", "", `select(.kind == "ApplicationSet" and .metadata.name == "apps") | .spec.templatePatch`)
+	files, err := filepath.Glob(filepath.Join(repo.Root(), "apps", "*.yaml"))
+	require.NoError(t, err)
+	fixtures, err := filepath.Glob(filepath.Join(repo.Root(), "test", "fixtures", "apps", "*.yaml"))
+	require.NoError(t, err)
+	for _, file := range append(files, fixtures...) {
+		raw, err := os.ReadFile(file) //#nosec G304 -- a file of the repository
+		require.NoError(t, err)
+		name := strings.TrimSuffix(filepath.Base(file), ".yaml")
+		params := map[string]any{
+			"path":     map[string]any{"filename": filepath.Base(file), "path": filepath.Dir(file)},
+			"metadata": map[string]any{"annotations": map[string]any{"repository": "https://github.com/x/homelab", "revision": "abc"}},
+		}
+		patch := argoTemplate(t, appset, params)
+		canary := strings.Contains(string(raw), "trafficRouting:")
+		assert.Equal(t, canary, strings.Contains(patch, "backendRefs[].weight"), "%s: weights ignored exactly when it is a canary", name)
 	}
 }

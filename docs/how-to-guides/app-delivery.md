@@ -70,7 +70,11 @@ Then:
   render);
 - the app in the list of `system/argocd/values.yaml`'s `apps` ApplicationSet (`releases` source and `templatePatch`,
   both `(list "blog" "delivery-test")`): it reads `ops/releases`, syncs under AppProject `delivered`, Kargo may sync it,
-  its namespace is a Kargo project's, and Argo CD leaves the canary's weights and selectors alone; and in
+  its namespace is a Kargo project's, and Argo CD leaves the Services' selectors alone; a canary (a Rollout with
+  `trafficRouting`) also goes in the `templatePatch`'s weight list, `(list "delivery-test")`, so Argo CD leaves its
+  route's weights alone too. That list costs the canary its route changes: Argo CD then keeps the route's rules as they
+  run, so a change to them (a header, a path) needs the route patched by hand or deleted once for Argo CD to recreate.
+  A blue-green app stays out of it (`TestCanaryAppsKeepTheirWeights`); and in
   `system/argocd-config/values.yaml`'s `deliveredApps`;
 - its namespace in `system/secret-store/values.yaml`'s `zotPull`, a destination `<app>/generated/zot-puller` of
   `registry.puller` (`platform/generated-secrets`), its paths in the rotation catalog, OpenBao's policy `rotator` and
