@@ -357,13 +357,20 @@ argocd-apps:
               # Deleting or renaming its Kargo Project would otherwise delete this namespace, volumes and all
               annotations:
                 kargo.akuity.io/keep-namespace: "true"
-          # Argo Rollouts moves these during a canary (the Gateway API plugin's weights, its pod-template-hash selector)
+          # Argo Rollouts moves the Services' pod-template-hash selector (both strategies) and, in a canary, the route's
+          # weights (the Gateway API plugin). RespectIgnoreDifferences puts an ignored field back from the live object by
+          # a JSON merge patch for a custom resource such as HTTPRoute (a strategic one for a Service), which replaces a
+          # whole list: with the weights ignored, the route's rules stay as they run and a change in git never reaches
+          # them (production, 2026-12-13). So only the canaries ignore them (TestCanaryAppsKeepTheirWeights: exactly the
+          # app files whose Rollout has trafficRouting)
           ignoreDifferences:
+            - kind: Service
+              jsonPointers: [/spec/selector/rollouts-pod-template-hash]
+            {{- if has (.path.filename | trimSuffix ".yaml") (list "delivery-test") }}
             - group: gateway.networking.k8s.io
               kind: HTTPRoute
               jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
-            - kind: Service
-              jsonPointers: [/spec/selector/rollouts-pod-template-hash]
+            {{- end }}
         {{- end }}
       # lab backup restore pauses one Application's automated sync while it replaces a volume: without this the
       # ApplicationSet puts it back within seconds
