@@ -62,8 +62,8 @@ outside mints it in its own namespace (Renovate's GitHub token, in Renovate's po
 The nodes themselves drop every packet to the ranges in `config.json`'s `network.blocked_egress`: production names the family network
 (`192.168.1.0/24`, the ISP modem's side of the Archer). A chain `homelab-egress` in the `raw` table, jumped to first from `OUTPUT` (the
 node's processes and `hostNetwork` pods) and `PREROUTING` (every pod it forwards, `istio-system`, `rook-ceph` and `kube-system` included,
-which no policy above holds), runs before any chain kube-proxy, flannel or the network policy controller adds. Root on a node can remove
-it, and other devices on the Archer still reach the family network: segmentation (the threat model's G5) closes both. `NodeEgressFamily`
+which no policy above holds), runs before any chain kube-proxy, flannel or the network policy controller adds. Segmentation (the threat model's
+G5) is the final control. `NodeEgressFamily`
 proves it on production (`docs/superpowers/specs/2026-12-02-family-egress-design.md`).
 
 ## What crosses the LAN
