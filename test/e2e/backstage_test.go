@@ -216,7 +216,7 @@ var _ = Describe("BackstageTraces", Label("sandbox", "backstage", "traces"), fun
 
 // After a node restart PostgreSQL may answer later than Backstage starts: Backstage exits on a failed start and comes
 // back once the database does (it used to stay up, never retrying)
-var _ = Describe("BackstageRecovers", Label("sandbox", "backstage"), func() {
+var _ = Describe("BackstageRecovers", Serial, Label("sandbox", "backstage"), func() {
 	backstageReady()
 	It("comes back after its database and itself restart together", func(ctx SpecContext) {
 		_, err := kube.Kubectl(ctx, "backstage", "delete", "pod", "backstage-db-1", "--wait=false")

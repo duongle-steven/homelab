@@ -21,7 +21,7 @@ var privilegedNamespaces = []string{"istio-system", "rook-ceph", "loki", "monito
 // docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), its reports show no repository workload failing,
 // only Argo CD and an admin kubeconfig create a PolicyException, and Pod Security Admission refuses privileged pods
 // outside the namespaces that need them
-var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
+var _ = Describe("Policy", Serial, Label("sandbox", "testbed", "policy"), func() {
 	BeforeEach(func(ctx SpecContext) {
 		waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
 	}, NodeTimeout(15*time.Minute))
