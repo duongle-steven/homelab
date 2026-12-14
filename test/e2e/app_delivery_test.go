@@ -161,12 +161,21 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "freight", name, "--ignore-not-found")
 		}, NodeTimeout(time.Minute))
 
-		// verify's check of it fails, and production keeps the good version
+		// verify's check of it fails, and production keeps the good version. Only a check made by this run counts:
+		// the sandbox keeps an earlier run's AnalysisRuns, and the image's digest never changes
+		checked := time.Now().Add(-time.Minute)
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, deliveryApp, "get", "analysisruns.argoproj.io", "-o",
-				`jsonpath={range .items[?(@.spec.args[0].value=="`+registryHost+"/"+deliveryApp+"@"+digest+`")]}{.status.phase}{"\n"}{end}`)
-			return out
-		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image")
+				`jsonpath={range .items[?(@.spec.args[0].value=="`+registryHost+"/"+deliveryApp+"@"+digest+`")]}{.metadata.creationTimestamp} {.status.phase}{"\n"}{end}`)
+			var phases []string
+			for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+				created, phase, ok := strings.Cut(line, " ")
+				if at, err := time.Parse(time.RFC3339, created); ok && err == nil && at.After(checked) {
+					phases = append(phases, phase)
+				}
+			}
+			return strings.Join(phases, " ")
+		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image in this run")
 		// Two Warehouse intervals (30s, test/fixtures/apps/delivery-test.yaml) and a promotion (under a minute) would
 		// have moved production by now if verify let the image through
 		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
