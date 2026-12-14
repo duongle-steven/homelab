@@ -226,7 +226,7 @@ var _ = Describe("SecretsReachConsumers", Label("sandbox", "testbed", "secrets")
 // After its pod is replaced OpenBao unseals itself and keeps its data: a value nothing pushes again (written with the
 // admin role) is still there. Consumers keep their Secrets meanwhile; External Secrets retries the reads that fail
 // while the pod restarts
-var _ = Describe("SecretsSurviveRestart", Label("sandbox", "testbed", "secrets"), func() {
+var _ = Describe("SecretsSurviveRestart", Serial, Label("sandbox", "testbed", "secrets"), func() {
 	It("keeps its data across a restart", func(ctx SpecContext) {
 		waitForUnsealed(ctx)
 		sentinel := fmt.Sprint(time.Now().UnixNano())
@@ -294,7 +294,7 @@ var _ = Describe("SecretsInfraPush", Label("sandbox", "testbed", "secrets"), fun
 
 // Generated secrets live only in OpenBao: no Secret in generated-secrets, a push again leaves every value as it is,
 // one entry's destinations hold the same value, and a destination deleted (a rotation) is written again
-var _ = Describe("SecretsGeneratedOnlyInOpenBao", Label("sandbox", "testbed", "secrets"), func() {
+var _ = Describe("SecretsGeneratedOnlyInOpenBao", Serial, Label("sandbox", "testbed", "secrets"), func() {
 	It("keeps generated values only in OpenBao", func(ctx SpecContext) {
 		waitForUnsealed(ctx)
 		secrets, err := kube.Kubectl(ctx, "generated-secrets", "get", "secrets", "-o", "name")
