@@ -300,7 +300,7 @@ groups:
   - paths: [system/opentelemetry/**, system/tempo/**, test/e2e/traces_test.go]
     tests: logs || traces
   # Backstage (always in the sandbox; its image built by every just dev)
-  - paths: [backstage/**, platform/backstage/**, scripts/build-backstage-image, test/e2e/backstage_test.go]
+  - paths: [backstage/**, platform/backstage/**, scripts/build-backstage-image, scripts/sandbox-import-image, test/e2e/backstage_test.go]
     tests: backstage
   # App delivery: Argo Rollouts and Kargo, driven end to end by AppDelivery
   - paths: [system/argo-rollouts/**, test/e2e/argo_rollouts_test.go, test/e2e/app_delivery_test.go, test/fixtures/apps/**, platform/ci/templates/signature-analysis.yaml]

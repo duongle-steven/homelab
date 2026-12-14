@@ -6,4 +6,4 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 docker build --quiet -t homelab-backstage:dev backstage >/dev/null
-k3d image import --cluster homelab-dev homelab-backstage:dev
+scripts/sandbox-import-image homelab-backstage:dev
