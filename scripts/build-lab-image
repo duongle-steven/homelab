@@ -10,4 +10,4 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$(go env GOARCH)" go -C cli build -trimpath -ld
 runtime=$(sed -n 's/^FROM \([^ ]*\)$/\1/p' cli/Dockerfile | tail -1)
 printf 'FROM %s\nCOPY lab /lab\nENTRYPOINT ["/lab"]\n' "$runtime" > "$work/Dockerfile"
 docker build --quiet -t homelab-lab:dev "$work" >/dev/null
-k3d image import --cluster homelab-dev homelab-lab:dev
+scripts/sandbox-import-image homelab-lab:dev

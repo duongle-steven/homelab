@@ -1,0 +1,17 @@
+#!/bin/sh
+# sandbox-import-image <image>: puts a locally built image on the sandbox's node and checks it is there. k3d image
+# import once reported success while the node got nothing (release 7's sandbox, 2026-12-14: the import took no time,
+# and Backstage's pod waited two hours on ErrImageNeverPull): tried three times, then it fails at once
+set -eu
+image=${1:?usage: sandbox-import-image <image>}
+node=${HOMELAB_SANDBOX_NODE:-k3d-homelab-dev-server-0}
+# containerd names an image without a registry as Docker Hub's library
+case $image in */*/*) full=$image ;; */*) full=docker.io/$image ;; *) full=docker.io/library/$image ;; esac
+for attempt in 1 2 3; do
+	k3d image import --cluster homelab-dev "$image"
+	if docker exec "$node" ctr -n k8s.io images ls -q | grep -qxF "$full"; then
+		exit 0
+	fi
+	echo "sandbox-import-image: $full is not on $node after import $attempt" >&2
+done
+exit 1
