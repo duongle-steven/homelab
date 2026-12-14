@@ -136,7 +136,8 @@ Pin the image's digest, the templates' tag and its tarball's sha256
 
 ## In the sandbox
 
-The CronJob runs there against the public map's hosts the sandbox serves (`draw`, `ntfy`), through the LAN Gateway, at
-150 requests per second (`values-dev.yaml`: no Cloudflare). `TestPublicScan` runs it once: it completes, loads its
+The CronJob runs there against one host of the public map, `ntfy`, through the LAN Gateway, at 150 requests per second
+(`values-dev.yaml`: no Cloudflare). The sandbox proves the path, not the hosts: production scans all of them every
+Sunday through Cloudflare, and `ntfy`'s accepted finding still proves the filter (step 14i halved the spec's time). `TestPublicScan` runs it once: it completes, loads its
 templates, finds nothing at medium or above, and Loki's ruler holds `PublicScanFinding`. What Cloudflare does to the
 scan is seen only in production.
