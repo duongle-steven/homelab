@@ -8,13 +8,15 @@ just := just_executable() + " --justfile " + source_file()
 
 # --env is required (sandbox, testbed or production: never a default); --labels is a Ginkgo label filter, to which the
 # environment is added (`(<labels>) && <env>`: a spec labelled for another environment never runs); --focus a regex on
-# the specs' text. Reports go to test/reports/e2e/, named after the environment and the filter
+# the specs' text; --procs the Ginkgo processes the specs spread over (default 1: one at a time; Serial specs still run
+# alone, after the others). Reports go to test/reports/e2e/, named after the environment and the filter
 [arg("env", long)]
 [arg("labels", long)]
 [arg("focus", long)]
 [arg("verbose", long, value="1")]
-[doc("The e2e suite against infra/<env>'s cluster (--env, --labels, --focus, --verbose)")]
-e2e env="" $labels="" $focus="" $verbose="":
+[arg("procs", long)]
+[doc("The e2e suite against infra/<env>'s cluster (--env, --labels, --focus, --verbose, --procs)")]
+e2e env="" $labels="" $focus="" $verbose="" $procs="1":
     #!/usr/bin/env bash
     set -euo pipefail
     case "{{ env }}" in
@@ -30,6 +32,8 @@ e2e env="" $labels="" $focus="" $verbose="":
         --output-dir reports/e2e --junit-report "$name.xml" --json-report "$name.json")
     if [ -n "$focus" ]; then args+=(--focus "$focus"); fi
     if [ -n "$verbose" ]; then args+=(-v); fi
+    case $procs in '' | *[!0-9]* | 0) echo "just test e2e: --procs is a number of processes, 1 or more" >&2; exit 1 ;; esac
+    if [ "$procs" -gt 1 ]; then args+=(-p --procs "$procs"); fi
     cd "{{ root }}/test"
     mkdir -p reports/e2e
     go tool ginkgo run "${args[@]}" ./e2e
