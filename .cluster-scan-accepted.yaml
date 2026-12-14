@@ -233,3 +233,127 @@ kubescape:
       reason: >-
         The chart's post-upgrade hook, which Argo CD runs after a sync: it completes, then its ServiceAccount, a hook
         too, is deleted, and the finished Job stays
+    # Production's first scan (2026-12-14): what only its components run (Ceph, kube-vip, the VPN routers, Blocky's VIP)
+    # and what the sandbox's scan never met
+    - ids: [C-0002, C-0015, C-0016, C-0038, C-0041, C-0045, C-0046, C-0048, C-0057, C-0186, C-0188, C-0267, C-0275, C-0278, C-0282]
+      resources:
+        - /ClusterRoleBinding/objectstorage-provisioner-role-binding
+        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-ctrlplugin-crb
+        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-nodeplugin-crb
+        - /ClusterRoleBinding/rook-ceph-global
+        - /ClusterRoleBinding/rook-ceph-object-bucket
+        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-ctrlplugin-crb
+        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-nodeplugin-crb
+        - /ClusterRoleBinding/rook-ceph-system
+        - rook-ceph/DaemonSet/rook-ceph.cephfs.csi.ceph.com-nodeplugin
+        - rook-ceph/DaemonSet/rook-ceph.rbd.csi.ceph.com-nodeplugin
+        - rook-ceph/Deployment/rook-ceph-crashcollector-homelab-1
+        - rook-ceph/Deployment/rook-ceph-crashcollector-homelab-2
+        - rook-ceph/Deployment/rook-ceph-crashcollector-homelab-3
+        - rook-ceph/Deployment/rook-ceph-exporter-homelab-1
+        - rook-ceph/Deployment/rook-ceph-exporter-homelab-2
+        - rook-ceph/Deployment/rook-ceph-exporter-homelab-3
+        - rook-ceph/Deployment/rook-ceph-mds-standard-rwx-a
+        - rook-ceph/Deployment/rook-ceph-mds-standard-rwx-b
+        - rook-ceph/Deployment/rook-ceph-mgr-*
+        - rook-ceph/Deployment/rook-ceph-mon-a
+        - rook-ceph/Deployment/rook-ceph-mon-b
+        - rook-ceph/Deployment/rook-ceph-mon-c
+        - rook-ceph/Deployment/rook-ceph-operator
+        - rook-ceph/Deployment/rook-ceph-osd-*
+        - rook-ceph/Deployment/rook-ceph-snapshot-controller
+        - rook-ceph/Deployment/rook-ceph.cephfs.csi.ceph.com-ctrlplugin
+        - rook-ceph/Deployment/rook-ceph.rbd.csi.ceph.com-ctrlplugin
+        - rook-ceph/Job/rook-ceph-osd-prepare-*
+        - rook-ceph/RoleBinding/rook-ceph-cluster-mgmt
+        - rook-ceph/RoleBinding/rook-ceph-cmd-reporter
+        - rook-ceph/RoleBinding/rook-ceph-mgr
+        - rook-ceph/RoleBinding/rook-ceph-osd
+        - rook-ceph/RoleBinding/rook-ceph-system
+      reason: >-
+        Ceph's operator, OSDs, mgrs and CSI plugins need the node's devices, host paths, network and PID space, and
+        manage their own Secrets and volumes: rook-ceph is outside the mesh and Kyverno's Enforce by design (production
+        and the testbed only)
+    - ids: [C-0016, C-0041, C-0046]
+      resources:
+        - kube-system/DaemonSet/kube-vip
+      reason: >-
+        kube-vip announces the VIPs on the node's network: host network and NET_ADMIN/NET_RAW are its work (the nodes
+        only, infra/_modules/metal)
+    - ids: [C-0016, C-0045, C-0048, C-0057]
+      resources:
+        - falco/DaemonSet/falco
+      reason: >-
+        Falco's modern eBPF probe reads every syscall on the node (step 15g); running it with capabilities instead of
+        privileged (leastPrivileged) is a deferred minor
+    - ids: [C-0012, C-0015, C-0046, C-0186, C-0256, C-0259, C-0267]
+      resources:
+        - tailscale/Deployment/tailscale
+        - tailscale/RoleBinding/tailscale
+        - wireguard/Deployment/wireguard
+      reason: >-
+        The VPN routers forward the tailnet and WireGuard to the LAN: NET_ADMIN and facing outside are their work;
+        tailscale's Role writes only its own state Secret (create cannot name it) and its env names that Secret, holding
+        no credential
+    - ids: [C-0256]
+      resources:
+        - blocky/Deployment/blocky
+      reason: >-
+        Blocky answers the LAN's DNS on its own VIP: it is meant to face the LAN (LAN DNS)
+    - ids: [C-0012, C-0015, C-0065, C-0186, C-0191, C-0267]
+      resources:
+        - /ClusterRoleBinding/kargo-management-controller
+        - /ClusterRoleBinding/kargo-webhooks-server
+        - blog/RoleBinding/kargo-admin
+        - blog/RoleBinding/kargo-controller-read-secrets
+        - blog/RoleBinding/kargo-project-admin
+        - blog/RoleBinding/kargo-project-secrets-reader
+        - kargo/ConfigMap/kargo-api
+        - kargo/ConfigMap/kargo-controller
+        - kargo/Deployment/kargo-api
+        - kargo/Deployment/kargo-controller
+        - kargo/Deployment/kargo-management-controller
+        - kargo/Deployment/kargo-webhooks-server
+        - kargo/RoleBinding/kargo-admin
+        - kargo/RoleBinding/kargo-api
+        - kargo/RoleBinding/kargo-controller-shared-resources-reader
+        - kargo/RoleBinding/kargo-controller-system-resources-reader
+        - kargo/RoleBinding/kargo-shared-resources-admin
+        - kargo/RoleBinding/kargo-system-resources-admin
+      reason: >-
+        Kargo's controllers promote by reading and writing the project's Secrets and Rollouts, and its project roles
+        (bind, impersonate) go only to homelab-admins through Kanidm; its ConfigMaps name settings
+        (SECRET_MANAGEMENT_ENABLED, CREDENTIAL_PROVIDERS_ENABLED), not credentials (app delivery)
+    - ids: [C-0002, C-0015, C-0186, C-0188, C-0267]
+      resources:
+        - /ClusterRoleBinding/argo-events-controller-manager
+        - /ClusterRoleBinding/argo-rollouts
+        - /ClusterRoleBinding/argo-workflows-server
+        - /ClusterRoleBinding/argo-workflows-workflow-controller
+        - argo-events/Deployment/argo-events-controller-manager
+        - argo-rollouts/Deployment/argo-rollouts
+        - argo-workflows/Deployment/argo-workflows-server
+        - argo-workflows/Deployment/argo-workflows-workflow-controller
+      reason: >-
+        Argo Workflows and Argo Events create the CI's pods and read their Secrets, Argo Rollouts manages the delivered
+        apps' ReplicaSets: their controllers' work (10f, app delivery)
+    - ids: [C-0015, C-0186, C-0188, C-0267, C-0278]
+      resources:
+        - /ClusterRoleBinding/opentelemetry-opentelemetry-operator-manager
+        - opentelemetry/Deployment/opentelemetry-opentelemetry-operator
+        - opentelemetry/RoleBinding/opentelemetry-opentelemetry-operator-leader-election
+      reason: >-
+        The OpenTelemetry operator creates the collectors' pods and their RBAC (step OpenTelemetry)
+    - ids: [C-0281]
+      resources:
+        - /ClusterRoleBinding/kyverno:cleanup-controller
+      reason: >-
+        Kyverno's cleanup controller deletes what a cleanup policy names, across namespaces: its work (production only;
+        the sandbox runs none)
+    - ids: [C-0012]
+      resources:
+        - matrix/ConfigMap/matrix-server
+        - renovate/ConfigMap/renovate-github-token
+      reason: >-
+        A key's name mentions a secret, its value holds none: tuwunel's config names a mounted file, Renovate's script
+        mints a token from a mounted key at run time
