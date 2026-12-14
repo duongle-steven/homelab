@@ -1,0 +1,72 @@
+# promtool's unit tests for the duration the age-based rules give the notification (TestAlertDurations writes each
+# chart's rules next to this file with only their annotation duration): the seconds since the last success, or
+# since creation when there never was one, and nothing when the rule cannot know
+rule_files: [node-patches.yaml, velero.yaml, backup-mirror.yaml, secrets-rotation.yaml]
+evaluation_interval: 1m
+tests:
+  - name: the time since the last success
+    interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n2:9100", nodename="homelab-2"}'
+        values: '1x180'
+      - series: 'kube_node_info{node="homelab-2"}'
+        values: '1x180'
+      - series: 'kube_node_info{node="homelab-3"}'
+        values: '1x180'
+      # homelab-2's nixpkgs and its last store check are 20 days old; homelab-3 publishes neither and joined 20 days ago
+      - series: 'node_nixpkgs_last_modified_seconds{instance="n2:9100", input="nixpkgs"}'
+        values: '-1728000x180'
+      - series: 'node_nix_store_verify_last_run_seconds{instance="n2:9100"}'
+        values: '-1728000x180'
+      - series: 'kube_node_created{node="homelab-3"}'
+        values: '-1728000x180'
+      - series: 'kube_node_created{node="homelab-2"}'
+        values: '-1728000x180'
+      # Velero's and the mirror's last success two days ago; the rotation never succeeded, its CronJob four days old
+      - series: 'velero_backup_last_successful_timestamp{schedule="daily"}'
+        values: '-172800x180'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="backup-mirror", cronjob="backup-mirror"}'
+        values: '-172800x180'
+      - series: 'kube_cronjob_created{namespace="secrets-rotation", cronjob="secrets-rotation"}'
+        values: '-345600x180'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: NodePackagesStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "n2:9100", input: nixpkgs, nodename: homelab-2}
+            exp_annotations: {duration: "1735200"}
+          - exp_labels: {severity: warning, node: homelab-3, nodename: homelab-3}
+            exp_annotations: {duration: ""}
+      - eval_time: 2h
+        alertname: NodeStoreVerifyMissing
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "n2:9100", nodename: homelab-2}
+            exp_annotations: {duration: "1735200"}
+          - exp_labels: {severity: warning, node: homelab-3, nodename: homelab-3}
+            exp_annotations: {duration: "1735200"}
+      - eval_time: 2h
+        alertname: VeleroNoRecentBackup
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {duration: "180000"}
+      - eval_time: 2h
+        alertname: BackupMirrorStale
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {duration: "180000"}
+      - eval_time: 2h
+        alertname: SecretRotationOverdue
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {duration: "352800"}
+  - name: never enabled
+    interval: 1m
+    input_series:
+      - series: 'up{job="velero"}'
+        values: '1x180'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: VeleroNoRecentBackup
+        exp_alerts:
+          - exp_labels: {severity: warning, schedule: daily}
+            exp_annotations: {duration: ""}

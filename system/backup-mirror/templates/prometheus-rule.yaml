@@ -11,18 +11,20 @@ spec:
     - name: backup-mirror
       rules:
         - alert: BackupMirrorStale
-          # Never succeeded counts from the CronJob's creation: a new cluster is not overdue on its first day
+          # Never succeeded counts from the CronJob's creation: a new cluster is not overdue on its first day. Either
+          # branch's value is the time since, for the notification's duration
           expr: |
             (time() - max(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"}) > {{ .Values.staleHours }} * 3600)
             or (
-              absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"})
-              and on () (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"}) > {{ .Values.staleHours }} * 3600)
+              (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"}) > {{ .Values.staleHours }} * 3600)
+              and on () absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="backup-mirror"})
             )
           for: 1h
           labels:
             severity: warning
           annotations:
-            summary: The off-site backup mirror to B2 is stale
+            summary: The off-site backup mirror to B2 has not succeeded
+            duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               CronJob {{ .Release.Namespace }}/backup-mirror has not completed a run for {{ .Values.staleHours }} hours: its runs
               fail, or its pod cannot start (docs/how-to-guides/backup-and-restore.md).

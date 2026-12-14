@@ -1,0 +1,55 @@
+# promtool's unit tests for system/trivy-operator's ImageScanMissing (TestImageScanMissingRule writes the rendered
+# PrometheusRule's spec next to this file as rules.yaml)
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  # never: created at 0 and never scanned; lost: scanned for two hours, then its report gone; fine: always scanned.
+  # Each alerts six hours after its last report, or its creation, with how long, whatever its `for` would have been
+  - name: a workload with no report for six hours
+    interval: 5m
+    input_series:
+      - series: kube_replicaset_created{namespace="apps",replicaset="never-1"}
+        values: 0x200
+      - series: kube_replicaset_spec_replicas{namespace="apps",replicaset="never-1"}
+        values: 1x200
+      - series: kube_statefulset_created{namespace="apps",statefulset="lost"}
+        values: 0x200
+      - series: kube_statefulset_replicas{namespace="apps",statefulset="lost"}
+        values: 1x200
+      - series: trivy_image_vulnerabilities{namespace="apps",resource_name="lost",severity="High"}
+        values: 1x24 stale
+      - series: kube_daemonset_created{namespace="apps",daemonset="fine"}
+        values: 0x200
+      - series: kube_daemonset_status_desired_number_scheduled{namespace="apps",daemonset="fine"}
+        values: 1x200
+      - series: trivy_image_vulnerabilities{namespace="apps",resource_name="fine",severity="High"}
+        values: 1x200
+    alert_rule_test:
+      - {alertname: ImageScanMissing, eval_time: 5h55m}
+      - alertname: ImageScanMissing
+        eval_time: 7h
+        exp_alerts:
+          - exp_labels: {severity: warning, source: trivy, namespace: apps, resource_name: never-1}
+            exp_annotations:
+              summary: apps/never-1 has no vulnerability report
+              duration: "25200"
+              description: >-
+                The Trivy Operator has not scanned apps/never-1 for more than 6 hours: its scan Jobs fail (kubectl logs
+                -n trivy-operator deploy/trivy-operator | grep never-1).
+      - alertname: ImageScanMissing
+        eval_time: 8h30m
+        exp_alerts:
+          - exp_labels: {severity: warning, source: trivy, namespace: apps, resource_name: never-1}
+            exp_annotations:
+              summary: apps/never-1 has no vulnerability report
+              duration: "30600"
+              description: >-
+                The Trivy Operator has not scanned apps/never-1 for more than 6 hours: its scan Jobs fail (kubectl logs
+                -n trivy-operator deploy/trivy-operator | grep never-1).
+          - exp_labels: {severity: warning, source: trivy, namespace: apps, resource_name: lost}
+            exp_annotations:
+              summary: apps/lost has no vulnerability report
+              duration: "23400"
+              description: >-
+                The Trivy Operator has not scanned apps/lost for more than 6 hours: its scan Jobs fail (kubectl logs -n
+                trivy-operator deploy/trivy-operator | grep lost).

@@ -3,7 +3,9 @@ package offline
 import (
 	"crypto/sha256"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -98,7 +100,7 @@ func TestTrivyOperatorRender(t *testing.T) {
 			assert.Contains(t, rule("ImageExposedSecret", ".expr"), "trivy_image_exposedsecrets")
 			// A scan that fails (OOM, timeout, an image it cannot pull) leaves no report, so no finding: that alerts too
 			missing := rule("ImageScanMissing", ".expr")
-			assert.Equal(t, "6h", rule("ImageScanMissing", ".for"))
+			assert.Equal(t, "null", rule("ImageScanMissing", ".for"), "counted from the series' history, not by a for")
 			assert.Equal(t, "warning", rule("ImageScanMissing", ".labels.severity"))
 			for _, kind := range []string{"kube_replicaset_spec_replicas", "kube_statefulset_replicas", "kube_daemonset_status_desired_number_scheduled"} {
 				// Optionally narrowed by a selector (the sandbox's nodeImportedNamespaces)
@@ -122,6 +124,19 @@ func TestTrivyOperatorRender(t *testing.T) {
 	}
 	assert.Empty(t, renderTrivyOperator(t, "production", exclude))
 	assert.NotContains(t, renderTrivyOperator(t, "production", missing), "namespace!~")
+}
+
+// ImageScanMissing counts how long a running workload has had no report from its last report, or its creation, so a
+// Prometheus restart does not start it again (fixtures/trivy-rule-tests.yaml)
+func TestImageScanMissingRule(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(renderTrivyOperator(t, "", `select(.kind == "PrometheusRule") | .spec`)), 0o600))
+	tests, err := os.ReadFile(filepath.Join(repo.Root(), "test/offline/fixtures/trivy-rule-tests.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
+	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
+	require.NoError(t, err, "promtool test rules:\n%s", out)
 }
 
 // idleReplicaSets drops the reports of ReplicaSets a rollout left at 0 replicas (kept as the Deployment's history)

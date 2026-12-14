@@ -1,8 +1,12 @@
 # Alertmanager's notification text, one for both paths (ntfy's payload and Telegram's message: values.yaml's receivers),
 # in the usual Alertmanager form (docs/how-to-guides/alerts.md): a title [FIRING:n] alertname · severity · namespace; for
-# each firing alert its summary, what happened, with when it started in the environment's time zone (a late or a
-# repeated notification shows its age), and under the first three their description (kube-prometheus's name the pod,
-# ours say what to do); those resolved since; then the runbook and Grafana's alert list. Under 4096 bytes whatever the
+# each firing alert its summary, what happened, with how long it has held or when it started alerting, and under the
+# first three their description (kube-prometheus's name the pod, ours say what to do); those resolved since, with how
+# long they lasted; then the runbook and Grafana's alert list. A rule that knows how long its condition has truly
+# held (a timestamp in its series, not its `for`, which a Prometheus restart or a lost series starts again) gives the
+# seconds in the annotation `duration`: "for 2d 7h" while firing, "lasted 2d 8h" once resolved. Any other alert shows
+# when Alertmanager saw it start, which is the end of its `for`: "alerting since 12:38 14/12", then
+# "alerted 12:38 14/12 → 09:10 16/12". Under 4096 bytes whatever the
 # group (TestAlertmanagerTemplates). Here rather than the
 # chart's templateFiles, which Helm does not template: the time zone and the domain come from the globals. Mounted by
 # alertmanagerSpec.configMaps, read through config.templates
@@ -13,7 +17,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
 data:
   homelab.tmpl: |-
-    {{`{{ define "homelab.when" }}{{ .StartsAt | tz "`}}{{ .Values.global.timezone }}{{`" | date "15:04 02/01" }}{{ end }}
+    {{`{{ define "homelab.at" }}{{ . | tz "`}}{{ .Values.global.timezone }}{{`" | date "15:04 02/01" }}{{ end }}
+
+    {{/* Seconds as their two largest units, a zero second unit dropped: 2d 7h, 5h, 3m 20s */}}
+    {{ define "homelab.duration" }}{{ reReplaceAll " 0[a-z]+$" "" (reReplaceAll "^(\\S+)( \\S+)?.*$" "$1$2" (humanizeDuration .)) }}{{ end }}
 
     {{ define "homelab.title" -}}
     {{ if eq .Status "firing" }}🔥 [FIRING:{{ len .Alerts.Firing }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.severity }} · {{ . }}{{ end }}{{ else }}✅ [RESOLVED] {{ .CommonLabels.alertname }}{{ end }}{{ with .CommonLabels.namespace }} · {{ . }}{{ end }}
@@ -22,7 +29,7 @@ data:
     {{/* At most 160 characters of an annotation: ntfy refuses a message over 4096 bytes (attachments are off) */}}
     {{ define "homelab.cut" }}{{ reReplaceAll "^(?s)(.{157}).{4,}$" "${1}…" . }}{{ end }}
 
-    {{ define "homelab.summary" }}{{ with .Annotations.summary }}{{ template "homelab.cut" . }}{{ else }}{{ .Labels.alertname }}{{ end }} · since {{ template "homelab.when" . }}{{ end }}
+    {{ define "homelab.summary" }}{{ with .Annotations.summary }}{{ template "homelab.cut" . }}{{ else }}{{ .Labels.alertname }}{{ end }} · {{ if eq .Status "firing" }}{{ with .Annotations.duration }}for {{ template "homelab.duration" . }}{{ else }}alerting since {{ template "homelab.at" $.StartsAt }}{{ end }}{{ else }}{{ with .Annotations.duration }}lasted {{ template "homelab.duration" . }}{{ else }}alerted {{ template "homelab.at" $.StartsAt }} → {{ template "homelab.at" $.EndsAt }}{{ end }}{{ end }}{{ end }}
 
     {{/* The firing alerts first (ten at most, the first three with their description), then those of the same group that
     resolved since the last notification (five at most, summaries only): a group's notification carries both */}}
