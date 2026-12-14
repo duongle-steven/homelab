@@ -121,11 +121,14 @@ rawResources:
                   value: "8080"
                 - name: namespace
                   value: '{{ .Release.Namespace }}'
+            # The pauses together (90s) outlast the sandbox's background analysis to its verdict (initialDelay 30s
+            # + 3 intervals of 10s = 60s, system/argo-rollouts/values-dev.yaml) with 30s to spare, so a failing
+            # canary aborts before it reaches 100%
             steps:
               - setWeight: 20
-              - pause: {duration: 1m}
+              - pause: {duration: 45s}
               - setWeight: 50
-              - pause: {duration: 1m}
+              - pause: {duration: 45s}
   kargo-project-config:
     forceRename: delivery-test
     manifest:
@@ -144,7 +147,8 @@ rawResources:
       apiVersion: kargo.akuity.io/v1alpha1
       kind: Warehouse
       spec:
-        interval: 1m
+        # AppDelivery's Consistently windows are at least twice this plus a promotion (test/e2e/app_delivery_test.go)
+        interval: 30s
         subscriptions:
           - image:
               repoURL: registry.{{ .Values.global.baseDomain }}/delivery-test

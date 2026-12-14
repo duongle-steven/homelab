@@ -167,7 +167,9 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 				`jsonpath={range .items[?(@.spec.args[0].value=="`+registryHost+"/"+deliveryApp+"@"+digest+`")]}{.status.phase}{"\n"}{end}`)
 			return out
 		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image")
-		Consistently(ctx, deliveryRelease).WithTimeout(3 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
+		// Two Warehouse intervals (30s, test/fixtures/apps/delivery-test.yaml) and a promotion (under a minute) would
+		// have moved production by now if verify let the image through
+		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
 	}, SpecTimeout(20*time.Minute))
 
 	It("aborts a version that serves errors and keeps users on the last good one", func(ctx SpecContext) {
@@ -241,6 +243,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			freight = fields[0]
 			return fields[1]
 		}).WithTimeout(20*time.Minute).WithPolling(20*time.Second).ShouldNot(BeEmpty(), "verify did not take the fix")
+		// Two Warehouse intervals and a promotion, as in the unsigned image's spec
 		Consistently(ctx, deliveryRelease).WithTimeout(2*time.Minute).WithPolling(20*time.Second).Should(ContainSubstring(good),
 			"production moved by itself while held")
 		holds := func() string {
