@@ -36,6 +36,7 @@ var _ = BeforeEach(func(ctx SpecContext) {
 var _ = SynchronizedBeforeSuite(func(ctx SpecContext) []byte {
 	settle(ctx)
 	enrolTestAccounts(ctx)
+	freshBackstage(ctx)
 	return nil
 }, func(SpecContext, []byte) {}, NodeTimeout(45*time.Minute))
 
@@ -55,6 +56,21 @@ func enrolTestAccounts(ctx SpecContext) {
 		if len(failures) > 0 {
 			GinkgoWriter.Printf("enrolling %s failed, its specs enrol it themselves: %s\n", account.name, failures[0])
 		}
+	}
+}
+
+// freshBackstage restarts Backstage once, before any spec, if it runs with an older Forgejo token than its Secret holds,
+// so the specs that create repositories through it (AppDelivery, BackstageTemplate, Blog) find it current and restart
+// it under no other spec. A failure here fails no spec: each restarts it itself if still needed
+func freshBackstage(ctx SpecContext) {
+	if suiteEnv() != "dev" {
+		return
+	}
+	if _, err := kube.Kubectl(ctx, "backstage", "get", "deployment", "backstage", "-o", "name"); err != nil {
+		return
+	}
+	if failures := InterceptGomegaFailures(func() { backstageReadsForgejo(ctx) }); len(failures) > 0 {
+		GinkgoWriter.Printf("Backstage's token check failed, its specs check it themselves: %s\n", failures[0])
 	}
 }
 
