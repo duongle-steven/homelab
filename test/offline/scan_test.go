@@ -206,7 +206,7 @@ func TestScanKubescapeDecided(t *testing.T) {
 	accepted.Kubescape.Controls = []clusterscan.Control{{ID: "C-0050", Reason: "noise"}}
 	accepted.Kubescape.Resources = []clusterscan.Resource{
 		{IDs: []string{"C-0057"}, Resources: []string{"istio-system/DaemonSet/ztunnel", "kube-system/DaemonSet/svclb-*"}, Reason: "accepted"},
-		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/known"}, Reason: "known"},
+		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/known@ns/ServiceAccount/a"}, Reason: "known"},
 	}
 	undecided, err := clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{
 		"apps/v1/istio-system/DaemonSet/ztunnel":        {"C-0057", "C-0050", "C-0045"},
@@ -217,7 +217,7 @@ func TestScanKubescapeDecided(t *testing.T) {
 		clusterAdmin: {"C-0185"},
 	}), accepted)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"C-0045 istio-system/DaemonSet/ztunnel", "C-0057 ns/DaemonSet/other", "C-0185 /ClusterRoleBinding/cluster-admin", "C-0185 /ClusterRoleBinding/new"}, undecided)
+	assert.Equal(t, []string{"C-0045 istio-system/DaemonSet/ztunnel", "C-0057 ns/DaemonSet/other", "C-0185 /ClusterRoleBinding/cluster-admin@/Group/system:masters", "C-0185 /ClusterRoleBinding/new@ns/ServiceAccount/a"}, undecided)
 
 	_, err = clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources-1, map[string][]string{"apps/v1/istio-system/DaemonSet/ztunnel": {}}), accepted)
 	assert.ErrorContains(t, err, "resources")
@@ -238,7 +238,7 @@ func TestScanKubescapeUnused(t *testing.T) {
 	accepted := clusterscan.Accepted{}
 	accepted.Kubescape.Controls = []clusterscan.Control{{ID: "C-0050", Reason: "noise"}, {ID: "C-0076", Reason: "gone"}}
 	accepted.Kubescape.Resources = []clusterscan.Resource{
-		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/cluster-admin", "/ClusterRoleBinding/old-*"}, Reason: "known"},
+		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/cluster-admin@/Group/system:masters", "/ClusterRoleBinding/old-*@/Group/gone"}, Reason: "known"},
 		{IDs: []string{"C-0057"}, Resources: []string{"ns/DaemonSet/gone"}, Reason: "gone"},
 	}
 	unused, err := clusterscan.UnusedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{
@@ -246,7 +246,7 @@ func TestScanKubescapeUnused(t *testing.T) {
 		clusterAdmin:                             {"C-0185"},
 	}), accepted)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"control C-0076", "resources [C-0057] ns/DaemonSet/gone", "resources [C-0185] /ClusterRoleBinding/old-*"}, unused)
+	assert.Equal(t, []string{"control C-0076", "resources [C-0057] ns/DaemonSet/gone", "resources [C-0185] /ClusterRoleBinding/old-*@/Group/gone"}, unused)
 }
 
 func TestSecretIsEncrypted(t *testing.T) {
@@ -255,4 +255,46 @@ func TestSecretIsEncrypted(t *testing.T) {
 	assert.ErrorContains(t, clusterscan.SecretIsEncrypted([]byte("\x01\x02"), "plain-value"), "prefix")
 	assert.ErrorContains(t, clusterscan.SecretIsEncrypted([]byte("k8s:enc:aescbc:v1:aescbckey:plain-value"), "plain-value"), "plain value")
 	assert.Error(t, clusterscan.SecretIsEncrypted(nil, ""))
+}
+
+// A binding is accepted for its subjects: a ServiceAccount, group or user added to an accepted binding fails the scan
+// (15d's review: keyed by the binding alone, a new subject of cluster-admin's would have passed)
+func TestScanKubescapeBindingSubject(t *testing.T) {
+	const binding = "/rbac.authorization.k8s.io/v1//ClusterRole/edit/rbac.authorization.k8s.io/v1//ClusterRoleBinding/ops"
+	assert.Equal(t, "/ClusterRoleBinding/ops@ns/ServiceAccount/a", clusterscan.ResourceKey("/ns/ServiceAccount/a"+binding))
+	assert.Equal(t, "/ClusterRoleBinding/ops@/Group/admins", clusterscan.ResourceKey("//Group/admins"+binding))
+	// kubescape writes a group's or a user's subject after its API group
+	assert.Equal(t, "/ClusterRoleBinding/ops@/Group/admins", clusterscan.ResourceKey("rbac.authorization.k8s.io//Group/admins"+binding))
+	assert.Equal(t, "/ClusterRoleBinding/ops", clusterscan.ResourceKey("rbac.authorization.k8s.io/v1//ClusterRoleBinding/ops"), "a finding on the binding itself has no subject")
+	assert.Equal(t, "apps/DaemonSet/web", clusterscan.ResourceKey("apps/v1/apps/DaemonSet/web"), "a workload keeps three fields")
+
+	accepted := clusterscan.Accepted{}
+	accepted.Kubescape.Resources = []clusterscan.Resource{
+		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/cluster-admin@/Group/system:masters", "/ClusterRoleBinding/ops@ns/ServiceAccount/a"}, Reason: "known"},
+		// The binding alone covers only a finding on the binding itself, never a subject's
+		{IDs: []string{"C-0185"}, Resources: []string{"/ClusterRoleBinding/ops"}, Reason: "the object"},
+	}
+	undecided, err := clusterscan.UndecidedKubescape(kubescapeReport(clusterscan.MinResources, map[string][]string{
+		"apps/v1/istio-system/DaemonSet/ztunnel": {},
+		clusterAdmin:                             {"C-0185"},
+		"/ns/ServiceAccount/a" + binding:         {"C-0185"},
+		"/ns/ServiceAccount/b" + binding:         {"C-0185"},
+		"//User/me" + binding:                    {"C-0185"},
+	}), accepted)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"C-0185 /ClusterRoleBinding/ops@/User/me", "C-0185 /ClusterRoleBinding/ops@ns/ServiceAccount/b"}, undecided)
+
+	for name, raw := range map[string]string{
+		"a pattern in the subject": "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@ns/ServiceAccount/*'], reason: x}]}",
+		"a subject on a workload":  "kubescape: {resources: [{ids: [C-0057], resources: ['a/Pod/b@ns/ServiceAccount/a'], reason: x}]}",
+		// A typo would load and never match: only the unused report would show it
+		"a subject of no kind":                "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@ns/Servicaccount/a'], reason: x}]}",
+		"a subject with no name":              "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@//'], reason: x}]}",
+		"a service account with no namespace": "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@/ServiceAccount/a'], reason: x}]}",
+	} {
+		_, err := clusterscan.LoadScanAccepted([]byte(raw))
+		assert.Error(t, err, name)
+	}
+	_, err = clusterscan.LoadScanAccepted([]byte("kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops-*@/Group/admins', 'a/RoleBinding/r@/User/me'], reason: x}]}"))
+	assert.NoError(t, err)
 }
