@@ -149,8 +149,9 @@ metadata:
 	}, SpecTimeout(30*time.Minute))
 })
 
-// ScanKubescape runs kubescape on the sandbox (just dev-scan), and on production's when asked (--labels scan). --keep-local: nothing leaves the workstation. Its exit
-// code stays 0 on findings, as no --compliance-threshold is set, so a non-zero one means the scan did not run
+// ScanKubescape runs kubescape on the sandbox (just dev-scan), and on production's when asked (--labels scan).
+// --keep-local: nothing leaves the workstation. Its exit code stays 0 on findings, as no --compliance-threshold is set,
+// so a non-zero one means the scan did not run
 var _ = Describe("ScanKubescape", Label("sandbox", "production", "scan"), func() {
 	It("leaves no undecided kubescape finding", func(ctx SpecContext) {
 		raw, err := os.ReadFile(filepath.Join(repo.Root(), ".cluster-scan-accepted.yaml"))

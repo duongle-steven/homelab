@@ -35,7 +35,7 @@ e2e env="" $labels="" $focus="" $verbose="":
     go tool ginkgo run "${args[@]}" ./e2e
 
 # The label filter a run uses: `(<labels>) && <env>`, or the environment alone without --labels. Production's routine run
-# leaves out the specs that power off nodes (hardware-proof) and kube-bench's privileged Jobs (scan): they run only when
+# leaves out the specs that power off nodes (hardware-proof) and the cluster scans (scan: kube-bench's privileged Jobs and kubescape): they run only when
 # --labels asks for them (step 12b-1)
 [private]
 e2e-filter env $labels:

@@ -279,13 +279,18 @@ func TestScanKubescapeBindingSubject(t *testing.T) {
 		clusterAdmin:                             {"C-0185"},
 		"/ns/ServiceAccount/a" + binding:         {"C-0185"},
 		"/ns/ServiceAccount/b" + binding:         {"C-0185"},
+		"//User/me" + binding:                    {"C-0185"},
 	}), accepted)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"C-0185 /ClusterRoleBinding/ops@ns/ServiceAccount/b"}, undecided)
+	assert.Equal(t, []string{"C-0185 /ClusterRoleBinding/ops@/User/me", "C-0185 /ClusterRoleBinding/ops@ns/ServiceAccount/b"}, undecided)
 
 	for name, raw := range map[string]string{
 		"a pattern in the subject": "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@ns/ServiceAccount/*'], reason: x}]}",
 		"a subject on a workload":  "kubescape: {resources: [{ids: [C-0057], resources: ['a/Pod/b@ns/ServiceAccount/a'], reason: x}]}",
+		// A typo would load and never match: only the unused report would show it
+		"a subject of no kind":                "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@ns/Servicaccount/a'], reason: x}]}",
+		"a subject with no name":              "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@//'], reason: x}]}",
+		"a service account with no namespace": "kubescape: {resources: [{ids: [C-0185], resources: ['/ClusterRoleBinding/ops@/ServiceAccount/a'], reason: x}]}",
 	} {
 		_, err := clusterscan.LoadScanAccepted([]byte(raw))
 		assert.Error(t, err, name)

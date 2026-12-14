@@ -246,8 +246,8 @@ kubescape:
       reason: >-
         The chart's post-upgrade hook, which Argo CD runs after a sync: it completes, then its ServiceAccount, a hook
         too, is deleted, and the finished Job stays
-    # Production's first scan (2026-12-14): what only its components run (Ceph, kube-vip, the VPN routers, Blocky's VIP)
-    # and what the sandbox's scan never met
+    # Components and catalog apps the sandbox's scan does not meet (Ceph, kube-vip, the VPN routers, Blocky's VIP),
+    # accepted wherever they run; first met by a scan on 2026-12-14
     - ids: [C-0002, C-0015, C-0016, C-0038, C-0041, C-0045, C-0046, C-0048, C-0057, C-0186, C-0188, C-0267, C-0275, C-0278, C-0282]
       resources:
         - /ClusterRoleBinding/objectstorage-provisioner-role-binding@rook-ceph/ServiceAccount/objectstorage-provisioner

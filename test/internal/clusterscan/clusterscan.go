@@ -95,7 +95,7 @@ func LoadScanAccepted(raw []byte) (Accepted, error) {
 				return accepted, fmt.Errorf("kubescape resource %q must be <namespace>/<Kind>/<name>, with a pattern only inside the name", resource)
 			}
 			// A binding is accepted for named subjects only (ResourceKey)
-			if bySubject && (!binding || len(strings.Split(subject, "/")) != 3 || strings.ContainsAny(subject, `*?[\`)) {
+			if bySubject && (!binding || !validSubject(subject)) {
 				return accepted, fmt.Errorf("kubescape resource %q: only a binding names a subject, <namespace>/<Kind>/<name>@<namespace>/<Kind>/<name>, with no pattern in the subject", resource)
 			}
 		}
@@ -305,4 +305,20 @@ func SecretIsEncrypted(raw []byte, value string) error {
 		return errors.New("the plain value is readable in etcd")
 	}
 	return nil
+}
+
+// validSubject is a binding's subject as kubescape names it: <namespace>/ServiceAccount/<name>, or /User/<name> and
+// /Group/<name>, with no pattern. A typo would otherwise load and never match, showing only in the unused report
+func validSubject(subject string) bool {
+	parts := strings.Split(subject, "/")
+	if len(parts) != 3 || parts[2] == "" || strings.ContainsAny(subject, `*?[\`) {
+		return false
+	}
+	switch parts[1] {
+	case "ServiceAccount":
+		return parts[0] != ""
+	case "User", "Group":
+		return parts[0] == ""
+	}
+	return false
 }
