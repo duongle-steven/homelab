@@ -63,6 +63,49 @@ Two nodes are enough. CronJobs and Argo CD come back without the third, so backu
 `noout` stays until every OSD answers, or for 30 minutes from startup's first run. After that Ceph copies what the dead node held
 rather than staying short of a replica. The marker goes last, so it lasts as long as `noout`.
 
+## One node lost while the others run
+
+A node that loses power or hangs while the rest of the cluster runs (its power button pressed, a kernel panic, a dead
+disk) is a different case from an outage: the other two carry on, and most of the platform moves to them by itself.
+
+What happens, measured on 2026-12-14:
+
+- **About a minute:** the node turns `NotReady`. On production its pods' traffic is gone at once; etcd and the API
+  keep their quorum on two servers, and the API's VIP moves.
+- **About five minutes:** Kubernetes evicts the node's pods and starts them on the other two. Stateless pods run
+  again there.
+- **Never, by itself: a pod with a Ceph volume** (`ReadWriteOnce`). Ceph's volumes are not tied to a node, but
+  Kubernetes will not detach one from a node it cannot reach, since that node may still be writing to it:
+  - a Deployment's new pod waits in `ContainerCreating` (`Multi-Attach error`, "waiting for detach");
+  - a StatefulSet makes no new pod at all: its old one stays `Terminating` on the dead node, so that two pods never
+    hold the same identity.
+
+  On the testbed neither moved in 12 to 15 minutes. On production, the apps with a volume on it stopped for the 12
+  minutes a node was off, and came back only when it did. OpenBao, Loki, Prometheus and Alertmanager are
+  StatefulSets: a lost node would hold whichever of them ran there.
+- **The two nodes left** ran at 70 to 90% CPU and up to 91 °C (throttling) for about ten minutes, while Ceph
+  re-replicated and the moved pods started, then settled at their usual 35%. Memory kept 4.6 GB free on each.
+
+If the node comes back, nothing is needed: its pods end, the volumes detach, and everything runs again within minutes.
+
+If it will not come back soon, tell Kubernetes it is off. **Only once you are sure it is powered off** (unplugged,
+or its power LED off): a node still running would write to the volumes Kubernetes hands to another pod.
+
+```sh
+kubectl taint node <node> node.kubernetes.io/out-of-service=nodeshutdown:NoExecute
+```
+
+Kubernetes then deletes the node's pods at once and detaches their volumes (Non-Graceful Node Shutdown). On the
+testbed the Deployment ran again 64 s after the taint and the StatefulSet 54 s after, each on another node with its
+data. What a pod wrote without flushing it (`fsync`) before the cut is lost: databases flush, so they keep what they
+acknowledged.
+
+When the node is back and `Ready`, remove the taint, or nothing will be scheduled on it:
+
+```sh
+kubectl taint node <node> node.kubernetes.io/out-of-service-
+```
+
 ## When the marker stays
 
 The alert `ClusterShutdownMarkerStuck` fires when the marker is over two hours old: what the shutdown stopped may still be stopped.
