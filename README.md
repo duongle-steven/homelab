@@ -50,6 +50,7 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
 - [x] Ambient service mesh with mutual TLS, default-deny ingress and egress
 - [x] Secrets generated and rotated in the cluster, never in git
 - [x] Policy at admission (Pod Security restricted, pinned images, signed images), runtime detection, audit logs
+- [x] Security checks on every pull request: secrets, workflows, Go code, images and infrastructure code
 - [x] Certificates, DNS records and LAN DNS with ad blocking, all automated
 - [x] Public apps through Cloudflare Tunnel (no open port at home), the rest on the LAN and the tailnet only
 - [x] In-cluster CI building, signing and attesting images, progressive delivery (canary, blue-green)
@@ -201,6 +202,41 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
         <td><img width="32" src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sigstore.svg"></td>
         <td><a href="https://www.sigstore.dev">Sigstore cosign</a></td>
         <td>Image signing and attestations</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/projectdiscovery.png?size=64"></td>
+        <td><a href="https://github.com/projectdiscovery/nuclei">nuclei</a></td>
+        <td>Weekly scan of the public apps</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/gitleaks.png?size=64"></td>
+        <td><a href="https://github.com/gitleaks/gitleaks">Gitleaks</a></td>
+        <td>Secrets in commits, on every pull request</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/zizmorcore.png?size=64"></td>
+        <td><a href="https://github.com/zizmorcore/zizmor">zizmor</a></td>
+        <td>GitHub Actions workflows, on every pull request</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/golang.png?size=64"></td>
+        <td><a href="https://go.dev/blog/govulncheck">govulncheck</a></td>
+        <td>Reachable vulnerabilities in the Go code, on every pull request</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/securego.png?size=64"></td>
+        <td><a href="https://github.com/securego/gosec">gosec</a></td>
+        <td>Go static analysis, on every pull request</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/aquasecurity.png?size=64"></td>
+        <td><a href="https://github.com/aquasecurity/kube-bench">kube-bench</a></td>
+        <td>CIS benchmark of the nodes, by hand</td>
+    </tr>
+    <tr>
+        <td><img width="32" src="https://github.com/kubescape.png?size=64"></td>
+        <td><a href="https://kubescape.io">Kubescape</a></td>
+        <td>Cluster configuration scan, by hand</td>
     </tr>
     <tr>
         <th colspan="3">Storage and backups</th>
