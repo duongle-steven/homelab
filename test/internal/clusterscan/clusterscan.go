@@ -89,13 +89,14 @@ func LoadScanAccepted(raw []byte) (Accepted, error) {
 			name, subject, bySubject := strings.Cut(resource, "@")
 			fields := strings.Split(name, "/")
 			binding := len(fields) == 3 && (fields[1] == "RoleBinding" || fields[1] == "ClusterRoleBinding")
+			// A binding without a subject covers only a finding on the binding object itself (ResourceKey)
 			if _, err := path.Match(resource, ""); err != nil || len(fields) != 3 ||
 				strings.ContainsAny(fields[0]+fields[1], `*?[\`) || (fields[2] != PatternParts.ReplaceAllString(fields[2], "") && len(PatternParts.ReplaceAllString(fields[2], "")) < 3) {
 				return accepted, fmt.Errorf("kubescape resource %q must be <namespace>/<Kind>/<name>, with a pattern only inside the name", resource)
 			}
 			// A binding is accepted for named subjects only (ResourceKey)
-			if binding != bySubject || (bySubject && (len(strings.Split(subject, "/")) != 3 || strings.ContainsAny(subject, `*?[\`))) {
-				return accepted, fmt.Errorf("kubescape resource %q: a binding is <namespace>/<Kind>/<name>@<namespace>/<Kind>/<name> of its subject, with no pattern in the subject; nothing else names a subject", resource)
+			if bySubject && (!binding || len(strings.Split(subject, "/")) != 3 || strings.ContainsAny(subject, `*?[\`)) {
+				return accepted, fmt.Errorf("kubescape resource %q: only a binding names a subject, <namespace>/<Kind>/<name>@<namespace>/<Kind>/<name>, with no pattern in the subject", resource)
 			}
 		}
 	}
@@ -157,8 +158,13 @@ func ResourceKey(resourceID string) string {
 	}
 	key := strings.Join(fields[len(fields)-3:], "/")
 	if kind := fields[len(fields)-2]; kind == "RoleBinding" || kind == "ClusterRoleBinding" {
-		if i := slices.Index(fields, "rbac.authorization.k8s.io"); i >= 3 && i < len(fields)-3 {
-			key += "@" + strings.Join(fields[i-3:i], "/")
+		// The role follows the subject: <group>/<version>/<namespace>/<Role or ClusterRole>/<name>; a group's or a
+		// user's subject is written after its own API group, and a finding on the binding itself names no subject
+		for i := 3; i+3 < len(fields)-3; i++ {
+			if fields[i] == "rbac.authorization.k8s.io" && fields[i+1] == "v1" && (fields[i+3] == "Role" || fields[i+3] == "ClusterRole") {
+				key += "@" + strings.Join(fields[i-3:i], "/")
+				break
+			}
 		}
 	}
 	return key

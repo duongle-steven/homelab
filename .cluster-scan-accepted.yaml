@@ -88,11 +88,23 @@ kubescape:
         C-0012 matches key names only. Read 2026-11-05: argocd-cm's application.instanceLabelKey is a label name and its oidc clientSecret a $reference; forgejo's env is GITEA_ADMIN_PASSWORD_MODE (a mode, the password comes from a Secret); istio-cni-config's REPAIR_BROKEN_POD_LABEL_KEY is a label; Prometheus's rule file only talks about secrets; openbao-config's current_key is a file:// reference and its key id no key; trivy-operator-config's keys are switches and an empty list
     - ids: [C-0002, C-0015, C-0035, C-0063, C-0065, C-0185, C-0186, C-0187, C-0188, C-0191, C-0278, C-0279, C-0280, C-0281, C-0282]
       resources:
-        - /ClusterRoleBinding/cluster-admin
-        - /ClusterRoleBinding/system:controller:*
-        - /ClusterRoleBinding/system:kube-controller-manager
-        - /ClusterRoleBinding/kube-apiserver-kubelet-admin
-        - kube-system/RoleBinding/system:controller:*
+        - /ClusterRoleBinding/cluster-admin@/Group/system:masters
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/certificate-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/clusterrole-aggregation-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/daemon-set-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/generic-garbage-collector
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/job-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/namespace-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/persistent-volume-binder
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/replicaset-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/replication-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/resourcequota-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/statefulset-controller
+        - /ClusterRoleBinding/system:controller:*@kube-system/ServiceAccount/storage-version-migrator-controller
+        - /ClusterRoleBinding/system:kube-controller-manager@/User/system:kube-controller-manager
+        - /ClusterRoleBinding/kube-apiserver-kubelet-admin@/User/kube-apiserver
+        - kube-system/RoleBinding/system:controller:*@kube-system/ServiceAccount/bootstrap-signer
+        - kube-system/RoleBinding/system:controller:*@kube-system/ServiceAccount/token-cleaner
       reason: >-
         Kubernetes' and k3s's own bindings
     - ids: [C-0262]
@@ -102,68 +114,75 @@ kubescape:
         Kubernetes's default: anyone may read /healthz, /livez, /readyz and /version, nothing else
     - ids: [C-0002, C-0015, C-0035, C-0063, C-0065, C-0186, C-0187, C-0188, C-0191, C-0267, C-0272, C-0278, C-0279, C-0280, C-0281, C-0282]
       resources:
-        - /ClusterRoleBinding/argocd-application-controller
-        - argocd/RoleBinding/argocd-application-controller
+        - /ClusterRoleBinding/argocd-application-controller@argocd/ServiceAccount/argocd-application-controller
+        - argocd/RoleBinding/argocd-application-controller@argocd/ServiceAccount/argocd-application-controller
         - argocd/StatefulSet/argocd-application-controller
       reason: >-
         Argo CD applies every component, so its controller holds everything, like the upstream chart; a person reaches it only through Kanidm and its RBAC
     - ids: [C-0002, C-0015, C-0186, C-0267, C-0279, C-0281]
       resources:
-        - /ClusterRoleBinding/argocd-server
-        - /ClusterRoleBinding/argocd-notifications-controller
-        - argocd/RoleBinding/argocd-*
+        - /ClusterRoleBinding/argocd-server@argocd/ServiceAccount/argocd-server
+        - argocd/RoleBinding/argocd-*@argocd/ServiceAccount/argocd-application-controller
+        - argocd/RoleBinding/argocd-*@argocd/ServiceAccount/argocd-applicationset-controller
+        - argocd/RoleBinding/argocd-*@argocd/ServiceAccount/argocd-redis-secret-init
+        - argocd/RoleBinding/argocd-*@argocd/ServiceAccount/argocd-server
         - argocd/Deployment/argocd-*
       reason: >-
         Argo CD's other parts, as the upstream chart gives them: its server lists and deletes what the UI shows, the others read their own namespace's Secrets
     - ids: [C-0002, C-0015, C-0186, C-0188, C-0267, C-0279, C-0281, C-0282]
       resources:
-        - /ClusterRoleBinding/cert-manager-*
-        - cert-manager/RoleBinding/cert-manager-*
-        - cert-manager/RoleBinding/trust-manager
+        - /ClusterRoleBinding/cert-manager-*@cert-manager/ServiceAccount/cert-manager
+        - /ClusterRoleBinding/cert-manager-*@cert-manager/ServiceAccount/cert-manager-cainjector
+        - cert-manager/RoleBinding/cert-manager-*@cert-manager/ServiceAccount/cert-manager-webhook
+        - cert-manager/RoleBinding/trust-manager@cert-manager/ServiceAccount/trust-manager
         - cert-manager/Deployment/cert-manager*
         - cert-manager/Deployment/trust-manager
-        - /ClusterRoleBinding/external-secrets-*
+        - /ClusterRoleBinding/external-secrets-*@external-secrets/ServiceAccount/external-secrets
+        - /ClusterRoleBinding/external-secrets-*@external-secrets/ServiceAccount/external-secrets-cert-controller
         - external-secrets/Deployment/external-secrets*
-        - /ClusterRoleBinding/cloudnative-pg
+        - /ClusterRoleBinding/cloudnative-pg@cloudnative-pg/ServiceAccount/cloudnative-pg
         - cloudnative-pg/Deployment/cloudnative-pg
-        - /ClusterRoleBinding/kanidm-kaniop
-        - kanidm/RoleBinding/kanidm-kaniop-*
+        - /ClusterRoleBinding/kanidm-kaniop@kanidm/ServiceAccount/kaniop
+        - kanidm/RoleBinding/kanidm-kaniop-*@kanidm/ServiceAccount/kanidm-kaniop-crd-migrator
         - kanidm/Deployment/kanidm-kaniop
-        - /ClusterRoleBinding/monitoring-system-kube-pro-operator
+        - /ClusterRoleBinding/monitoring-system-kube-pro-operator@monitoring-system/ServiceAccount/monitoring-system-kube-pro-operator
         - monitoring-system/Deployment/monitoring-system-kube-pro-operator
-        - /ClusterRoleBinding/istiod-clusterrole-istio-system
-        - /ClusterRoleBinding/istio-reader-clusterrole-istio-system
-        - istio-system/RoleBinding/istiod
+        - /ClusterRoleBinding/istiod-clusterrole-istio-system@istio-system/ServiceAccount/istiod
+        - /ClusterRoleBinding/istio-reader-clusterrole-istio-system@istio-system/ServiceAccount/istio-reader-service-account
+        - istio-system/RoleBinding/istiod@istio-system/ServiceAccount/istiod
         - istio-system/Deployment/istiod
-        - /ClusterRoleBinding/kyverno:admission-controller
-        - kyverno/RoleBinding/kyverno:*
+        - /ClusterRoleBinding/kyverno:admission-controller@kyverno/ServiceAccount/kyverno-admission-controller
+        - kyverno/RoleBinding/kyverno:*@kyverno/ServiceAccount/kyverno-admission-controller
+        - kyverno/RoleBinding/kyverno:*@kyverno/ServiceAccount/kyverno-cleanup-controller
+        - kyverno/RoleBinding/kyverno:*@kyverno/ServiceAccount/kyverno-reports-controller
         - kyverno/Deployment/kyverno-*
-        - /ClusterRoleBinding/trust-manager
-        - /ClusterRoleBinding/trivy-operator
-        - trivy-operator/RoleBinding/trivy-operator
+        - /ClusterRoleBinding/trivy-operator@trivy-operator/ServiceAccount/trivy-operator
+        - trivy-operator/RoleBinding/trivy-operator@trivy-operator/ServiceAccount/trivy-operator
         - trivy-operator/Deployment/trivy-operator
       reason: >-
         An operator's work is to read and write Secrets or create pods in other namespaces, as its upstream chart binds it: cert-manager, ESO (it reads every Secret, which is why no internet token lives there: step 6d-2), CloudNativePG, kaniop, the Prometheus Operator, Istio, Kyverno, trust-manager and the Trivy Operator
     - ids: [C-0015, C-0186, C-0267]
       resources:
-        - forgejo/RoleBinding/forgejo-db
+        - forgejo/RoleBinding/forgejo-db@forgejo/ServiceAccount/forgejo-db
         - forgejo/Pod/forgejo-db-*
+        - backstage/RoleBinding/backstage-db@backstage/ServiceAccount/backstage-db
+        - backstage/Pod/backstage-db-*
       reason: >-
         CloudNativePG's instance reads its own namespace's Secrets
     - ids: [C-0278]
       resources:
-        - /ClusterRoleBinding/csi-hostpathplugin-provisioner-cluster-role
-        - /ClusterRoleBinding/csi-provisioner-role
+        - /ClusterRoleBinding/csi-hostpathplugin-provisioner-cluster-role@csi-hostpath/ServiceAccount/csi-hostpathplugin-sa
+        - /ClusterRoleBinding/csi-provisioner-role@csi-hostpath/ServiceAccount/csi-provisioner
       reason: >-
         Provisioning volumes is its work; sandbox only (system/csi-hostpath)
     - ids: [C-0063]
       resources:
-        - istio-system/RoleBinding/kiali-portforward
+        - istio-system/RoleBinding/kiali-portforward@kiali/ServiceAccount/kiali
       reason: >-
         Kiali's read-only role lets it open port-forwards to Istio's pods, as it needs for its debug views; admins only
     - ids: [C-0002]
       resources:
-        - ntfy/RoleBinding/secrets-rotation
+        - ntfy/RoleBinding/secrets-rotation@secrets-rotation/ServiceAccount/secrets-rotation
       reason: >-
         Rotation restarts ntfy's readers through exec, in its namespace only (step 11b)
     - ids: [C-0016, C-0045, C-0048, C-0057]
@@ -208,15 +227,9 @@ kubescape:
         - istio-system/Deployment/gateway-istio
       reason: >-
         The LAN Gateway is what is meant to face outside (Istio serves it)
-    - ids: [C-0278]
-      resources:
-        - /ClusterRoleBinding/velero-server
-      reason: >-
-        Velero's own ClusterRole (system/velero/templates/rbac.yaml, step 15d, instead of cluster-admin): a restore
-        creates claims, never volumes (the CSI provisioner makes them); TestBackupRestore proves it needs no more
     - ids: [C-0002, C-0015, C-0035, C-0063, C-0065, C-0186, C-0187, C-0188, C-0191, C-0278, C-0279, C-0280, C-0281, C-0282]
       resources:
-        - velero/RoleBinding/velero-server
+        - velero/RoleBinding/velero-server@velero/ServiceAccount/velero-server
       reason: >-
         The chart's Role, everything in Velero's own namespace only: its data mover's pods, its credentials and its
         kinds live there
@@ -237,14 +250,14 @@ kubescape:
     # and what the sandbox's scan never met
     - ids: [C-0002, C-0015, C-0016, C-0038, C-0041, C-0045, C-0046, C-0048, C-0057, C-0186, C-0188, C-0267, C-0275, C-0278, C-0282]
       resources:
-        - /ClusterRoleBinding/objectstorage-provisioner-role-binding
-        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-ctrlplugin-crb
-        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-nodeplugin-crb
-        - /ClusterRoleBinding/rook-ceph-global
-        - /ClusterRoleBinding/rook-ceph-object-bucket
-        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-ctrlplugin-crb
-        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-nodeplugin-crb
-        - /ClusterRoleBinding/rook-ceph-system
+        - /ClusterRoleBinding/objectstorage-provisioner-role-binding@rook-ceph/ServiceAccount/objectstorage-provisioner
+        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-ctrlplugin-crb@rook-ceph/ServiceAccount/rook-ceph-cephfs-csi-ceph-com-ctrlplugin-sa
+        - /ClusterRoleBinding/rook-ceph-cephfs-csi-ceph-com-nodeplugin-crb@rook-ceph/ServiceAccount/rook-ceph-cephfs-csi-ceph-com-nodeplugin-sa
+        - /ClusterRoleBinding/rook-ceph-global@rook-ceph/ServiceAccount/rook-ceph-system
+        - /ClusterRoleBinding/rook-ceph-object-bucket@rook-ceph/ServiceAccount/rook-ceph-system
+        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-ctrlplugin-crb@rook-ceph/ServiceAccount/rook-ceph-rbd-csi-ceph-com-ctrlplugin-sa
+        - /ClusterRoleBinding/rook-ceph-rbd-csi-ceph-com-nodeplugin-crb@rook-ceph/ServiceAccount/rook-ceph-rbd-csi-ceph-com-nodeplugin-sa
+        - /ClusterRoleBinding/rook-ceph-system@rook-ceph/ServiceAccount/rook-ceph-system
         - rook-ceph/DaemonSet/rook-ceph.cephfs.csi.ceph.com-nodeplugin
         - rook-ceph/DaemonSet/rook-ceph.rbd.csi.ceph.com-nodeplugin
         - rook-ceph/Deployment/rook-ceph-crashcollector-homelab-1
@@ -265,11 +278,11 @@ kubescape:
         - rook-ceph/Deployment/rook-ceph.cephfs.csi.ceph.com-ctrlplugin
         - rook-ceph/Deployment/rook-ceph.rbd.csi.ceph.com-ctrlplugin
         - rook-ceph/Job/rook-ceph-osd-prepare-*
-        - rook-ceph/RoleBinding/rook-ceph-cluster-mgmt
-        - rook-ceph/RoleBinding/rook-ceph-cmd-reporter
-        - rook-ceph/RoleBinding/rook-ceph-mgr
-        - rook-ceph/RoleBinding/rook-ceph-osd
-        - rook-ceph/RoleBinding/rook-ceph-system
+        - rook-ceph/RoleBinding/rook-ceph-cluster-mgmt@rook-ceph/ServiceAccount/rook-ceph-system
+        - rook-ceph/RoleBinding/rook-ceph-cmd-reporter@rook-ceph/ServiceAccount/rook-ceph-cmd-reporter
+        - rook-ceph/RoleBinding/rook-ceph-mgr@rook-ceph/ServiceAccount/rook-ceph-mgr
+        - rook-ceph/RoleBinding/rook-ceph-osd@rook-ceph/ServiceAccount/rook-ceph-osd
+        - rook-ceph/RoleBinding/rook-ceph-system@rook-ceph/ServiceAccount/rook-ceph-system
       reason: >-
         Ceph's operator, OSDs, mgrs and CSI plugins need the node's devices, host paths, network and PID space, and
         manage their own Secrets and volumes: rook-ceph is outside the mesh and Kyverno's Enforce by design (production
@@ -289,7 +302,7 @@ kubescape:
     - ids: [C-0012, C-0015, C-0046, C-0186, C-0256, C-0259, C-0267]
       resources:
         - tailscale/Deployment/tailscale
-        - tailscale/RoleBinding/tailscale
+        - tailscale/RoleBinding/tailscale@tailscale/ServiceAccount/tailscale
         - wireguard/Deployment/wireguard
       reason: >-
         The VPN routers forward the tailnet and WireGuard to the LAN: NET_ADMIN and facing outside are their work;
@@ -302,34 +315,43 @@ kubescape:
         Blocky answers the LAN's DNS on its own VIP: it is meant to face the LAN (LAN DNS)
     - ids: [C-0012, C-0015, C-0065, C-0186, C-0191, C-0267]
       resources:
-        - /ClusterRoleBinding/kargo-management-controller
-        - /ClusterRoleBinding/kargo-webhooks-server
-        - blog/RoleBinding/kargo-admin
-        - blog/RoleBinding/kargo-controller-read-secrets
-        - blog/RoleBinding/kargo-project-admin
-        - blog/RoleBinding/kargo-project-secrets-reader
+        - /ClusterRoleBinding/kargo-management-controller@kargo/ServiceAccount/kargo-management-controller
+        - /ClusterRoleBinding/kargo-webhooks-server@kargo/ServiceAccount/kargo-webhooks-server
+        - blog/RoleBinding/kargo-admin@blog/ServiceAccount/kargo-admin
+        - blog/RoleBinding/kargo-controller-read-secrets@kargo/ServiceAccount/kargo-controller
+        - blog/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-admin
+        - blog/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-api
+        - blog/RoleBinding/kargo-project-secrets-reader@kargo/ServiceAccount/kargo-external-webhooks-server
+        - delivery-test/RoleBinding/kargo-admin@delivery-test/ServiceAccount/kargo-admin
+        - delivery-test/RoleBinding/kargo-controller-read-secrets@kargo/ServiceAccount/kargo-controller
+        - delivery-test/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-admin
+        - delivery-test/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-api
+        - delivery-test/RoleBinding/kargo-project-secrets-reader@kargo/ServiceAccount/kargo-external-webhooks-server
         - kargo/ConfigMap/kargo-api
         - kargo/ConfigMap/kargo-controller
         - kargo/Deployment/kargo-api
         - kargo/Deployment/kargo-controller
         - kargo/Deployment/kargo-management-controller
         - kargo/Deployment/kargo-webhooks-server
-        - kargo/RoleBinding/kargo-admin
-        - kargo/RoleBinding/kargo-api
-        - kargo/RoleBinding/kargo-controller-shared-resources-reader
-        - kargo/RoleBinding/kargo-controller-system-resources-reader
-        - kargo/RoleBinding/kargo-shared-resources-admin
-        - kargo/RoleBinding/kargo-system-resources-admin
+        - kargo/RoleBinding/kargo-admin@kargo/ServiceAccount/kargo-admin
+        - kargo/RoleBinding/kargo-api@kargo/ServiceAccount/kargo-api
+        - kargo/RoleBinding/kargo-controller-shared-resources-reader@kargo/ServiceAccount/kargo-controller
+        - kargo/RoleBinding/kargo-controller-system-resources-reader@kargo/ServiceAccount/kargo-controller
+        - kargo/RoleBinding/kargo-shared-resources-admin@kargo/ServiceAccount/kargo-admin
+        - kargo/RoleBinding/kargo-shared-resources-admin@kargo/ServiceAccount/kargo-api
+        - kargo/RoleBinding/kargo-system-resources-admin@kargo/ServiceAccount/kargo-admin
+        - kargo/RoleBinding/kargo-system-resources-admin@kargo/ServiceAccount/kargo-api
       reason: >-
-        Kargo's controllers promote by reading and writing the project's Secrets and Rollouts, and its project roles
+        Kargo's controllers promote by reading and writing the project's Secrets and Rollouts (blog, and the sandbox's
+        delivery-test), and its project roles
         (bind, impersonate) go only to homelab-admins through Kanidm; its ConfigMaps name settings
         (SECRET_MANAGEMENT_ENABLED, CREDENTIAL_PROVIDERS_ENABLED), not credentials (app delivery)
     - ids: [C-0002, C-0015, C-0186, C-0188, C-0267]
       resources:
-        - /ClusterRoleBinding/argo-events-controller-manager
-        - /ClusterRoleBinding/argo-rollouts
-        - /ClusterRoleBinding/argo-workflows-server
-        - /ClusterRoleBinding/argo-workflows-workflow-controller
+        - /ClusterRoleBinding/argo-events-controller-manager@argo-events/ServiceAccount/argo-events-controller-manager
+        - /ClusterRoleBinding/argo-rollouts@argo-rollouts/ServiceAccount/argo-rollouts
+        - /ClusterRoleBinding/argo-workflows-server@argo-workflows/ServiceAccount/argo-workflows-server
+        - /ClusterRoleBinding/argo-workflows-workflow-controller@argo-workflows/ServiceAccount/argo-workflows-workflow-controller
         - argo-events/Deployment/argo-events-controller-manager
         - argo-rollouts/Deployment/argo-rollouts
         - argo-workflows/Deployment/argo-workflows-server
@@ -339,14 +361,14 @@ kubescape:
         apps' ReplicaSets: their controllers' work (10f, app delivery)
     - ids: [C-0015, C-0186, C-0188, C-0267, C-0278]
       resources:
-        - /ClusterRoleBinding/opentelemetry-opentelemetry-operator-manager
+        - /ClusterRoleBinding/opentelemetry-opentelemetry-operator-manager@opentelemetry/ServiceAccount/opentelemetry-operator
         - opentelemetry/Deployment/opentelemetry-opentelemetry-operator
-        - opentelemetry/RoleBinding/opentelemetry-opentelemetry-operator-leader-election
+        - opentelemetry/RoleBinding/opentelemetry-opentelemetry-operator-leader-election@opentelemetry/ServiceAccount/opentelemetry-operator
       reason: >-
         The OpenTelemetry operator creates the collectors' pods and their RBAC (step OpenTelemetry)
     - ids: [C-0281]
       resources:
-        - /ClusterRoleBinding/kyverno:cleanup-controller
+        - /ClusterRoleBinding/kyverno:cleanup-controller@kyverno/ServiceAccount/kyverno-cleanup-controller
       reason: >-
         Kyverno's cleanup controller deletes what a cleanup policy names, across namespaces: its work (production only;
         the sandbox runs none)

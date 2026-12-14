@@ -42,7 +42,10 @@ accepted.
   - `controls`: noise here, accepted whole (limits, labels, probes, signatures, what Kyverno already checks).
   - `resources`: a group of controls on a group of resources, for one reason. The resource is
     `<namespace>/<Kind>/<name>` (a cluster-scoped one starts with `/`), and a pattern only inside the name
-    (`kube-system/DaemonSet/svclb-*`), so a new workload holding the same power fails the target. The dangerous
+    (`kube-system/DaemonSet/svclb-*`), so a new workload holding the same power fails the target. A binding names
+    each subject it is accepted for, `<binding>@<namespace>/<Kind>/<name>` (`/ClusterRoleBinding/cluster-admin@/Group/system:masters`),
+    with no pattern there, so a subject added to an accepted binding fails the target too; a binding without a
+    subject covers only a finding on the binding object itself, never a subject's. The dangerous
     controls (cluster-admin, wildcards, impersonation, bind and escalate, privileged, host path, network and PID,
     capabilities, credentials in configuration) can only be accepted here; the file is refused otherwise. So are
     who may read every Secret, exec, create pods or volumes, port-forward or reach the kubelets' proxy
@@ -127,6 +130,12 @@ Both ran on production's running platform for the first time, from the workstati
   - ConfigMaps whose key names mention a secret but whose values hold none.
 
   Falco could run with capabilities instead of privileged (its chart's `leastPrivileged`): a deferred minor.
+
+The same day the sandbox's whole platform was scanned again, in three runs that each fit its memory (Backstage, the
+CI and delivery; DNS, Glance, the security tools and the small apps; backups, OpenCloud, paperless and the policy
+alerts): what it shares with production was already decided, and only its own fixtures were left (the Kargo project
+`delivery-test`, Backstage's CloudNativePG instance). Every binding entry now names its subjects, read from the four
+reports; four entries no scan used any more went.
 
 ## Encryption at rest
 
