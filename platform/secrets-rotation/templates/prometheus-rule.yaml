@@ -21,18 +21,20 @@ spec:
               Job {{ "{{" }} $labels.job_name {{ "}}" }} failed: kubectl -n {{ .Release.Namespace }} logs job/{{ "{{" }} $labels.job_name {{ "}}" }}
               names the secret; lab secrets list shows what is due or interrupted (docs/how-to-guides/secrets-rotation.md).
         - alert: SecretRotationOverdue
-          # Never succeeded counts from the CronJob's creation: a new cluster is not overdue before its first 03:00
+          # Never succeeded counts from the CronJob's creation: a new cluster is not overdue before its first 03:00.
+          # Either branch's value is the time since, for the notification's duration
           expr: |
             (time() - max(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="secrets-rotation"}) > 3 * 86400)
             or (
-              absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="secrets-rotation"})
-              and on () (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="secrets-rotation"}) > 3 * 86400)
+              (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="secrets-rotation"}) > 3 * 86400)
+              and on () absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="secrets-rotation"})
             )
           for: 1h
           labels:
             severity: warning
           annotations:
-            summary: No scheduled secrets rotation succeeded for three days
+            summary: No scheduled secrets rotation has succeeded
+            duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               CronJob {{ .Release.Namespace }}/secrets-rotation has not completed a run for three days: it is
               suspended (no image yet), or its runs fail (docs/how-to-guides/secrets-rotation.md).

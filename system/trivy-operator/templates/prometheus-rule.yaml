@@ -55,24 +55,37 @@ spec:
               kubectl get exposedsecretreports -n {{`{{ $labels.namespace }}`}}.
         # A scan that fails (OOM-killed, timed out, an image it cannot pull) leaves no report: the workload would show
         # no finding at all. Running ReplicaSets, StatefulSets and DaemonSets need one (a new one is scanned within
-        # minutes; a report is replaced daily)
+        # minutes; a report is replaced daily). How long it has had none is counted from its last report in
+        # Prometheus's ten days, or else from its creation (to the half hour of the subquery's step), not by a `for`,
+        # which a Prometheus restart starts again
         - alert: ImageScanMissing
           expr: |
             {{- /* Namespaces whose images no registry serves (nodeImportedNamespaces) left out by each selector */}}
             {{- $skip := "" }}
             {{- with .Values.nodeImportedNamespaces }}{{ $skip = printf "{namespace!~%q}" (join "|" .) }}{{ end }}
             (
-              label_replace(kube_replicaset_spec_replicas{{ $skip }} > 0, "resource_name", "$1", "replicaset", "(.+)")
-              or label_replace(kube_statefulset_replicas{{ $skip }} > 0, "resource_name", "$1", "statefulset", "(.+)")
-              or label_replace(kube_daemonset_status_desired_number_scheduled{{ $skip }} > 0, "resource_name", "$1", "daemonset", "(.+)")
-            )
-            unless on (namespace, resource_name) trivy_image_vulnerabilities
-          for: 6h
+              time() - max by (namespace, resource_name) (
+                label_replace(last_over_time(timestamp(max by (namespace, resource_name) (trivy_image_vulnerabilities))[10d:30m]), "since", "report", "", "")
+                or label_replace(label_replace(kube_replicaset_created, "resource_name", "$1", "replicaset", "(.+)"), "since", "creation", "", "")
+                or label_replace(label_replace(kube_statefulset_created, "resource_name", "$1", "statefulset", "(.+)"), "since", "creation", "", "")
+                or label_replace(label_replace(kube_daemonset_created, "resource_name", "$1", "daemonset", "(.+)"), "since", "creation", "", "")
+              )
+              and on (namespace, resource_name) (
+                (
+                  label_replace(kube_replicaset_spec_replicas{{ $skip }} > 0, "resource_name", "$1", "replicaset", "(.+)")
+                  or label_replace(kube_statefulset_replicas{{ $skip }} > 0, "resource_name", "$1", "statefulset", "(.+)")
+                  or label_replace(kube_daemonset_status_desired_number_scheduled{{ $skip }} > 0, "resource_name", "$1", "daemonset", "(.+)")
+                )
+                unless on (namespace, resource_name) trivy_image_vulnerabilities
+              )
+            ) > 6 * 3600
+          keep_firing_for: 30m
           labels:
             severity: warning
             source: trivy
           annotations:
             summary: "{{`{{ $labels.namespace }}/{{ $labels.resource_name }}`}} has no vulnerability report"
+            duration: '{{`{{ printf "%.0f" $value }}`}}'
             description: >-
-              The Trivy Operator has not scanned {{`{{ $labels.namespace }}/{{ $labels.resource_name }}`}} for 6 hours:
+              The Trivy Operator has not scanned {{`{{ $labels.namespace }}/{{ $labels.resource_name }}`}} for more than 6 hours:
               its scan Jobs fail (kubectl logs -n trivy-operator deploy/trivy-operator | grep {{`{{ $labels.resource_name }}`}}).

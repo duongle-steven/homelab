@@ -3,13 +3,67 @@
 rule_files: [rules.yaml]
 evaluation_interval: 5m
 tests:
-  - name: auto-sync off for a day reminds
+  # grafana's auto-sync is on for two hours, then off; loki's stays on. The reminder comes a day after the switch, with
+  # how long it has truly been off (to the five minutes of the subquery's step), and no `for` to start again
+  - name: auto-sync off for a day reminds, with how long
+    interval: 5m
+    input_series:
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="true",project="default"}
+        values: 1x23
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="false",project="default"}
+        values: _x23 1x700
+      - series: argocd_app_info{name="loki",namespace="argocd",autosync_enabled="true",project="default"}
+        values: 1x700
+    alert_rule_test:
+      - {alertname: ArgoCDAutoSyncPaused, eval_time: 25h}
+      - alertname: ArgoCDAutoSyncPaused
+        eval_time: 27h
+        exp_alerts:
+          - exp_labels: {severity: warning, name: grafana}
+            exp_annotations:
+              summary: Argo CD's auto-sync is off for grafana
+              duration: "90300"
+              description: >-
+                Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
+                auto-sync back on (docs/how-to-guides/policy.md).
+  # The controller's pod moves to another node: argocd_app_info is gone for twenty minutes. The reminder keeps firing
+  # with the duration it last knew (keep_firing_for), then counts on from the switch
+  - name: a controller restart neither resolves nor restarts it
+    interval: 5m
+    input_series:
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="true",project="default"}
+        values: 1x23
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="false",project="default",pod="a"}
+        values: _x23 1x312 stale
+      - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="false",project="default",pod="b"}
+        values: _x340 1x300
+    alert_rule_test:
+      - alertname: ArgoCDAutoSyncPaused
+        eval_time: 28h15m
+        exp_alerts:
+          - exp_labels: {severity: warning, name: grafana}
+            exp_annotations:
+              summary: Argo CD's auto-sync is off for grafana
+              duration: "93600"
+              description: >-
+                Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
+                auto-sync back on (docs/how-to-guides/policy.md).
+      - alertname: ArgoCDAutoSyncPaused
+        eval_time: 29h
+        exp_alerts:
+          - exp_labels: {severity: warning, name: grafana}
+            exp_annotations:
+              summary: Argo CD's auto-sync is off for grafana
+              duration: "97500"
+              description: >-
+                Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
+                auto-sync back on (docs/how-to-guides/policy.md).
+  # Off for longer than Prometheus keeps: counted from the oldest sample with it off
+  - name: never on in the window
     interval: 5m
     input_series:
       - series: argocd_app_info{name="grafana",namespace="argocd",autosync_enabled="false",project="default"}
-        values: 1x300
-      - series: argocd_app_info{name="loki",namespace="argocd",autosync_enabled="true",project="default"}
-        values: 1x300
+        values: 1x400
     alert_rule_test:
       - {alertname: ArgoCDAutoSyncPaused, eval_time: 23h}
       - alertname: ArgoCDAutoSyncPaused
@@ -18,6 +72,7 @@ tests:
           - exp_labels: {severity: warning, name: grafana}
             exp_annotations:
               summary: Argo CD's auto-sync is off for grafana
+              duration: "90000"
               description: >-
-                Application grafana has had auto-sync off for a day: put the incident's fix in git, then turn auto-sync
-                back on (docs/how-to-guides/policy.md).
+                Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
+                auto-sync back on (docs/how-to-guides/policy.md).
