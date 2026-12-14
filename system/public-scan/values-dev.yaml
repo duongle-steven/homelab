@@ -1,5 +1,7 @@
-# The public map's hosts the sandbox serves (blog and matrix do not run here), through the LAN Gateway
-targets: [draw, ntfy]
+# One host of the public map, through the LAN Gateway: the sandbox proves the path (the preflight, the templates, the
+# findings logged and filtered by the accepted list, the alerts), not the hosts, which production scans every Sunday
+# through Cloudflare; ntfy keeps an accepted finding (ntfy-web-exposure), so the filter is still proven (14i)
+targets: [ntfy]
 devCA: true
 # No Cloudflare here: the scan runs fast enough for the suite (TestPublicScan)
 rateLimit: 150
