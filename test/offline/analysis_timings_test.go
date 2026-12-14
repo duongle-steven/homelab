@@ -3,6 +3,7 @@ package offline
 import (
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -67,4 +68,21 @@ func TestAnalysisTimingsSampleTwice(t *testing.T) {
 			assert.Equal(t, "1m", windows[0][1])
 		}
 	}
+}
+
+// delivery-test's canary pauses until the sandbox's background analysis has its verdict, with 30 s to spare: a shorter
+// pause would let a failing canary reach 100% before the analysis aborts it (AppDelivery's abort spec)
+func TestDeliveryTestPausesOutlastAnalysis(t *testing.T) {
+	var paused time.Duration
+	for _, p := range renderField(t, "test/fixtures/apps/delivery-test.yaml", "dev",
+		`select(.kind == "Rollout") | .spec.strategy.canary.steps[] | select(has("pause")) | .pause.duration`) {
+		paused += duration(t, p)
+	}
+	metric := func(field string) []string {
+		return renderField(t, "system/argo-rollouts", "dev", `select(.kind == "ClusterAnalysisTemplate" and .metadata.name == "gateway-success-rate") | .spec.metrics[] | select(.name != "canary-responds") | .`+field)
+	}
+	count, err := strconv.Atoi(metric("count")[0])
+	require.NoError(t, err)
+	verdict := duration(t, metric("initialDelay")[0]) + time.Duration(count-1)*duration(t, metric("interval")[0])
+	assert.GreaterOrEqual(t, paused, verdict+30*time.Second, "the canary's pauses end before the analysis decides")
 }
