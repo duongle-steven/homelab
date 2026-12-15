@@ -49,11 +49,13 @@ controllers:
     # Tesseract's models: the image's own plus the Vietnamese one from the image volume tessdata (below), copied into
     # one directory the main container reads. Not a file mounted beside the image's: containerd mounts only a
     # directory of an image volume, and the image's start-up scripts check the OCR language before any of ours runs
-    # (cp -R, not -a: the emptyDir belongs to root, so its times cannot be kept)
+    # (cp -R, not -a: the emptyDir belongs to root, so its times cannot be kept). -f: the emptyDir outlives a restart
+    # of the pod's sandbox (a node restart, a power cut), and the copies of read-only files (the Vietnamese model is
+    # 0444) refuse to be overwritten by the next run (TestPaperlessTessdataRunsTwice)
     initContainers:
       tessdata:
         image: *image
-        command: [sh, -c, 'cp -R /usr/share/tesseract-ocr/5/tessdata/. /tessdata/ && cp /vie/vie.traineddata /tessdata/']
+        command: [sh, -c, 'cp -Rf /usr/share/tesseract-ocr/5/tessdata/. /tessdata/ && cp -f /vie/vie.traineddata /tessdata/']
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
