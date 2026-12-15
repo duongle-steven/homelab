@@ -11,13 +11,15 @@ controllers:
         allowPrivilegeEscalation: false
     containers:
       main:
-        image:
+        image: &image
           repository: ghcr.io/paperless-ngx/paperless-ngx
           tag: 3.6.0
         env:
           PAPERLESS_PORT: 8000
           PAPERLESS_ADMIN_USER: admin
           PAPERLESS_URL: https://paperless.{{ .Values.global.baseDomain }}
+          # Vietnamese first, then English: Tesseract's Vietnamese model comes from the image volume tessdata below
+          PAPERLESS_OCR_LANGUAGE: vie+eng
           # Kanidm login; the provider id kanidm sets the callback path
           PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
           # Expanded into PAPERLESS_SOCIALACCOUNT_PROVIDERS (env renders alphabetically, so it comes first)
@@ -44,6 +46,20 @@ controllers:
         image:
           repository: docker.io/library/redis
           tag: 8.10.2
+    # Tesseract's models: the image's own plus the Vietnamese one from the image volume tessdata (below), copied into
+    # one directory the main container reads. Not a file mounted beside the image's: containerd mounts only a
+    # directory of an image volume, and the image's start-up scripts check the OCR language before any of ours runs
+    # (cp -R, not -a: the emptyDir belongs to root, so its times cannot be kept)
+    initContainers:
+      tessdata:
+        image: *image
+        command: [sh, -c, 'cp -R /usr/share/tesseract-ocr/5/tessdata/. /tessdata/ && cp /vie/vie.traineddata /tessdata/']
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          capabilities:
+            drop: [ALL]
 service:
   main:
     ports:
@@ -85,6 +101,29 @@ persistence:
       main:
         main:
           - path: /etc/homelab-dev-ca
+            readOnly: true
+  tessdata:
+    # Tesseract's Vietnamese model (tessdata/Dockerfile, signed by tessdata-image.yaml on master): the image has none, and
+    # PAPERLESS_OCR_LANGUAGES would apt-get it at every start as root from the internet
+    type: custom
+    volumeSpec:
+      image:
+        reference: ghcr.io/duongle-steven/homelab-tessdata-vie@sha256:05420ead344ee80dccf7a5c10ada08cacf745af69ea3f350a633d9f8c81fd0c8
+        pullPolicy: IfNotPresent
+    advancedMounts:
+      main:
+        tessdata:
+          - path: /vie
+            readOnly: true
+  models:
+    # The models Tesseract reads: filled by the initContainer tessdata at every start
+    type: emptyDir
+    advancedMounts:
+      main:
+        tessdata:
+          - path: /tessdata
+        main:
+          - path: /usr/share/tesseract-ocr/5/tessdata
             readOnly: true
   init:
     # Run by the image at every start, after migrations (the file must be owned by root, hence subPath)
