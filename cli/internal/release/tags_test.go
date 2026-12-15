@@ -60,12 +60,12 @@ func TestBase(t *testing.T) {
 		t.Fatalf("Base = %q %v %v, want prod-2026.12.12 nil", from, last, err)
 	}
 	_ = prod
-	r.git("tag", "v0.7.0")
+	r.git("tag", "v0.8.0")
 	r.commit("five")
-	r.git("tag", "v0.8.0-rc.1")
+	r.git("tag", "v0.9.0-rc.1")
 	from, last, err = Base(r.root)
-	if err != nil || last == nil || last.String() != "v0.7.0" || from != "v0.7.0" {
-		t.Fatalf("Base = %q %v %v, want v0.7.0", from, last, err)
+	if err != nil || last == nil || last.String() != "v0.8.0" || from != "v0.8.0" {
+		t.Fatalf("Base = %q %v %v, want v0.8.0", from, last, err)
 	}
 	r2 := newRepo(t)
 	r2.commit("only")
@@ -78,11 +78,11 @@ func TestBase(t *testing.T) {
 func TestLastFinalOrdersBySemver(t *testing.T) {
 	r := newRepo(t)
 	r.commit("a")
-	r.git("tag", "v0.9.0")
-	r.commit("b")
 	r.git("tag", "v0.10.0")
+	r.commit("b")
+	r.git("tag", "v0.11.0")
 	got, err := LastFinal(r.root)
-	if err != nil || got != "v0.10.0" {
+	if err != nil || got != "v0.11.0" {
 		t.Fatalf("LastFinal = %q %v", got, err)
 	}
 }
@@ -90,9 +90,9 @@ func TestLastFinalOrdersBySemver(t *testing.T) {
 func TestCandidate(t *testing.T) {
 	r := newRepo(t)
 	r.commit("a")
-	v := Version{0, 7, 0, 0}
+	v := Version{0, 8, 0, 0}
 	c, err := Candidate(r.root, v)
-	if err != nil || c.String() != "v0.7.0-rc.1" {
+	if err != nil || c.String() != "v0.8.0-rc.1" {
 		t.Fatalf("Candidate = %v %v", c, err)
 	}
 	r.git("tag", c.String())
@@ -101,32 +101,32 @@ func TestCandidate(t *testing.T) {
 	}
 	r.commit("b")
 	c, err = Candidate(r.root, v)
-	if err != nil || c.String() != "v0.7.0-rc.2" {
+	if err != nil || c.String() != "v0.8.0-rc.2" {
 		t.Fatalf("Candidate on a new commit = %v %v", c, err)
 	}
-	r.git("tag", "v0.7.0-rc.10", "HEAD~1")
+	r.git("tag", "v0.8.0-rc.10", "HEAD~1")
 	c, err = Candidate(r.root, v)
-	if err != nil || c.String() != "v0.7.0-rc.11" {
+	if err != nil || c.String() != "v0.8.0-rc.11" {
 		t.Fatalf("Candidate after rc.10 = %v %v", c, err)
 	}
 }
 
 func TestPromotableRefusesASupersededCandidate(t *testing.T) {
-	tags := []string{"v0.0.8", "prod-2026.12.12", "v0.7.0-rc.1", "v0.7.0-rc.2", "v0.6.9"}
-	rc1, rc2 := Version{0, 7, 0, 1}, Version{0, 7, 0, 2}
+	tags := []string{"v0.0.8", "prod-2026.12.12", "v0.8.0-rc.1", "v0.8.0-rc.2", "v0.7.9"}
+	rc1, rc2 := Version{0, 8, 0, 1}, Version{0, 8, 0, 2}
 	if err := Promotable(tags, rc1); !errors.Is(err, ErrSuperseded) {
 		t.Errorf("rc.1 beside rc.2: %v", err)
 	}
 	if err := Promotable(tags, rc2); err != nil {
 		t.Errorf("rc.2: %v", err)
 	}
-	tags = append(tags, "v0.7.0")
+	tags = append(tags, "v0.8.0")
 	for _, rc := range []Version{rc1, rc2} {
 		if err := Promotable(tags, rc); !errors.Is(err, ErrReleased) {
-			t.Errorf("%s beside v0.7.0: %v", rc, err)
+			t.Errorf("%s beside v0.8.0: %v", rc, err)
 		}
 	}
-	if err := Promotable(tags, Version{0, 7, 0, 0}); err == nil {
+	if err := Promotable(tags, Version{0, 8, 0, 0}); err == nil {
 		t.Error("a final is not a candidate")
 	}
 }
