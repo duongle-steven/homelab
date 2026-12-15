@@ -92,6 +92,51 @@ spec:
 	out, _ = check(elsewhere + "---\n" + exception)
 	assert.Contains(t, out, "require-run-as-nonroot Deployment/other/rooted", "an exception excused another namespace's workload")
 
+	// An image volume's reference is an image too: pinned and from an allowed registry
+	volume := func(ref string) string {
+		return deployment("mounted", "ghcr.io/x/app:1.2.3", true) + "      volumes:\n        - name: data\n          image: {reference: " + ref + "}\n"
+	}
+	out, err = check(volume("ghcr.io/x/data@sha256:" + strings.Repeat("c", 64)))
+	assert.NoError(t, err, out)
+	for ref, policy := range map[string]string{"ghcr.io/x/data:latest": "require-pinned-images", "evil.example/x/data:1.0": "allowed-registries"} {
+		out, err := check(volume(ref))
+		assert.Error(t, err, "image volume %s passed", ref)
+		assert.Contains(t, out, policy+" Deployment/fixture/mounted", "image volume %s", ref)
+	}
+
+	// A CronJob's too: Kyverno's autogen reads its jobTemplate's pod
+	cronjob := `apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly
+  namespace: fixture
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: app
+              image: ghcr.io/x/app:1.2.3
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+          volumes:
+            - name: data
+              image: {reference: evil.example/x/data:1.0}
+`
+	out, err = check(cronjob)
+	assert.Error(t, err, "a CronJob's image volume from another registry passed")
+	assert.Contains(t, out, "allowed-registries CronJob/fixture/nightly", out)
+
 	// docker.io is implied for a bare name; a digest pins
 	out, err = check(deployment("hub", "library/busybox@sha256:"+strings.Repeat("b", 64), true))
 	assert.NoError(t, err, out)

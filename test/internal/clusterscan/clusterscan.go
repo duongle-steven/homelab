@@ -23,7 +23,7 @@ const MinResources = 500
 const KnownResource = "istio-system/DaemonSet/ztunnel"
 
 // A finding every cluster has (cluster-admin's own binding): a report without it did not run its controls
-const KnownFinding = "C-0185 /ClusterRoleBinding/cluster-admin"
+const KnownFinding = "C-0185 /ClusterRoleBinding/cluster-admin@/Group/system:masters"
 
 // Accepted only by resource, so a new workload that may do these fails the target: the spec's thirteen (cluster-admin,
 // wildcards, impersonation, bind and escalate, privileged, host path, network and PID, capabilities, credentials in
@@ -86,10 +86,17 @@ func LoadScanAccepted(raw []byte) (Accepted, error) {
 			return accepted, fmt.Errorf("kubescape resources %q of %q need ids, resources and a reason", r.Resources, r.IDs)
 		}
 		for _, resource := range r.Resources {
-			fields := strings.Split(resource, "/")
+			name, subject, bySubject := strings.Cut(resource, "@")
+			fields := strings.Split(name, "/")
+			binding := len(fields) == 3 && (fields[1] == "RoleBinding" || fields[1] == "ClusterRoleBinding")
+			// A binding without a subject covers only a finding on the binding object itself (ResourceKey)
 			if _, err := path.Match(resource, ""); err != nil || len(fields) != 3 ||
 				strings.ContainsAny(fields[0]+fields[1], `*?[\`) || (fields[2] != PatternParts.ReplaceAllString(fields[2], "") && len(PatternParts.ReplaceAllString(fields[2], "")) < 3) {
 				return accepted, fmt.Errorf("kubescape resource %q must be <namespace>/<Kind>/<name>, with a pattern only inside the name", resource)
+			}
+			// A binding is accepted for named subjects only (ResourceKey)
+			if bySubject && (!binding || !validSubject(subject)) {
+				return accepted, fmt.Errorf("kubescape resource %q: only a binding names a subject, <namespace>/<Kind>/<name>@<namespace>/<Kind>/<name>, with no pattern in the subject", resource)
 			}
 		}
 	}
@@ -140,14 +147,27 @@ func UndecidedBench(report []byte, accepted Accepted) ([]string, error) {
 	return slices.Compact(undecided), nil
 }
 
-// ResourceKey is <namespace>/<Kind>/<name>, the last three fields of a resourceID: kubescape prefixes an API
-// group and version, and names a binding by its subject and role first. A cluster-scoped resource starts with "/"
+// ResourceKey is <namespace>/<Kind>/<name>, the last three fields of a resourceID: kubescape prefixes an API group and
+// version. A cluster-scoped resource starts with "/". A binding's finding is named by its subject and role first
+// (<subject>/<group>/<version>/<role>/...): its key keeps the subject, <binding>@<namespace>/<Kind>/<name>, so a subject
+// added to an accepted binding is a new finding
 func ResourceKey(resourceID string) string {
 	fields := strings.Split(resourceID, "/")
 	if len(fields) < 3 {
 		return resourceID
 	}
-	return strings.Join(fields[len(fields)-3:], "/")
+	key := strings.Join(fields[len(fields)-3:], "/")
+	if kind := fields[len(fields)-2]; kind == "RoleBinding" || kind == "ClusterRoleBinding" {
+		// The role follows the subject: <group>/<version>/<namespace>/<Role or ClusterRole>/<name>; a group's or a
+		// user's subject is written after its own API group, and a finding on the binding itself names no subject
+		for i := 3; i+3 < len(fields)-3; i++ {
+			if fields[i] == "rbac.authorization.k8s.io" && fields[i+1] == "v1" && (fields[i+3] == "Role" || fields[i+3] == "ClusterRole") {
+				key += "@" + strings.Join(fields[i-3:i], "/")
+				break
+			}
+		}
+	}
+	return key
 }
 
 // kubescapeFailures reads a report's failures as "<control> <resource>", refusing one that did not see the cluster:
@@ -285,4 +305,20 @@ func SecretIsEncrypted(raw []byte, value string) error {
 		return errors.New("the plain value is readable in etcd")
 	}
 	return nil
+}
+
+// validSubject is a binding's subject as kubescape names it: <namespace>/ServiceAccount/<name>, or /User/<name> and
+// /Group/<name>, with no pattern. A typo would otherwise load and never match, showing only in the unused report
+func validSubject(subject string) bool {
+	parts := strings.Split(subject, "/")
+	if len(parts) != 3 || parts[2] == "" || strings.ContainsAny(subject, `*?[\`) {
+		return false
+	}
+	switch parts[1] {
+	case "ServiceAccount":
+		return parts[0] != ""
+	case "User", "Group":
+		return parts[0] == ""
+	}
+	return false
 }

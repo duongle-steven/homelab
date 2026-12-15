@@ -67,7 +67,7 @@ func TestAlertmanagerTemplates(t *testing.T) {
 		assert.Equal(t, "🔥 [FIRING:1] KubePodCrashLooping · warning · rook-ceph", exec("homelab.title", data))
 		assert.Equal(t, "3", exec("homelab.priority", data))
 		body := exec("homelab.text", data)
-		assert.Contains(t, body, "• Pod is crash looping. · since 01:56 12/12\n  Pod rook-ceph/osd-1 is in waiting state.\n")
+		assert.Contains(t, body, "• Pod is crash looping. · alerting since 01:56 12/12\n  Pod rook-ceph/osd-1 is in waiting state.\n")
 		assert.Contains(t, body, "📖 Runbook: https://runbooks.example/kubepodcrashlooping\n")
 		assert.Contains(t, body, "📊 Grafana: https://grafana.")
 	})
@@ -80,7 +80,7 @@ func TestAlertmanagerTemplates(t *testing.T) {
 		assert.Equal(t, "🔥 [FIRING:1] KubePodCrashLooping · warning · rook-ceph", exec("homelab.title", data))
 		body := exec("homelab.text", data)
 		assert.Contains(t, body, "• Pod osd-1 is crash looping.")
-		assert.Contains(t, body, "Resolved:\n✓ Pod mgr-a is crash looping. · since 01:56 12/12\n")
+		assert.Contains(t, body, "Resolved:\n✓ Pod mgr-a is crash looping. · alerted 01:56 12/12 → 02:56 12/12\n")
 		assert.NotContains(t, body, "mgr-a waits.", "a resolved alert shows its summary only")
 	})
 
@@ -89,7 +89,28 @@ func TestAlertmanagerTemplates(t *testing.T) {
 		assert.Equal(t, "✅ [RESOLVED] KubePodCrashLooping · rook-ceph", exec("homelab.title", data))
 		assert.Equal(t, "2", exec("homelab.priority", data))
 		body := exec("homelab.text", data)
-		assert.Equal(t, "✓ Pod osd-1 is crash looping. · since 01:56 12/12", strings.TrimSpace(body))
+		assert.Equal(t, "✓ Pod osd-1 is crash looping. · alerted 01:56 12/12 → 02:56 12/12", strings.TrimSpace(body))
+	})
+
+	// A rule that knows how long its condition has held gives the seconds in the annotation duration: a Prometheus
+	// restart or a lost series starts its `for` again, so StartsAt says when it alerted, not when it began
+	t.Run("a known duration replaces the start", func(t *testing.T) {
+		for seconds, shown := range map[string]string{
+			"198000":   "2d 7h",
+			"201599.7": "2d 7h",
+			"86400":    "1d",
+			"18000":    "5h",
+			"200":      "3m 20s",
+			"45":       "45s",
+			"1209600":  "14d",
+		} {
+			firing := alert("firing", "osd-1", "Argo CD's auto-sync is off for jellyfin", "d")
+			firing.Annotations["duration"] = seconds
+			assert.Contains(t, exec("homelab.text", group(firing)), "• Argo CD's auto-sync is off for jellyfin · for "+shown+"\n", seconds)
+			resolved := alert("resolved", "osd-1", "Argo CD's auto-sync is off for jellyfin", "d")
+			resolved.Annotations["duration"] = seconds
+			assert.Equal(t, "✓ Argo CD's auto-sync is off for jellyfin · lasted "+shown, strings.TrimSpace(exec("homelab.text", group(resolved))), seconds)
+		}
 	})
 
 	t.Run("critical rings", func(t *testing.T) {

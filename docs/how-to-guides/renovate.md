@@ -80,6 +80,24 @@ A chart bump whose CRDs changed fails the basic check `crds` until someone regen
 request: check it out, run `scripts/vendor-crds <component>` (the component's directory name) and push the result
 (`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`).
 
+## When a run opens no pull request
+
+A run that ends with `External host error causing abort - skipping` in its log stopped at one registry's error, and
+Renovate drops the whole repository then: no pull request, the nodes' lock file's included. Production's first three
+runs (2026-12-11 to 13) all stopped at ghcr.io's `429` on linuxserver's images. ghcr.io lists every page of an image's
+tags, oldest first, thousands of them, all anonymous, counted against the home address; a 429 on a tag page only skips
+that image, but one on an image's first request (Renovate's auth probe) aborts the run. So `renovate.json5` asks
+ghcr.io two requests at a time and two a second (`hostRules`). Read a stopped run's log
+(`kubectl -n renovate logs job/<job> -c renovate`) for the host and package, and wait for the next day's run before
+changing anything.
+
+Reading ghcr.io with the App's installation token (`RENOVATE_X_GITHUB_HOST_RULES`) would take the tag pages off the
+home address's budget, but Renovate keeps it experimental because it fails with App tokens, and a refused token only
+shows at debug level while every ghcr.io image silently gets no update. Only after proving it: mint a token with
+Renovate's permissions and check that `https://ghcr.io/token?scope=repository:linuxserver/radarr:pull&service=ghcr.io`
+with `USERNAME:<token>` answers 200 (print the status code only: the answer holds the token), then a run at
+`LOG_LEVEL=debug` shows no `Failed to get authHeaders`.
+
 ## Add a repository
 
 Install the App on it (App → Configure → Repository access) and add a `renovate.json5`; the next run finds it

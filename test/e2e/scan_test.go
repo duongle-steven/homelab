@@ -20,6 +20,12 @@ const (
 	scanBenchImage     = "docker.io/aquasec/kube-bench:v0.16.0@sha256:75506f222d1eb6ce2a751a5533bdc0a3b54c898e2e49e7751d0ee22cfb862679"
 )
 
+// scanBenchPolicies are Kyverno's policies kube-bench's pod breaks: privileged, as root, in the host's PID namespace,
+// reading the host's paths
+var scanBenchPolicies = []string{"disallow-capabilities-strict", "disallow-host-namespaces", "disallow-host-path",
+	"disallow-privilege-escalation", "disallow-privileged-containers", "require-run-as-non-root-user",
+	"require-run-as-nonroot", "restrict-seccomp-strict", "restrict-volume-types"}
+
 // scanBenchJob runs kube-bench on one node. --targets because it detects no control plane on k3s and skips three
 // sections otherwise; the node's /nix on PATH because its image has no journalctl, which every k3s check calls
 func scanBenchJob(node string) string {
@@ -91,6 +97,12 @@ metadata:
   labels: {pod-security.kubernetes.io/enforce: privileged}
 `, scanBenchNamespace))).To(Succeed())
 
+		// Kyverno (production, not the testbed) refuses the privileged, root, host-path pods: excused for this namespace
+		// alone, which the spec deletes afterwards (found on production's first scan, 2026-12-14)
+		if _, err := kube.Kubectl(ctx, "", "get", "crd", "policyexceptions.policies.kyverno.io"); err == nil {
+			adminException(ctx, scanBenchNamespace, "kube-bench", nil, scanBenchPolicies...)
+		}
+
 		dir := filepath.Join(repo.Root(), "test", "kube-bench-cfg")
 		cfg := filepath.Join(dir, "k3s-cis-1.11")
 		args := []string{"create", "configmap", "kube-bench-cfg", "--from-file=config.yaml=" + filepath.Join(dir, "config.yaml"),
@@ -137,9 +149,10 @@ metadata:
 	}, SpecTimeout(30*time.Minute))
 })
 
-// ScanKubescape runs kubescape on the sandbox (just dev-scan). --keep-local: nothing leaves the workstation. Its exit
-// code stays 0 on findings, as no --compliance-threshold is set, so a non-zero one means the scan did not run
-var _ = Describe("ScanKubescape", Label("sandbox", "scan"), func() {
+// ScanKubescape runs kubescape on the sandbox (just dev-scan), and on production's when asked (--labels scan).
+// --keep-local: nothing leaves the workstation. Its exit code stays 0 on findings, as no --compliance-threshold is set,
+// so a non-zero one means the scan did not run
+var _ = Describe("ScanKubescape", Label("sandbox", "production", "scan"), func() {
 	It("leaves no undecided kubescape finding", func(ctx SpecContext) {
 		raw, err := os.ReadFile(filepath.Join(repo.Root(), ".cluster-scan-accepted.yaml"))
 		Expect(err).NotTo(HaveOccurred())

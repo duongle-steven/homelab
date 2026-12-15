@@ -288,3 +288,12 @@ func TestApplyCRDsByEnvironment(t *testing.T) {
 	_, err = apply("nowhere")
 	assert.Error(t, err, "an environment without a list is refused, never applied whole by mistake")
 }
+
+// A chart's own CRD job would fight the bootstrap over the CRDs (kaniop's crd-apply hook: a server-side apply with
+// force before every sync, found 2026-12-13 beside the bootstrap's argocd-controller as a field manager)
+func TestNoComponentAppliesCRDs(t *testing.T) {
+	t.Parallel()
+	for _, env := range []string{"", "dev"} {
+		assert.Empty(t, renderVelero(t, "platform/kanidm", env, `select(.metadata.labels."app.kubernetes.io/component" == "crd-apply") | .kind + "/" + .metadata.name`), "kaniop's crd-apply hook (%s)", env)
+	}
+}

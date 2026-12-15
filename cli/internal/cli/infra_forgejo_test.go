@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/cli/internal/env"
+	"github.com/duongle-steven/homelab/cli/internal/release"
 	"github.com/spf13/cobra"
 
 	corev1 "k8s.io/api/core/v1"
@@ -149,7 +150,9 @@ func pushCmd(t *testing.T, args ...string) *cobra.Command {
 	cmd := &cobra.Command{}
 	cmd.Flags().String("break-glass", "", "")
 	cmd.Flags().String("commit", "", "")
+	cmd.Flags().String("version", "", "")
 	cmd.SetOut(io.Discard)
+	cmd.SetContext(context.Background())
 	if err := cmd.Flags().Parse(args); err != nil {
 		t.Fatal(err)
 	}
@@ -219,5 +222,109 @@ func TestBreakGlassRefusesSkipProof(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "break-glass") || !strings.Contains(err.Error(), "skip-proof") {
 			t.Errorf("%s: err = %v, want both flags refused together", sub, err)
 		}
+	}
+}
+
+// A release is a final: a candidate is refused before any API call
+func TestVersionFlagRefusesACandidate(t *testing.T) {
+	for _, sub := range []string{"verify", "push"} {
+		_, err := runLab(t, "", false, "infra", "forgejo", sub, "--version", "v0.7.0-rc.1")
+		if err == nil || !strings.Contains(err.Error(), "candidate") {
+			t.Errorf("%s: %v", sub, err)
+		}
+		_, err = runLab(t, "", false, "infra", "forgejo", sub, "--version", "0.7.0")
+		if err == nil || !strings.Contains(err.Error(), "release tag") {
+			t.Errorf("%s without v: %v", sub, err)
+		}
+	}
+	if _, err := runLab(t, "", false, "infra", "forgejo", "verify", "--env", "sandbox", "--version", "v0.7.0"); err == nil {
+		t.Error("--version outside production accepted")
+	}
+}
+
+// The running version is the highest v* on Forgejo: one minor at a time, never down, and never without Forgejo
+func TestVersionOrderFromForgejo(t *testing.T) {
+	root, head := cleanRepo(t)
+	e := env.Env{Name: "production", Root: root}
+	verified := false
+	src := releaseSources{
+		verify: func(context.Context, string, string, release.Version) (string, error) {
+			verified = true
+			return head, nil
+		},
+		forgejo: func(context.Context, env.Env) (string, []string, error) {
+			return head, []string{"v0.7.1", "v0.7.0", "prod-2026.12.12"}, nil
+		},
+	}
+	_, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 9}, "owner/homelab", src)
+	if err == nil || !strings.Contains(err.Error(), "skips a minor") || !verified {
+		t.Fatalf("v0.9.0 after v0.7.1: %v (verified %v)", err, verified)
+	}
+	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 7}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "below") {
+		t.Fatalf("v0.7.0 after v0.7.1: %v", err)
+	}
+	src.forgejo = func(context.Context, env.Env) (string, []string, error) {
+		return "", nil, errors.New("connection refused")
+	}
+	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 7}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "running version") {
+		t.Fatalf("Forgejo unreachable: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", root, "tag", "v0.7.1").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if err := releaseOrder(io.Discard, root, release.Version{Minor: 8}, []string{"v0.7.1"}); err != nil {
+		t.Fatalf("v0.8.0 after v0.7.1: %v", err)
+	}
+	if err := releaseOrder(io.Discard, root, release.Version{Minor: 9}, nil); err != nil {
+		t.Fatalf("nothing deployed by tag: %v", err)
+	}
+}
+
+// --break-glass --version deploys the local tag's commit only, asking no GitHub
+func TestBreakGlassVersionChecksTheLocalTag(t *testing.T) {
+	root, head := cleanRepo(t)
+	production := env.Env{Name: "production", Root: root}
+	verify := func(*cobra.Command, env.Env) (string, error) { t.Fatal("GitHub asked"); return "", nil }
+	git := func(args ...string) {
+		if out, err := exec.Command("git", append([]string{"-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err == nil || !strings.Contains(err.Error(), "v0.7.0") {
+		t.Fatalf("no local tag: %v", err)
+	}
+	git("tag", "v0.7.0")
+	if got, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err != nil || got != head {
+		t.Fatalf("the tag at HEAD: %q, %v", got, err)
+	}
+	git("commit", "-q", "--allow-empty", "-m", "after")
+	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err == nil || !strings.Contains(err.Error(), "git checkout v0.7.0") {
+		t.Fatalf("the tag elsewhere: %v", err)
+	}
+}
+
+// verify and push read GitHub with a token when the workstation has one, from the environment or gh's login, and
+// without one otherwise (the repository is public)
+func TestGitHubToken(t *testing.T) {
+	bin := t.TempDir()
+	gh := filepath.Join(bin, "gh")
+	if err := os.WriteFile(gh, []byte("#!/bin/sh\n[ \"$*\" = \"auth token\" ] && echo from-gh\n"), 0o755); err != nil { //#nosec G306 -- a test's fake executable
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	for _, tc := range []struct{ github, gh, want string }{
+		{"from-env", "other", "from-env"},
+		{"", "from-gh-env", "from-gh-env"},
+		{"", "", "from-gh"},
+	} {
+		t.Setenv("GITHUB_TOKEN", tc.github)
+		t.Setenv("GH_TOKEN", tc.gh)
+		if got := githubToken(context.Background()); got != tc.want {
+			t.Errorf("GITHUB_TOKEN %q GH_TOKEN %q: %q, want %q", tc.github, tc.gh, got, tc.want)
+		}
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := githubToken(context.Background()); got != "" {
+		t.Errorf("no token anywhere: %q, want none", got)
 	}
 }

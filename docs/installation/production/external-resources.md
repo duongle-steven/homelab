@@ -51,7 +51,7 @@ sees several. `just infra check` needs no login.
 ### Production's secrets on the workstation: 1Password
 
 Every value a person gives production is read from 1Password when a production command runs, and never kept in a
-file or exported to the shell ([the design](../../superpowers/specs/2026-12-05-workstation-secrets-design.md)). These
+file or exported to the shell ([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-05-workstation-secrets-design.md)). These
 values are the state passphrase, Tailscale's and B2's credentials, Renovate's GitHub App key, Glance's city and
 Telegram's bot. `~/.config/homelab/secrets.env` holds only their 1Password references. `scripts/with-secrets` reads each
 reference with `op.exe read` (1Password's Windows CLI through the desktop app, unlocked by Windows Hello) and runs the
@@ -141,7 +141,7 @@ run `terragrunt force-unlock <ID>` in the unit with the ID OpenTofu prints. The 
 ### Tailscale
 
 `infra/production/tailscale` sets the tailnet's policy, settings and DNS
-([the design](../../superpowers/specs/2026-12-02-tailnet-opentofu-design.md)); `just infra deploy production` fails
+([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-02-tailnet-opentofu-design.md)); `just infra deploy production` fails
 without its OAuth client, since a tailnet left on Tailscale's allow-all default is what the unit removes.
 
 1. Create the tailnet: sign in at [login.tailscale.com](https://login.tailscale.com) with an account that has a passkey
@@ -160,7 +160,7 @@ the link in its log ([VPN setup](../../getting-started/vpn-setup.md)). Rotate th
 ### Backblaze B2
 
 `infra/production/backup` creates the off-site backup mirror's bucket, its lock, lifecycle and the restricted key
-([the design](../../superpowers/specs/2026-12-03-backup-mirror-design.md)); `just infra deploy production` reads a B2
+([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-03-backup-mirror-design.md)); `just infra deploy production` reads a B2
 management key from 1Password.
 
 1. Create a Backblaze account and **do not add a payment method**: with no card B2 keeps the account's caps locked at

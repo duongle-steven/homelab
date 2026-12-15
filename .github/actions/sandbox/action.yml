@@ -1,7 +1,8 @@
 # The sandbox on a GitHub-hosted runner (docs/how-to-guides/ci.md), after the caller checked out the commit and installed
 # Nix with its cache: prepare the runner, run just dev --revision <that commit> with the caller's arguments in the dev
 # shell, and keep the cluster's state when it fails.
-# Callers: sandbox.yaml (dev, dispatch), sandbox-release.yaml (pull requests into master), sandbox-label.yaml.
+# Callers: sandbox.yaml (dev, dispatch), sandbox-release.yaml (pull requests into master), sandbox-label.yaml,
+# sandbox-rc.yaml (release candidates).
 name: sandbox
 description: A fresh sandbox and just dev against the checked-out commit
 inputs:

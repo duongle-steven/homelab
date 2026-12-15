@@ -224,6 +224,9 @@ rawResources:
           namespace: kanidm
         displayname: Matrix
         origin: 'https://chat.{{ .Values.global.baseDomain }}'
+        # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+        image:
+          url: http://icons.kanidm.svc.cluster.local/chat.png
         redirectUrl:
           - 'https://matrix.{{ .Values.global.baseDomain }}/_matrix/client/unstable/login/sso/callback/matrix'
         disableConsentPrompt: true
@@ -258,7 +261,7 @@ homelab:
   - route: client
     name: "Matrix"
     description: "Chat client"
-    group: Popular
+    group: Everyday
     icon: element.svg
   - route: server
     name: "Matrix server"

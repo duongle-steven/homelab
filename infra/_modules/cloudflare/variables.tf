@@ -26,3 +26,8 @@ variable "rate_limit_period" {
   description = "The rate limit's counting period in seconds (the Free plan allows only 10)"
   default     = 10
 }
+
+variable "docs_host" {
+  type        = string
+  description = "GitHub Pages' host for the repository's owner (<owner>.github.io), which serves the documentation at homelab.<domain>"
+}

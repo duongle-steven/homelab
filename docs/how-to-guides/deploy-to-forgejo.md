@@ -12,6 +12,11 @@ Both refuse anything but `origin/master` checked out without changes (and no unt
 `system/argocd/`) whose check `checks` passed and whose merged pull request's check `sandbox` passed
 (`lab infra forgejo verify`). Nothing force-pushes: roll back with a revert through a pull request.
 
+A release by tag deploys with `--version` ([Releases](releases.md)): `git checkout vX.Y.Z` and
+`just infra deploy production --version vX.Y.Z`. `verify --version` checks the tag, its published GitHub Release, its
+`sandbox-rc` proof, the order after the running release and prints the upgrade notes; `push --version` also pushes the
+tag to `ops/homelab`. Without `--version` the rule above holds until releases by tag replace it.
+
 ## What proved the release
 
 `infra/production/cluster/config.json` names the environment that proves a release: `"release_proof": "testbed"` or
@@ -19,11 +24,16 @@ Both refuse anything but `origin/master` checked out without changes (and no unt
 mark, the commit status of that name, written when `just testbed` passes: `infra/testbed/release-paths.yaml`'s paths and the
 components `system/argocd/values-testbed.yaml` lists, less `not_run`. A mark on an earlier commit, a merged branch's tip included, counts when those
 paths are the same. `verify` always says how far the testbed goes: "only the testbed proved this: no production-like environment did".
+`verify` and `push` read GitHub's API with the workstation's token when it has one (`GITHUB_TOKEN`, `GH_TOKEN` or
+`gh auth login`), and anonymously otherwise: 60 requests an hour per address, which two deploys in an hour can use up.
 
 Without the mark `verify` refuses and names the paths; `just infra deploy production --skip-proof "<reason>"`
 (`--skip-proof=<reason>`) releases anyway and records the reason as the commit status `testbed/skipped`, which proves nothing to a later release.
 
 ## What `lab infra forgejo sync` owns
+
+Besides what follows, `sync` keeps one protected-tag rule on `ops/homelab`: tags `v*` only user `deploy` pushes or
+deletes (no team, whatever a collaborator's permission); a changed rule is edited back.
 
 `sync` (part of `just infra deploy production`) owns orgs `ops` and `ci`, `ci`'s bot and its webhook; nothing
 declares other orgs, teams or repositories. Running it again keeps what is right, fixes what is wrong and creates

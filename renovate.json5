@@ -8,6 +8,15 @@
   // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once
   prConcurrentLimit: 3,
   prHourlyLimit: 1,
+  // ghcr.io lists every page of an image's tags (oldest first), thousands for linuxserver's, all anonymous, and a 429 on
+  // an image's first request aborts the whole run (docs/how-to-guides/renovate.md): two requests at a time, two a second
+  hostRules: [
+    {
+      matchHost: 'ghcr.io',
+      concurrentRequestLimit: 2,
+      maxRequestsPerSecond: 2,
+    },
+  ],
   // The window must hold the daily run (platform/renovate's CronJob, 05:00, at most 55 minutes): "before 5am" never did
   lockFileMaintenance: {
     enabled: true,
@@ -60,6 +69,12 @@
       matchUpdateTypes: ['lockFileMaintenance'],
       branchTopic: 'lock-file-maintenance-nodes',
       labels: [],
+    },
+    // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
+    // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to-guides/releases.md)
+    {
+      matchUpdateTypes: ['major'],
+      addLabels: ['major'],
     },
     {
       matchUpdateTypes: ['minor', 'patch'],

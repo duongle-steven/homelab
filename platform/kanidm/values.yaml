@@ -1,4 +1,11 @@
-kaniop: {}
+kaniop:
+  # CRDs come from system/crds, applied by the bootstrap: the chart's own hook server-side applies them with force
+  # before every sync, fighting it as a second field manager
+  crdApply:
+    enabled: false
+# The apps' icons for Kanidm's application list (templates/icons.yaml), from icons/ (lab catalog generate)
+icons:
+  image: docker.io/joseluisq/static-web-server:2.44.3@sha256:ccf2d666ffe5f8ef2ec96bc40f07757605998c04b78f7d8fdb98a584dd4f5717
 kanidm:
   # Host label: Kanidm serves auth.<global.baseDomain>
   host: auth

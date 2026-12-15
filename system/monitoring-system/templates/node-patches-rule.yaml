@@ -22,7 +22,9 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: A node's packages are over 14 days behind its channel
+            summary: A node's packages have not been updated
+            # The age of its nixpkgs; empty for a node that publishes none
+            duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               {{`{{ $labels.nodename }}`}} runs a nixpkgs over 14 days old, or publishes no age at all. Merge Renovate's
               renovate/lock-file-maintenance-nodes pull request and release (just infra deploy production rolls the
@@ -50,6 +52,8 @@ spec:
             severity: warning
           annotations:
             summary: A node's weekly store check has not run
+            # Since its last check, or since the node joined
+            duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               No store check has ended on {{`{{ $labels.nodename }}`}} for over 15 days. See systemctl status
               nix-store-verify.timer and journalctl -u nix-store-verify on the node (docs/how-to-guides/alerts.md).

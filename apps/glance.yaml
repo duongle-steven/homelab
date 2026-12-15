@@ -100,9 +100,10 @@ configMaps:
                     hour-format: 24h
                   - type: markets
                     markets:
-                      # COMEX gold futures: Yahoo has no spot gold (XAU=X answers 404)
+                      # COMEX gold futures in USD per troy ounce: Yahoo has no spot gold (XAU=X answers 404). A short
+                      # name: the small column cuts a longer one
                       - symbol: GC=F
-                        name: Gold (USD/oz)
+                        name: Gold
                   # Vietcombank's rates from the JSON its own site reads (undocumented); the date is the pod's (UTC), so
                   # before 07:00 in Vietnam it shows the previous day's. Its values are escaped like a feed's: never a
                   # safe* function here (TestGlanceWidgetsEscapeOutsideContent). The backquotes keep Helm off Glance's
@@ -141,6 +142,9 @@ configMaps:
                           - title: Public homelab repository
                             url: https://github.com/khuedoan/homelab
                             icon: di:github.svg
+                          - title: Cloudflare Radar (Vietnam)
+                            url: https://radar.cloudflare.com/vn
+                            icon: di:cloudflare.svg
                           - title: Cloudflare
                             url: https://dash.cloudflare.com
                             icon: di:cloudflare.svg
@@ -149,6 +153,13 @@ configMaps:
                             url: https://{{ . }}
                             icon: di:router.svg
                           {{- end }}
+          # The admin tools, off the household's start page (lab catalog generate writes admin.yml); Glance has no
+          # sign-in, so this hides nothing: every tool still asks Kanidm
+          - name: Admin
+            columns:
+              - size: full
+                widgets:
+                  - $include: admin.yml
           - name: News
             columns:
               - size: full
@@ -180,12 +191,8 @@ configMaps:
         - type: bookmarks
           title: Services
           groups:
-            - title: Popular
+            - title: Everyday
               links:
-                - title: Jellyfin
-                  url: https://jellyfin.{{ .Values.global.baseDomain }}
-                  icon: di:jellyfin.svg
-                  description: Media system (movies, music, etc.)
                 - title: Matrix
                   url: https://chat.{{ .Values.global.baseDomain }}
                   icon: di:element.svg
@@ -194,20 +201,26 @@ configMaps:
                   url: https://drive.{{ .Values.global.baseDomain }}
                   icon: di:open-cloud.svg
                   description: File storage and sharing
+                - title: PairDrop
+                  url: https://drop.{{ .Values.global.baseDomain }}
+                  icon: di:pairdrop.png
+                  description: Send files between devices on the LAN
+            - title: Money & papers
+              links:
+                - title: Actual Budget
+                  url: https://budget.{{ .Values.global.baseDomain }}
+                  icon: di:actual-budget.svg
+                  description: Personal budgeting
                 - title: Paperless
                   url: https://paperless.{{ .Values.global.baseDomain }}
                   icon: di:paperless.svg
                   description: Document management system
-                - title: Seerr
-                  url: https://jellyseerr.{{ .Values.global.baseDomain }}
-                  icon: di:jellyseerr.svg
-                  description: Request media
-            - title: Management
+            - title: Media
               links:
-                - title: Kanidm
-                  url: https://auth.{{ .Values.global.baseDomain }}
-                  icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
-                  description: Identity management
+                - title: Jellyfin
+                  url: https://jellyfin.{{ .Values.global.baseDomain }}
+                  icon: di:jellyfin.svg
+                  description: Media system (movies, music, etc.)
                 - title: Prowlarr
                   url: https://prowlarr.{{ .Values.global.baseDomain }}
                   icon: di:prowlarr.svg
@@ -216,6 +229,10 @@ configMaps:
                   url: https://radarr.{{ .Values.global.baseDomain }}
                   icon: di:radarr.svg
                   description: Movie manager
+                - title: Seerr
+                  url: https://jellyseerr.{{ .Values.global.baseDomain }}
+                  icon: di:jellyseerr.svg
+                  description: Request media
                 - title: Sonarr
                   url: https://sonarr.{{ .Values.global.baseDomain }}
                   icon: di:sonarr.svg
@@ -224,37 +241,7 @@ configMaps:
                   url: https://transmission.{{ .Values.global.baseDomain }}
                   icon: di:transmission.svg
                   description: Bittorrent client
-            - title: Development
-              links:
-                - title: Argo CD
-                  url: https://argocd.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
-                  description: Continuous deployment from git
-                - title: Argo Workflows
-                  url: https://ci.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
-                  description: Continuous integration
-                - title: Backstage
-                  url: https://backstage.{{ .Values.global.baseDomain }}
-                  icon: di:backstage.svg
-                  description: 'The developer portal: the homelab''s catalog, its docs and repository templates'
-                - title: Forgejo
-                  url: https://git.{{ .Values.global.baseDomain }}
-                  icon: di:forgejo.svg
-                  description: Git forge
-                - title: Grafana
-                  url: https://grafana.{{ .Values.global.baseDomain }}
-                  icon: di:grafana.svg
-                  description: Observability dashboards
-                - title: Kargo
-                  url: https://kargo.{{ .Values.global.baseDomain }}
-                  icon: di:argocd.svg
-                  description: Promotes our apps' versions
-                - title: Registry
-                  url: https://registry.{{ .Values.global.baseDomain }}
-                  icon: di:docker.svg
-                  description: Container registry
-            - title: Utilities
+            - title: Tools
               links:
                 - title: Excalidraw
                   url: https://draw.{{ .Values.global.baseDomain }}
@@ -268,10 +255,6 @@ configMaps:
           title: Status
           cache: 1m
           sites:
-            - title: Jellyfin
-              url: https://jellyfin.{{ .Values.global.baseDomain }}
-              icon: di:jellyfin.svg
-              alt-status-codes: [401, 403]
             - title: Matrix
               url: https://chat.{{ .Values.global.baseDomain }}
               icon: di:element.svg
@@ -280,17 +263,21 @@ configMaps:
               url: https://drive.{{ .Values.global.baseDomain }}
               icon: di:open-cloud.svg
               alt-status-codes: [401, 403]
+            - title: PairDrop
+              url: https://drop.{{ .Values.global.baseDomain }}
+              icon: di:pairdrop.png
+              alt-status-codes: [401, 403]
+            - title: Actual Budget
+              url: https://budget.{{ .Values.global.baseDomain }}
+              icon: di:actual-budget.svg
+              alt-status-codes: [401, 403]
             - title: Paperless
               url: https://paperless.{{ .Values.global.baseDomain }}
               icon: di:paperless.svg
               alt-status-codes: [401, 403]
-            - title: Seerr
-              url: https://jellyseerr.{{ .Values.global.baseDomain }}
-              icon: di:jellyseerr.svg
-              alt-status-codes: [401, 403]
-            - title: Kanidm
-              url: https://auth.{{ .Values.global.baseDomain }}
-              icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+            - title: Jellyfin
+              url: https://jellyfin.{{ .Values.global.baseDomain }}
+              icon: di:jellyfin.svg
               alt-status-codes: [401, 403]
             - title: Prowlarr
               url: https://prowlarr.{{ .Values.global.baseDomain }}
@@ -300,6 +287,10 @@ configMaps:
               url: https://radarr.{{ .Values.global.baseDomain }}
               icon: di:radarr.svg
               alt-status-codes: [401, 403]
+            - title: Seerr
+              url: https://jellyseerr.{{ .Values.global.baseDomain }}
+              icon: di:jellyseerr.svg
+              alt-status-codes: [401, 403]
             - title: Sonarr
               url: https://sonarr.{{ .Values.global.baseDomain }}
               icon: di:sonarr.svg
@@ -308,13 +299,82 @@ configMaps:
               url: https://transmission.{{ .Values.global.baseDomain }}
               icon: di:transmission.svg
               alt-status-codes: [401, 403]
+            - title: Excalidraw
+              url: https://draw.{{ .Values.global.baseDomain }}
+              icon: di:excalidraw.svg
+              alt-status-codes: [401, 403]
+            - title: Speedtest
+              url: https://speedtest.{{ .Values.global.baseDomain }}
+              icon: di:openspeedtest.png
+              alt-status-codes: [401, 403]
+      admin.yml: |
+        # Generated by lab catalog generate from each app's and component's description: do not edit
+        - type: bookmarks
+          title: Services
+          groups:
+            - title: Operations
+              links:
+                - title: Argo CD
+                  url: https://argocd.{{ .Values.global.baseDomain }}
+                  icon: di:argo-cd.svg
+                  description: Continuous deployment from git
+                - title: Grafana
+                  url: https://grafana.{{ .Values.global.baseDomain }}
+                  icon: di:grafana.svg
+                  description: Observability dashboards
+                - title: Kanidm
+                  url: https://auth.{{ .Values.global.baseDomain }}
+                  icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+                  description: Identity management
+                - title: Kiali
+                  url: https://kiali.{{ .Values.global.baseDomain }}
+                  icon: https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png
+                  description: A graph of the mesh
+            - title: Development
+              links:
+                - title: Argo Workflows
+                  url: https://ci.{{ .Values.global.baseDomain }}
+                  icon: di:argo-cd.svg
+                  description: Continuous integration
+                - title: Backstage
+                  url: https://backstage.{{ .Values.global.baseDomain }}
+                  icon: di:backstage.svg
+                  description: 'The developer portal: the homelab''s catalog, its docs and repository templates'
+                - title: Forgejo
+                  url: https://git.{{ .Values.global.baseDomain }}
+                  icon: di:forgejo.svg
+                  description: Git forge
+                - title: Kargo
+                  url: https://kargo.{{ .Values.global.baseDomain }}
+                  icon: https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png
+                  description: Promotes our apps' versions
+                - title: Registry
+                  url: https://registry.{{ .Values.global.baseDomain }}
+                  icon: di:zot-registry.svg
+                  description: Container registry
+        - type: monitor
+          title: Status
+          cache: 1m
+          sites:
             - title: Argo CD
               url: https://argocd.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: di:argo-cd.svg
+              alt-status-codes: [401, 403]
+            - title: Grafana
+              url: https://grafana.{{ .Values.global.baseDomain }}
+              icon: di:grafana.svg
+              alt-status-codes: [401, 403]
+            - title: Kanidm
+              url: https://auth.{{ .Values.global.baseDomain }}
+              icon: https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg
+              alt-status-codes: [401, 403]
+            - title: Kiali
+              url: https://kiali.{{ .Values.global.baseDomain }}
+              icon: https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png
               alt-status-codes: [401, 403]
             - title: Argo Workflows
               url: https://ci.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: di:argo-cd.svg
               alt-status-codes: [401, 403]
             - title: Backstage
               url: https://backstage.{{ .Values.global.baseDomain }}
@@ -324,25 +384,13 @@ configMaps:
               url: https://git.{{ .Values.global.baseDomain }}
               icon: di:forgejo.svg
               alt-status-codes: [401, 403]
-            - title: Grafana
-              url: https://grafana.{{ .Values.global.baseDomain }}
-              icon: di:grafana.svg
-              alt-status-codes: [401, 403]
             - title: Kargo
               url: https://kargo.{{ .Values.global.baseDomain }}
-              icon: di:argocd.svg
+              icon: https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png
               alt-status-codes: [401, 403]
             - title: Registry
               url: https://registry.{{ .Values.global.baseDomain }}
-              icon: di:docker.svg
-              alt-status-codes: [401, 403]
-            - title: Excalidraw
-              url: https://draw.{{ .Values.global.baseDomain }}
-              icon: di:excalidraw.svg
-              alt-status-codes: [401, 403]
-            - title: Speedtest
-              url: https://speedtest.{{ .Values.global.baseDomain }}
-              icon: di:openspeedtest.png
+              icon: di:zot-registry.svg
               alt-status-codes: [401, 403]
 rawResources:
   # The weather's city from OpenBao (platform/infra-secrets pushes OpenTofu's value)

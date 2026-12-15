@@ -92,8 +92,10 @@ version arithmetic is needed (*Claude's call*).
   generic footer from Renovate or none)*
 - The first tag is `v0.7.0`: deploys 1–6 (`prod-2026.12.10` to `prod-2026.12.12`) count as 0.1–0.6, and 1.0.0 is
   kept for real production. The `prod-*` tags stay as history. *(Claude's call)*
-- The arithmetic and the notes come from git-cliff in the dev shell, configured in `cliff.toml`. *(Claude's call: one
-  binary, conventional-commit aware, no pull request)*
+- The arithmetic is `lab`'s (`cli/internal/release`), with tests; git-cliff in the dev shell (`cliff.toml`) renders
+  the changelog only, since it cannot count an `Upgrade:` footer other than `none` as breaking. *(Claude's call)*
+- `v*` tags below `v0.7.0` (upstream's 2022 `v0.0.x`, present in a checkout that fetched upstream) and tags that are not
+  `vX.Y.Z` or `vX.Y.Z-rc.N` are ignored.
 
 ### Cutting a candidate
 
@@ -155,7 +157,7 @@ came from `sandbox-rc` on the candidate tag. *(Claude's call)*
 - `lab infra forgejo push` pushes HEAD to `ops/homelab`'s `master` as today and the tag `vX.Y.Z` beside it. Argo CD
   keeps reading `master`; the tag records what was deployed.
 - Before it applies anything, the deploy prints the upgrade notes of every release from the running version
-  (exclusive) to the target, from git-cliff over that range locally, so it works under `--break-glass` too.
+  (exclusive) to the target, from the commits' `Upgrade:` footers over that range locally, so it works under `--break-glass` too.
 - `lab infra forgejo sync` adds a protected-tag rule `v*` on `ops/homelab` that only user `deploy` may push.
 - `--break-glass <reason>` (GitHub down): no GitHub check is possible. It deploys a tag already fetched locally,
   pushes it, and records the reason as today; the version order still holds (Forgejo answers).

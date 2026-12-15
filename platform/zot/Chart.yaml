@@ -10,5 +10,5 @@ annotations:
   homelab/name: "Registry"
   homelab/description: "Container registry"
   homelab/group: Development
-  homelab/icon: "docker.svg"
+  homelab/icon: "zot-registry.svg"
   homelab/host: registry

@@ -12,6 +12,9 @@ spec:
     namespace: kanidm
   displayname: Argo CD
   origin: https://argocd.{{ .Values.global.baseDomain }}
+  # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+  image:
+    url: http://icons.kanidm.svc.cluster.local/argocd.png
   redirectUrl:
     - https://argocd.{{ .Values.global.baseDomain }}/auth/callback
   disableConsentPrompt: true

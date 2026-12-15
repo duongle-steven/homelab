@@ -36,10 +36,19 @@ configMaps:
               - size: full
                 widgets:
                   - $include: services.yml
+          - name: Admin
+            columns:
+              - size: full
+                widgets:
+                  - $include: admin.yml
       services.yml: |
         - type: bookmarks
           groups:
             - title: Gone
+      admin.yml: |
+        - type: bookmarks
+          groups:
+            - title: Gone too
 homelab:
   - route: main
     name: Glance
@@ -57,12 +66,12 @@ homelab:
   - route: main
     name: Media
     description: Films and series
-    group: Popular
+    group: Everyday
     icon: jellyfin.svg
   - route: requests
     name: Requests
     description: Ask for a film
-    group: Popular
+    group: Everyday
     icon: jellyseerr.svg
 `
 
@@ -72,7 +81,7 @@ version: 0.0.0
 annotations:
   homelab/name: Identity
   homelab/description: Who is who
-  homelab/group: Management
+  homelab/group: Operations
   homelab/icon: kanidm.svg
   homelab/host: auth
 `
@@ -85,7 +94,9 @@ annotations:
   homelab/description: mTLS between pods
 `
 
+// fixture is a small repository; its icons download from a fake (fakeFetch), never the network
 func fixture(t *testing.T) string {
+	fakeFetch(t)
 	return repo(t, map[string]string{
 		"apps/glance.yaml":             glance,
 		"apps/media.yaml":              media,
@@ -122,15 +133,15 @@ func TestGenerateFromCharts(t *testing.T) {
 
 	contains(t, string(files["catalog/platform.yaml"]), "name: identity\n")
 	contains(t, string(files["catalog/system.yaml"]), "name: mesh\n")
-	services := servicesBlock(t, files["apps/glance.yaml"])
-	contains(t, services, "url: https://auth.{{ .Values.global.baseDomain }}")
+	services := servicesBlock(t, files["apps/glance.yaml"]) + blockOf(t, files["apps/glance.yaml"], "admin.yml")
 	if strings.Contains(services, "Mesh") {
 		t.Errorf("a component without a host or group has no Glance entry")
 	}
-	// Groups keep Groups' order, whatever order the files come in
-	if strings.Index(services, "title: Popular") > strings.Index(services, "title: Management") {
-		t.Errorf("Popular after Management:\n%s", services)
+	// The admin tools' groups go to the page Admin, the household's stay on Home
+	if home := servicesBlock(t, files["apps/glance.yaml"]); strings.Contains(home, "title: Operations") {
+		t.Errorf("Operations on Home:\n%s", home)
 	}
+	contains(t, blockOf(t, files["apps/glance.yaml"], "admin.yml"), "url: https://auth.{{ .Values.global.baseDomain }}")
 }
 
 func TestGlanceKeepsTheRest(t *testing.T) {
@@ -164,6 +175,12 @@ type glanceWidget struct {
 // glanceServices parses the generated services.yml: the widgets Glance's page includes
 func glanceServices(t *testing.T, page []byte) []glanceWidget {
 	t.Helper()
+	return glanceWidgets(t, page, "services.yml")
+}
+
+// glanceWidgets parses one generated file of Glance's ConfigMap (services.yml for Home, admin.yml for Admin)
+func glanceWidgets(t *testing.T, page []byte, key string) []glanceWidget {
+	t.Helper()
 	var app struct {
 		ConfigMaps struct {
 			Config struct {
@@ -173,7 +190,7 @@ func glanceServices(t *testing.T, page []byte) []glanceWidget {
 	}
 	must(t, yaml.Unmarshal(page, &app))
 	var widgets []glanceWidget
-	must(t, yaml.Unmarshal([]byte(app.ConfigMaps.Config.Data["services.yml"]), &widgets))
+	must(t, yaml.Unmarshal([]byte(app.ConfigMaps.Config.Data[key]), &widgets))
 	return widgets
 }
 
@@ -191,12 +208,12 @@ func TestGlanceServices(t *testing.T) {
 		titles = append(titles, g.Title)
 		links = append(links, g.Links...)
 	}
-	if strings.Join(titles, ",") != "Popular,Management" {
-		t.Errorf("groups %v, want Popular,Management", titles)
+	if strings.Join(titles, ",") != "Everyday" {
+		t.Errorf("groups %v, want Everyday", titles)
 	}
 	want := glanceLink{"Media", "https://media.{{ .Values.global.baseDomain }}", "Films and series", "di:jellyfin.svg"}
-	if len(links) != 3 || links[0] != want {
-		t.Fatalf("links %+v, want 3 starting with %+v", links, want)
+	if len(links) != 2 || links[0] != want {
+		t.Fatalf("links %+v, want 2 starting with %+v", links, want)
 	}
 	if len(widgets[1].Sites) != len(links) {
 		t.Fatalf("monitor has %d sites, bookmarks %d links", len(widgets[1].Sites), len(links))
@@ -219,7 +236,7 @@ func TestGlanceIconURLKept(t *testing.T) {
 		[]byte(strings.Replace(identity, "homelab/icon: kanidm.svg", "homelab/icon: "+url, 1)), 0o644))
 	files, err := Generate(root)
 	must(t, err)
-	for _, g := range glanceServices(t, files["apps/glance.yaml"])[0].Groups {
+	for _, g := range glanceWidgets(t, files["apps/glance.yaml"], "admin.yml")[0].Groups {
 		for _, l := range g.Links {
 			if l.Title == "Identity" && l.Icon != url {
 				t.Errorf("Identity's icon %q, want %q", l.Icon, url)
@@ -258,13 +275,31 @@ func TestCheckReportsDrift(t *testing.T) {
 // servicesBlock is the services.yml block of a generated Glance app file
 func servicesBlock(t *testing.T, page []byte) string {
 	t.Helper()
-	s := string(page)
-	start := strings.Index(s, "services.yml: |")
-	end := strings.Index(s[max(start, 0):], "homelab:")
-	if start < 0 || end <= 0 {
-		t.Fatalf("no services.yml block:\n%s", s)
+	return blockOf(t, page, "services.yml")
+}
+
+// blockOf is one generated block of a Glance app file: from "<key>: |" to the next key at its indent or the end of
+// the values
+func blockOf(t *testing.T, page []byte, key string) string {
+	t.Helper()
+	lines := strings.SplitAfter(string(page), "\n")
+	var b strings.Builder
+	in := false
+	for _, line := range lines {
+		switch {
+		case line == "      "+key+": |\n":
+			in = true
+		case in && line != "\n" && !strings.HasPrefix(line, "        "):
+			return b.String()
+		}
+		if in {
+			b.WriteString(line)
+		}
 	}
-	return s[start : start+end]
+	if !in {
+		t.Fatalf("no %s block:\n%s", key, page)
+	}
+	return b.String()
 }
 
 func must(t *testing.T, err error) {
@@ -347,4 +382,17 @@ func TestGlanceTextRefused(t *testing.T) {
 		[]byte(strings.Replace(media, "name: Media", `name: "Media ${X}"`, 1)), 0o644))
 	_, err := Generate(root)
 	errorContains(t, err, "${")
+}
+
+// Media apps (a player, its requests and the download managers) share a group on Home, after the everyday ones
+func TestGlanceMediaGroup(t *testing.T) {
+	root := fixture(t)
+	must(t, os.WriteFile(filepath.Join(root, "apps/media.yaml"), []byte(strings.Replace(media, "group: Everyday", "group: Media", 1)), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	services := servicesBlock(t, files["apps/glance.yaml"])
+	everyday, media := strings.Index(services, "title: Everyday\n"), strings.Index(services, "title: Media\n")
+	if everyday < 0 || media < everyday {
+		t.Errorf("Media missing or before Everyday:\n%s", services)
+	}
 }

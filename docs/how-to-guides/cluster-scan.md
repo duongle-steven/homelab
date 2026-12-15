@@ -7,7 +7,7 @@ hand, each against the environment it can read:
 | Target | Tool | Where | Reads |
 |---|---|---|---|
 | `just testbed-scan`, or `just test e2e --env production --labels scan` | kube-bench (CIS benchmark `k3s-cis-1.11`) | the testbed's or production's three NixOS nodes | k3s's flags, files and permissions on each node |
-| `just dev-scan` | kubescape 4.0.17 (`allcontrols`, `--keep-local`) | the sandbox, the only environment with the whole platform | RBAC and workloads through the API |
+| `just dev-scan`, or `just test e2e --env production --labels scan` | kubescape 4.0.17 (`allcontrols`, `--keep-local`) | the sandbox's or production's whole platform | RBAC and workloads through the API |
 
 Run them before step 12b's hardware, and again when k3s, the node profile (`infra/_modules/metal`) or a component's
 RBAC changes. Neither is part of `just dev`, `just testbed` or a release's proof. Production's hardware ran the
@@ -42,7 +42,10 @@ accepted.
   - `controls`: noise here, accepted whole (limits, labels, probes, signatures, what Kyverno already checks).
   - `resources`: a group of controls on a group of resources, for one reason. The resource is
     `<namespace>/<Kind>/<name>` (a cluster-scoped one starts with `/`), and a pattern only inside the name
-    (`kube-system/DaemonSet/svclb-*`), so a new workload holding the same power fails the target. The dangerous
+    (`kube-system/DaemonSet/svclb-*`), so a new workload holding the same power fails the target. A binding names
+    each subject it is accepted for, `<binding>@<namespace>/<Kind>/<name>` (`/ClusterRoleBinding/cluster-admin@/Group/system:masters`),
+    with no pattern there, so a subject added to an accepted binding fails the target too; a binding without a
+    subject covers only a finding on the binding object itself, never a subject's. The dangerous
     controls (cluster-admin, wildcards, impersonation, bind and escalate, privileged, host path, network and PID,
     capabilities, credentials in configuration) can only be accepted here; the file is refused otherwise. So are
     who may read every Secret, exec, create pods or volumes, port-forward or reach the kubelets' proxy
@@ -109,6 +112,30 @@ The fourteen warnings outside section 5's manual policy checks (section 5 is wha
 `TestScanNarrowedRBAC` keeps the three narrow. "Credentials in configuration" (C-0012, C-0259) matched names only: each
 value was read and none is a credential (the file says what each is). `kyverno-migrate-resources` names a missing
 ServiceAccount because both are the chart's post-upgrade hooks and only the ServiceAccount is deleted afterwards.
+
+## Production's first scans (2026-12-14)
+
+Both ran on production's running platform for the first time, from the workstation (`just test e2e --env production
+--labels scan`):
+
+- **kube-bench:** no finding outside the accepted list on the three nodes. Its Jobs are privileged, as root, on host
+  paths, which Kyverno's Enforce refuses since 12b-3a: the spec creates a `PolicyException` for its temporary
+  namespace alone (only when Kyverno's CRD is there: the testbed runs none) and deletes both afterwards.
+- **kubescape:** 207 findings the sandbox's scan never met, all accepted by resource with their reasons:
+  - Ceph's workloads and bindings: devices, host paths and network, its own Secrets;
+  - kube-vip, the VPN routers and Blocky's VIP: the node's network, NET_ADMIN, facing the LAN;
+  - the controllers that create pods or read Secrets by design: Kargo, Argo Workflows, Argo Events, Argo Rollouts,
+    the OpenTelemetry operator, Kyverno's cleanup controller;
+  - Falco's privileged DaemonSet;
+  - ConfigMaps whose key names mention a secret but whose values hold none.
+
+  Falco could run with capabilities instead of privileged (its chart's `leastPrivileged`): a deferred minor.
+
+The same day the sandbox's whole platform was scanned again, in three runs that each fit its memory (Backstage, the
+CI and delivery; DNS, Glance, the security tools and the small apps; backups, OpenCloud, paperless and the policy
+alerts): what it shares with production was already decided, and only its own fixtures were left (the Kargo project
+`delivery-test`, Backstage's CloudNativePG instance). Every binding entry now names its subjects, read from the four
+reports; four entries no scan used any more went.
 
 ## Encryption at rest
 

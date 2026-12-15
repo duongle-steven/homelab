@@ -1,9 +1,13 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 
-site_name: Khue's Homelab
+site_name: Homelab
+site_url: https://homelab.hoangduong.dev/
+# The design records (specs, plans, deferred minors) stay in the repository, off the site (docs/superpowers/README.md)
+exclude_docs: |
+  superpowers/
 copyright: Copyright &copy; 2020 - 2024 Khue Doan
 
-repo_url: https://github.com/khuedoan/homelab
+repo_url: https://github.com/duongle-steven/homelab
 
 theme:
   favicon: https://github.com/khuedoan/homelab/assets/27996771/d33be1af-3687-4712-a671-4370da13cc92
@@ -52,6 +56,14 @@ nav:
   - Getting started:
     - getting-started/vpn-setup.md
     - getting-started/user-onboarding.md
+  - Using the apps:
+    - apps/index.md
+    - apps/account.md
+    - apps/matrix.md
+    - apps/actual-budget.md
+    - apps/paperless.md
+    - apps/opencloud.md
+    - apps/small-tools.md
   - Concepts:
     - concepts/pxe-boot.md
     - concepts/secrets-management.md
@@ -77,6 +89,7 @@ nav:
     - how-to-guides/sandbox-tests.md
     - how-to-guides/ci.md
     - how-to-guides/deploy-to-forgejo.md
+    - how-to-guides/releases.md
     - how-to-guides/renovate.md
     - how-to-guides/in-cluster-ci.md
     - how-to-guides/backstage.md

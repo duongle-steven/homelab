@@ -5,4 +5,7 @@ version: 0.0.0
 annotations:
   homelab/name: "Kiali"
   homelab/description: "A graph of the mesh"
+  homelab/group: Operations
+  # dashboard-icons has no Kiali: kiali.io's own, at a fixed commit
+  homelab/icon: "https://raw.githubusercontent.com/kiali/kiali.io/a4bc60ca92b29bc241098c0c20b5b034d84fc2ae/static/apple-touch-icon-180x180.png"
   homelab/host: kiali

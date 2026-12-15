@@ -10,5 +10,5 @@ annotations:
   homelab/name: "Argo Workflows"
   homelab/description: "Continuous integration"
   homelab/group: Development
-  homelab/icon: "argocd.svg"
+  homelab/icon: "argo-cd.svg"
   homelab/host: ci

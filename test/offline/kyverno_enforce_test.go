@@ -23,7 +23,7 @@ import (
 var kyvernoExcluded = []string{"istio-system", "kube-system", "kyverno", "rook-ceph"}
 
 // The signature policies audit until the first release signs (CLAUDE.md, before the first production deploy)
-var kyvernoAuditOnly = []string{"verify-backstage-image", "verify-ci-images", "verify-lab-image"}
+var kyvernoAuditOnly = []string{"verify-backstage-image", "verify-ci-images", "verify-lab-image", "verify-tessdata-image"}
 
 func TestKyvernoEnforce(t *testing.T) {
 	for _, env := range []string{"", "dev"} {

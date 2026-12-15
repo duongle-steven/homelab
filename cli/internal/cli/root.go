@@ -24,6 +24,7 @@ func newRootCmd() *cobra.Command {
 	root.AddCommand(newSecretsCmd())
 	root.AddCommand(newCatalogCmd())
 	root.AddCommand(newCRDsCmd())
+	root.AddCommand(newReleaseCmd())
 	infra := &cobra.Command{Use: "infra", Short: "Manage infrastructure and deploy to production"}
 	infra.AddCommand(newInfraStateCmd())
 	infra.AddCommand(newInfraForgejoCmd())

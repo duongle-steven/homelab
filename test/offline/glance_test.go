@@ -18,31 +18,39 @@ func glanceConfig(t *testing.T, key string) string {
 }
 
 // Glance's links are generated from each app's and component's description (lab catalog generate): every link
-// Homepage held stays (Jellyseerr shows as Seerr, its host unchanged), and the monitor watches the same sites
+// Homepage held stays (Jellyseerr shows as Seerr, its host unchanged), the household's on the page Home (services.yml)
+// and the admin tools' on the page Admin (admin.yml), and each page's monitor watches the same sites
 func TestGlanceServicesKept(t *testing.T) {
-	services := glanceConfig(t, "services.yml")
-	for _, host := range []string{"chat", "jellyfin", "jellyseerr", "paperless", "drive", "transmission", "prowlarr", "radarr",
-		"sonarr", "auth", "git", "ci", "argocd", "registry", "grafana", "draw", "speedtest", "backstage", "kargo"} {
-		assert.Contains(t, services, "url: https://"+host+".", "Glance lost %s", host)
+	pages := map[string][]string{
+		"services.yml": {"chat", "jellyfin", "jellyseerr", "paperless", "drive", "transmission", "prowlarr", "radarr",
+			"sonarr", "draw", "speedtest", "budget", "drop"},
+		"admin.yml": {"auth", "git", "ci", "argocd", "registry", "grafana", "backstage", "kargo", "kiali"},
 	}
-	var widgets []struct {
-		Type   string
-		Groups []struct{ Links []struct{ URL string } }
-		Sites  []struct{ URL string }
-	}
-	if err := yaml.Unmarshal([]byte(services), &widgets); err != nil || len(widgets) != 2 {
-		t.Fatalf("services.yml: %v, %d widgets:\n%s", err, len(widgets), services)
-	}
-	var links, sites []string
-	for _, g := range widgets[0].Groups {
-		for _, l := range g.Links {
-			links = append(links, l.URL)
+	for key, hosts := range pages {
+		services := glanceConfig(t, key)
+		for _, host := range hosts {
+			assert.Contains(t, services, "url: https://"+host+".", "Glance's %s lost %s", key, host)
 		}
+		var widgets []struct {
+			Type   string
+			Groups []struct{ Links []struct{ URL string } }
+			Sites  []struct{ URL string }
+		}
+		if err := yaml.Unmarshal([]byte(services), &widgets); err != nil || len(widgets) != 2 {
+			t.Fatalf("%s: %v, %d widgets:\n%s", key, err, len(widgets), services)
+		}
+		var links, sites []string
+		for _, g := range widgets[0].Groups {
+			for _, l := range g.Links {
+				links = append(links, l.URL)
+			}
+		}
+		for _, s := range widgets[1].Sites {
+			sites = append(sites, s.URL)
+		}
+		assert.Equal(t, links, sites, "%s: the monitor watches the bookmarks' sites", key)
 	}
-	for _, s := range widgets[1].Sites {
-		sites = append(sites, s.URL)
-	}
-	assert.Equal(t, links, sites, "the monitor watches the bookmarks' sites")
+	assert.Contains(t, glanceConfig(t, "glance.yml"), "- $include: admin.yml", "the page Admin includes admin.yml")
 }
 
 // Outside content stays escaped (the spec's anti-goals): extension, html and iframe are never used; custom-api only

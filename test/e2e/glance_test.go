@@ -15,9 +15,10 @@ import (
 // The family's start page (apps/glance.yaml): its links, its monitor and its restrictions. The outside feeds are not
 // checked here: their sites refuse datacenter addresses now and then (docs/superpowers/specs/2026-12-05-glance-design.md)
 var _ = Describe("Glance", Label("sandbox", "glance"), func() {
-	// homeContent is Glance's Home page content (the widgets' HTML, which the page itself loads by script)
-	homeContent := func(ctx context.Context) (int, string) {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://home."+suiteDomain+"/api/pages/home/content/", nil)
+	// pageContent is a Glance page's content (the widgets' HTML, which the page itself loads by script): home, the
+	// household's start page, or admin, the admin tools' page (lab catalog generate writes both)
+	pageContent := func(ctx context.Context, page string) (int, string) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://home."+suiteDomain+"/api/pages/"+page+"/content/", nil)
 		if err != nil {
 			return 0, ""
 		}
@@ -40,23 +41,31 @@ var _ = Describe("Glance", Label("sandbox", "glance"), func() {
 	}
 
 	It("serves the start page with the generated links", func(ctx SpecContext) {
-		Eventually(ctx, func() string {
-			code, body := homeContent(ctx)
-			if code != http.StatusOK {
-				return ""
+		content := func(page string) func() string {
+			return func() string {
+				code, body := pageContent(ctx, page)
+				if code != http.StatusOK {
+					return ""
+				}
+				return body
 			}
-			return body
-		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(And(
+		}
+		Eventually(ctx, content("home")).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(And(
+			ContainSubstring("https://draw."+suiteDomain),
+			Not(ContainSubstring("https://argocd."+suiteDomain)),
+		), "the start page does not serve the household's bookmarks, or shows the admin tools")
+		Eventually(ctx, content("admin")).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(And(
 			ContainSubstring("https://argocd."+suiteDomain),
 			ContainSubstring("https://auth."+suiteDomain),
 			ContainSubstring("https://git."+suiteDomain),
-		), "Glance does not serve the generated bookmarks")
-	}, SpecTimeout(6*time.Minute))
+		), "the admin page does not serve the generated admin bookmarks")
+	}, SpecTimeout(11*time.Minute))
 
+	// Kanidm and Argo CD are admin tools: their monitor is on the admin page
 	It("shows the core's apps up", func(ctx SpecContext) {
 		for _, title := range []string{"Kanidm", "Argo CD"} {
 			Eventually(ctx, func() string {
-				_, body := homeContent(ctx)
+				_, body := pageContent(ctx, "admin")
 				site := monitorSite(body, title)
 				if site == "" || strings.Contains(site, "color-negative") {
 					return "down or absent: " + site

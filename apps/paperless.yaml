@@ -157,6 +157,9 @@ rawResources:
           namespace: kanidm
         displayname: Paperless
         origin: 'https://paperless.{{ .Values.global.baseDomain }}'
+        # Its icon in Kanidm's application list, from Kanidm's icon server (platform/kanidm/templates/icons.yaml)
+        image:
+          url: http://icons.kanidm.svc.cluster.local/paperless.png
         redirectUrl:
           - 'https://paperless.{{ .Values.global.baseDomain }}/accounts/oidc/kanidm/login/callback/'
         disableConsentPrompt: true
@@ -195,5 +198,5 @@ homelab:
   - route: main
     name: "Paperless"
     description: "Document management system"
-    group: Popular
+    group: Money & papers
     icon: paperless.svg
