@@ -110,7 +110,7 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
         <td>The package manager for Kubernetes</td>
     </tr>
     <tr>
-        <td><img width="32" src="https://github.com/akuity.png?size=64"></td>
+        <td><img width="32" src="https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png"></td>
         <td><a href="https://kargo.io">Kargo</a></td>
         <td>Promotes our own apps' releases</td>
     </tr>
