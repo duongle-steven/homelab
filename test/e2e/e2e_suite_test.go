@@ -52,9 +52,10 @@ func enrolTestAccounts(ctx SpecContext) {
 		return
 	}
 	for _, account := range testAccounts {
-		failures := InterceptGomegaFailures(func() { ensureCredentials(ctx, account.name) })
-		if len(failures) > 0 {
-			GinkgoWriter.Printf("enrolling %s failed, its specs enrol it themselves: %s\n", account.name, failures[0])
+		// The first failed assertion stops the enrolment (InterceptGomegaFailures would run on, storing a passkey
+		// Kanidm never accepted)
+		if err := InterceptGomegaFailure(func() { ensureCredentials(ctx, account.name) }); err != nil {
+			GinkgoWriter.Printf("enrolling %s failed, its specs enrol it themselves: %v\n", account.name, err)
 		}
 	}
 }
@@ -69,8 +70,8 @@ func freshBackstage(ctx SpecContext) {
 	if _, err := kube.Kubectl(ctx, "backstage", "get", "deployment", "backstage", "-o", "name"); err != nil {
 		return
 	}
-	if failures := InterceptGomegaFailures(func() { backstageReadsForgejo(ctx) }); len(failures) > 0 {
-		GinkgoWriter.Printf("Backstage's token check failed, its specs check it themselves: %s\n", failures[0])
+	if err := InterceptGomegaFailure(func() { backstageReadsForgejo(ctx) }); err != nil {
+		GinkgoWriter.Printf("Backstage's token check failed, its specs check it themselves: %v\n", err)
 	}
 }
 

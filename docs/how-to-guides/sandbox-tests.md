@@ -126,8 +126,8 @@ Measured on GitHub's runner (the whole suite, `--apps all`):
 |---|---|---|
 | Release 6, 1 process (2026-12-13) | 5809 s | |
 | Release 7, 1 process (2026-12-15) | 5617 s | 2 h 30 min |
-| 14i, 3 processes, shorter windows (2026-12-14) | 2802 s | 63 min |
-| 14i, 3 processes (2026-12-15; TrivyOperator waited its whole 30 minutes) | 3596 s | 77 min |
+| 14i, 3 processes, shorter windows (2026-12-14; failed: three specs on rate limits and a sign-in) | 2802 s | 63 min |
+| 14i, 3 processes (2026-12-15; failed: TrivyOperator timed out after its 30 minutes) | 3596 s | 77 min |
 
 The shorter windows (`delivery-test`'s canary pauses and Warehouse, Policy's pause, the sandbox's analysis timings in
 `system/argo-rollouts/values-dev.yaml`) saved a few minutes (AppDelivery's abort spec 727 → 480 s, its unsigned spec 187 → 126 s), the processes the rest. Locally the

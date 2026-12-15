@@ -64,14 +64,29 @@ func TestAttest(t *testing.T) {
 	assert.Error(t, err, "options without a challenge")
 }
 
-// Kanidm refuses a counter that does not grow: browsers started in the same second, or on later days, still count up
+// Kanidm refuses a counter that does not grow: browsers started in the same second, on later days, or on another
+// Ginkgo process (14i runs three) still present counts nobody presented before
 func TestSignCounter(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
-	s := &identity.SignCounter{Now: func() time.Time { return now }}
-	assert.Equal(t, uint32(1_800_000_000), s.Next())
-	assert.Equal(t, uint32(1_800_000_001), s.Next())
+	clock := func() time.Time { return now }
+	first := &identity.SignCounter{Now: clock, Lane: 0}
+	second := &identity.SignCounter{Now: clock, Lane: 1}
+	a, b := first.Next(0), second.Next(0)
+	assert.NotEqual(t, a, b, "two processes in the same second")
+	assert.Greater(t, first.Next(0), a, "grows within a second")
 	now = now.Add(10 * time.Second)
-	assert.Equal(t, uint32(1_800_000_010), s.Next())
+	later := first.Next(0)
+	assert.Greater(t, later, a)
+	// Another process stored a higher count: the next is above it, still in this process's own lane
+	floor := second.Next(0) + 100
+	above := first.Next(floor)
+	assert.Greater(t, above, floor)
+	assert.NotEqual(t, above, second.Next(floor), "both lanes above the same floor")
+	assert.Equal(t, above%identity.SignLanes, uint32(0))
+	// Counts stored before lanes (the clock's seconds) stay below
+	assert.Greater(t, (&identity.SignCounter{Now: clock, Lane: 2}).Next(1_797_316_539), uint32(1_797_316_539))
+	// A lane past the processes there are room for wraps instead of colliding with nothing
+	assert.Equal(t, (&identity.SignCounter{Now: clock, Lane: identity.SignLanes + 3}).Next(0)%identity.SignLanes, uint32(3))
 }
 
 func TestIdentityPKCE(t *testing.T) {

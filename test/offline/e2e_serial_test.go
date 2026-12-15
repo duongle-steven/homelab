@@ -23,6 +23,7 @@ var serialSpecs = map[string]string{
 	"LogsResumeAfterRestart":        "restarts the log agents: other specs' lines and events would miss Loki",
 	"LogsSurviveLokiOutage":         "cuts Loki off: other specs' lines, events and Loki-ruled alerts would be lost",
 	"MonitoringHA":                  "deletes Alertmanager's pods: other specs' alerts would not be delivered",
+	"ForgejoArgoCDSyncs":            "pushes ops/homelab as ForgejoDeploy does (a read, then a push: two at once make one push non-fast-forward) and runs lab infra forgejo sync beside the sign-ins",
 	"BackstageRecovers":             "deletes Backstage's and its database's pods: the template and catalog specs need them",
 }
 

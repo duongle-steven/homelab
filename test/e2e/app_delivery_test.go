@@ -177,8 +177,9 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			}
 			return strings.Join(phases, " ")
 		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image in this run")
-		// Two Warehouse intervals (30s, test/fixtures/apps/delivery-test.yaml) and a promotion (under a minute) would
-		// have moved production by now if verify let the image through
+		// This Freight is made by hand, never by the Warehouse: had verify passed it, production's auto-promotion would
+		// have reacted to its verification at once and promoted it within a minute (14i shortened the window from 3 m on
+		// that; a deliberate break did not prove it, docs/superpowers/deferred-minors.md)
 		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
 	}, SpecTimeout(20*time.Minute))
 
@@ -253,7 +254,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			freight = fields[0]
 			return fields[1]
 		}).WithTimeout(20*time.Minute).WithPolling(20*time.Second).ShouldNot(BeEmpty(), "verify did not take the fix")
-		// Two Warehouse intervals and a promotion, as in the unsigned image's spec
+		// Two Warehouse intervals (30s, test/fixtures/apps/delivery-test.yaml) and a promotion (under a minute)
 		Consistently(ctx, deliveryRelease).WithTimeout(2*time.Minute).WithPolling(20*time.Second).Should(ContainSubstring(good),
 			"production moved by itself while held")
 		holds := func() string {
