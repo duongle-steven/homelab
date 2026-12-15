@@ -1,6 +1,6 @@
 # Continuous integration
 
-Every pull request into `dev` or `master`, and every push to them, runs the basic checks on GitHub Actions
+Every pull request into `master`, and every push to it, runs the basic checks on GitHub Actions
 (`.github/workflows/checks.yaml`), in the same Nix dev shell as the workstation.
 
 | Job | Command |
@@ -24,12 +24,12 @@ move to labels (`test/offline/fixtures/e2e-selection.json`).
 
 ## Detection (step 15a)
 
-These jobs look for what a change brings that should not reach `dev`. Kubernetes manifests (privileged, root, RBAC)
+These jobs look for what a change brings that should not reach `master`. Kubernetes manifests (privileged, root, RBAC)
 are Kyverno's (step 15b), not these jobs'. `code` (Go SAST) is a later step, listed here with the other scanners.
 
 | Job | Fails on | Scans |
 |---|---|---|
-| `leaks` | a secret gitleaks recognises (`.gitleaks.toml`: its default rules), printed redacted | the commits from the base (the pull request's, `origin/dev` locally) to HEAD |
+| `leaks` | a secret gitleaks recognises (`.gitleaks.toml`: its default rules), printed redacted | the commits from the base (the pull request's, `origin/master` locally) to HEAD |
 | `iac` | a HIGH or CRITICAL Trivy finding | every Dockerfile and OpenTofu (`infra/`), from the root |
 | `images` | a CRITICAL vulnerability that has a fix | the images new in the renders of the charts and app files the change touches |
 | `workflows` | any weakness zizmor finds offline (template injection, dangerous triggers, unpinned actions, credentials left in the checkout) | `.github/` |
@@ -70,27 +70,24 @@ locally. A newer push cancels the older run of a pull request: its jobs show as 
 
 ## Protected branches
 
-The ruleset `protect-dev-master` (`.github/rulesets/protect-dev-master.json`): changes reach `dev` and `master` only
+The ruleset `protect-master` (`.github/rulesets/protect-master.json`): changes reach `master` only
 through pull requests whose `checks` passed (no approval needed), never by a direct push, a force-push or a deletion.
 Repository admins may merge a pull request whose checks failed (`gh pr merge --admin`), for a GitHub Actions outage
 only: run `scripts/ci-check all` first. Branch `sandbox` is not protected (`just dev` force-pushes it).
 
 ```sh
 # Create it (once)
-gh api --method POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/protect-dev-master.json
+gh api --method POST 'repos/{owner}/{repo}/rulesets' --input .github/rulesets/protect-master.json
 # Its ID
-id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "protect-dev-master") | .id')
+id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq '.[] | select(.name == "protect-master") | .id')
 # Update it after editing the file
-gh api --method PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/protect-dev-master.json
+gh api --method PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/protect-master.json
 # Show it, and the rules a branch gets
 gh api "repos/{owner}/{repo}/rulesets/$id"
-gh api 'repos/{owner}/{repo}/rules/branches/dev'
+gh api 'repos/{owner}/{repo}/rules/branches/master'
 # Remove it
 gh api --method DELETE "repos/{owner}/{repo}/rulesets/$id"
 ```
-
-The ruleset `protect-master-sandbox` (`.github/rulesets/protect-master-sandbox.json`) adds the check `sandbox` to
-`master`; the same commands apply with its file and name.
 
 `gh` fills `{owner}/{repo}` from the repository you are in.
 
@@ -104,7 +101,7 @@ Add a case to `scripts/ci-check` and its name to the `checks` list there and to 
 
 ## The sandbox
 
-Five workflows build a fresh sandbox on a GitHub-hosted runner and run the suite with `just dev --revision <sha>`
+Three workflows build a fresh sandbox on a GitHub-hosted runner and run the suite with `just dev --revision <sha>`
 (their steps are the composite action `.github/actions/sandbox`): Argo CD syncs that commit (the bootstrap writes it
 as the `revision` of Argo CD's cluster Secret, `infra/_modules/argocd/cluster-secret.sh`), so nothing is pushed to branch `sandbox`
 and a local sandbox is not disturbed. A run takes about 30 minutes; it needs no secret (the state passphrase is
@@ -112,25 +109,21 @@ random).
 
 | Workflow | Trigger | Runs |
 |---|---|---|
-| `sandbox` | `workflow_dispatch` only (Actions tab, or `gh workflow run sandbox.yaml --ref <branch>`) | `scope` `full` or `auto`, or exactly `tests` (a label filter: `gh workflow run sandbox.yaml --ref dev -f tests='logs \|\| mesh'`); `revision` picks another commit |
-| `sandbox-release` | A pull request into `master` (a release): opened, reopened or a new commit | The whole suite; its check `sandbox` is required by the ruleset `protect-master-sandbox` |
-| `sandbox-retarget` | A pull request retargeted to `master` (its base changed) | The whole suite, reported as the check `sandbox` through the checks API |
-| `sandbox-label` | The label `sandbox` on a pull request into anything but `master` | What `just dev` would run for the pull request (its base to its head) |
+| `sandbox` | `workflow_dispatch` only (Actions tab, or `gh workflow run sandbox.yaml --ref <branch>`) | `scope` `full` or `auto`, or exactly `tests` (a label filter: `gh workflow run sandbox.yaml --ref master -f tests='logs \|\| mesh'`); `revision` picks another commit |
+| `sandbox-label` | The label `sandbox` on a pull request into `master` | What `just dev` would run for the pull request (its base to its head) |
 | `sandbox-rc` | A release candidate tag `v*-rc.*`, pushed by the release App (`release`, [Releases](releases.md)) | The whole suite on the candidate's commit (job `sandbox`), then `promote` tags and publishes `vX.Y.Z`; `lab infra forgejo verify --version` reads this run, never a check named `sandbox` |
 
-Labels never trigger `sandbox-release`: a label event would replace the running check with a skipped one, which
-GitHub counts as passing. For the same reason no other job is named `sandbox` (`sandbox`'s is `sandbox-dev`), except
-`sandbox-rc`'s, which runs only on a candidate tag: a run that tests nothing would pass the required check on the same commit. A pull request retargeted to `master` from a fork
-gets a read-only token, which cannot create the check: push to it (or close and reopen it).
+No ruleset requires a check named `sandbox`: a release is proven by `sandbox-rc`'s run on its candidate, which
+`lab infra forgejo verify --version` reads. Only `sandbox-rc`'s job is named `sandbox` (`sandbox`'s is `sandbox-dev`).
 Labelling needs Triage or more on the repository. A new commit on a labelled pull request does not rerun
 `sandbox-label` (except Renovate's own commits on its labelled pull requests): remove the label and add it again (read the new code first: it runs on the runner); other labels never
 cancel it. Pull requests from forks get a read-only token, which is all the run needs.
 
-`sandbox`, `sandbox-release` and `sandbox-label` hand the sandbox's Backstage their job's token (`github-token`, read
+`sandbox`, `sandbox-label` and `sandbox-rc` hand the sandbox's Backstage their job's token (`github-token`, read
 only: `permissions: contents: read`), which it reads GitHub with: anonymously it gets 60 requests an hour per address,
 and GitHub's runners share theirs with other people's jobs (release 2's run once failed `BackstageTemplate` on `403 rate
 limit exceeded`). The token goes through `infra/sandbox/secrets` (`HOMELAB_SANDBOX_GITHUB_TOKEN`) and OpenBao to
-`backstage-github`, and GitHub revokes it when the job ends. `sandbox-retarget` passes none: its token can write checks.
+`backstage-github`, and GitHub revokes it when the job ends.
 At home `just dev` writes it empty and Backstage reads anonymously.
 
 Label your own pull requests only when they change what the local sandbox cannot prove (the first install, CI):
@@ -152,10 +145,10 @@ gh run download <run-id> --name sandbox-state
 Every run, passed or failed, also uploads `e2e-reports`: Ginkgo's JUnit and JSON reports of each run of the suite
 (`test/reports/e2e/<env>-<filter>.xml|json`), with each spec's time and failure.
 
-A push to `dev` (a merge) runs only the basic checks: `just dev` already ran the branch's scope locally, and the
-whole suite runs on every `dev` → `master` pull request (and locally with `just dev-fresh`). Run `sandbox` by hand to
-test `dev` in between. If `dev` breaks after a merge, fix it with a new pull request right away. A `dev` → `master`
-pull request runs the whole suite on its head and cannot merge until it passes.
+A push to `master` (a merge) runs only the basic checks: `just dev` already ran the branch's scope locally, and the
+whole suite runs on every release candidate (`sandbox-rc`, and locally with `just dev-fresh`). Run `sandbox` by hand to
+test `master` in between. If `master` breaks after a merge, fix it with a new pull request right away: nothing deploys
+until a candidate passes.
 
 GitHub disables the workflows of a fork now and then to save compute: no run starts, and a manual run answers
 `Actions has been disabled for this repository`, while Settings → Actions still shows them allowed. The Actions tab

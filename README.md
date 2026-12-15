@@ -3,7 +3,7 @@
 **[Features](#features) • [Get started](#get-started) • [Documentation](https://homelab.hoangduong.dev)**
 
 [![tag](https://img.shields.io/github/v/tag/duongle-steven/homelab?style=flat-square&logo=semver&logoColor=white)](https://github.com/duongle-steven/homelab/tags)
-[![checks](https://img.shields.io/github/actions/workflow/status/duongle-steven/homelab/checks.yaml?branch=dev&label=checks&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/duongle-steven/homelab/actions/workflows/checks.yaml)
+[![checks](https://img.shields.io/github/actions/workflow/status/duongle-steven/homelab/checks.yaml?branch=master&label=checks&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/duongle-steven/homelab/actions/workflows/checks.yaml)
 [![document](https://img.shields.io/website?label=document&logo=gitbook&logoColor=white&style=flat-square&url=https%3A%2F%2Fhomelab.hoangduong.dev)](https://homelab.hoangduong.dev)
 [![stars](https://img.shields.io/github/stars/duongle-steven/homelab?logo=github&logoColor=white&color=gold&style=flat-square)](https://github.com/duongle-steven/homelab)
 [![license](https://img.shields.io/github/license/duongle-steven/homelab?style=flat-square&logo=gnu&logoColor=white)](https://www.gnu.org/licenses/gpl-3.0.html)

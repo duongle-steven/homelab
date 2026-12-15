@@ -1,9 +1,9 @@
-// Renovate (platform/renovate, docs/how-to-guides/renovate.md): pull requests into dev, labelled sandbox so the
+// Renovate (platform/renovate, docs/how-to-guides/renovate.md): pull requests into master, labelled sandbox so the
 // sandbox runs before a merge; nothing merges automatically
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended'],
-  baseBranchPatterns: ['dev'],
+  baseBranchPatterns: ['master'],
   labels: ['sandbox'],
   // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once
   prConcurrentLimit: 3,

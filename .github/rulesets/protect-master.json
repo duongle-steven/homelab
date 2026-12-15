@@ -1,10 +1,10 @@
 {
-  "name": "protect-dev-master",
+  "name": "protect-master",
   "target": "branch",
   "enforcement": "active",
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/dev", "refs/heads/master"],
+      "include": ["refs/heads/master"],
       "exclude": []
     }
   },

@@ -1,6 +1,6 @@
 # Renovate
 
-Renovate runs in the production cluster (`platform/renovate`, daily at 05:00) and opens pull requests into `dev` on
+Renovate runs in the production cluster (`platform/renovate`, daily at 05:00) and opens pull requests into `master` on
 GitHub as the GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox.
 The App's private key goes through OpenTofu into OpenBao and External Secrets into the Secret `renovate-github-app`.
 Each run mints its own installation token: the CronJob's initContainer `github-token` (the only container that mounts

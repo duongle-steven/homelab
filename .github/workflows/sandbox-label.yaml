@@ -1,11 +1,11 @@
-# On request: a pull request into anything but master labelled sandbox runs what just dev would run for it (its base
+# On request: a pull request into master labelled sandbox runs what just dev would run for it (its base
 # to its head). A new commit does not rerun it (remove the label and add it again), except on Renovate's own labelled
 # pull requests (its bot, platform/renovate's gitAuthor), which nobody tests by hand. Not required by any ruleset.
 name: sandbox-label
 
 on:
   pull_request:
-    branches-ignore: [master]
+    branches: [master]
     types: [labeled, synchronize]
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
           restore-prefixes-first-match: nix-${{ runner.os }}-
           gc-max-store-size-linux: 8G
-          save: false  # only runs on dev save (sandbox.yaml, checks.yaml)
+          save: false  # only runs on master save (checks.yaml)
       - uses: ./.github/actions/sandbox
         with:
           just-args: --base ${{ github.event.pull_request.base.sha }}

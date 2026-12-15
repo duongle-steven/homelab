@@ -31,7 +31,7 @@ default:
 [arg("revision", long)]
 [arg("tests", long)]
 [doc("The sandbox's tests for this branch (--full, --tests, --apps, --revision, --base)")]
-dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkout (sandbox-clean revision)
+dev $full="" $tests="" $apps="" $revision="" $base="origin/master": sandbox-checkout (sandbox-clean revision)
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/testbed-guard dev
