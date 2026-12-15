@@ -14,6 +14,8 @@ public:
 # Off where Kyverno or the monitoring operator does not run, so these kinds do not exist (the testbed)
 policyExceptions: true
 podMonitors: true
+# The Gateways' scrape interval: gateway-success-rate's rate window holds two of them (system/argo-rollouts analysis)
+gatewayScrapeInterval: 30s
 # Sandbox only: pods resolve sandbox hostnames to the Gateway instead of their own loopback
 corednsRewrite: false
 # Where Blocky runs (system/blocky): pods ask it for the domain; off on the testbed, which keeps the registry's rewrite

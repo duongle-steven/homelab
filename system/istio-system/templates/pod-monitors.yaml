@@ -6,7 +6,7 @@
 {{- range $name, $monitor := dict
   "ztunnel" (dict "labels" (dict "app" "ztunnel") "port" "ztunnel-stats" "path" "/stats/prometheus" "keep" "istio_.*")
   "istiod" (dict "labels" (dict "app" "istiod") "port" "http-monitoring" "path" "/metrics" "keep" "")
-  "gateways" (dict "exists" "gateway.networking.k8s.io/gateway-name" "port" "metrics" "path" "/stats/prometheus" "keep" "istio_.*") }}
+  "gateways" (dict "exists" "gateway.networking.k8s.io/gateway-name" "port" "metrics" "path" "/stats/prometheus" "keep" "istio_.*" "interval" .Values.gatewayScrapeInterval) }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -27,7 +27,7 @@ spec:
   podMetricsEndpoints:
     - port: {{ $monitor.port }}
       path: {{ $monitor.path }}
-      interval: 30s
+      interval: {{ $monitor.interval | default "30s" }}
       {{- with $monitor.keep }}
       # Only Istio's standard metrics: Envoy's own series are many and nothing here reads them
       metricRelabelings:

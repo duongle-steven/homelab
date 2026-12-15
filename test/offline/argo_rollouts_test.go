@@ -61,20 +61,25 @@ func TestGatewaySuccessRateMeasuresTheCanary(t *testing.T) {
 		require.NoError(t, err, d)
 		return v.Seconds()
 	}
-	metrics := strings.Split(renderVelero(t, "system/argo-rollouts", "", `select(.kind == "ClusterAnalysisTemplate" and .metadata.name == "gateway-success-rate") | .spec.metrics[] | select(.provider.prometheus) | .name + " " + (.initialDelay // "0s") + " " + .interval + " " + (.count | tostring)`), "\n")
 	pauses := 0.0
 	for _, p := range strings.Fields(renderVelero(t, "test/fixtures/apps/delivery-test.yaml", "dev", `select(.kind == "Rollout") | .spec.strategy.canary.steps[] | select(has("pause")) | .pause.duration`)) {
 		pauses += seconds(p)
 	}
 	require.NotZero(t, pauses)
-	for _, m := range metrics {
-		f := strings.Fields(m)
-		require.Len(t, f, 4, m)
-		count, err := strconv.Atoi(f[3])
-		require.NoError(t, err)
-		assert.GreaterOrEqual(t, seconds(f[1]), 30.0, "%s measures before a minute's rate has two scrapes", f[0])
-		assert.GreaterOrEqual(t, count, 3, "%s: too few measurements to judge", f[0])
-		assert.LessOrEqual(t, seconds(f[1])+float64(count-1)*seconds(f[2]), pauses, "%s measures after the canary ended", f[0])
+	for _, env := range []string{"", "dev"} {
+		metrics := strings.Split(renderVelero(t, "system/argo-rollouts", env, `select(.kind == "ClusterAnalysisTemplate" and .metadata.name == "gateway-success-rate") | .spec.metrics[] | select(.provider.prometheus) | .name + " " + (.initialDelay // "0s") + " " + .interval + " " + (.count | tostring)`), "\n")
+		for _, m := range metrics {
+			f := strings.Fields(m)
+			require.Len(t, f, 4, m)
+			count, err := strconv.Atoi(f[3])
+			require.NoError(t, err)
+			assert.GreaterOrEqual(t, seconds(f[1]), 30.0, "%s (env %q) measures before a minute's rate has two scrapes", f[0], env)
+			assert.GreaterOrEqual(t, count, 3, "%s (env %q): too few measurements to judge", f[0], env)
+			// The test app runs only in the sandbox, so its pauses bound the sandbox's timings (14i shortened both)
+			if env == "dev" {
+				assert.LessOrEqual(t, seconds(f[1])+float64(count-1)*seconds(f[2]), pauses, "%s measures after the canary ended", f[0])
+			}
+		}
 	}
 }
 

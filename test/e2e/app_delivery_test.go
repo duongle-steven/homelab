@@ -141,7 +141,8 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		env := []string{"DOCKER_CONFIG=" + dir}
 		cosign(ctx, env, password, "login", registryHost, "-u", "ci", "--password-stdin")
 		unsigned := registryHost + "/" + deliveryApp + ":unsigned"
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "docker.io/library/busybox:1.37.0", unsigned)
+		// From Amazon's copy of Docker Hub's official images, as SupplyChain does: Docker Hub's limit refused the runner once
+		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "public.ecr.aws/docker/library/busybox:1.37.0", unsigned)
 		// Freight for it, as a Warehouse that found it newest would make: verify takes the newest Freight by itself
 		digest := strings.TrimSpace(cosign(ctx, env, "", "triangulate", "--allow-insecure-registry", "--type", "digest", unsigned))
 		digest = digest[strings.LastIndex(digest, "@")+1:]
@@ -161,13 +162,25 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "freight", name, "--ignore-not-found")
 		}, NodeTimeout(time.Minute))
 
-		// verify's check of it fails, and production keeps the good version
+		// verify's check of it fails, and production keeps the good version. Only a check made by this run counts:
+		// the sandbox keeps an earlier run's AnalysisRuns, and the image's digest never changes
+		checked := time.Now().Add(-time.Minute)
 		Eventually(ctx, func() string {
 			out, _ := kube.Kubectl(ctx, deliveryApp, "get", "analysisruns.argoproj.io", "-o",
-				`jsonpath={range .items[?(@.spec.args[0].value=="`+registryHost+"/"+deliveryApp+"@"+digest+`")]}{.status.phase}{"\n"}{end}`)
-			return out
-		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image")
-		Consistently(ctx, deliveryRelease).WithTimeout(3 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
+				`jsonpath={range .items[?(@.spec.args[0].value=="`+registryHost+"/"+deliveryApp+"@"+digest+`")]}{.metadata.creationTimestamp} {.status.phase}{"\n"}{end}`)
+			var phases []string
+			for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+				created, phase, ok := strings.Cut(line, " ")
+				if at, err := time.Parse(time.RFC3339, created); ok && err == nil && at.After(checked) {
+					phases = append(phases, phase)
+				}
+			}
+			return strings.Join(phases, " ")
+		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image in this run")
+		// This Freight is made by hand, never by the Warehouse: had verify passed it, production's auto-promotion would
+		// have reacted to its verification at once and promoted it within a minute (14i shortened the window from 3 m on
+		// that; a deliberate break did not prove it, docs/superpowers/deferred-minors.md)
+		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
 	}, SpecTimeout(20*time.Minute))
 
 	It("aborts a version that serves errors and keeps users on the last good one", func(ctx SpecContext) {
@@ -241,6 +254,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			freight = fields[0]
 			return fields[1]
 		}).WithTimeout(20*time.Minute).WithPolling(20*time.Second).ShouldNot(BeEmpty(), "verify did not take the fix")
+		// Two Warehouse intervals (30s, test/fixtures/apps/delivery-test.yaml) and a promotion (under a minute)
 		Consistently(ctx, deliveryRelease).WithTimeout(2*time.Minute).WithPolling(20*time.Second).Should(ContainSubstring(good),
 			"production moved by itself while held")
 		holds := func() string {

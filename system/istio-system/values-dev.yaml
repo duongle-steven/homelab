@@ -5,3 +5,5 @@ istiod:
     autoscaleMin: 1
 # Every request traced: the sandbox's traffic is the tests'
 tracingSamplingPercentage: 100
+# Canaries judged sooner (14i): three scrapes inside system/argo-rollouts' 30 s rate window
+gatewayScrapeInterval: 10s

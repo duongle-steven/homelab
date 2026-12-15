@@ -352,8 +352,9 @@ func sendKeys(selector, keys string) chromedp.ActionFunc {
 // virtual authenticator holds it and answers Kanidm's WebAuthn request by itself, user present and verified.
 func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
 	// Above the last count this passkey presented, whatever the clock says (WSL's steps back after the host sleeps),
-	// and kept for the next sign-in
-	count := max(signCounter.Next(), c.SignCount+1)
+	// in this process's lane, and kept for the next sign-in
+	signCounter.Lane = GinkgoParallelProcess() - 1 // read here: Ginkgo knows its process only once the suite runs
+	count := signCounter.Next(c.SignCount)
 	storeSignCount(ctx, account, count)
 	browserStep(ctx, "authenticator", account, chromedp.ActionFunc(func(ctx context.Context) error {
 		if err := webauthn.Enable().Do(ctx); err != nil {

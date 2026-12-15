@@ -1,0 +1,8 @@
+# The sandbox judges canaries sooner (14i): three 10 s Gateway scrapes inside a 30 s window (system/istio-system's
+# values-dev.yaml), the first measurement after a full window, then every 10 s, so two failures abort a bad canary
+# about 40 s after it takes traffic, inside delivery-test's pauses (test/fixtures/apps/delivery-test.yaml)
+analysis:
+  initialDelay: 30s
+  interval: 10s
+  rateWindow: 30s
+  respondsDelay: 15s

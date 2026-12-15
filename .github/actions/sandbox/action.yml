@@ -41,6 +41,8 @@ runs:
         HOMELAB_SANDBOX_PROXY: "0"
         # A new runner each time: an empty image cache would only add a hop (infra/_modules/k3d)
         HOMELAB_SANDBOX_CACHE: "0"
+        # The main run's specs over three Ginkgo processes (4 vCPUs; just dev's alone runs keep one): 14i
+        HOMELAB_E2E_PROCS: "3"
       run: |
         set -o pipefail
         HOMELAB_STATE_PASSPHRASE=$(head -c 32 /dev/urandom | base64)

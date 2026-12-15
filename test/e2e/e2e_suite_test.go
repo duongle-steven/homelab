@@ -19,17 +19,64 @@ func TestE2E(t *testing.T) {
 	RunSpecs(t, "e2e")
 }
 
-// Ginkgo runs the top-level containers in a random order (its seed is in the report), where go test ran the files in
-// order and the first specs' long waits let a fresh sandbox or testbed finish its first sync before the shorter ones. So
-// every local run first waits, at most 20 minutes, for Argo CD's Applications to settle; then the specs run as they
-// are, each failing on its own (a Degraded app fails its specs, not the suite). Production is never waited on
 // A spec whose labels need a sandbox group the run did not deploy is skipped, or fails when the run asked for it
 // (test/scopes.yaml deployGroups; just dev deploys what its selection needs, so this only meets a hand-run filter)
 var _ = BeforeEach(func(ctx SpecContext) {
 	skipUnlessGroups(ctx, scopeMap().GroupsOfLabels(CurrentSpecReport().Labels()))
 })
 
-var _ = BeforeSuite(func(ctx SpecContext) {
+// Ginkgo runs the top-level containers in a random order (its seed is in the report), where go test ran the files in
+// order and the first specs' long waits let a fresh sandbox or testbed finish its first sync before the shorter ones. So
+// every local run first waits, at most 20 minutes, for Argo CD's Applications to settle; then the specs run as they
+// are, each failing on its own (a Degraded app fails its specs, not the suite). Production is never waited on
+//
+// With --procs (just test e2e, 14i) process 1 alone does this, and the others wait for it: it also enrols the test
+// accounts' passkeys once, in the sandbox, so two processes never enrol the same account at once (each enrolment
+// replaces the account's credential and rewrites the shared Secret identity-test-credentials)
+var _ = SynchronizedBeforeSuite(func(ctx SpecContext) []byte {
+	settle(ctx)
+	enrolTestAccounts(ctx)
+	freshBackstage(ctx)
+	return nil
+}, func(SpecContext, []byte) {}, NodeTimeout(45*time.Minute))
+
+// enrolTestAccounts enrols every test account in a parallel sandbox run once Kanidm's smoke client exists (one process
+// needs no head start). A failure here fails no spec: each identity spec enrols its account itself if it is still
+// missing, as before 14i
+func enrolTestAccounts(ctx SpecContext) {
+	if suite, _ := GinkgoConfiguration(); suiteEnv() != "dev" || suite.ParallelTotal == 1 {
+		return
+	}
+	if _, err := kube.Kubectl(ctx, "kanidm", "get", "secret", "smoke-kanidm-oauth2-credentials", "-o", "name"); err != nil {
+		GinkgoWriter.Printf("Kanidm's smoke client is not there yet, the identity specs enrol their accounts themselves: %v\n", err)
+		return
+	}
+	for _, account := range testAccounts {
+		// The first failed assertion stops the enrolment (InterceptGomegaFailures would run on, storing a passkey
+		// Kanidm never accepted)
+		if err := InterceptGomegaFailure(func() { ensureCredentials(ctx, account.name) }); err != nil {
+			GinkgoWriter.Printf("enrolling %s failed, its specs enrol it themselves: %v\n", account.name, err)
+		}
+	}
+}
+
+// freshBackstage restarts Backstage once, before any spec, if it runs with an older Forgejo token than its Secret holds,
+// so the specs that create repositories through it (AppDelivery, BackstageTemplate, Blog) find it current and restart
+// it under no other spec. A failure here fails no spec: each restarts it itself if still needed
+func freshBackstage(ctx SpecContext) {
+	if suiteEnv() != "dev" {
+		return
+	}
+	if _, err := kube.Kubectl(ctx, "backstage", "get", "deployment", "backstage", "-o", "name"); err != nil {
+		return
+	}
+	if err := InterceptGomegaFailure(func() { backstageReadsForgejo(ctx) }); err != nil {
+		GinkgoWriter.Printf("Backstage's token check failed, its specs check it themselves: %v\n", err)
+	}
+}
+
+// settle runs Forgejo's sync and waits for Argo CD and the mesh, in the sandbox and on the testbed only
+func settle(ctx SpecContext) {
 	if _, local := map[string]bool{"dev": true, "testbed": true}[suiteEnv()]; !local {
 		return
 	}
@@ -55,7 +102,7 @@ var _ = BeforeSuite(func(ctx SpecContext) {
 		sleep(ctx, 15*time.Second)
 		Expect(ctx.Err()).NotTo(HaveOccurred())
 	}
-}, NodeTimeout(45*time.Minute))
+}
 
 // waitForMesh waits, at most 20 minutes, until every ztunnel is Ready and every pod has its sandbox: after a sandbox
 // restart Argo CD reports Healthy while the mesh is still deadlocked (the watchdog clears it in 5 to 14 minutes), and

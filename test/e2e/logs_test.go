@@ -164,7 +164,7 @@ var _ = Describe("LogsPodLines", Label("sandbox", "testbed", "logs"), func() {
 })
 
 // A restarted agent resumes from its positions (file_storage on the node): no line lost, none repeated
-var _ = Describe("LogsResumeAfterRestart", Label("sandbox", "testbed", "logs"), func() {
+var _ = Describe("LogsResumeAfterRestart", Serial, Label("sandbox", "testbed", "logs"), func() {
 	It("resumes from its positions", func(ctx SpecContext) {
 		logPod(ctx, "resume")
 		first := fmt.Sprint("logs-first-", time.Now().UnixNano())
@@ -203,7 +203,7 @@ var _ = Describe("LogsEvents", Label("sandbox", "testbed", "logs"), func() {
 
 // Lines read while Loki is unreachable survive a restart of the agent (its queue in file_storage on the node) and
 // arrive once Loki is back
-var _ = Describe("LogsSurviveLokiOutage", Label("sandbox", "testbed", "logs"), func() {
+var _ = Describe("LogsSurviveLokiOutage", Serial, Label("sandbox", "testbed", "logs"), func() {
 	It("keeps lines read during an outage", func(ctx SpecContext) {
 		logPod(ctx, "outage")
 		// Argo CD does not prune what it does not manage: this policy lives only for the spec

@@ -21,7 +21,7 @@ var privilegedNamespaces = []string{"istio-system", "rook-ceph", "loki", "monito
 // docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), its reports show no repository workload failing,
 // only Argo CD and an admin kubeconfig create a PolicyException, and Pod Security Admission refuses privileged pods
 // outside the namespaces that need them
-var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
+var _ = Describe("Policy", Serial, Label("sandbox", "testbed", "policy"), func() {
 	BeforeEach(func(ctx SpecContext) {
 		waitForDeployment(ctx, "kyverno", "kyverno-admission-controller")
 	}, NodeTimeout(15*time.Minute))
@@ -182,7 +182,9 @@ var _ = Describe("Policy", Label("sandbox", "testbed", "policy"), func() {
 		}, NodeTimeout(time.Minute))
 		out, err := kube.Kubectl(ctx, "argocd", "patch", "application", app, "--type=json", "-p", `[{"op":"remove","path":"/spec/syncPolicy/automated"}]`)
 		Expect(err).NotTo(HaveOccurred(), out)
-		Consistently(ctx, automated).WithTimeout(2*time.Minute).WithPolling(15*time.Second).Should(BeEmpty(), "the ApplicationSet turned auto-sync back on")
+		// The ApplicationSet controller watches its Applications: without ignoreApplicationDifferences it puts
+		// auto-sync back within seconds of the patch, well inside a minute
+		Consistently(ctx, automated).WithTimeout(time.Minute).WithPolling(10*time.Second).Should(BeEmpty(), "the ApplicationSet turned auto-sync back on")
 		out, err = kube.Kubectl(ctx, "argocd", "patch", "application", app, "--type=merge", "-p", fmt.Sprintf(`{"spec":{"syncPolicy":{"automated":%s}}}`, before))
 		Expect(err).NotTo(HaveOccurred(), out)
 		Expect(automated()).NotTo(BeEmpty())

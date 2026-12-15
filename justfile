@@ -79,7 +79,7 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/dev": sandbox-checkou
     case " $groups " in *" backstage "*) scripts/build-backstage-image ;; esac
     export HOMELAB_SANDBOX_GROUPS="$groups"
     status=0
-    if [ -n "$main" ]; then {{ just }} sandbox-refresh && {{ just }} test e2e --env sandbox --labels "$main" || status=$?; fi
+    if [ -n "$main" ]; then {{ just }} sandbox-refresh && {{ just }} test e2e --env sandbox --labels "$main" --procs "${HOMELAB_E2E_PROCS:-1}" || status=$?; fi
     if [ "$status" = 0 ] && [ -n "$alone" ]; then
         refresh=$([ -n "$main" ] || echo 1)
         while IFS= read -r f; do
