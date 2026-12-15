@@ -141,8 +141,8 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		env := []string{"DOCKER_CONFIG=" + dir}
 		cosign(ctx, env, password, "login", registryHost, "-u", "ci", "--password-stdin")
 		unsigned := registryHost + "/" + deliveryApp + ":unsigned"
-		// From Google's Docker Hub mirror, as SupplyChain does: Docker Hub's anonymous limit refused the runner once
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "mirror.gcr.io/library/busybox:1.37.0", unsigned)
+		// From Amazon's copy of Docker Hub's official images, as SupplyChain does: Docker Hub's limit refused the runner once
+		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "public.ecr.aws/docker/library/busybox:1.37.0", unsigned)
 		// Freight for it, as a Warehouse that found it newest would make: verify takes the newest Freight by itself
 		digest := strings.TrimSpace(cosign(ctx, env, "", "triangulate", "--allow-insecure-registry", "--type", "digest", unsigned))
 		digest = digest[strings.LastIndex(digest, "@")+1:]

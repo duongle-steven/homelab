@@ -49,11 +49,12 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			}
 		}
 
-		// alpine 3.14.0: four CRITICAL CVEs with a fix (CVE-2021-36159, CVE-2021-3711)
+		// alpine 3.14.0: four CRITICAL CVEs with a fix (CVE-2021-36159, CVE-2021-3711). From Amazon's copy of Docker Hub's
+		// official images: the node and the scan both pull it, and Docker Hub's anonymous limit is shared by GitHub's runners
 		namespace := fmt.Sprint("trivy-test-", time.Now().Unix())
 		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
 		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
-		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old-alpine", "--image=docker.io/library/alpine:3.14.0", "--restart=Never"}, restrictedRun("old-alpine")...), "--", "sleep", "3600")...)
+		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old-alpine", "--image=public.ecr.aws/docker/library/alpine:3.14.0", "--restart=Never"}, restrictedRun("old-alpine")...), "--", "sleep", "3600")...)
 		Expect(err).NotTo(HaveOccurred(), out)
 		// The alerts' own expressions, as deployed
 		get := func(args ...string) string {
@@ -76,7 +77,12 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 				}
 			}
 			return false
-		}).WithTimeout(30*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), "ImageCriticalVulnerability's expression does not see alpine 3.14.0 in %s", namespace)
+		}).WithTimeout(30*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), func() string {
+			// Where it stopped: the pod's pull, or the operator's scan and its report
+			pod, _ := kube.Kubectl(ctx, namespace, "get", "pod", "old-alpine", "-o", "jsonpath={.status.phase} {.status.containerStatuses[0].state}")
+			reports, _ := kube.Kubectl(ctx, namespace, "get", "vulnerabilityreports.aquasecurity.github.io", "-o", "jsonpath={range .items[*]}{.metadata.name} critical={.report.summary.criticalCount}{\"\\n\"}{end}")
+			return fmt.Sprintf("ImageCriticalVulnerability's expression does not see alpine 3.14.0 in %s; pod: %s; reports: %s", namespace, pod, reports)
+		})
 
 		// Every running workload scanned first: a clean baseline over half the workloads proves nothing.
 		// The operator sometimes drops a workload it lists at start, silently (ImageScanMissing fires for it in 6 hours):
