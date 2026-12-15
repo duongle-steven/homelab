@@ -29,6 +29,14 @@ argo-rollouts:
   # Argo CD and Kargo show rollouts: no dashboard
   dashboard:
     enabled: false
+# gateway-success-rate's timings (templates/analysis-template.yaml): the first measurement after initialDelay, then every
+# interval, rate() over rateWindow (two Gateway scrapes inside it: system/istio-system's gatewayScrapeInterval);
+# canary-responds starts after respondsDelay. The sandbox shortens them (values-dev.yaml)
+analysis:
+  initialDelay: 45s
+  interval: 20s
+  rateWindow: 1m
+  respondsDelay: 30s
 # canary-responds' requests (templates/analysis-template.yaml): the same curl as platform/ci's
 images:
   curl: docker.io/curlimages/curl:8.23.0

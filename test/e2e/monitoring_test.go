@@ -102,7 +102,7 @@ var _ = Describe("MonitoringClusterShutdownMarker", Label("sandbox", "testbed", 
 // restart of every replica (a volume, not emptyDir): production's first day lost both with one node and one power cut.
 // On production it deletes all three at once (kubectl delete ignores the PDB): alerts wait for them, about a minute,
 // and Prometheus resends
-var _ = Describe("MonitoringHA", Label("sandbox", "production", "monitoring"), func() {
+var _ = Describe("MonitoringHA", Serial, Label("sandbox", "production", "monitoring"), func() {
 	It("clusters Alertmanager and keeps its silences across a restart", func(ctx SpecContext) {
 		const ns, sts = "monitoring-system", "alertmanager-monitoring-system-kube-pro-alertmanager"
 		replicas, err := kube.Kubectl(ctx, ns, "get", "alertmanagers.monitoring.coreos.com", "-o", "jsonpath={.items[0].spec.replicas}")

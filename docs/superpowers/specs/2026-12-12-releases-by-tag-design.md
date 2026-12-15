@@ -90,11 +90,12 @@ version arithmetic is needed (*Claude's call*).
   `Upgrade: none`: whoever merges reads the changelog and adds an empty commit to Renovate's branch. Renovate then
   stops rebasing that branch, which suits a pull request merged right away. *(user, 2026-12-12: option (a), over a
   generic footer from Renovate or none)*
-- The first tag is `v0.7.0`: deploys 1–6 (`prod-2026.12.10` to `prod-2026.12.12`) count as 0.1–0.6, and 1.0.0 is
-  kept for real production. The `prod-*` tags stay as history. *(Claude's call)*
+- The first tag is `v0.8.0`: deploys 1–7 (`prod-2026.12.10` to `prod-2026.12.15`) count as 0.1–0.7, and 1.0.0 is
+  kept for real production. The `prod-*` tags stay as history. *(Claude's call; `v0.7.0` until release 7 went out the
+  old way, user, 2026-12-15)*
 - The arithmetic is `lab`'s (`cli/internal/release`), with tests; git-cliff in the dev shell (`cliff.toml`) renders
   the changelog only, since it cannot count an `Upgrade:` footer other than `none` as breaking. *(Claude's call)*
-- `v*` tags below `v0.7.0` (upstream's 2022 `v0.0.x`, present in a checkout that fetched upstream) and tags that are not
+- `v*` tags below `v0.8.0` (upstream's 2022 `v0.0.x`, present in a checkout that fetched upstream) and tags that are not
   `vX.Y.Z` or `vX.Y.Z-rc.N` are ignored.
 
 ### Cutting a candidate
@@ -175,7 +176,7 @@ came from `sandbox-rc` on the candidate tag. *(Claude's call)*
    `dev`, released the old way as release 7. Release 7's guard has both modes: without `--version` the old rule
    (origin/master, the merged pull request's `sandbox`), with it the new one, so release 7 itself deploys the old way.
 2. Apply the rulesets with `gh api` (as `docs/how-to-guides/ci.md` does), retarget Renovate, delete `dev`.
-3. Cut `v0.7.0-rc.1` from `master`; on promotion, deploy it with `--version v0.7.0`.
+3. Cut `v0.8.0-rc.1` from `master`; on promotion, deploy it with `--version v0.8.0`.
 4. A last pull request removes the old mode (`MergedPullHead`, the `origin/master` rule, a deploy without
    `--version`).
 

@@ -1,9 +1,8 @@
 # Releases
 
 A release is a tag `vX.Y.Z` on `master` that the whole sandbox proved. Production deploys only such a tag
-(`docs/superpowers/specs/2026-12-12-releases-by-tag-design.md`). Until the changeover (that spec's "Changing over"),
-release 7 and earlier deploy the old way: a `dev` → `master` pull request and `just infra deploy production` without
-`--version`.
+(`docs/superpowers/specs/2026-12-12-releases-by-tag-design.md`). Releases 1 to 7 deployed the old way: a `dev` →
+`master` pull request and `just infra deploy production` without `--version`, tagged `prod-YYYY.MM.DD`.
 
 ## Versions
 
@@ -15,8 +14,8 @@ The version comes from the conventional commits since the last release (`lab rel
 | `feat` | minor |
 | `type!:`, a `BREAKING CHANGE:` footer, or an `Upgrade:` footer other than `none` | major (minor while the version is 0.x) |
 
-Merge commits do not count; their branches' commits do. The first release is `v0.7.0` (deploys 1–6 were the
-`prod-YYYY.MM.DD` tags). `v1.0.0` is kept for real production. `v*` tags below `v0.7.0` (upstream's 2022 `v0.0.x`) are
+Merge commits do not count; their branches' commits do. The first release is `v0.8.0` (deploys 1–7 were the
+`prod-YYYY.MM.DD` tags). `v1.0.0` is kept for real production. `v*` tags below `v0.8.0` (upstream's 2022 `v0.0.x`) are
 ignored.
 
 ## Upgrade notes
@@ -70,8 +69,8 @@ the release does already.
 
 ```sh
 git fetch --tags origin
-git checkout v0.7.0
-just infra deploy production --version v0.7.0
+git checkout v0.8.0
+just infra deploy production --version v0.8.0
 ```
 
 `lab infra forgejo verify --version` refuses unless:

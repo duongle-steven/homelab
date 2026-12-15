@@ -1,12 +1,12 @@
 #!/bin/sh
 # Fails when an image a change brings has a CRITICAL vulnerability with a fix (Trivy). The images are those in the
 # renders of the charts and app files the change touches (lab test charts, or TARGETS) that were not in the same
-# targets' renders at $BASE (default origin/dev): a bump or a new image is scanned, an untouched one is not.
+# targets' renders at $BASE (default origin/master): a bump or a new image is scanned, an untouched one is not.
 # IMAGES_ONLY=1 prints the new images without scanning. Accepted CVEs: .trivyignore.yaml, with reason and expiry.
 set -eu
 root=$(git rev-parse --show-toplevel)
 cd "$root"
-base=${BASE:-origin/dev}
+base=${BASE:-origin/master}
 case "$base" in 0000000000000000000000000000000000000000) base=HEAD^ ;; esac
 if [ "${TARGETS+set}" = set ]; then
 	targets=$TARGETS

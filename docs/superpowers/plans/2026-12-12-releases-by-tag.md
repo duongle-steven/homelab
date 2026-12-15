@@ -391,8 +391,9 @@ The workflows first run in Task 10 (a tag on `master`); nothing triggers them be
 - [ ] **Step 2:** the pull request above into `master`; `scripts/ci-check all` first.
 - [ ] **Step 3 (ask the user first):** delete branch `dev` on GitHub; update the local checkout (`git switch master`).
 - [ ] **Step 4 (ask the user first):** `just release`; watch `sandbox-rc`; on promotion,
-  `git checkout v0.7.0 && just infra deploy production --version v0.7.0`; check Forgejo holds `v0.7.0` and refuses a
-  push of `v*` by `argocd`.
+  `git checkout v0.8.0 && just infra deploy production --version v0.8.0`; check Forgejo holds `v0.8.0` and refuses a
+  push of `v*` by `argocd`. Ruling (2026-12-15, the user): release 7 went out the old way, so the first tag is `v0.8.0`
+  (`release.First`); the `v0.7.0` above and in Tasks 1–5 is the plan's version before that, kept as written.
 
 ### Task 11: Remove the old mode
 

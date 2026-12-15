@@ -72,9 +72,8 @@ just infra deploy production --break-glass "<why>"  # verify without GitHub, the
 Before anything is applied, `verify --break-glass` still refuses uncommitted changes, untracked files under `infra/`
 or `system/argocd/` and a commit that does not descend from what `ops/homelab`'s `master` holds (so production never
 runs infrastructure from a commit the push would then refuse); the push prints the reason. `--break-glass` cannot be combined
-with `--force`. When GitHub is back, push the branch and open a pull request into `dev` that says why, then the
-release pull request into `master`: merge commits only (never squash or rebase), so `master` contains the deployed
-commit and the next normal deploy fast-forwards.
+with `--force`. When GitHub is back, push the branch and open a pull request into `master` that says why: merge commits only (never
+squash or rebase), so `master` contains the deployed commit and the next release fast-forwards.
 
 What still depends on the internet:
 

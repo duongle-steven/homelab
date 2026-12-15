@@ -39,9 +39,14 @@ Kanidm; they would need an API token from your paperless profile, which has not 
 Backup class manual: snapshotted hourly for two days, off-site only when an admin runs a backup. Ask for one after
 uploading something important.
 
+## OCR
+
+paperless reads Vietnamese first, then English (`PAPERLESS_OCR_LANGUAGE: vie+eng`). Tesseract's Vietnamese model is
+not in paperless's image: it comes from the signed image `homelab-tessdata-vie` ([supply chain](../how-to-guides/supply-chain.md)),
+mounted as an image volume, and an initContainer copies it beside the image's own models at every start. Documents
+added before this read English only: run paperless's "Redo OCR" on them to search their Vietnamese text.
+
 ## Limits
 
-- OCR reads English: the language setting (`PAPERLESS_OCR_LANGUAGE`) is not set, so Vietnamese text is found only
-  partly by search.
 - No email inbox yet: mail rules need the cluster to reach a mail server, which it does not.
 - Uploads are not scanned for malware yet.

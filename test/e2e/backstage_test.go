@@ -216,7 +216,7 @@ var _ = Describe("BackstageTraces", Label("sandbox", "backstage", "traces"), fun
 
 // After a node restart PostgreSQL may answer later than Backstage starts: Backstage exits on a failed start and comes
 // back once the database does (it used to stay up, never retrying)
-var _ = Describe("BackstageRecovers", Label("sandbox", "backstage"), func() {
+var _ = Describe("BackstageRecovers", Serial, Label("sandbox", "backstage"), func() {
 	backstageReady()
 	It("comes back after its database and itself restart together", func(ctx SpecContext) {
 		_, err := kube.Kubectl(ctx, "backstage", "delete", "pod", "backstage-db-1", "--wait=false")
@@ -292,9 +292,35 @@ func backstageReadsForgejo(ctx context.Context) {
 		refreshed, err := time.Parse(time.RFC3339, strings.TrimSpace(out))
 		return err == nil && !refreshed.Before(requested)
 	}).WithTimeout(2*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), "ESO did not refresh backstage-forgejo")
+	// Backstage reads the token only at its start, so it restarts only when the Secret's data changed since its pods
+	// started: each pod carries the data hash it started with (14i: a restart in every call restarted Backstage under
+	// the other specs, and a request right after it reached the old pod as it terminated: 503)
+	hash := func() string {
+		out, err := kube.Kubectl(ctx, "backstage", "get", "secret", "backstage-forgejo", "-o", `jsonpath={.metadata.annotations.reconcile\.external-secrets\.io/data-hash}`)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).NotTo(BeEmpty(), "backstage-forgejo has no data hash")
+		return out
+	}
+	want := hash()
+	pods, err := kube.Kubectl(ctx, "backstage", "get", "pods", "-l", "app.kubernetes.io/name=backstage", "-o",
+		`jsonpath={range .items[*]}{.metadata.annotations.homelab-test/forgejo-data-hash}{"\n"}{end}`)
+	Expect(err).NotTo(HaveOccurred())
+	if strings.TrimSpace(pods) == want {
+		return
+	}
 	_, err = kube.Kubectl(ctx, "backstage", "rollout", "restart", "deployment/backstage")
 	Expect(err).NotTo(HaveOccurred())
 	_, err = kube.Kubectl(ctx, "backstage", "rollout", "status", "deployment/backstage", "--timeout=10m")
+	Expect(err).NotTo(HaveOccurred())
+	// The old pod is gone, not only terminating, before anything calls Backstage
+	Eventually(ctx, func() string {
+		out, _ := kube.Kubectl(ctx, "backstage", "get", "pods", "-l", "app.kubernetes.io/name=backstage", "-o",
+			`jsonpath={range .items[*]}{.metadata.name}{" "}{.metadata.deletionTimestamp}{"\n"}{end}`)
+		return strings.TrimSpace(out)
+	}).WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(MatchRegexp(`^\S+$`), "Backstage's old pod did not go")
+	name, err := kube.Kubectl(ctx, "backstage", "get", "pods", "-l", "app.kubernetes.io/name=backstage", "-o", "jsonpath={.items[0].metadata.name}")
+	Expect(err).NotTo(HaveOccurred())
+	_, err = kube.Kubectl(ctx, "backstage", "annotate", "pod", strings.TrimSpace(name), "homelab-test/forgejo-data-hash="+want, "--overwrite")
 	Expect(err).NotTo(HaveOccurred())
 	waitForApp(ctx, "https://"+backstageHost+"/.backstage/health/v1/readiness")
 }

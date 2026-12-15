@@ -9,7 +9,7 @@ the platform road. Design: `docs/superpowers/specs/2026-11-18-app-delivery-desig
 | | The platform road | The app road |
 | --- | --- | --- |
 | What | charts, components, third-party apps and their upgrades, an app's configuration | a new version of one of our apps (only its image tag) |
-| Who changes it | a pull request into `dev`, Renovate's included | the app's CI, then Kargo |
+| Who changes it | a pull request into `master`, Renovate's included | the app's CI, then Kargo |
 | Tested by | the basic checks and the sandbox | the app's CI, then the canary's analysis in production |
 | Deployed by | `just infra deploy production` (Forgejo's `ops/homelab`) | Kargo writing Forgejo's `ops/releases` |
 

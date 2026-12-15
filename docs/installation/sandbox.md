@@ -1,6 +1,6 @@
 # Development sandbox
 
-The sandbox is a local k3d cluster (one k3s server) for testing changes on the `dev` branch before they are merged into `master`.
+The sandbox is a local k3d cluster (one k3s server) for testing changes on a feature branch before they are merged into `master`.
 
 ## Prerequisites
 
@@ -101,10 +101,10 @@ Group membership in the sandbox is declared in `platform/kanidm/values-dev.yaml`
 
 ## Make changes
 
-Work on a feature branch created from `dev`, and run the basic checks before opening a pull request into `dev`:
+Work on a feature branch created from `master`, and run the basic checks before opening a pull request into `master`:
 
 ```sh
-git switch dev && git pull
+git switch master && git pull
 git switch -c feat/harness-the-sun
 # ...edit, then for every changed chart or app file:
 scripts/render-chart platform/kanidm
@@ -114,7 +114,7 @@ direnv exec . scripts/ci-check all
 mkdocs build --strict
 git commit -am "feat: harness the sun"
 just dev   # pushes this commit to the branch sandbox and runs every sandbox test on it
-git push -u origin feat/harness-the-sun   # then open a PR into dev
+git push -u origin feat/harness-the-sun   # then open a PR into master
 ```
 
 ArgoCD in the sandbox syncs the GitHub branch `sandbox`. `just dev` force-pushes the commit you are on to it (so commit

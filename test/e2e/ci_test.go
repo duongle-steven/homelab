@@ -155,10 +155,23 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		cosign(ctx, env, "", append([]string{"verify-attestation", "--type", "slsaprovenance1"}, append(verify, image)...)...)
 		cosign(ctx, env, "", append([]string{"verify-attestation", "--type", "spdxjson"}, append(verify, image)...)...)
 
-		// The run's volume goes with it
-		claims, err := kube.Kubectl(ctx, "ci", "get", "pvc", "-o", "name")
-		Expect(err).NotTo(HaveOccurred(), claims)
-		Expect(strings.Count(claims, "persistentvolumeclaim/")).To(BeNumerically("<=", 2), "the runs' volumes pile up: %s", claims)
+		// The run's volume goes with it. Only this repository's runs count: other specs' pipelines (AppDelivery, Blog, the
+		// other CI specs) run beside this one on other Ginkgo processes, each with its own volume (14i). The Sensor passes
+		// repo first (platform/ci/templates/sensor.yaml)
+		runs, err := kube.Kubectl(ctx, "ci", "get", "workflows.argoproj.io", "-o",
+			`jsonpath={range .items[?(@.spec.arguments.parameters[0].value=="ci/`+name+`")]}{.metadata.name}{"\n"}{end}`)
+		Expect(err).NotTo(HaveOccurred(), runs)
+		Expect(strings.Fields(runs)).NotTo(BeEmpty(), "no run of ci/%s", name)
+		Eventually(ctx, func() []string {
+			claims, _ := kube.Kubectl(ctx, "ci", "get", "pvc", "-o", "name")
+			var left []string
+			for _, run := range strings.Fields(runs) {
+				if strings.Contains(claims, "persistentvolumeclaim/"+run+"-") {
+					left = append(left, run)
+				}
+			}
+			return left
+		}).WithTimeout(2*time.Minute).WithPolling(5*time.Second).Should(BeEmpty(), "the runs' volumes outlive them")
 	}, SpecTimeout(35*time.Minute))
 
 	It("refuses a .ci.yaml key it does not know, with a failure status", func(ctx SpecContext) {

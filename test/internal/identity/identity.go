@@ -62,15 +62,36 @@ func (c Credentials) Attest(creationOptions []byte, origin string) (raw []byte, 
 	return []byte(virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), cred, *options)), nil
 }
 
-// SignCounter gives each browser sign-in the passkey's sign count: Kanidm refuses a count that does not grow, and every
-// browser starts from the stored key, so the count follows the clock and grows by one within a second
+// SignLanes is how many Ginkgo processes get counts of their own: a count's remainder by SignLanes is its process's lane
+const SignLanes = 8
+
+// signBase puts every count above the clock's seconds that counts were before lanes (a local sandbox's stored ones)
+const (
+	signBase  = 2_000_000_000 // a multiple of SignLanes
+	signEpoch = 1_797_000_000 // 2026-12
+)
+
+// SignCounter gives each browser sign-in the passkey's sign count: Kanidm refuses a count that does not grow, every
+// browser starts from the stored key, and three Ginkgo processes sign the same accounts in at once (14i). The count
+// follows the clock (SignLanes per second, room for about nine years in a uint32), and each process keeps to its own
+// lane, so two processes never present the same count
 type SignCounter struct {
 	Now  func() time.Time
+	Lane int // the Ginkgo process, from 0
 	last uint32
 }
 
-func (s *SignCounter) Next() uint32 {
-	s.last = max(uint32(s.Now().Unix()), s.last+1)
+// Next returns a count above floor (the last count stored for the passkey, by any process) and above this counter's
+// last, in its lane
+func (s *SignCounter) Next(floor uint32) uint32 {
+	lane := uint32(s.Lane % SignLanes)
+	seconds := max(s.Now().Unix()-signEpoch, 0)
+	clock := uint32(signBase + seconds*SignLanes)
+	above := max(floor, s.last)
+	if clock+lane <= above {
+		clock = (above/SignLanes + 1) * SignLanes
+	}
+	s.last = clock + lane
 	return s.last
 }
 

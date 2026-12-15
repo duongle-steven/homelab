@@ -71,7 +71,7 @@ func TestReleasePlanJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &plan); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	if plan.Version != "v0.7.0" || plan.Candidate != "v0.7.0-rc.1" {
+	if plan.Version != "v0.8.0" || plan.Candidate != "v0.8.0-rc.1" {
 		t.Errorf("plan = %+v", plan)
 	}
 	if !strings.HasPrefix(plan.Notes, "## Upgrade notes\n\n- fix: y (") || !strings.Contains(plan.Notes, "delete z once") {
@@ -88,10 +88,10 @@ func TestReleasePlanJSON(t *testing.T) {
 func TestReleasePlanAfterAFinal(t *testing.T) {
 	git := releaseRepo(t)
 	empty(git, "feat: x")
-	git("tag", "v0.7.0")
+	git("tag", "v0.8.0")
 	empty(git, "fix: y")
 	out, err := releaseLab(t, "release", "plan", "--json")
-	if err != nil || !strings.Contains(out, `"version":"v0.7.1"`) || !strings.Contains(out, `"candidate":"v0.7.1-rc.1"`) || !strings.Contains(out, "None.") {
+	if err != nil || !strings.Contains(out, `"version":"v0.8.1"`) || !strings.Contains(out, `"candidate":"v0.8.1-rc.1"`) || !strings.Contains(out, "None.") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 }
@@ -109,9 +109,9 @@ func TestReleasePlanRefusesMissingUpgrade(t *testing.T) {
 func TestReleasePlanRefusesNothing(t *testing.T) {
 	git := releaseRepo(t)
 	empty(git, "feat: x")
-	git("tag", "v0.7.0")
+	git("tag", "v0.8.0")
 	if out, err := releaseLab(t, "release", "plan"); err == nil {
-		t.Fatalf("nothing since v0.7.0 accepted:\n%s", out)
+		t.Fatalf("nothing since v0.8.0 accepted:\n%s", out)
 	}
 }
 
@@ -134,33 +134,33 @@ func TestReleaseCheckPullMajorLabel(t *testing.T) {
 func TestReleasePromotable(t *testing.T) {
 	git := releaseRepo(t)
 	empty(git, "feat: x")
-	git("tag", "v0.7.0-rc.1")
+	git("tag", "v0.8.0-rc.1")
 	empty(git, "fix: y")
-	git("tag", "v0.7.0-rc.2")
-	out, err := releaseLab(t, "release", "promotable", "v0.7.0-rc.2")
-	if err != nil || strings.TrimSpace(out) != "v0.7.0" {
+	git("tag", "v0.8.0-rc.2")
+	out, err := releaseLab(t, "release", "promotable", "v0.8.0-rc.2")
+	if err != nil || strings.TrimSpace(out) != "v0.8.0" {
 		t.Fatalf("rc.2: %v %q", err, out)
 	}
 	// superseded: not a failure (the newer candidate promotes itself), so nothing printed and exit 0
-	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.1")
+	out, err = releaseLab(t, "release", "promotable", "v0.8.0-rc.1")
 	if err != nil || strings.TrimSpace(out) != "" {
 		t.Fatalf("rc.1 superseded: %v %q", err, out)
 	}
 	// released on this candidate's commit (a promote re-run after the tag was made): print it, so promote resumes
-	git("tag", "v0.7.0")
-	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.2")
-	if err != nil || strings.TrimSpace(out) != "v0.7.0" {
+	git("tag", "v0.8.0")
+	out, err = releaseLab(t, "release", "promotable", "v0.8.0-rc.2")
+	if err != nil || strings.TrimSpace(out) != "v0.8.0" {
 		t.Fatalf("rc.2 already released on its commit: %v %q", err, out)
 	}
-	out, err = releaseLab(t, "release", "promotable", "v0.7.0-rc.1")
+	out, err = releaseLab(t, "release", "promotable", "v0.8.0-rc.1")
 	if err != nil || strings.TrimSpace(out) != "" {
-		t.Fatalf("rc.1 with v0.7.0 on another commit: %v %q", err, out)
+		t.Fatalf("rc.1 with v0.8.0 on another commit: %v %q", err, out)
 	}
 	// any other error fails, so the job fails and re-running it is offered
-	if _, err := releaseLab(t, "release", "promotable", "v0.7.0-rc.9"); err == nil {
+	if _, err := releaseLab(t, "release", "promotable", "v0.8.0-rc.9"); err == nil {
 		t.Fatal("a candidate tag that does not exist passed")
 	}
-	if _, err := releaseLab(t, "release", "promotable", "v0.7.0"); err == nil {
+	if _, err := releaseLab(t, "release", "promotable", "v0.8.0"); err == nil {
 		t.Fatal("a final passed as a candidate")
 	}
 }
@@ -168,14 +168,14 @@ func TestReleasePromotable(t *testing.T) {
 func TestReleaseNotes(t *testing.T) {
 	git := releaseRepo(t)
 	empty(git, "feat: x", "Upgrade: run a")
-	git("tag", "v0.7.0")
+	git("tag", "v0.8.0")
 	empty(git, "fix: y", "Upgrade: run b")
-	git("tag", "v0.7.1")
-	out, err := releaseLab(t, "release", "notes", "--from", "v0.7.0", "--to", "v0.7.1")
+	git("tag", "v0.8.1")
+	out, err := releaseLab(t, "release", "notes", "--from", "v0.8.0", "--to", "v0.8.1")
 	if err != nil || !strings.Contains(out, "run b") || strings.Contains(out, "run a") {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	out, err = releaseLab(t, "release", "notes", "--from", "", "--to", "v0.7.1")
+	out, err = releaseLab(t, "release", "notes", "--from", "", "--to", "v0.8.1")
 	if err != nil || !strings.Contains(out, "run a") || !strings.Contains(out, "run b") {
 		t.Fatalf("%v\n%s", err, out)
 	}

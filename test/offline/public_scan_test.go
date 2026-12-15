@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -60,12 +61,34 @@ func TestPublicScanTargets(t *testing.T) {
 	assert.Subset(t, labels, dev, "the sandbox scans only hosts of the public map")
 }
 
+// The sandbox scans one host, ntfy: it proves the path (the preflight, the templates, the findings logged and filtered
+// by the accepted list, the alerts), not the hosts, which production scans every Sunday through Cloudflare (14i). ntfy
+// keeps an accepted finding, so the filter is still proven
+func TestPublicScanSandboxScansNtfy(t *testing.T) {
+	targets, accepted, _, _ := publicScanValues(t, "dev")
+	assert.Equal(t, []string{"ntfy"}, targets)
+	assert.True(t, slices.ContainsFunc(accepted, func(a map[string]string) bool {
+		return a["template"] == "ntfy-web-exposure" && a["host"] == "ntfy"
+	}), "ntfy keeps its accepted finding in the sandbox")
+}
+
+// Production's accepted findings name hosts it scans; the sandbox inherits production's list (Helm replaces lists, so a
+// copy would drift), where a host it does not scan is simply never matched
 func TestPublicScanAccepted(t *testing.T) {
+	publicHosts := map[string]bool{}
+	for _, hosts := range publicMap(t) {
+		for _, h := range hosts {
+			publicHosts[h] = true
+		}
+	}
 	for _, env := range []string{"", "dev"} {
 		targets, accepted, _, _ := publicScanValues(t, env)
 		for _, a := range accepted {
 			assert.NotEmpty(t, a["template"], "env=%q: an accepted finding names its template: %v", env, a)
-			assert.Contains(t, targets, a["host"], "env=%q: an accepted finding names a scanned host: %v", env, a)
+			if env == "" {
+				assert.Contains(t, targets, a["host"], "an accepted finding names a scanned host: %v", a)
+			}
+			assert.True(t, publicHosts[a["host"]], "env=%q: an accepted finding names a public host: %v", env, a)
 			assert.NotEmpty(t, strings.TrimSpace(a["reason"]), "env=%q: an accepted finding says why: %v", env, a)
 		}
 	}

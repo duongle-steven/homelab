@@ -11,8 +11,8 @@ import (
 // Version is vMAJOR.MINOR.PATCH, or its candidate -rc.RC when RC is above 0.
 type Version struct{ Major, Minor, Patch, RC int }
 
-// First is the first release by tag: deploys 1–6 (prod-2026.12.10 to prod-2026.12.12) count as 0.1–0.6.
-var First = Version{0, 7, 0, 0}
+// First is the first release by tag: deploys 1–7 (prod-2026.12.10 to prod-2026.12.15) count as 0.1–0.7.
+var First = Version{0, 8, 0, 0}
 
 var versionPattern = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?$`)
 

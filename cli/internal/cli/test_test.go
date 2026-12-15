@@ -172,7 +172,7 @@ func TestCommandGroups(t *testing.T) {
 
 func TestCommandMissingBase(t *testing.T) {
 	repo(t)
-	out, err := lab(t, "--base", "origin/dev")
+	out, err := lab(t, "--base", "origin/master")
 	if err == nil || !strings.Contains(err.Error(), "git fetch origin dev") {
 		t.Errorf("got %q %v", out, err)
 	}

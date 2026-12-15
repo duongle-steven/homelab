@@ -7,9 +7,9 @@ top-level container only, from the fixed list in `test/scopes.yaml` (`labels:`):
 
 | Command | Runs |
 |---|---|
-| `just dev` | The specs `test/scopes.yaml` maps the branch's changes to (`git diff origin/dev...HEAD`), plus `smoke`; nothing when every change is skipped (docs and the like); the whole suite when a file is in no entry |
-| `just dev --full` | The whole suite on the existing sandbox: after merging into `dev` |
-| `just dev-fresh` | `just dev-clean`, then the whole suite on a new sandbox: before a `dev` → `master` PR or a release |
+| `just dev` | The specs `test/scopes.yaml` maps the branch's changes to (`git diff origin/master...HEAD`), plus `smoke`; nothing when every change is skipped (docs and the like); the whole suite when a file is in no entry |
+| `just dev --full` | The whole suite on the existing sandbox: after merging into `master` |
+| `just dev-fresh` | `just dev-clean`, then the whole suite on a new sandbox: before a release |
 | `just dev --tests '<label filter>'` | Exactly those specs (a Ginkgo label filter, examples below); a filter that does not parse, names a label outside `labels:` or selects no sandbox spec is refused |
 | `just dev --revision <sha>` | The same selection, syncing that commit without pushing branch `sandbox` (what GitHub Actions runs, [CI](ci.md)); it must be the commit checked out (HEAD), because the specs and their scope come from the checkout |
 | `just test e2e --env <sandbox\|testbed\|production> [--labels '<filter>'] [--focus <regex>] [--verbose]` | The suite against an environment's cluster as it is, no build; `--env` is required, and `&& <env>` is added to the filter |
@@ -111,6 +111,31 @@ Specs labelled `alone` (NodeRestart restarts the node) never run with the others
 `&& !alone`, then each alone spec the filter reaches in its own Ginkgo run, in `alone:`'s order, so a failure or a
 timeout names its own spec (`--tests 'logs || node-restart'` runs `logs`, then `node-restart` alone).
 
+### Parallel processes
+
+The main run spreads its specs over Ginkgo processes: `just test e2e --procs N` (default 1), which `just dev` takes from
+`HOMELAB_E2E_PROCS` (default 1); GitHub Actions' sandbox sets 3. The setup (the Forgejo sync, Backstage's token, the
+test accounts' passkeys) runs once, on the first process, before any spec. Specs that disturb the others (they cut
+Loki, delete OpenBao's or Alertmanager's pods, make Kyverno's admission unreachable, restart Backstage) are `Serial`:
+Ginkgo runs them after the parallel ones, one at a time; `TestE2EAloneIsSerial` keeps the list
+(`test/offline/e2e_serial_test.go`, each with its reason), and an `alone` spec is always `Serial` too.
+
+Measured on GitHub's runner (the whole suite, `--apps all`):
+
+| Run | Main run | Sandbox job |
+|---|---|---|
+| Release 6, 1 process (2026-12-13) | 5809 s | |
+| Release 7, 1 process (2026-12-15) | 5617 s | 2 h 30 min |
+| 14i, 3 processes, shorter windows (2026-12-14; failed: three specs on rate limits and a sign-in) | 2802 s | 63 min |
+| 14i, 3 processes (2026-12-15; failed: TrivyOperator timed out after its 30 minutes) | 3596 s | 77 min |
+
+The shorter windows (`delivery-test`'s canary pauses and Warehouse, Policy's pause, the sandbox's analysis timings in
+`system/argo-rollouts/values-dev.yaml`) saved a few minutes (AppDelivery's abort spec 727 → 480 s, its unsigned spec 187 → 126 s), the processes the rest. Locally the
+default stays 1: three processes on the 12 GB sandbox were not measured over a whole suite (`HOMELAB_E2E_PROCS=3 just
+dev --tests '<filter>'` for a smaller one). Images the runner itself copies (`cosign copy` in SupplyChain and
+AppDelivery) and the specs' old alpine come from `public.ecr.aws`: Docker Hub's anonymous limit and mirror.gcr.io's quota
+refused GitHub's shared addresses once three processes pulled together.
+
 Each spec has its own timeout (`SpecTimeout`, sized from the measured durations), and Ginkgo prints a progress report
 for a spec still running after a minute, every 30 seconds; a filter that selects nothing fails (`--fail-on-empty`).
 JUnit and JSON reports land in `test/reports/e2e/` (git-ignored; GitHub Actions uploads them as `e2e-reports`).
@@ -126,12 +151,12 @@ cd test && go tool ginkgo run --dry-run -v --label-filter '(logs) && sandbox' ./
 ## Checking a branch's scope
 
 Before a branch's sandbox run, work out from the diff which specs the change can affect, and the specs it needs that
-do not exist yet, then compare with what `lab test scope --base origin/dev` selects:
+do not exist yet, then compare with what `lab test scope --base origin/master` selects:
 
 - a spec you expect that the scope misses is a gap in `test/scopes.yaml`: fix the entry in the same pull request;
 - a scope much wider than the change (a shared path mapped to `full`) is worth narrowing when the narrower entry still
   holds what the path feeds;
-- a failure in the release's whole suite (`dev` → `master`) in a spec a pull request's scoped run did not select is
+- a failure in a release candidate's whole suite (`sandbox-rc`) in a spec a pull request's scoped run did not select is
   the same gap, found late: fix the entry that missed it.
 
 ## Adding a component or a spec

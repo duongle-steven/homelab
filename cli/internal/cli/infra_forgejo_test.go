@@ -228,16 +228,16 @@ func TestBreakGlassRefusesSkipProof(t *testing.T) {
 // A release is a final: a candidate is refused before any API call
 func TestVersionFlagRefusesACandidate(t *testing.T) {
 	for _, sub := range []string{"verify", "push"} {
-		_, err := runLab(t, "", false, "infra", "forgejo", sub, "--version", "v0.7.0-rc.1")
+		_, err := runLab(t, "", false, "infra", "forgejo", sub, "--version", "v0.8.0-rc.1")
 		if err == nil || !strings.Contains(err.Error(), "candidate") {
 			t.Errorf("%s: %v", sub, err)
 		}
-		_, err = runLab(t, "", false, "infra", "forgejo", sub, "--version", "0.7.0")
+		_, err = runLab(t, "", false, "infra", "forgejo", sub, "--version", "0.8.0")
 		if err == nil || !strings.Contains(err.Error(), "release tag") {
 			t.Errorf("%s without v: %v", sub, err)
 		}
 	}
-	if _, err := runLab(t, "", false, "infra", "forgejo", "verify", "--env", "sandbox", "--version", "v0.7.0"); err == nil {
+	if _, err := runLab(t, "", false, "infra", "forgejo", "verify", "--env", "sandbox", "--version", "v0.8.0"); err == nil {
 		t.Error("--version outside production accepted")
 	}
 }
@@ -253,29 +253,29 @@ func TestVersionOrderFromForgejo(t *testing.T) {
 			return head, nil
 		},
 		forgejo: func(context.Context, env.Env) (string, []string, error) {
-			return head, []string{"v0.7.1", "v0.7.0", "prod-2026.12.12"}, nil
+			return head, []string{"v0.8.1", "v0.8.0", "prod-2026.12.12"}, nil
 		},
 	}
-	_, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 9}, "owner/homelab", src)
+	_, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 10}, "owner/homelab", src)
 	if err == nil || !strings.Contains(err.Error(), "skips a minor") || !verified {
-		t.Fatalf("v0.9.0 after v0.7.1: %v (verified %v)", err, verified)
+		t.Fatalf("v0.10.0 after v0.8.1: %v (verified %v)", err, verified)
 	}
-	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 7}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "below") {
-		t.Fatalf("v0.7.0 after v0.7.1: %v", err)
+	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 8}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "below") {
+		t.Fatalf("v0.8.0 after v0.8.1: %v", err)
 	}
 	src.forgejo = func(context.Context, env.Env) (string, []string, error) {
 		return "", nil, errors.New("connection refused")
 	}
-	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 7}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "running version") {
+	if _, err := verifyRelease(pushCmd(t), e, release.Version{Minor: 8}, "owner/homelab", src); err == nil || !strings.Contains(err.Error(), "running version") {
 		t.Fatalf("Forgejo unreachable: %v", err)
 	}
-	if out, err := exec.Command("git", "-C", root, "tag", "v0.7.1").CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "-C", root, "tag", "v0.8.1").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	if err := releaseOrder(io.Discard, root, release.Version{Minor: 8}, []string{"v0.7.1"}); err != nil {
-		t.Fatalf("v0.8.0 after v0.7.1: %v", err)
+	if err := releaseOrder(io.Discard, root, release.Version{Minor: 9}, []string{"v0.8.1"}); err != nil {
+		t.Fatalf("v0.9.0 after v0.8.1: %v", err)
 	}
-	if err := releaseOrder(io.Discard, root, release.Version{Minor: 9}, nil); err != nil {
+	if err := releaseOrder(io.Discard, root, release.Version{Minor: 10}, nil); err != nil {
 		t.Fatalf("nothing deployed by tag: %v", err)
 	}
 }
@@ -290,15 +290,15 @@ func TestBreakGlassVersionChecksTheLocalTag(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err == nil || !strings.Contains(err.Error(), "v0.7.0") {
+	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.8.0"), production, verify); err == nil || !strings.Contains(err.Error(), "v0.8.0") {
 		t.Fatalf("no local tag: %v", err)
 	}
-	git("tag", "v0.7.0")
-	if got, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err != nil || got != head {
+	git("tag", "v0.8.0")
+	if got, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.8.0"), production, verify); err != nil || got != head {
 		t.Fatalf("the tag at HEAD: %q, %v", got, err)
 	}
 	git("commit", "-q", "--allow-empty", "-m", "after")
-	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.7.0"), production, verify); err == nil || !strings.Contains(err.Error(), "git checkout v0.7.0") {
+	if _, err := pushCommit(pushCmd(t, "--break-glass=x", "--version=v0.8.0"), production, verify); err == nil || !strings.Contains(err.Error(), "git checkout v0.8.0") {
 		t.Fatalf("the tag elsewhere: %v", err)
 	}
 }

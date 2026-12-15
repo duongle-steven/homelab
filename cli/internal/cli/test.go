@@ -121,7 +121,7 @@ func newTestScopeCmd() *cobra.Command {
 		},
 	}
 	flags := cmd.Flags()
-	flags.StringVar(&base, "base", "origin/dev", "compare HEAD with this ref (merge base)")
+	flags.StringVar(&base, "base", "origin/master", "compare HEAD with this ref (merge base)")
 	flags.BoolVar(&alone, "alone", false, "print the labels of the specs that run alone, after the main run")
 	flags.BoolVar(&each, "each", false, "with --alone, one label per line, each its own run")
 	flags.BoolVar(&full, "full", false, "the whole suite")
@@ -210,7 +210,7 @@ func newTestChartsCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&base, "base", "origin/dev", "compare HEAD with this ref (merge base)")
+	cmd.Flags().StringVar(&base, "base", "origin/master", "compare HEAD with this ref (merge base)")
 	cmd.Flags().BoolVar(&all, "all", false, "every chart and app file")
 	return cmd
 }

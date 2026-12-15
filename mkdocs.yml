@@ -5,7 +5,7 @@ site_url: https://homelab.hoangduong.dev/
 # The design records (specs, plans, deferred minors) stay in the repository, off the site (docs/superpowers/README.md)
 exclude_docs: |
   superpowers/
-copyright: Copyright &copy; 2020 - 2024 Khue Doan
+copyright: Copyright &copy; 2020 - 2024 Khue Doan, &copy; 2026 Steven Le
 
 repo_url: https://github.com/duongle-steven/homelab
 

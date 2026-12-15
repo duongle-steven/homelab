@@ -129,7 +129,7 @@ var _ = Describe("ForgejoDeploy", Label("sandbox", "testbed", "forgejo", "deploy
 // At every release Argo CD reads ops/homelab on Forgejo, with the argocd user's read-only token and through the mesh's
 // allow for its repo server. A temporary Application proves that path; the switch of a whole cluster from the seed happens
 // once and stays unproven (docs/superpowers/specs/2026-11-02-testbed-design.md)
-var _ = Describe("ForgejoArgoCDSyncs", Label("sandbox", "testbed", "forgejo"), func() {
+var _ = Describe("ForgejoArgoCDSyncs", Label("sandbox", "testbed", "forgejo"), Serial, func() {
 	It("lets Argo CD sync ops/homelab", func(ctx SpecContext) {
 		waitForApp(ctx, "https://"+forgejoHost+"/api/healthz")
 		lab(ctx, "infra", "forgejo", "sync", "--env", labEnv)
