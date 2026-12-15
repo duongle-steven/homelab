@@ -73,8 +73,9 @@ it reaches the scheduled entries' secrets (ntfy's, zot's `ci` password), not the
 - No successful run for three days alerts (`SecretRotationOverdue`).
 - A run the cluster missed (it was off at 03:00) starts as soon as it is back, often before OpenBao: it waits up to
   15 minutes for OpenBao before it fails.
-- Production's image comes from GitHub Actions (`lab-image`, on `master` when `cli/` changes): set its digest in
-  `platform/secrets-rotation/values.yaml` after the release; the CronJob stays suspended until then.
+- Production's image comes from GitHub Actions (`lab-image`, on `master` when `cli/` changes): after a release that
+  changes `cli/`, check its signature (`cosign verify`, [supply chain](supply-chain.md)) and set its digest in
+  `platform/secrets-rotation/values.yaml`; an empty value suspends the CronJob.
 
 ## A new secret
 
