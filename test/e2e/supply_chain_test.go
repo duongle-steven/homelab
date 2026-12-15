@@ -74,10 +74,11 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 		cosign(ctx, env, password, "login", registryHost, "-u", "ci", "--password-stdin")
 		repo := registryHost + "/supply-chain-test"
 		signed, unsigned := repo+":signed", repo+":unsigned"
-		// One platform: the whole index costs a Docker Hub pull per manifest against its anonymous limit; OCI images, the
-		// only kind zot takes by default (ghcr.io's containerd/busybox is Docker's format)
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "docker.io/library/busybox:1.37.0", signed)
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "docker.io/library/busybox:1.36.1", unsigned)
+		// From Google's Docker Hub mirror (the same OCI index and digest): the runner copies it itself, outside the
+		// sandbox's caches, and Docker Hub's anonymous limit refused it once three processes ran (14i). One platform; OCI
+		// images, the only kind zot takes by default (ghcr.io's containerd/busybox is Docker's format)
+		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "mirror.gcr.io/library/busybox:1.37.0", signed)
+		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", "mirror.gcr.io/library/busybox:1.36.1", unsigned)
 		cosign(ctx, env, "", "generate-key-pair", "--output-key-prefix", filepath.Join(dir, "cosign"))
 		// No transparency log: the policy below ignores it, and a throwaway key's entry in the public Rekor made the spec
 		// depend on sigstore.dev (its 500 failed release 3's sandbox)
