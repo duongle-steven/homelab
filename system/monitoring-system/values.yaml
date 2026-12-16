@@ -322,7 +322,7 @@ kube-prometheus-stack:
                 message: '{{ `{{ template "homelab.text" . }}` }}'
                 priority: '{{ `{{ template "homelab.priority" . }}` }}'
           # The second path, for when ntfy is down and the cluster is up: the bot token and the chat id from
-          # OpenBao (docs/how-to-guides/alerts.md), read at every notification. Plain text: the same text as ntfy's,
+          # OpenBao (docs/how-to/operate/alerts.md), read at every notification. Plain text: the same text as ntfy's,
           # with nothing to escape
           telegram_configs:
             - bot_token_file: /etc/alertmanager/secrets/telegram/bot-token

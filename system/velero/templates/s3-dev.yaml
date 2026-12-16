@@ -27,7 +27,7 @@ metadata:
   name: s3
   namespace: {{ $.Release.Namespace }}
   labels:
-    # The backups themselves (docs/how-to-guides/backup-and-restore.md)
+    # The backups themselves (docs/how-to/operate/backup-and-restore.md)
     homelab/backup: none
 spec:
   accessModes: [ReadWriteOnce]

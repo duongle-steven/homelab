@@ -80,7 +80,7 @@ check() {
 			(cd cli && gosec -exclude-generated -exclude=G101,G118,G122,G204,G304,G703 \
 				-nosec-require-rules -nosec-require-justification -quiet ./...) ;;
 		# A breaking commit (type!: or BREAKING CHANGE:) needs an Upgrade: footer, and so does a pull request labelled major
-		# (Renovate's major bumps): docs/how-to-guides/releases.md. A new branch's push (forty zeros) has no range
+		# (Renovate's major bumps): docs/how-to/operate/releases.md. A new branch's push (forty zeros) has no range
 		upgrade-notes)
 			base="${BASE:-origin/master}"
 			if [ "$base" = 0000000000000000000000000000000000000000 ]; then

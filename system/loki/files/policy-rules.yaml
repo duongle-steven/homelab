@@ -14,4 +14,4 @@ groups:
           source: kyverno
         annotations:
           summary: 'A {{ $labels.kind }} admitted in {{ $labels.namespace }} breaks {{ $labels.policy }}'
-          description: 'Kyverno admitted it in Audit. Fix the workload, or add a PolicyException beside it with its homelab/reason and a sync wave before it (docs/how-to-guides/policy.md). Explore (Loki): {service_name="kubernetes-events"} |= "PolicyViolation" |= "{{ $labels.namespace }}"'
+          description: 'Kyverno admitted it in Audit. Fix the workload, or add a PolicyException beside it with its homelab/reason and a sync wave before it (docs/how-to/operate/policy.md). Explore (Loki): {service_name="kubernetes-events"} |= "PolicyViolation" |= "{{ $labels.namespace }}"'

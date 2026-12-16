@@ -1,4 +1,4 @@
-# OpenBao's hourly raft snapshot, the consistent copy of every secret (docs/how-to-guides/backup-and-restore.md): written
+# OpenBao's hourly raft snapshot, the consistent copy of every secret (docs/how-to/operate/backup-and-restore.md): written
 # into its own volume, labelled for Velero's daily off-site copy, while the raft volume itself is not copied. The job
 # logs in with role snapshot (policy snapshot: read sys/storage/raft/snapshot) through a token for audience openbao.
 apiVersion: v1

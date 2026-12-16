@@ -11,7 +11,7 @@ openbao:
     dataStorage:
       size: 1Gi
       # Not copied as files: its hourly raft snapshot (openbao-snapshots) is the consistent copy
-      # (docs/how-to-guides/backup-and-restore.md)
+      # (docs/how-to/operate/backup-and-restore.md)
       labels:
         homelab/backup: none
     # OpenTofu's unit infra/<env>/openbao writes this Secret; the pod waits for it
@@ -27,7 +27,7 @@ openbao:
       enabled: true
       # The chart passes this through Helm's tpl: OpenBao's own template (policy apps) is wrapped in {{` `}}.
       # Self-initialisation runs once, on an empty storage; changing it later needs the admin role
-      # (docs/concepts/secrets-management.md). HOSTNAME is replaced by the pod name at start.
+      # (docs/explanation/secrets-management.md). HOSTNAME is replaced by the pod name at start.
       config: |
         ui = false
         disable_mlock = true
@@ -45,7 +45,7 @@ openbao:
         }
 
         # Every request and response, to stdout: the OpenTelemetry agent sends these lines to Loki as service openbao-audit (system/opentelemetry;
-        # docs/how-to-guides/security-logs.md). Secret values are HMACed (no log_raw). Declared here, so OpenBao
+        # docs/how-to/operate/security-logs.md). Secret values are HMACed (no log_raw). Declared here, so OpenBao
         # creates it at every start, and API administrators cannot point an audit device at a file or a socket. If
         # every audit device fails OpenBao refuses requests; stdout does not fill up.
         audit "file" "stdout" {

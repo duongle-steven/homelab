@@ -1,6 +1,6 @@
 # lab cluster shutdown's marker outlives its welcome: the nodes' cluster-startup removes it within about 30 minutes of a
 # majority returning, so this means it failed and CronJobs (backups, rotation) stay suspended. A node that never returns
-# is KubeNodeNotReady's. docs/how-to-guides/power.md
+# is KubeNodeNotReady's. docs/how-to/operate/power.md
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -21,4 +21,4 @@ spec:
             description: >-
               kube-system/cluster-shutdown is over two hours old: the nodes' startup never finished, or a shutdown failed
               and left the nodes up with what it stopped still stopped. See journalctl -u cluster-startup on a node, or
-              run lab cluster startup (docs/how-to-guides/power.md).
+              run lab cluster startup (docs/how-to/operate/power.md).

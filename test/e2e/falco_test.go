@@ -178,7 +178,7 @@ var _ = Describe("Falco", Label("sandbox", "falco"), func() {
 
 // On the testbed's three NixOS nodes: Falco runs on each with the modern eBPF probe, and a dropped binary is reported
 // (the testbed has no Loki: the pods' logs are read directly). Run by hand with system/falco added to the testbed's list:
-// the layer breaks this workstation's bar (docs/installation/testbed.md)
+// the layer breaks this workstation's bar (docs/how-to/install/testbed.md)
 var _ = Describe("TestbedFalco", Label("testbed", "falco"), func() {
 	It("watches every node", func(ctx SpecContext) {
 		var ds struct {

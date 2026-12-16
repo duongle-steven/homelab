@@ -1,4 +1,4 @@
-# Off-site copies of the volumes labelled homelab/backup (docs/how-to-guides/backup-and-restore.md): CSI snapshots moved
+# Off-site copies of the volumes labelled homelab/backup (docs/how-to/operate/backup-and-restore.md): CSI snapshots moved
 # into a Kopia repository on R2 by Velero's data mover. Volumes only: git rebuilds every other resource.
 velero:
   # Pod Security restricted (system/kyverno); the user is the image's (templates/policy-exception.yaml)

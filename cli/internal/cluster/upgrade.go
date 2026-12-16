@@ -91,7 +91,7 @@ func upgrade(ctx context.Context, cfg config, nodes upgrader, progress io.Writer
 			return fmt.Errorf("%s: flannel backend: %w", node.name, err)
 		}
 		if running != wanted {
-			return fmt.Errorf("%s: flannel backend changes from %s to %s: k3s needs every node switched at once; reinstall the cluster (docs/installation/production/deployment.md)", node.name, running, wanted)
+			return fmt.Errorf("%s: flannel backend changes from %s to %s: k3s needs every node switched at once; reinstall the cluster (docs/how-to/install/production/deployment.md)", node.name, running, wanted)
 		}
 		_, _ = fmt.Fprintf(progress, "%s: upgrading\n", node.name)
 		gate := struct {

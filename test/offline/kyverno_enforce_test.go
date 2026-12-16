@@ -138,7 +138,7 @@ func TestPolicyExceptionAdmission(t *testing.T) {
 		// leaves the spec alone is let through, or Argo CD's prune never finishes
 		assert.Contains(t, expression, "(request.operation == 'UPDATE' && object.spec == oldObject.spec)")
 		assert.NotContains(t, expression, "argocd-server", "live edits in Argo CD's UI never create an exception")
-		assert.Contains(t, q(vap+` | .spec.validations[0].message`), "docs/how-to-guides/policy.md")
+		assert.Contains(t, q(vap+` | .spec.validations[0].message`), "docs/how-to/operate/policy.md")
 		binding := `select(.kind == "ValidatingAdmissionPolicyBinding" and .metadata.name == "policy-exception-admission")`
 		assert.Equal(t, "policy-exception-admission", q(binding+` | .spec.policyName`))
 		assert.Equal(t, "Deny", q(binding+` | .spec.validationActions | join(",")`))

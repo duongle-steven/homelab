@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fails when the commits a change brings ($BASE..HEAD) hold a secret gitleaks recognises (.gitleaks.toml: its default
-# rules). Only those commits: the history before them is not this check's (docs/how-to-guides/ci.md). A new branch's
+# rules). Only those commits: the history before them is not this check's (docs/how-to/operate/ci.md). A new branch's
 # first push has no BASE (GitHub's before is forty zeros): HEAD's own commit is scanned. Findings are redacted.
 set -eu
 case "${BASE:-}" in

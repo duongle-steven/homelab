@@ -247,7 +247,7 @@ func ProofGate(ctx context.Context, root, repository, proofEnv, deployed, releas
 		found = fmt.Sprintf("has no mark on the %d commits asked about, an older one goes unseen, and has not proved", maxProofChecks)
 	}
 	return fmt.Errorf("%s %s what %.12s changes (%s): run just %s with %.12s checked out, or --skip-proof=<reason> "+
-		"(docs/installation/testbed.md)", proofEnv, found, release, strings.Join(hits, ", "), proofEnv, release)
+		"(docs/how-to/install/testbed.md)", proofEnv, found, release, strings.Join(hits, ", "), proofEnv, release)
 }
 
 // SkipProofReason refuses a --skip-proof without a reason someone can read later

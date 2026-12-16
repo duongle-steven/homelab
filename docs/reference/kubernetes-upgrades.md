@@ -5,7 +5,7 @@ The homelab runs one Kubernetes minor everywhere: the sandbox's k3d image (`ranc
 `infra/_modules/metal/flake/profiles/k3s-server.nix`). A patch can differ for a while: Renovate bumps the image as soon
 as k3s releases, the nodes follow when nixpkgs packages it (their weekly lock). A minor moves both in one pull request,
 one minor at a time on a running cluster, and waits for approval on Renovate's Dependency Dashboard
-(`docs/how-to-guides/renovate.md`).
+(`docs/how-to/operate/renovate.md`).
 
 ## Before a new minor
 
@@ -26,7 +26,7 @@ sandbox, v1.37.2+k3s1 on the nodes, containerd v2.3.7-k3s1 in both).
 - **The kubelet's flags.** `profiles/k3s-server.nix` and `k3d.yaml` pass the same flags (audit, `seccomp-default`,
   `pod-max-pids`, `service-account-extend-token-expiration`): check none is removed (`TestScanHardeningFlags`).
 - **kube-bench.** The vendored `k3s-cis-1.11` maps to no benchmark for 1.37 already; check whether a newer benchmark
-  covers the new minor (`docs/how-to-guides/cluster-scan.md`).
+  covers the new minor (`docs/how-to/operate/cluster-scan.md`).
 - **kubectl in images.** `alpine/kubectl` (Istio's watchdog, Velero) stays within one minor of the API server.
 
 ## Kubernetes 1.38

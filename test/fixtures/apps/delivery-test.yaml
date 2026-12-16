@@ -1,5 +1,5 @@
 # Sandbox only (system/argocd/values-dev.yaml): the app road end to end for the spec AppDelivery
-# (docs/how-to-guides/app-delivery.md). Its repository ci/delivery-test comes from Backstage's template during the spec;
+# (docs/how-to/operate/app-delivery.md). Its repository ci/delivery-test comes from Backstage's template during the spec;
 # until Kargo's first promotion (ops/releases/delivery-test.yaml) it runs Argo Rollouts' demo image
 defaultPodOptions:
   securityContext:

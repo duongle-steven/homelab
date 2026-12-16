@@ -37,7 +37,7 @@ resource "tailscale_tailnet_settings" "tailnet" {
   users_role_allowed_to_join_external_tailnet = "none"
 }
 
-# docs/how-to-guides/lan-dns.md: Blocky for everything, Mullvad when Blocky does not answer, the domain only to Blocky
+# docs/how-to/operate/lan-dns.md: Blocky for everything, Mullvad when Blocky does not answer, the domain only to Blocky
 resource "tailscale_dns_configuration" "dns" {
   magic_dns          = true
   override_local_dns = true

@@ -1,4 +1,4 @@
-# The sandbox on a GitHub-hosted runner (docs/how-to-guides/ci.md), after the caller checked out the commit and installed
+# The sandbox on a GitHub-hosted runner (docs/how-to/operate/ci.md), after the caller checked out the commit and installed
 # Nix with its cache: prepare the runner, run just dev --revision <that commit> with the caller's arguments in the dev
 # shell, and keep the cluster's state when it fails.
 # Callers: sandbox.yaml (dispatch), sandbox-label.yaml (pull requests on the label) and sandbox-rc.yaml (release

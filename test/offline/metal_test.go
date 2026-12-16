@@ -612,7 +612,7 @@ func TestNoRebootDaemon(t *testing.T) {
 	assert.Empty(t, strings.TrimSpace(string(out)), "a reboot sentinel for another distribution")
 }
 
-// containerd pulls our images from zot by name (docs/how-to-guides/app-delivery.md): until LAN DNS, every node resolves
+// containerd pulls our images from zot by name (docs/how-to/operate/app-delivery.md): until LAN DNS, every node resolves
 // registry.<domain> to the LAN Gateway's VIP itself
 func TestMetalRegistryHost(t *testing.T) {
 	for name, node := range metalEval(t) {

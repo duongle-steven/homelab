@@ -1,0 +1,8 @@
+# Tutorial: a tour of the homelab
+
+A guided tour of the homelab on your own sandbox. It goes in dependency order: GitOps, the network and mesh,
+secrets, identity, policy, observability, storage and backups, CI and delivery, then the apps. Each chapter builds
+only what it needs with `just dev`, shows where that part lives in the repository, and ends with a "check yourself"
+section of questions and commands.
+
+Start with [the sandbox](../how-to/install/sandbox.md).

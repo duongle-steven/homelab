@@ -21,7 +21,7 @@ func TestRookCephAES256K(t *testing.T) {
 	}
 }
 
-// The testbed's Ceph does without what nothing there reads (docs/installation/testbed.md, 2026-11-26): settled, Ceph
+// The testbed's Ceph does without what nothing there reads (docs/how-to/install/testbed.md, 2026-11-26): settled, Ceph
 // took 0.9 of a core across the VMs, more than anything else. No dashboard, no device health (SMART on virtual disks),
 // and the daemons' liveness probes, each a Python ceph call, every 30 s instead of 10; production keeps them all
 func TestTestbedCephLighter(t *testing.T) {

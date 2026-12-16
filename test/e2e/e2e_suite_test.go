@@ -163,7 +163,7 @@ func refreshExternalSecrets(ctx SpecContext) {
 }
 
 // syncForgejo runs lab infra forgejo sync once Forgejo answers, at most 15 minutes, as production's deploy does
-// before Argo CD reads Forgejo: our apps' versions come from ops/releases (docs/how-to-guides/app-delivery.md), which
+// before Argo CD reads Forgejo: our apps' versions come from ops/releases (docs/how-to/operate/app-delivery.md), which
 // Applications read from their first sync. A Forgejo that never answers leaves its specs to fail on their own
 func syncForgejo(ctx SpecContext) {
 	// Forgejo is group git's: a run without it has nothing to sync (waiting cost every such run 15 minutes)

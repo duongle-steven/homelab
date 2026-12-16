@@ -11,7 +11,7 @@ terraform {
   before_hook "tailscale_oauth_client" {
     commands = ["plan", "apply", "destroy", "import", "refresh"]
     execute = ["sh", "-c", <<-EOT
-      [ -n "$TAILSCALE_OAUTH_CLIENT_ID" ] && [ -n "$TAILSCALE_OAUTH_CLIENT_SECRET" ] || { echo 'TAILSCALE_OAUTH_CLIENT_ID and TAILSCALE_OAUTH_CLIENT_SECRET are not set: see docs/installation/production/external-resources.md (~/.config/homelab/tailscale.env)' >&2; exit 1; }
+      [ -n "$TAILSCALE_OAUTH_CLIENT_ID" ] && [ -n "$TAILSCALE_OAUTH_CLIENT_SECRET" ] || { echo 'TAILSCALE_OAUTH_CLIENT_ID and TAILSCALE_OAUTH_CLIENT_SECRET are not set: see docs/how-to/install/production/external-resources.md (~/.config/homelab/tailscale.env)' >&2; exit 1; }
     EOT
     ]
   }

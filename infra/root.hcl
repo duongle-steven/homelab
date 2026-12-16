@@ -153,7 +153,7 @@ terraform {
     commands = local.state_commands
     if       = local.production
     execute = ["sh", "-c", <<-EOT
-      [ "$HOMELAB_SECRETS" = production ] || { echo 'run production through scripts/with-secrets (just infra deploy production does): docs/installation/production/external-resources.md' >&2; exit 1; }
+      [ "$HOMELAB_SECRETS" = production ] || { echo 'run production through scripts/with-secrets (just infra deploy production does): docs/how-to/install/production/external-resources.md' >&2; exit 1; }
     EOT
     ]
   }
@@ -176,7 +176,7 @@ terraform {
   before_hook "state_passphrase" {
     commands = local.state_commands
     execute = ["sh", "-c", <<-EOT
-      [ -n "$HOMELAB_STATE_PASSPHRASE" ] || { echo 'HOMELAB_STATE_PASSPHRASE is not set: see docs/installation/production/external-resources.md (~/.config/homelab/local-state.env, production through scripts/with-secrets)' >&2; exit 1; }
+      [ -n "$HOMELAB_STATE_PASSPHRASE" ] || { echo 'HOMELAB_STATE_PASSPHRASE is not set: see docs/how-to/install/production/external-resources.md (~/.config/homelab/local-state.env, production through scripts/with-secrets)' >&2; exit 1; }
       # One fallback only: unencrypted (MIGRATE) or the old passphrase (PREVIOUS)
       [ "$HOMELAB_STATE_MIGRATE" != 1 ] || [ -z "$HOMELAB_STATE_PASSPHRASE_PREVIOUS" ] || { echo 'HOMELAB_STATE_MIGRATE and HOMELAB_STATE_PASSPHRASE_PREVIOUS cannot both be set' >&2; exit 1; }
     EOT

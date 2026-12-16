@@ -2,7 +2,7 @@
 # Keeps the newest KEEP completed backups of each schedule and of each app (lab backup push labels them homelab/app)
 # and deletes the older ones; a failed backup is never counted and goes once a newer one of its group completed.
 # Retention is by count, never by age, and runs only while location default is ReadWrite: a cluster that was down for
-# months, or a fresh one before lab backup enable, deletes nothing (docs/how-to-guides/backup-and-restore.md).
+# months, or a fresh one before lab backup enable, deletes nothing (docs/how-to/operate/backup-and-restore.md).
 set -eu
 keep=${KEEP:-30}
 ns=${NAMESPACE:-velero}

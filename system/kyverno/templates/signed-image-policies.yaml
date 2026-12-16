@@ -2,7 +2,7 @@
 {{- range $name, $i := .Values.signedImages.images }}
 # {{ $i.what }} is signed keyless by .github/workflows/{{ $i.workflow }} on master, with its SBOM attested (SPDX): a pod
 # running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Refused at
-# admission since the first release signed (v0.8.0) (docs/how-to-guides/supply-chain.md)
+# admission since the first release signed (v0.8.0) (docs/how-to/operate/supply-chain.md)
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy

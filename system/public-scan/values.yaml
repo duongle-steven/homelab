@@ -1,5 +1,5 @@
 # nuclei against the public hosts every week, from inside the cluster through public DNS and Cloudflare, as an
-# outsider's requests arrive (docs/how-to-guides/public-surface.md)
+# outsider's requests arrive (docs/how-to/operate/public-surface.md)
 image: docker.io/projectdiscovery/nuclei:v3.11.1@sha256:582d5546902e67052097cb2d07296c642d50a1afc5e44623cb038845df9a32eb
 # nuclei's templates: a release, checked against its sha256 before use (GitHub's tarball of the tag)
 templates:

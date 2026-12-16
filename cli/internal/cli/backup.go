@@ -22,7 +22,7 @@ func newBackupCmd() *cobra.Command {
 	group := &cobra.Command{
 		Use:   "backup",
 		Short: "Off-site backups with Velero: list, enable, push one app, restore",
-		Long: "Velero copies the volumes labelled homelab/backup off-site (docs/how-to-guides/backup-and-restore.md). Every new " +
+		Long: "Velero copies the volumes labelled homelab/backup off-site (docs/how-to/operate/backup-and-restore.md). Every new " +
 			"cluster starts read-only: nothing is written or deleted until lab backup enable.",
 	}
 	group.PersistentFlags().String("env", "production", "production, or sandbox")
@@ -182,7 +182,7 @@ func newBackupCmd() *cobra.Command {
 				if err := c.RestoreCluster(ctx, plan); err != nil {
 					return err
 				}
-				_, err = fmt.Fprintln(out, "Restored. In production, run just infra deploy production now: the restored Forgejo serves ops/homelab as it was at the backup. Then check the apps (docs/how-to-guides/backup-and-restore.md) and run lab backup enable.")
+				_, err = fmt.Fprintln(out, "Restored. In production, run just infra deploy production now: the restored Forgejo serves ops/homelab as it was at the backup. Then check the apps (docs/how-to/operate/backup-and-restore.md) and run lab backup enable.")
 				return err
 			}
 			app := args[0]

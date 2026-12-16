@@ -176,10 +176,6 @@ argocd-apps:
                           - path: system/csi-hostpath
                             exclude: true
                           - path: platform/*
-                          # Until the first release builds its image and platform/backstage/values.yaml pins its digest
-                          # (CLAUDE.md, before the first production deploy)
-                          - path: platform/backstage
-                            exclude: true
                           # Behind the stage (the generator below)
                           - path: system/public-scan
                             exclude: true
@@ -331,7 +327,7 @@ argocd-apps:
     apps:
       namespace: argocd
       # The VPN routers need NET_ADMIN: privileged under Pod Security Admission (their PolicyExceptions say why)
-      # Our apps on the app road (docs/how-to-guides/app-delivery.md; the releases source's list too): Kargo may sync
+      # Our apps on the app road (docs/how-to/operate/app-delivery.md; the releases source's list too): Kargo may sync
       # the Application, and the namespace is a Kargo project's
       templatePatch: |
         {{- if has (.path.filename | trimSuffix ".yaml") (list "tailscale" "wireguard") }}
@@ -412,7 +408,7 @@ argocd-apps:
                 releaseName: '{{ .path.filename | trimSuffix ".yaml" }}'
                 valueFiles:
                   - '$values/{{ .path.path }}/{{ .path.filename }}'
-                  # Our apps on the app road: the version Kargo promoted (docs/how-to-guides/app-delivery.md); missing
+                  # Our apps on the app road: the version Kargo promoted (docs/how-to/operate/app-delivery.md); missing
                   # before the first promotion, and for every other app (its releases source is this repository)
                   - '$releases/{{ .path.filename }}'
                 ignoreMissingValueFiles: true

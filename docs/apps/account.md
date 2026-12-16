@@ -29,5 +29,5 @@ An app that sends you back with an error after Kanidm is usually one your groups
 
 ## Lost every passkey
 
-An admin sends a new link (`scripts/onboard-user --reset`, in [user onboarding](../getting-started/user-onboarding.md)).
+An admin sends a new link (`scripts/onboard-user --reset`, in [user onboarding](../how-to/extend/onboard-a-user.md)).
 Your data in the apps stays: only the way you sign in changes.

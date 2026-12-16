@@ -27,7 +27,7 @@ func TestIstioTracingRender(t *testing.T) {
 	}
 }
 
-// The testbed caps istiod at its two replicas (docs/installation/testbed.md, 2026-11-26): under the suite's load its HPA
+// The testbed caps istiod at its two replicas (docs/how-to/install/testbed.md, 2026-11-26): under the suite's load its HPA
 // went to five on three 4-vCPU VMs, taking CPU from etcd and Ceph; production keeps room to scale
 func TestIstiodReplicasPerEnvironment(t *testing.T) {
 	for env, max := range map[string]string{"": "5", "testbed": "2"} {

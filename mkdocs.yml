@@ -40,23 +40,62 @@ markdown_extensions:
   - pymdownx.tabbed:
       alternate_style: true
 
+plugins:
+  - search
+  # 18a-1 moved these pages: their old URLs keep working (test/offline/docs_paths_test.go)
+  - redirects:
+      redirect_maps:
+        concepts/certificate-management.md: explanation/certificate-management.md
+        concepts/development-shell.md: explanation/development-shell.md
+        concepts/pxe-boot.md: explanation/pxe-boot.md
+        concepts/secrets-management.md: explanation/secrets-management.md
+        concepts/testing.md: explanation/testing.md
+        getting-started/user-onboarding.md: how-to/extend/onboard-a-user.md
+        getting-started/vpn-setup.md: how-to/install/vpn-setup.md
+        how-to-guides/add-or-remove-nodes.md: how-to/operate/add-or-remove-nodes.md
+        how-to-guides/alerts.md: how-to/operate/alerts.md
+        how-to-guides/alternate-dns-setup.md: how-to/operate/alternate-dns-setup.md
+        how-to-guides/app-delivery.md: how-to/operate/app-delivery.md
+        how-to-guides/backstage.md: how-to/operate/backstage.md
+        how-to-guides/backup-and-restore.md: how-to/operate/backup-and-restore.md
+        how-to-guides/blog.md: how-to/operate/blog.md
+        how-to-guides/ci.md: how-to/operate/ci.md
+        how-to-guides/cluster-scan.md: how-to/operate/cluster-scan.md
+        how-to-guides/deploy-to-forgejo.md: how-to/operate/deploy-to-forgejo.md
+        how-to-guides/expose-services-to-the-internet.md: how-to/operate/expose-services-to-the-internet.md
+        how-to-guides/glance.md: how-to/operate/glance.md
+        how-to-guides/in-cluster-ci.md: how-to/operate/in-cluster-ci.md
+        how-to-guides/kiali.md: how-to/operate/kiali.md
+        how-to-guides/lan-dns.md: how-to/operate/lan-dns.md
+        how-to-guides/logs.md: how-to/operate/logs.md
+        how-to-guides/media-management.md: how-to/operate/media-management.md
+        how-to-guides/policy.md: how-to/operate/policy.md
+        how-to-guides/power.md: how-to/operate/power.md
+        how-to-guides/public-surface.md: how-to/operate/public-surface.md
+        how-to-guides/releases.md: how-to/operate/releases.md
+        how-to-guides/renovate.md: how-to/operate/renovate.md
+        how-to-guides/runtime-detection.md: how-to/operate/runtime-detection.md
+        how-to-guides/sandbox-tests.md: how-to/operate/sandbox-tests.md
+        how-to-guides/secrets-rotation.md: how-to/operate/secrets-rotation.md
+        how-to-guides/security-logs.md: how-to/operate/security-logs.md
+        how-to-guides/single-node-cluster-adjustments.md: how-to/operate/single-node-cluster-adjustments.md
+        how-to-guides/supply-chain.md: how-to/operate/supply-chain.md
+        how-to-guides/traces.md: how-to/operate/traces.md
+        how-to-guides/troubleshooting/pxe-boot.md: how-to/troubleshoot/pxe-boot.md
+        how-to-guides/updating-documentation.md: how-to/extend/write-the-docs.md
+        installation/post-installation.md: how-to/install/post-installation.md
+        installation/production/configuration.md: how-to/install/production/configuration.md
+        installation/production/deployment.md: how-to/install/production/deployment.md
+        installation/production/external-resources.md: how-to/install/production/external-resources.md
+        installation/production/first-deploy.md: how-to/install/production/first-deploy.md
+        installation/production/prerequisites.md: how-to/install/production/prerequisites.md
+        installation/sandbox.md: how-to/install/sandbox.md
+        installation/staging.md: how-to/install/staging.md
+        installation/testbed.md: how-to/install/testbed.md
+
 nav:
   - Home: index.md
-  - Installation:
-    - installation/sandbox.md
-    - installation/testbed.md
-    - installation/staging.md
-    - Production:
-      - installation/production/prerequisites.md
-      - installation/production/external-resources.md
-      - installation/production/configuration.md
-      - installation/production/deployment.md
-      - installation/production/first-deploy.md
-    - installation/post-installation.md
-  - Getting started:
-    - getting-started/vpn-setup.md
-    - getting-started/user-onboarding.md
-  - Using the apps:
+  - Use the apps:
     - apps/index.md
     - apps/account.md
     - apps/matrix.md
@@ -64,45 +103,65 @@ nav:
     - apps/paperless.md
     - apps/opencloud.md
     - apps/small-tools.md
-  - Concepts:
-    - concepts/pxe-boot.md
-    - concepts/secrets-management.md
-    - concepts/certificate-management.md
-    - concepts/development-shell.md
-    - concepts/testing.md
+  - Use the tools:
+    - tools/index.md
+  - Tutorial:
+    - tutorial/index.md
   - How-to guides:
-    - how-to-guides/alternate-dns-setup.md
-    - how-to-guides/lan-dns.md
-    - how-to-guides/expose-services-to-the-internet.md
-    - how-to-guides/backup-and-restore.md
-    - how-to-guides/alerts.md
-    - how-to-guides/secrets-rotation.md
-    - how-to-guides/logs.md
-    - how-to-guides/security-logs.md
-    - how-to-guides/traces.md
-    - how-to-guides/runtime-detection.md
-    - how-to-guides/kiali.md
-    - how-to-guides/policy.md
-    - how-to-guides/supply-chain.md
-    - how-to-guides/cluster-scan.md
-    - how-to-guides/public-surface.md
-    - how-to-guides/sandbox-tests.md
-    - how-to-guides/ci.md
-    - how-to-guides/deploy-to-forgejo.md
-    - how-to-guides/releases.md
-    - how-to-guides/renovate.md
-    - how-to-guides/in-cluster-ci.md
-    - how-to-guides/backstage.md
-    - how-to-guides/glance.md
-    - how-to-guides/app-delivery.md
-    - how-to-guides/blog.md
-    - how-to-guides/add-or-remove-nodes.md
-    - how-to-guides/power.md
-    - how-to-guides/single-node-cluster-adjustments.md
-    - how-to-guides/media-management.md
-    - how-to-guides/updating-documentation.md
-    - Troubleshooting:
-      - how-to-guides/troubleshooting/pxe-boot.md
+    - Install:
+      - how-to/install/sandbox.md
+      - how-to/install/testbed.md
+      - how-to/install/staging.md
+      - Production:
+        - how-to/install/production/prerequisites.md
+        - how-to/install/production/external-resources.md
+        - how-to/install/production/configuration.md
+        - how-to/install/production/deployment.md
+        - how-to/install/production/first-deploy.md
+      - how-to/install/post-installation.md
+      - how-to/install/vpn-setup.md
+    - Operate:
+      - how-to/operate/sandbox-tests.md
+      - how-to/operate/ci.md
+      - how-to/operate/releases.md
+      - how-to/operate/deploy-to-forgejo.md
+      - how-to/operate/renovate.md
+      - how-to/operate/in-cluster-ci.md
+      - how-to/operate/app-delivery.md
+      - how-to/operate/backstage.md
+      - how-to/operate/blog.md
+      - how-to/operate/glance.md
+      - how-to/operate/alerts.md
+      - how-to/operate/logs.md
+      - how-to/operate/traces.md
+      - how-to/operate/security-logs.md
+      - how-to/operate/kiali.md
+      - how-to/operate/policy.md
+      - how-to/operate/runtime-detection.md
+      - how-to/operate/supply-chain.md
+      - how-to/operate/cluster-scan.md
+      - how-to/operate/public-surface.md
+      - how-to/operate/expose-services-to-the-internet.md
+      - how-to/operate/lan-dns.md
+      - how-to/operate/alternate-dns-setup.md
+      - how-to/operate/backup-and-restore.md
+      - how-to/operate/secrets-rotation.md
+      - how-to/operate/power.md
+      - how-to/operate/add-or-remove-nodes.md
+      - how-to/operate/single-node-cluster-adjustments.md
+      - how-to/operate/media-management.md
+    - Extend:
+      - how-to/extend/onboard-a-user.md
+      - how-to/extend/write-the-docs.md
+    - Troubleshoot:
+      - how-to/troubleshoot/pxe-boot.md
+  - Explanation:
+    - explanation/index.md
+    - explanation/secrets-management.md
+    - explanation/certificate-management.md
+    - explanation/testing.md
+    - explanation/development-shell.md
+    - explanation/pxe-boot.md
   - Reference:
     - Architecture:
       - reference/architecture/overview.md

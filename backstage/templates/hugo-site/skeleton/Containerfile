@@ -1,4 +1,4 @@
-# Built by the golden path (docs/how-to-guides/in-cluster-ci.md): Hugo builds the site, and the image keeps only the
+# Built by the golden path (docs/how-to/operate/in-cluster-ci.md): Hugo builds the site, and the image keeps only the
 # site and static-web-server, as a numeric non-root user on 8080. Every download is pinned and checked; bump a version
 # with its sha256 (Hugo's release checksums, the theme archive's own hash)
 FROM docker.io/library/debian:13.8-slim AS build

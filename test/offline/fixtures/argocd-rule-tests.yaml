@@ -25,7 +25,7 @@ tests:
               duration: "90300"
               description: >-
                 Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
-                auto-sync back on (docs/how-to-guides/policy.md).
+                auto-sync back on (docs/how-to/operate/policy.md).
   # The controller's pod moves to another node: argocd_app_info is gone for twenty minutes. The reminder keeps firing
   # with the duration it last knew (keep_firing_for), then counts on from the switch
   - name: a controller restart neither resolves nor restarts it
@@ -47,7 +47,7 @@ tests:
               duration: "93600"
               description: >-
                 Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
-                auto-sync back on (docs/how-to-guides/policy.md).
+                auto-sync back on (docs/how-to/operate/policy.md).
       - alertname: ArgoCDAutoSyncPaused
         eval_time: 29h
         exp_alerts:
@@ -57,7 +57,7 @@ tests:
               duration: "97500"
               description: >-
                 Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
-                auto-sync back on (docs/how-to-guides/policy.md).
+                auto-sync back on (docs/how-to/operate/policy.md).
   # Off for longer than Prometheus keeps: counted from the oldest sample with it off
   - name: never on in the window
     interval: 5m
@@ -75,4 +75,4 @@ tests:
               duration: "90000"
               description: >-
                 Application grafana has had auto-sync off for more than a day: put the incident's fix in git, then turn
-                auto-sync back on (docs/how-to-guides/policy.md).
+                auto-sync back on (docs/how-to/operate/policy.md).

@@ -1,4 +1,4 @@
-{{- /* Our apps on the app road (docs/how-to-guides/app-delivery.md): one Kargo Project each, named after the app's
+{{- /* Our apps on the app road (docs/how-to/operate/app-delivery.md): one Kargo Project each, named after the app's
 namespace (labelled kargo.akuity.io/project by the apps ApplicationSet). Cluster-scoped, so here rather than in the app's
 own file; the app's ProjectConfig, Warehouse and Stages stay there. A wave after Kargo's webhook server, which validates
 them: in the same wave a fresh cluster's first sync failed them, and every retry's dry-run then failed against the

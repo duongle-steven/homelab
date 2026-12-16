@@ -1,4 +1,4 @@
-# Cuts a release candidate from master's HEAD (just release; docs/how-to-guides/releases.md): lab release plan computes
+# Cuts a release candidate from master's HEAD (just release; docs/how-to/operate/releases.md): lab release plan computes
 # the next version vX.Y.Z and its candidate vX.Y.Z-rc.N from the commits since the last release, refusing nothing new
 # or a breaking commit without an Upgrade: footer; checks must have succeeded on HEAD. The candidate tag and its
 # prerelease are made with the release App's token (vars.RELEASE_APP_CLIENT_ID, secrets.RELEASE_APP_KEY), the only

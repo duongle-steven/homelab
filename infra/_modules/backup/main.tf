@@ -1,7 +1,7 @@
 # Off-site backups (upstream nixos's module): the R2 bucket Velero writes to, a token that can write only that bucket,
 # and Kopia's repository password. All three outlive the cluster (prevent_destroy): the password must never exist only
 # in OpenBao, which is itself in the backups. Their secrets are the output `secrets`; infra/<env>/secrets writes them
-# into OpenBao (docs/how-to-guides/backup-and-restore.md).
+# into OpenBao (docs/how-to/operate/backup-and-restore.md).
 
 # The account the token belongs to: no account id in the repository
 data "cloudflare_accounts" "this" {

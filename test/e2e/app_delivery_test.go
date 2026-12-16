@@ -101,7 +101,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		// this run's version by itself, so say so now instead of after the promotion's 20 minutes
 		held, _ := kube.Kubectl(ctx, deliveryApp, "get", "stage", "production", "--ignore-not-found", "-o", "jsonpath={.status.autoPromotionHolds}")
 		Expect(strings.TrimSpace(held)).To(BeEmpty(), "production is held by an earlier run's rollback: promote its newest Freight in Kargo "+
-			"(docs/how-to-guides/app-delivery.md), or rebuild the sandbox")
+			"(docs/how-to/operate/app-delivery.md), or rebuild the sandbox")
 		// Left by an earlier run: the template refuses a repository that exists, and a location already registered
 		forgejoAs(ctx, "", "DELETE", "/repos/ci/"+deliveryApp, nil, nil)
 		admin, _, _ := backstageIdentity(ctx, "dev-admin")

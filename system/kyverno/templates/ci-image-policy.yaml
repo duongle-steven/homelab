@@ -4,7 +4,7 @@ signature of OpenBao's transit key ci-signing and its SLSA provenance and SPDX S
 is the ConfigMap ci/ci-signing-public-key, copied from OpenBao after every sync (the key never leaves OpenBao), read
 here at admission. No transparency log: the signing skips it (the registry is the homelab's). Audited until Kyverno
 can read zot, which refuses anonymous pulls: 12b-3c (zot's OIDC tokens) gives it a reader, then Deny and Fail together
-(docs/how-to-guides/supply-chain.md)
+(docs/how-to/operate/supply-chain.md)
 */ -}}
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy

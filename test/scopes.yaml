@@ -1,4 +1,4 @@
-# Which sandbox specs a change runs (inputs of the whole cluster, egress rendered into every namespace: full) (lab test scope, docs/how-to-guides/sandbox-tests.md). Paths are globs (**
+# Which sandbox specs a change runs (inputs of the whole cluster, egress rendered into every namespace: full) (lab test scope, docs/how-to/operate/sandbox-tests.md). Paths are globs (**
 # spans directories) matched against the files a branch changes; a file no entry knows runs the whole suite, and
 # `just cli check` fails until its component is added here. Tests are Ginkgo label filters over the specs' labels in
 # test/e2e (on their top-level Describe only); `just test e2e` adds the environment (`&& sandbox`) itself.
@@ -146,7 +146,7 @@ core:
 # pods' working sets summed by namespace on the sandbox, settled after a deploy (kubectl top pods, 2026-12-05); budget
 # is what a run's estimates may reach, set between the runs that passed (8.05Gi: sso without paperless and opencloud,
 # with matrix) and the one that timed the API server out (8.9Gi: with them), k3s and the page cache taking the rest of
-# the node's 12 GB. A run over it gets a warning and smaller runs proposed (docs/how-to-guides/sandbox-tests.md)
+# the node's 12 GB. A run over it gets a warning and smaller runs proposed (docs/how-to/operate/sandbox-tests.md)
 memory:
   budget: 8Gi
   core: 2700Mi
@@ -209,7 +209,7 @@ deployGroups:
     components: [system/argo-rollouts, platform/kargo, test/fixtures/apps/delivery-test.yaml]
     needs: [ci, backstage, metrics]
     labels: [delivery, kargo]
-  # The blog on the app road, released blue-green (docs/how-to-guides/blog.md): the road's group, and Backstage's
+  # The blog on the app road, released blue-green (docs/how-to/operate/blog.md): the road's group, and Backstage's
   # template creates its repository
   blog:
     memory: 30Mi

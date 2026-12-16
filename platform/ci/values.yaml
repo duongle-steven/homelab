@@ -1,4 +1,4 @@
-# The CI's namespace (step 10f, docs/how-to-guides/in-cluster-ci.md): Forgejo's org ci webhook becomes, through Argo Events, a
+# The CI's namespace (step 10f, docs/how-to/operate/in-cluster-ci.md): Forgejo's org ci webhook becomes, through Argo Events, a
 # Workflow of the golden path's template (templates/pipeline.yaml), whose pods run here
 webhook:
   port: 12000
@@ -23,5 +23,5 @@ images:
 # The sandbox and the testbed trust their local CA (values-local.yaml)
 devCA: false
 # Namespaces whose ServiceAccount ci-signature may read ConfigMap ci-signing-public-key: our apps on the app road, whose
-# Kargo stage verify runs ClusterAnalysisTemplate ci-signature (docs/how-to-guides/app-delivery.md)
+# Kargo stage verify runs ClusterAnalysisTemplate ci-signature (docs/how-to/operate/app-delivery.md)
 publicKeyReaders: [blog, delivery-test]

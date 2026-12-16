@@ -1,5 +1,5 @@
 #!/bin/sh
-# Re-encrypts every OpenTofu state of an environment with a new passphrase (docs/installation/production/external-resources.md):
+# Re-encrypts every OpenTofu state of an environment with a new passphrase (docs/how-to/install/production/external-resources.md):
 # put the new passphrase in HOMELAB_STATE_PASSPHRASE and the old one in HOMELAB_STATE_PASSPHRASE_PREVIOUS, run this,
 # then update the password manager (production) or ~/.config/homelab/local-state.env and drop _PREVIOUS. Every state is pulled before
 # any is pushed, so a wrong old passphrase changes nothing. Passphrases are never printed.
