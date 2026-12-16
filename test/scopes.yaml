@@ -12,6 +12,8 @@ skip:
   - scripts/render-all
   # just dev's check for a stopped sandbox (test/offline/preflight_test.go)
   - scripts/sandbox-stopped
+  # just dev's host check before it builds (test/offline/sandbox_preflight_test.go)
+  - scripts/sandbox-preflight
   # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
   - scripts/sandbox-remove-namespaces
   - scripts/sandbox-drop-groups

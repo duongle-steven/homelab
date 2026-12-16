@@ -109,6 +109,7 @@ nav:
     - tutorial/index.md
   - How-to guides:
     - Install:
+      - how-to/install/requirements.md
       - how-to/install/sandbox.md
       - how-to/install/testbed.md
       - how-to/install/staging.md

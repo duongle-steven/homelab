@@ -1,0 +1,56 @@
+#!/bin/sh
+# Checks the host before just dev builds the sandbox, and says what to change: a missing piece otherwise fails late with
+# an unclear error (18a-1, docs/superpowers/specs/2026-12-16-docs-design.md; docs/how-to/install/requirements.md).
+# Every check runs and every failure is reported; warnings do not fail. Exits 1 when a check failed.
+set -u
+
+failed=0
+fail() { echo "sandbox-preflight: $*" >&2; failed=1; }
+warn() { echo "sandbox-preflight: warning: $*" >&2; }
+
+# The repository's images, Nix and builds are x86_64
+arch=$(uname -m)
+[ "$arch" = x86_64 ] || fail "this CPU is $arch: the sandbox needs x86_64 (on Apple Silicon or ARM it does not run)"
+
+# Docker, its memory and its disk: the core alone takes about 6 GiB, every group at once does not fit in 12
+if mem=$(docker info -f '{{.MemTotal}}' 2>/dev/null); then
+    gib=$((mem / 1073741824))
+    if [ "$gib" -lt 8 ]; then
+        fail "Docker may use ${gib} GiB of memory: the sandbox needs at least 8 GiB (on WSL, memory= in .wslconfig)"
+    elif [ "$gib" -lt 12 ]; then
+        warn "Docker may use ${gib} GiB of memory: below 12 GiB only a few groups fit at once (just dev --tests '<filter>')"
+    fi
+    root=$(docker info -f '{{.DockerRootDir}}' 2>/dev/null)
+    free=$(df -Pk "$root" | awk 'NR == 2 { print int($4 / 1048576) }')
+    [ "${free:-0}" -ge 30 ] || fail "${free:-0} GiB free under $root: the sandbox and its image caches need at least 30 GiB"
+    # The sandbox's own network is fixed (infra/_modules/k3d/k3d.yaml); another network on that range stops k3d
+    for network in $(docker network ls --format '{{.Name}}'); do
+        [ "$network" = k3d-homelab-dev ] && continue
+        case " $(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$network") " in
+        *" 172.28.0.0/16 "*) fail "Docker network $network holds 172.28.0.0/16, the sandbox's range: remove it (docker network rm $network)" ;;
+        esac
+    done
+else
+    fail "Docker does not answer (docker info): install Docker and start it"
+fi
+
+# The sandbox pushes to and syncs from config.json's seed_repository: a fork names itself there
+normalise() {
+    printf '%s\n' "$1" | sed -E 's#^git@([^:]+):#https://\1/#; s#/+$##; s#\.git$##' |
+        awk -F/ '{ $3 = tolower($3) } 1' OFS=/
+}
+seed=$(jq -r .seed_repository infra/sandbox/cluster/config.json)
+origin=$(git remote get-url origin 2>/dev/null || true)
+if [ "$(normalise "$origin")" != "$(normalise "$seed")" ]; then
+    fail "origin is ${origin:-unset} but seed_repository is $seed: set seed_repository in infra/sandbox/cluster/config.json to your fork and commit it"
+fi
+
+# Images come from the internet: DNS, then HTTPS
+if ! getent hosts ghcr.io >/dev/null 2>&1; then
+    fail "DNS cannot resolve ghcr.io: fix the host's resolver (getent hosts ghcr.io)"
+else
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://ghcr.io/v2/)
+    [ "$code" != 000 ] || fail "no HTTPS to ghcr.io (curl https://ghcr.io/v2/): the sandbox pulls its images from the internet"
+fi
+
+exit "$failed"

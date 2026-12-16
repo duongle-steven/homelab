@@ -35,6 +35,8 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/master": sandbox-chec
     #!/usr/bin/env bash
     set -euo pipefail
     scripts/testbed-guard dev
+    # The host first: what to fix, before a build fails late (docs/how-to/install/requirements.md)
+    scripts/sandbox-preflight
     # A sandbox stopped for the testbed runs stale when started again hours later (timing-sensitive specs fail on it):
     # rebuild it instead
     if scripts/sandbox-stopped; then

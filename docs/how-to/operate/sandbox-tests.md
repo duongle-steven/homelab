@@ -1,6 +1,7 @@
 # Sandbox tests
 
-`just dev` builds or updates the sandbox and runs the specs the branch's changes can affect. The cluster tests are
+`just dev` first checks the host ([Requirements](../install/requirements.md): `scripts/sandbox-preflight`), then builds or
+updates the sandbox and runs the specs the branch's changes can affect. The cluster tests are
 Ginkgo specs in `test/e2e` (one top-level `Describe` each, named after the test it was); each carries labels, on its
 top-level container only, from the fixed list in `test/scopes.yaml` (`labels:`): where it may run (`sandbox`, `testbed`,
 `production`), what it proves (`logs`, `sso`, `kiali`, …) and `alone` for those that run by themselves.

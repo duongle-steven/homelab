@@ -4,17 +4,25 @@ The sandbox is a local k3d cluster (one k3s server) for testing changes on a fea
 
 ## Prerequisites
 
-- Linux, or Windows with WSL 2 (NAT or mirrored networking). macOS does not work: the development shell includes Linux-only packages, and Docker runs in a VM there, so the host cannot reach the k3d network.
-- Docker and Nix (see [development shell](../../explanation/development-shell.md))
-- About 10 GiB of free RAM for Docker (the sandbox uses about 8 GiB, see [resource usage](#resource-usage))
-- Ports `80`, `443` and `22` free on the host's `127.0.0.1`
+See [Requirements](requirements.md): x86_64 Linux with Docker (WSL 2 included), Nix, at least 8 GiB of memory for
+Docker and 30 GiB of disk. `just dev` checks them first.
+
+## From a fork
+
+The sandbox's Argo CD syncs from the repository that `seed_repository` in `infra/sandbox/cluster/config.json` names,
+and `just dev` pushes your commit to its branch `sandbox`. To run it from your own fork:
+
+1. Fork the repository on GitHub and clone your fork.
+2. Set `seed_repository` in `infra/sandbox/cluster/config.json` to your fork's URL, and commit it.
+3. Run `just dev --tests smoke`. A plain `just dev` tests what your branch changed, so on an unchanged branch it
+   builds nothing.
 
 ## Build
 
 ```sh
-git switch dev
+git switch master
 nix develop
-just dev
+just dev --tests smoke
 ```
 
 `just dev` runs Terragrunt in `infra/sandbox`: the unit `cluster` creates the k3d cluster with k3s's own networking (Flannel, kube-proxy, ServiceLB) and the localhost proxy, the unit `argocd` bootstraps ArgoCD; then it runs the tests. State stays on your machine (`.state/`).
