@@ -20,6 +20,18 @@ just docs
 
 Then visit [localhost:8000](http://localhost:8000)
 
+## Decision records
+
+`docs/reference/decisions/` holds one record per decision that holds today ([the index](../../reference/decisions/index.md)).
+A change that makes or replaces a decision updates its record in the same pull request: the record describes the
+decision in force, and its `Replaces:` line names what it replaced. A spec stays as history.
+
+Each record has, in order, `## Context`, `## Decision`, `## Alternatives considered`, `## Consequences`,
+`## What would change it` and `## Sources`; its second paragraph holds `Replaces: ...`. A source is a spec's GitHub link,
+`` `CLAUDE.md`, roadmap step <N> ``, or `Upstream's decision records (khuedoan/homelab)`. A new record is listed on the
+index under its area and in `mkdocs.yml`'s nav. `TestDecisionRecordsFormat` and `TestDecisionRecordsListed`
+(`test/offline`) check all of this.
+
 ## Deployment
 
 It's running on my other cluster in the [khuedoan/horus](https://github.com/khuedoan/horus) project
