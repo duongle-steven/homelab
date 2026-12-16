@@ -13,7 +13,7 @@ import (
 )
 
 // Every accepted CVE in .trivyignore.yaml has a reason and an expiry at most 90 days away, so it is looked at again
-// (docs/how-to-guides/ci.md): the convention, checked (15a)
+// (docs/how-to/operate/ci.md): the convention, checked (15a)
 func TestTrivyIgnoreExpiry(t *testing.T) {
 	raw, err := os.ReadFile(repo.Root() + "/.trivyignore.yaml")
 	require.NoError(t, err)

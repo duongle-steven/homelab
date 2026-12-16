@@ -29,7 +29,7 @@ Client ID, installation ID and bot id are not secrets: they live in `platform/re
 ## Give the key to production (once, and after a rotation)
 
 Add the key file to 1Password as a document in the item `github-app-key` (named `private-key.pem`, referenced from
-`~/.config/homelab/secrets.env`: [External resources](../installation/production/external-resources.md)), delete the
+`~/.config/homelab/secrets.env`: [External resources](../install/production/external-resources.md)), delete the
 downloaded file, and run `just infra deploy production`. OpenTofu keeps the key in its encrypted state
 (`infra/production/secrets`). `HOMELAB_GITHUB_APP_KEY` holds the key itself, or the path of a file (relative to where
 `just` runs, absolute or `~/`).

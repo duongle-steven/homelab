@@ -37,7 +37,7 @@ var _ = Describe("TailnetRouter", Label("production"), func() {
 			}
 		}
 		Expect(json.Unmarshal([]byte(out), &status)).To(Succeed())
-		Expect(status.BackendState).To(Equal("Running"), "approve homelab-router in the admin console (docs/getting-started/vpn-setup.md)")
+		Expect(status.BackendState).To(Equal("Running"), "approve homelab-router in the admin console (docs/how-to/install/vpn-setup.md)")
 		Expect(status.Self.Tags).To(ContainElement("tag:homelab-router"))
 		Expect(status.Self.PrimaryRoutes).To(ConsistOf(config.ServiceVIPs.Gateway+"/32", config.ServiceVIPs.DNS+"/32"))
 		// The subnet routes' SNAT: when tailscale cannot write its firewall rules (it once chose legacy iptables, which the

@@ -4,7 +4,7 @@
 #   so the record outlives the workstation and a recorded machine is never installed again (commit it after the install)
 # - every host recorded: nothing to install, so no sudo and no PXE address (just infra deploy production runs this)
 # - otherwise nixie needs root for its ports (67, 69, 4011, 80) and the workstation's LAN address
-#   (HOMELAB_PXE_ADDRESS); under WSL the Hyper-V firewall must let those ports in (docs/installation/production/deployment.md)
+#   (HOMELAB_PXE_ADDRESS); under WSL the Hyper-V firewall must let those ports in (docs/how-to/install/production/deployment.md)
 set -eu
 hosts=$1
 shift

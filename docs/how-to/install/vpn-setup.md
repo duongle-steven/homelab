@@ -7,7 +7,7 @@ WireGuard but keep Tailscale as a backup for when the WireGuard server is down.
 ## Tailscale (requires third-party account)
 
 The tailnet's policy, settings and DNS come from OpenTofu (`infra/production/tailscale`,
-[external resources](../installation/production/external-resources.md#tailscale)); Headscale replaces Tailscale's
+[external resources](production/external-resources.md#tailscale)); Headscale replaces Tailscale's
 service in roadmap step 13. Members reach the LAN Gateway (80, 443), Blocky (53) and their own devices, nothing else.
 
 The router (`apps/tailscale.yaml`, `homelab-router`) has no auth key. After an install (or when its Secret `tailscale`,

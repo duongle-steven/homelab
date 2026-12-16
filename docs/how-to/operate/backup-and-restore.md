@@ -141,7 +141,7 @@ The B2 account has **no payment method**, so its caps are hard-locked at the fre
 charge, and `403 transaction_cap_exceeded` is a daily cap that resets at 00:00 UTC, never an account ban. The free
 10 GB ceiling is the only limit; `BackupMirrorStale` fires if a day's mirror has not succeeded, `BackupMirrorFailed`
 if the last run failed. Set the account and its management key up as
-[External resources](../installation/production/external-resources.md#backblaze-b2) describes.
+[External resources](../install/production/external-resources.md#backblaze-b2) describes.
 
 ### Recover from the mirror
 

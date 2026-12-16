@@ -53,7 +53,7 @@ Under WSL with mirrored networking, `nixie` runs on the laptop and reaches the m
 interface (Wi-Fi works). Two things differ from a Linux machine on the LAN:
 
 - WSL receives no broadcast from the LAN until the Hyper-V firewall lets `nixie`'s ports in (UDP 67, 69, 4011 and TCP 80,
-  5000): the rules, and their removal after the install, are in [the deployment guide](../installation/production/deployment.md).
+  5000): the rules, and their removal after the install, are in [the deployment guide](../how-to/install/production/deployment.md).
 - Broadcasts sent from WSL without a source address may leave by another interface (Docker's bridges): `nixie` binds its
   own (`--address`, `HOMELAB_PXE_ADDRESS`), and the specs' Wake-on-LAN binds the workstation's LAN address.
 

@@ -33,7 +33,7 @@ modem intercepts every UDP/53 query leaving the LAN; TCP 853 (DoT) and 443 (DoH)
 
 `apps/tailscale` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
 router's tag: only the router itself is approved by hand, once per install
-([VPN setup](../getting-started/vpn-setup.md#tailscale-requires-third-party-account)).
+([VPN setup](../install/vpn-setup.md#tailscale-requires-third-party-account)).
 
 On each device, "Use Tailscale DNS" stays on. On Android, Private DNS is **Automatic** (a hostname there bypasses
 Tailscale's DNS, and the LAN apps' names stop resolving); on iOS, remove any DNS profile.

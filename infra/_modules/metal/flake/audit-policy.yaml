@@ -1,4 +1,4 @@
-# The API server's audit policy (step 15c, docs/how-to-guides/security-logs.md), on production's servers
+# The API server's audit policy (step 15c, docs/how-to/operate/security-logs.md), on production's servers
 # (roles/k3s) and the k3d sandbox (infra/_modules/k3d): who did what, never a secret's value. The first matching rule
 # wins: read-only noise first, then the sensitive resources at Metadata (never a body), then service accounts' other
 # reads (dropped), then changes worth their body, then Metadata for everything else. After GKE's policy and the Kubernetes documentation's example.

@@ -23,4 +23,4 @@ spec:
             summary: A promotion to {{`{{ $labels.namespace }}`}}/{{`{{ $labels.stage }}`}} failed
             description: >-
               A Kargo Promotion ended Failed or Errored: open it in Kargo's UI (kargo.<domain>) for the failed step
-              (docs/how-to-guides/app-delivery.md).
+              (docs/how-to/operate/app-delivery.md).

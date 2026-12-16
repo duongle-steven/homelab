@@ -96,7 +96,7 @@ route:
         sectionName: https
 persistence:
   config:
-    # Snapshotted hourly; off-site only through lab backup push (docs/how-to-guides/backup-and-restore.md)
+    # Snapshotted hourly; off-site only through lab backup push (docs/how-to/operate/backup-and-restore.md)
     labels:
       homelab/backup: manual
     suffix: config
@@ -105,7 +105,7 @@ persistence:
     globalMounts:
       - path: /etc/opencloud
   data:
-    # Snapshotted hourly; off-site only through lab backup push (docs/how-to-guides/backup-and-restore.md)
+    # Snapshotted hourly; off-site only through lab backup push (docs/how-to/operate/backup-and-restore.md)
     labels:
       homelab/backup: manual
     suffix: data

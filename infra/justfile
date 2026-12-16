@@ -30,16 +30,16 @@ check:
 # infrastructure, Forgejo's org ops, the push of this commit to ops/homelab, then the bootstrap again (the switch to
 # Forgejo on a first install). --force applies the infrastructure only and deploys nothing (a state migration).
 # --break-glass <reason> deploys while GitHub is down: verify checks a clean checkout that fast-forwards Forgejo instead
-# (docs/how-to-guides/deploy-to-forgejo.md); never with --force or --skip-proof. --skip-proof <reason> releases what release_proof's
-# environment has not proved (verify's gate), the reason recorded as the commit's status (docs/installation/testbed.md).
+# (docs/how-to/operate/deploy-to-forgejo.md); never with --force or --skip-proof. --skip-proof <reason> releases what release_proof's
+# environment has not proved (verify's gate), the reason recorded as the commit's status (docs/how-to/install/testbed.md).
 # --version vX.Y.Z deploys a release: HEAD at its tag (git checkout vX.Y.Z), a promoted candidate, one minor after the
 # running release on Forgejo, its upgrade notes printed before anything applies, the tag pushed beside master
-# (docs/how-to-guides/releases.md); never with --force or outside production. Without it, the old rule above, until
+# (docs/how-to/operate/releases.md); never with --force or outside production. Without it, the old rule above, until
 # releases by tag replace it.
 # Building lab first keeps a cold Go build out of credential_process, which the AWS SDK times out after a minute.
 # verify and push name the commit the deploy started from, refusing another (a git pull during the apply). The deploy
 # ends naming the secrets due for rotation from here (OpenTofu's: the cluster holds no Cloudflare credentials; Forgejo's
-# tokens: the CronJob never holds Forgejo's admin password). Renovate's GitHub App key (docs/how-to-guides/renovate.md)
+# tokens: the CronJob never holds Forgejo's admin password). Renovate's GitHub App key (docs/how-to/operate/renovate.md)
 # comes from HOMELAB_GITHUB_APP_KEY: a relative path names a file where just runs, not in the unit's directory
 # (infra/production/secrets); a quoted ~/ is the home directory
 [arg("break_glass", long="break-glass")]

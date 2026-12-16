@@ -1,5 +1,5 @@
 #!/bin/sh
-# The weekly scan of the public hosts (docs/how-to-guides/public-surface.md). Each host must first answer an ordinary
+# The weekly scan of the public hosts (docs/how-to/operate/public-surface.md). Each host must first answer an ordinary
 # request normally, before and after its own scan: an error or a Cloudflare challenge (the WAF may start one mid-run)
 # means the scan would not see the app, so the run fails (PublicScanFailed) instead of reporting a clean scan. nuclei then scans each host with the templates accepted on it
 # excluded, into a file in the pod; the log (Loki: PublicScanFinding) gets one short JSON line per finding with its

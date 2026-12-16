@@ -35,7 +35,7 @@ the tailnet.
    [iOS](https://apps.apple.com/app/ntfy/id1625396347)).
 2. Settings → Users → add server `https://ntfy.<domain>`, user `phone`, password:
    `secret/ntfy/generated/phone-password`, property `password`, read from OpenBao with
-   [the admin role](../concepts/secrets-management.md#reading-a-generated-value)
+   [the admin role](../../explanation/secrets-management.md#reading-a-generated-value)
 3. Subscribe to topic `alerts` on that server.
 
 iOS gets instant notifications through ntfy.sh, which only receives a poll request (a hash of the topic), never the
@@ -64,7 +64,7 @@ by hand.
 2. Send the bot any message, then read the chat id from
    `https://api.telegram.org/bot<token>/getUpdates` (`message.chat.id`).
 3. Keep both in 1Password's item `telegram` (the chat id as `username`, the token as `password`, referenced from
-   `~/.config/homelab/secrets.env`: [External resources](../installation/production/external-resources.md)) and run
+   `~/.config/homelab/secrets.env`: [External resources](../install/production/external-resources.md)) and run
    `just infra deploy production`.
 
 Until then Alertmanager runs without it and reports the failed Telegram notifications

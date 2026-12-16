@@ -87,13 +87,13 @@ flowchart TD
 ```
 
 Logs: the OpenTelemetry agent on every node reads the pods' and the API server's audit logs into Loki over OTLP, and the gateway Collector the cluster's events and every trace (`system/opentelemetry`, Loki in `system/loki`, traces in `system/tempo`), which Grafana queries
-([logs](../../how-to-guides/logs.md)).
+([logs](../../how-to/operate/logs.md)).
 
 Portal: Backstage (`platform/backstage`, LAN only) catalogs every app and component from the descriptions in their own
-files (`lab catalog generate`, which also writes [Glance](../../how-to-guides/glance.md)'s bookmarks and monitor), serves these docs (TechDocs) and starts
+files (`lab catalog generate`, which also writes [Glance](../../how-to/operate/glance.md)'s bookmarks and monitor), serves these docs (TechDocs) and starts
 repositories in Forgejo's org `ci` from a template; admins and editors sign in with Kanidm
-([Backstage](../../how-to-guides/backstage.md)).
+([Backstage](../../how-to/operate/backstage.md)).
 
 Our apps' versions: Kargo (`platform/kargo`, LAN only) promotes a signed image the in-cluster CI built by writing its
 tag to Forgejo's `ops/releases`, and Argo Rollouts (`system/argo-rollouts`) releases it as a canary on its HTTPRoute,
-judged at the Gateway ([app delivery](../../how-to-guides/app-delivery.md)).
+judged at the Gateway ([app delivery](../../how-to/operate/app-delivery.md)).

@@ -26,4 +26,4 @@ tests:
           - exp_labels: {severity: warning, namespace: falco, pod: falco-a}
             exp_annotations:
               summary: Falco on falco-a dropped syscall events
-              description: 'Rules may have missed what happened in them: raise its buffer or its CPU (docs/how-to-guides/runtime-detection.md)'
+              description: 'Rules may have missed what happened in them: raise its buffer or its CPU (docs/how-to/operate/runtime-detection.md)'

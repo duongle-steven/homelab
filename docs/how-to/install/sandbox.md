@@ -5,7 +5,7 @@ The sandbox is a local k3d cluster (one k3s server) for testing changes on a fea
 ## Prerequisites
 
 - Linux, or Windows with WSL 2 (NAT or mirrored networking). macOS does not work: the development shell includes Linux-only packages, and Docker runs in a VM there, so the host cannot reach the k3d network.
-- Docker and Nix (see [development shell](../concepts/development-shell.md))
+- Docker and Nix (see [development shell](../../explanation/development-shell.md))
 - About 10 GiB of free RAM for Docker (the sandbox uses about 8 GiB, see [resource usage](#resource-usage))
 - Ports `80`, `443` and `22` free on the host's `127.0.0.1`
 
@@ -43,7 +43,7 @@ export KUBECONFIG=$PWD/infra/sandbox/kubeconfig.yaml  # from the repository root
 - <https://grafana.127-0-0-1.nip.io> ("Sign in with Kanidm", or user `admin` with `kubectl -n grafana get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`)
 - <https://registry.127-0-0-1.nip.io> (zot; log in with Kanidm, then create an API key under your user menu and `docker login registry.127-0-0-1.nip.io -u <username> -p <key>`)
 - <https://git.127-0-0-1.nip.io> (Forgejo; "Sign in with Kanidm", or user `forgejo_admin` with `kubectl -n forgejo get secret forgejo-admin -o jsonpath='{.data.password}' | base64 -d`; `ops/homelab` stays empty until `TestForgejoDeploy` runs `lab infra forgejo sync` and `push`; SSH on `127.0.0.1:22`)
-- <https://budget.127-0-0-1.nip.io> (Actual Budget) and <https://paperless.127-0-0-1.nip.io> (each app only when its group is deployed, e.g. `just dev --apps actualbudget,paperless`: [Sandbox tests](../how-to-guides/sandbox-tests.md#groups-the-sandbox-runs-what-the-specs-need)): log in with Kanidm (paperless also has a local `admin`, password in OpenBao `secret/paperless/generated/admin`, property `PAPERLESS_ADMIN_PASSWORD`)
+- <https://budget.127-0-0-1.nip.io> (Actual Budget) and <https://paperless.127-0-0-1.nip.io> (each app only when its group is deployed, e.g. `just dev --apps actualbudget,paperless`: [Sandbox tests](../operate/sandbox-tests.md#groups-the-sandbox-runs-what-the-specs-need)): log in with Kanidm (paperless also has a local `admin`, password in OpenBao `secret/paperless/generated/admin`, property `PAPERLESS_ADMIN_PASSWORD`)
 - <https://drive.127-0-0-1.nip.io> (OpenCloud): log in with Kanidm and accept the consent page once
 - <https://home.127-0-0-1.nip.io>, <https://drop.127-0-0-1.nip.io>, <https://speedtest.127-0-0-1.nip.io>
 
@@ -86,7 +86,7 @@ What each group may do:
 
 Actual Budget admits only `homelab-budget`, paperless only `homelab-documents` (members of `homelab-admins` become paperless superusers), OpenCloud only `homelab-files` (members of `homelab-admins` get the Admin role, the others User).
 
-Argo CD and Grafana keep their local `admin` account, Forgejo its `forgejo_admin`; zot has a `ci` account for automation (password in OpenBao `secret/zot/generated/ci`; [reading it](../concepts/secrets-management.md#reading-a-generated-value)).
+Argo CD and Grafana keep their local `admin` account, Forgejo its `forgejo_admin`; zot has a `ci` account for automation (password in OpenBao `secret/zot/generated/ci`; [reading it](../../explanation/secrets-management.md#reading-a-generated-value)).
 
 Use the `totpSecret` there in any authenticator app to log in by hand. Kanidm asks for the TOTP code before the password.
 
@@ -119,7 +119,7 @@ git push -u origin feat/harness-the-sun   # then open a PR into master
 
 ArgoCD in the sandbox syncs the GitHub branch `sandbox`. `just dev` force-pushes the commit you are on to it (so commit
 first) and runs the specs the branch's changes can affect (`test/scopes.yaml`; nothing when only docs or comments
-changed), so a branch is tested before its pull request ([sandbox tests](../how-to-guides/sandbox-tests.md)).
+changed), so a branch is tested before its pull request ([sandbox tests](../operate/sandbox-tests.md)).
 
 Only the components listed in `system/argocd/values-dev.yaml` are synced: system and platform charts in the `root` ApplicationSet, apps in the `apps` ApplicationSet.
 
@@ -154,7 +154,7 @@ production's data. The authoritative lists are `system/argocd/values-dev.yaml` (
 | Cloudflare Tunnel, external-dns, Renovate, Jellyfin and its *arr apps, Tailscale, WireGuard, the blog | no | no | yes |
 
 In the sandbox, everything outside the core runs only when a run needs it: its groups, chosen from the specs a run
-selects, the components the branch changes and `just dev --apps` ([Sandbox tests](../how-to-guides/sandbox-tests.md#groups-the-sandbox-runs-what-the-specs-need)).
+selects, the components the branch changes and `just dev --apps` ([Sandbox tests](../operate/sandbox-tests.md#groups-the-sandbox-runs-what-the-specs-need)).
 
 ## Resource usage
 

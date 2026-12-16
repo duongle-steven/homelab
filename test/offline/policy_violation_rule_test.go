@@ -46,7 +46,7 @@ func TestPolicyViolationRule(t *testing.T) {
 	assert.Contains(t, r.Expr, `component="kyverno-admission"`)
 	assert.Contains(t, r.Expr, `kind!="ValidatingPolicy"`)
 	assert.Contains(t, r.Annotations["description"], "PolicyException")
-	assert.Contains(t, r.Annotations["description"], "docs/how-to-guides/policy.md")
+	assert.Contains(t, r.Annotations["description"], "docs/how-to/operate/policy.md")
 }
 
 // A known failure the reports already alert on (PolicyReportFail, silenced or not) keeps its admission events quiet:

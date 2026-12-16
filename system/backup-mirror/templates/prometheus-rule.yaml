@@ -27,7 +27,7 @@ spec:
             duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               CronJob {{ .Release.Namespace }}/backup-mirror has not completed a run for {{ .Values.staleHours }} hours: its runs
-              fail, or its pod cannot start (docs/how-to-guides/backup-and-restore.md).
+              fail, or its pod cannot start (docs/how-to/operate/backup-and-restore.md).
         - alert: BackupMirrorFailed
           expr: |
             max by (job_name) (kube_job_status_failed{namespace="{{ .Release.Namespace }}"} > 0)
@@ -38,5 +38,5 @@ spec:
             summary: The off-site backup mirror to B2 failed
             description: >-
               Job {{ "{{" }} $labels.job_name {{ "}}" }} failed: kubectl -n {{ .Release.Namespace }} logs job/{{ "{{" }} $labels.job_name {{ "}}" }}
-              (docs/how-to-guides/backup-and-restore.md).
+              (docs/how-to/operate/backup-and-restore.md).
 {{- end }}

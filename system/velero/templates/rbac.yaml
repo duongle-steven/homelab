@@ -1,4 +1,4 @@
-# Instead of the chart's cluster-admin (kubescape, docs/how-to-guides/cluster-scan.md): Velero here moves only volumes, so
+# Instead of the chart's cluster-admin (kubescape, docs/how-to/operate/cluster-scan.md): Velero here moves only volumes, so
 # it reads and writes claims, volumes and CSI snapshots everywhere. Its own namespace has the chart's Role
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

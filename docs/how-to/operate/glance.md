@@ -30,7 +30,7 @@ page stays.
 The city is not in git (the repository is public): OpenTofu keeps it in production's encrypted state and pushes it to
 OpenBao `glance/weather` (`platform/infra-secrets`), which Glance mounts. It comes from 1Password's item `weather`
 (field `password`, referenced from `~/.config/homelab/secrets.env`:
-[External resources](../installation/production/external-resources.md)): a city name only, never a district or
+[External resources](../install/production/external-resources.md)): a city name only, never a district or
 coordinates. `just infra deploy production` gives it.
 
 Until it is given, Glance waits for its Secret (its ExternalSecret stays unhealthy). OpenTofu keeps the city in its

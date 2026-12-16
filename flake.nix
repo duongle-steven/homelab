@@ -65,6 +65,7 @@
 
             (python3.withPackages (p: with p; [
               mkdocs-material
+              mkdocs-redirects # nixpkgs nixos-26.05 packages 1.2.2 (PyPI has 1.2.3)
               pyyaml # scripts/check-*
             ]))
           ];

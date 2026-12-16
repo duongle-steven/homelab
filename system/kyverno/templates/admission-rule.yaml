@@ -23,7 +23,7 @@ spec:
             description: >-
               No Kyverno admission replica is available: every new pod outside {{ join ", " (initial .Values.excludedNamespaces) }} and
               {{ last .Values.excludedNamespaces }} is refused until one is (kubectl -n kyverno get pods;
-              docs/how-to-guides/policy.md).
+              docs/how-to/operate/policy.md).
         - alert: KyvernoAdmissionDegraded
           expr: >-
             max(kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="kyverno-admission-controller"})

@@ -492,7 +492,7 @@ func (p postgres) psql(pod, query string) (string, error) {
 
 // Three CloudNativePG instances across the nodes, in the mesh and on Ceph as Forgejo's database is in production
 // (platform/forgejo/templates/database.yaml): the primary's pod goes, a replica on another node takes over and keeps the
-// data. This workstation does not hold that layer (docs/installation/testbed.md): it runs where the list names the
+// data. This workstation does not hold that layer (docs/how-to/install/testbed.md): it runs where the list names the
 // operator
 var _ = Describe("TestbedPostgresFailover", Label("testbed", "proof"), func() {
 	It("fails over and keeps the data", func(ctx SpecContext) {

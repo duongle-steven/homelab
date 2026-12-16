@@ -2,7 +2,7 @@
 # their own (the Corefile itself is managed by k3s). The sandbox: pods would otherwise resolve its names
 # (*.127-0-0-1.nip.io) to their own loopback. Production: the domain goes to Blocky on its VIP (system/blocky, LAN DNS),
 # which answers the LAN apps' names with the LAN Gateway and the public ones from public DNS. The testbed runs no
-# Blocky, so pods pull our images from zot by its name rewritten to the LAN Gateway (docs/how-to-guides/app-delivery.md)
+# Blocky, so pods pull our images from zot by its name rewritten to the LAN Gateway (docs/how-to/operate/app-delivery.md)
 apiVersion: v1
 kind: ConfigMap
 metadata:

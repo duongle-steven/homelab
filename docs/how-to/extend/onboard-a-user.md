@@ -16,11 +16,11 @@ Glance (`home.<domain>`) lists that deployment's apps with a link and a monitor 
 | `drive.` | OpenCloud | `homelab-files` |
 | `drop.`, `speedtest.` | PairDrop, Speedtest | everyone on the LAN or tailnet |
 | `grafana.`, `argocd.`, `ci.`, `kargo.`, `kiali.`, `git.`, `registry.` | the admin tools | the role groups (below) |
-| `www.`, `draw.`, `ntfy.` | the blog, Excalidraw, ntfy: public | everyone; ntfy's topic only with the `phone` user ([alerts](../how-to-guides/alerts.md)) |
+| `www.`, `draw.`, `ntfy.` | the blog, Excalidraw, ntfy: public | everyone; ntfy's topic only with the `phone` user ([alerts](../operate/alerts.md)) |
 
 Other apps of the catalog (`apps/`) keep accounts of their own instead of Kanidm's: their guide says how to sign in.
 
-How to use each app, for the people who use it: [Using the apps](../apps/index.md).
+How to use each app, for the people who use it: [Using the apps](../../apps/index.md).
 
 === "For user"
 
@@ -52,7 +52,7 @@ How to use each app, for the people who use it: [Using the apps](../apps/index.m
     Paperless) cannot sign in through Kanidm and would need an API token from paperless's profile page; OpenCloud's own
     apps need a Kanidm client of their own, which is not there yet (until then its web page uploads files).
 
-    For admins, on the phone: [ntfy](https://ntfy.sh) for the alerts ([alerts](../how-to-guides/alerts.md)) and
+    For admins, on the phone: [ntfy](https://ntfy.sh) for the alerts ([alerts](../operate/alerts.md)) and
     Telegram, their second path.
 
     For technical users:

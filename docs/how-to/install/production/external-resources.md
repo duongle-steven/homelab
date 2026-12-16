@@ -23,7 +23,7 @@ You'll be asked to provide these credentials on first build.
 `homelab-tunnel.<domain>` (the name Gateway `public` points external-dns at) and two DNS tokens (cert-manager's DNS-01 challenge and external-dns), for the
 `domain` and `zone` in `infra/production/cluster/config.json`. Their secrets are the unit's sensitive output `secrets`
 (`infra/production/secrets` writes them into namespace `infra-secrets`, from where they reach OpenBao;
-[secrets management](../../concepts/secrets-management.md#secrets-from-opentofu)).
+[secrets management](../../../explanation/secrets-management.md#secrets-from-opentofu)).
 
 1. Buy a domain on Cloudflare, or [transfer it to Cloudflare](https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare); set `domain` and `zone` in `config.json`.
 2. Enable **Zero Trust** (any team name, the Free plan) so the account can create tunnels.
@@ -154,7 +154,7 @@ without its OAuth client, since a tailnet left on Tailscale's allow-all default 
 
 The first apply replaces Tailscale's default policy (nothing to import); from then on the admin console refuses policy
 edits, and the next plan shows any change made behind git's back. The router has no auth key: it logs in once through
-the link in its log ([VPN setup](../../getting-started/vpn-setup.md)). Rotate the client by hand
+the link in its log ([VPN setup](../vpn-setup.md)). Rotate the client by hand
 (`lab secrets rotate tailscale.oauth-client` prints the steps): a new one works beside the old.
 
 ### Backblaze B2
@@ -194,7 +194,7 @@ keys, so the new one works beside the old.
 
 ### ntfy
 
-Nothing to create: ntfy runs in the cluster ([alerts](../../how-to-guides/alerts.md)); iOS notifications go through
+Nothing to create: ntfy runs in the cluster ([alerts](../../operate/alerts.md)); iOS notifications go through
 ntfy.sh's free relay.
 
 ## Alternatives
@@ -203,7 +203,7 @@ To avoid vendor lock-in, each external provider must have an equivalent alternat
 
 - Cloudflare DNS:
     - Update cert-manager and external-dns to use a different provider
-    - [Alternate DNS setup](../../how-to-guides/alternate-dns-setup.md)
+    - [Alternate DNS setup](../../operate/alternate-dns-setup.md)
 - Cloudflare Tunnel:
     - Use port forwarding if it's available
     - Create a small VPS in the cloud and utilize Wireguard to route traffic via it

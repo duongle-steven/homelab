@@ -202,7 +202,7 @@
   steps: >-
     Rotate it with the admin role (bao write -f transit/keys/ci-signing/rotate), sync platform/ci in Argo CD (its
     PostSync Job copies the new public key to ci/ci-signing-public-key), then rebuild the images still running that the
-    old version signed (docs/how-to-guides/in-cluster-ci.md)
+    old version signed (docs/how-to/operate/in-cluster-ci.md)
 
 - name: kanidm-client.actualbudget
   kind: kaniop-client
@@ -379,7 +379,7 @@
     Create a B2 key with the bucket and key capabilities only, through the API (docs/installation/production/
     external-resources.md#backblaze-b2: no file capability), put it in 1Password's item b2-management, run just infra
     deploy production, then delete the old key
-    (docs/installation/production/external-resources.md)
+    (docs/how-to/install/production/external-resources.md)
 
 - name: velero.s3
   envs: [sandbox]
@@ -416,7 +416,7 @@
     - {namespace: renovate, externalSecrets: [renovate-github-app]}
   steps: >-
     Generate a new private key in the GitHub App's settings (GitHub has no API for it), replace 1Password's document
-    github-app-key with it and apply its kept value (docs/how-to-guides/renovate.md), then delete the old key.
+    github-app-key with it and apply its kept value (docs/how-to/operate/renovate.md), then delete the old key.
     lab stops and gives these steps, then deletes the old key
 
 - name: glance.weather-location
@@ -430,7 +430,7 @@
   steps: >-
     Change 1Password's item weather (a city name, never a district or coordinates), then in infra/production/secrets
     run scripts/with-secrets terragrunt apply -replace=module.weather_location.terraform_data.kept, force-sync
-    PushSecret glance.weather and ExternalSecret glance-weather, then restart Glance (docs/how-to-guides/glance.md)
+    PushSecret glance.weather and ExternalSecret glance-weather, then restart Glance (docs/how-to/operate/glance.md)
 
 - name: forgejo-db
   kind: cnpg-password
@@ -452,7 +452,7 @@
     - {namespace: monitoring-system, externalSecrets: [telegram]}
   steps: >-
     Revoke the token with BotFather (/revoke; there is no overlap), put the new one in the password manager's item,
-    then run just infra deploy production (docs/how-to-guides/alerts.md)
+    then run just infra deploy production (docs/how-to/operate/alerts.md)
 
 - name: k3s.encryption-key
   envs: [production]
@@ -463,7 +463,7 @@
     wrong rotation can corrupt the cluster for good, so it is rotated only by a person, when there is a reason
   steps: >-
     On one server, k3s secrets-encrypt rotate-keys, then restart k3s on each server in turn; k3s secrets-encrypt status
-    says All hashes match only a little after the last restart (docs/how-to-guides/cluster-scan.md)
+    says All hashes match only a little after the last restart (docs/how-to/operate/cluster-scan.md)
 
 - name: k3s.token
   envs: [production]
@@ -496,7 +496,7 @@
   steps: >-
     Create an OAuth client with the same scopes (policy_file, dns, feature_settings, networking_settings) in Tailscale's admin console, put
     it in 1Password's item tailscale-oauth, run just infra deploy production, then delete the old client
-    (docs/installation/production/external-resources.md)
+    (docs/how-to/install/production/external-resources.md)
 
 - name: state.passphrase
   kind: script
@@ -505,7 +505,7 @@
   steps: >-
     Production: put the new passphrase in 1Password's state-passphrase and run scripts/with-secrets
     scripts/rotate-state-passphrase production with the old one in HOMELAB_STATE_PASSPHRASE_PREVIOUS; the local
-    environments: ~/.config/homelab/local-state.env (docs/installation/production/external-resources.md)
+    environments: ~/.config/homelab/local-state.env (docs/how-to/install/production/external-resources.md)
 
 - name: renovate.token
   kind: automatic

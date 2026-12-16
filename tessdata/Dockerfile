@@ -1,7 +1,7 @@
 # Tesseract's Vietnamese model for paperless's OCR, to be mounted into its pod as an image volume (apps/paperless.yaml,
 # once master has built it): the paperless image has only English, German, French, Italian and Spanish, and
 # PAPERLESS_OCR_LANGUAGES would apt-get the rest at every start, as root, from the internet, which its namespace
-# cannot reach. Built by .github/workflows/tessdata-image.yaml on master (docs/how-to-guides/supply-chain.md)
+# cannot reach. Built by .github/workflows/tessdata-image.yaml on master (docs/how-to/operate/supply-chain.md)
 FROM scratch
 LABEL org.opencontainers.image.source=https://github.com/tesseract-ocr/tessdata_fast \
       org.opencontainers.image.licenses=Apache-2.0

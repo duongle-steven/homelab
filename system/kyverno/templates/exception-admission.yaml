@@ -27,7 +27,7 @@ spec:
         || (request.operation == 'UPDATE' && object.spec == oldObject.spec)
       message: >-
         A PolicyException comes from git through Argo CD, beside the workload it excuses, with its reason and a sync
-        wave before it (docs/how-to-guides/policy.md)
+        wave before it (docs/how-to/operate/policy.md)
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

@@ -1,4 +1,4 @@
-# Commands, not builds (docs/how-to-guides/sandbox-tests.md, docs/installation/testbed.md): `just` lists them. Options
+# Commands, not builds (docs/how-to/operate/sandbox-tests.md, docs/how-to/install/testbed.md): `just` lists them. Options
 # are exported parameters ($name), so a regex or a reason reaches the shell as typed
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -12,7 +12,7 @@ terragrunt := env("HOMELAB_TERRAGRUNT", "terragrunt")
 terragrunt_apply := terragrunt + " run --all apply --non-interactive -- -auto-approve"
 testbed_kubeconfig := justfile_directory() / "infra/testbed/kubeconfig.yaml"
 # The power specs' labels, on a healthy testbed, one run each since each takes the whole cluster down
-# (docs/how-to-guides/power.md): --tests runs others (cut-postgres). They do not count towards the mark
+# (docs/how-to/operate/power.md): --tests runs others (cut-postgres). They do not count towards the mark
 power_tests := "cut-every-node shutdown-startup node-not-returning vip-moves"
 
 [private]
@@ -110,7 +110,7 @@ dev-stop: sandbox-checkout
 dev-clean: sandbox-checkout
     cd infra/sandbox && {{ terragrunt }} run --all destroy --non-interactive -- -auto-approve
 
-# kubescape on the running sandbox, against .cluster-scan-accepted.yaml, by hand (docs/how-to-guides/cluster-scan.md)
+# kubescape on the running sandbox, against .cluster-scan-accepted.yaml, by hand (docs/how-to/operate/cluster-scan.md)
 [doc("kubescape on the running sandbox")]
 dev-scan: sandbox-checkout
     scripts/testbed-guard dev
@@ -152,7 +152,7 @@ sandbox-refresh:
     -@kubectl --kubeconfig infra/sandbox/kubeconfig.yaml -n argocd annotate applicationsets --all argocd.argoproj.io/application-set-refresh=true --overwrite >/dev/null 2>&1
     -@kubectl --kubeconfig infra/sandbox/kubeconfig.yaml -n argocd annotate applications --all argocd.argoproj.io/refresh=normal --overwrite >/dev/null 2>&1
 
-# Testbed: three NixOS VMs in WSL (infra/testbed, docs/installation/testbed.md), never beside the sandbox: what needs
+# Testbed: three NixOS VMs in WSL (infra/testbed, docs/how-to/install/testbed.md), never beside the sandbox: what needs
 # several nodes. The commit at HEAD goes to GitHub branch testbed, which its Argo CD syncs; infra/testbed installs the
 # VMs nixie has not (PXE), enrolls them, upgrades the others in place and bootstraps Argo CD; then the tests. Main
 # checkout only: its state is .state/testbed. The commit it started from is the one it marks: it refuses another (a git
@@ -204,7 +204,7 @@ testbed-power $tests="": sandbox-checkout
         {{ just }} test e2e --env testbed --labels "$t" --verbose
     done
 
-# kube-bench on every node, against .cluster-scan-accepted.yaml, by hand (docs/how-to-guides/cluster-scan.md): not part
+# kube-bench on every node, against .cluster-scan-accepted.yaml, by hand (docs/how-to/operate/cluster-scan.md): not part
 # of the mark
 [doc("kube-bench on the testbed's nodes")]
 testbed-scan: sandbox-checkout
@@ -221,7 +221,7 @@ docs:
     mkdocs serve
 
 # Cuts a release candidate from master's HEAD on GitHub (workflow release, the release App's token): sandbox-rc proves
-# it with the whole suite and promotes it to vX.Y.Z (docs/how-to-guides/releases.md). --dry-run prints the version,
+# it with the whole suite and promotes it to vX.Y.Z (docs/how-to/operate/releases.md). --dry-run prints the version,
 # the candidate and the notes locally, tagging nothing.
 [arg("dry_run", long="dry-run", value="1")]
 [doc("Cut a release candidate on GitHub (--dry-run: print its plan)")]

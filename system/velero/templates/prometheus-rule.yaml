@@ -21,4 +21,4 @@ spec:
             duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               Velero's schedule daily has not completed a backup for 26 hours, or this cluster was never enabled
-              (lab backup enable; docs/how-to-guides/backup-and-restore.md).
+              (lab backup enable; docs/how-to/operate/backup-and-restore.md).

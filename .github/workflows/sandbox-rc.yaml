@@ -1,4 +1,4 @@
-# Proves a release candidate and promotes it (docs/how-to-guides/releases.md): a v*-rc.* tag, pushed by the release
+# Proves a release candidate and promotes it (docs/how-to/operate/releases.md): a v*-rc.* tag, pushed by the release
 # App (release.yaml), runs the whole suite in a fresh sandbox on that commit, then tags vX.Y.Z on the same commit and
 # publishes its GitHub Release. lab infra forgejo verify --version accepts only this workflow's run, started by a push
 # of one of the release's candidate tags, whose job sandbox succeeded: no other job may be named sandbox here.

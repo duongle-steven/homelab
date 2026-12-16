@@ -183,11 +183,11 @@ func newInfraForgejoCmd() *cobra.Command {
 			return err
 		},
 	}
-	verify.Flags().String("break-glass", "", "when GitHub is down: instead of GitHub's checks, a clean checkout that fast-forwards ops/homelab's master (docs/how-to-guides/deploy-to-forgejo.md)")
-	push.Flags().String("break-glass", "", "production only, when GitHub is down: skip verify's GitHub checks for this reason (docs/how-to-guides/deploy-to-forgejo.md)")
+	verify.Flags().String("break-glass", "", "when GitHub is down: instead of GitHub's checks, a clean checkout that fast-forwards ops/homelab's master (docs/how-to/operate/deploy-to-forgejo.md)")
+	push.Flags().String("break-glass", "", "production only, when GitHub is down: skip verify's GitHub checks for this reason (docs/how-to/operate/deploy-to-forgejo.md)")
 	for _, c := range []*cobra.Command{verify, push} {
-		c.Flags().String("version", "", "production: deploy release vX.Y.Z (HEAD at its tag), a promoted candidate, one minor after the running one (docs/how-to-guides/releases.md); without it the merged-pull-request rule (until releases by tag replace it)")
-		c.Flags().String("skip-proof", "", "release without release_proof's environment proving what it changes, for this reason (recorded as the commit's status; docs/installation/testbed.md)")
+		c.Flags().String("version", "", "production: deploy release vX.Y.Z (HEAD at its tag), a promoted candidate, one minor after the running one (docs/how-to/operate/releases.md); without it the merged-pull-request rule (until releases by tag replace it)")
+		c.Flags().String("skip-proof", "", "release without release_proof's environment proving what it changes, for this reason (recorded as the commit's status; docs/how-to/install/testbed.md)")
 		// A break-glass deploy checks no proof, and GitHub, down, could not record a skip's reason: refused, never ignored
 		c.MarkFlagsMutuallyExclusive("break-glass", "skip-proof")
 	}

@@ -1,4 +1,4 @@
-# Blocky (docs/superpowers/specs/2026-11-28-lan-dns-design.md, docs/how-to-guides/lan-dns.md): the DNS of 192.168.0.x
+# Blocky (docs/superpowers/specs/2026-11-28-lan-dns-design.md, docs/how-to/operate/lan-dns.md): the DNS of 192.168.0.x
 # and the tailnet on its own kube-vip VIP (global.addresses.dnsVIP, from infra/<env>/cluster/config.json). It answers
 # the LAN apps' names with the LAN Gateway's VIP and sends every other name, the public apps' included, to filtering
 # resolvers over DNS over TLS; no query log. The nodes never ask it (infra/_modules/metal: DoT of their own)

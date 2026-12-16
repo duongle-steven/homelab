@@ -65,7 +65,7 @@ resource "cloudflare_zero_trust_tunnel_cloudflared" "homelab" {
 # external-dns.kubernetes.io/target (system/istio-system/templates/gateway.yaml) names it, so the name is fixed, not
 # resource_prefix's (a record is the zone's, and each environment has its own domain). It once was
 # homelab-production-tunnel while the Gateway pointed at homelab-tunnel: every public host answered Cloudflare's 1016
-# (docs/installation/production/first-deploy.md); TestPublicTunnelTarget keeps the two equal
+# (docs/how-to/install/production/first-deploy.md); TestPublicTunnelTarget keeps the two equal
 resource "cloudflare_dns_record" "tunnel" {
   zone_id = data.cloudflare_zone.zone.id
   type    = "CNAME"
@@ -86,7 +86,7 @@ resource "cloudflare_dns_record" "docs" {
   ttl     = 1 # Auto
 }
 
-# The apex answers only to redirect to www, the blog's canonical name (docs/how-to-guides/blog.md): a proxied record
+# The apex answers only to redirect to www, the blog's canonical name (docs/how-to/operate/blog.md): a proxied record
 # so Cloudflare serves the apex, pointing at the discard prefix 100:: (RFC 6666), which nothing ever reaches since the
 # redirect below answers first. Not a CNAME: the apex may hold other records later (mail)
 resource "cloudflare_dns_record" "apex" {
@@ -160,7 +160,7 @@ resource "cloudflare_account_token" "cert_manager" {
   policies   = local.dns_policies
 }
 
-# One rate limit per client IP on the whole zone (docs/how-to-guides/public-surface.md): the Free plan allows one rule,
+# One rate limit per client IP on the whole zone (docs/how-to/operate/public-surface.md): the Free plan allows one rule,
 # counted over 10 s and blocking for 10 s, whose expression may use only the path, so it cannot name the Tunnel's
 # hosts. Nothing else in the zone is proxied; a proxied host added later gets it too. Per-account limits stay the
 # apps' own (ntfy's per-visitor limits)

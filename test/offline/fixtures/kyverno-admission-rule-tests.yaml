@@ -30,7 +30,7 @@ tests:
               summary: Kyverno's admission webhook does not answer
               description: >-
                 No Kyverno admission replica is available: every new pod outside istio-system, kube-system, kyverno and
-                rook-ceph is refused until one is (kubectl -n kyverno get pods; docs/how-to-guides/policy.md).
+                rook-ceph is refused until one is (kubectl -n kyverno get pods; docs/how-to/operate/policy.md).
   - name: one of three lost
     interval: 1m
     input_series:

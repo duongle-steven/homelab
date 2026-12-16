@@ -15,7 +15,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends python3 python3-venv && \
     rm -rf /var/lib/apt/lists/* && \
     python3 -m venv /opt/mkdocs && \
-    /opt/mkdocs/bin/pip install --no-cache-dir mkdocs-techdocs-core==1.7.1
+    /opt/mkdocs/bin/pip install --no-cache-dir mkdocs-techdocs-core==1.7.1 mkdocs-redirects==1.2.3
 ENV PATH=/opt/mkdocs/bin:$PATH \
     NODE_ENV=production
 # Everything from here as the image's own user (node), by number: Pod Security restricted (runAsNonRoot) checks it

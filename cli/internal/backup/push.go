@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
-// FreeTier is R2's free storage, account-wide (docs/how-to-guides/backup-and-restore.md).
+// FreeTier is R2's free storage, account-wide (docs/how-to/operate/backup-and-restore.md).
 const FreeTier = 10_000_000_000
 
 // Groups backed up off-site: daily by the schedule, manual only by Push.

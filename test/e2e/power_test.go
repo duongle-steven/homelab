@@ -437,7 +437,7 @@ var _ = Describe("PowerNodeNotReturning", Label("testbed", "power", "node-not-re
 	}, SpecTimeout(90*time.Minute))
 })
 
-// One measurement (docs/installation/testbed.md), not part of just testbed-power: CloudNativePG installed by hand on a stable layer 2
+// One measurement (docs/how-to/install/testbed.md), not part of just testbed-power: CloudNativePG installed by hand on a stable layer 2
 var _ = Describe("PowerCutPostgres", Label("testbed", "power", "cut-postgres"), func() {
 	It("keeps an acknowledged write through a cut", func(ctx SpecContext) {
 		if _, err := kube.Kubectl(ctx, "", "get", "crd", "clusters.postgresql.cnpg.io"); err != nil {

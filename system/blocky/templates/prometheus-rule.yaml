@@ -1,4 +1,4 @@
-# Blocky's alerts (docs/how-to-guides/lan-dns.md): no replica answering (the LAN apps' names fail for the LAN and the
+# Blocky's alerts (docs/how-to/operate/lan-dns.md): no replica answering (the LAN apps' names fail for the LAN and the
 # tailnet; the tailnet's other names fall back to Mullvad), one lost, a blocklist that never loaded (Blocky answers
 # unfiltered) or stopped refreshing
 apiVersion: monitoring.coreos.com/v1

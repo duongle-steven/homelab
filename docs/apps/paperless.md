@@ -42,7 +42,7 @@ uploading something important.
 ## OCR
 
 paperless reads Vietnamese first, then English (`PAPERLESS_OCR_LANGUAGE: vie+eng`). Tesseract's Vietnamese model is
-not in paperless's image: it comes from the signed image `homelab-tessdata-vie` ([supply chain](../how-to-guides/supply-chain.md)),
+not in paperless's image: it comes from the signed image `homelab-tessdata-vie` ([supply chain](../how-to/operate/supply-chain.md)),
 mounted as an image volume, and an initContainer copies it beside the image's own models at every start. Documents
 added before this read English only: run paperless's "Redo OCR" on them to search their Vietnamese text.
 

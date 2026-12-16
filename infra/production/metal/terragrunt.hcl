@@ -23,7 +23,7 @@ terraform {
 
   # Trust each node's host key on first contact (lab cluster checks known_hosts), for hosts.json's addresses only:
   # an accepted risk during the install on the home LAN; check a fingerprint on the machine's console
-  # (docs/installation/production/deployment.md)
+  # (docs/how-to/install/production/deployment.md)
   after_hook "trust" {
     commands    = ["apply"]
     working_dir = get_repo_root()

@@ -1,0 +1,123 @@
+package offline
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"github.com/duongle-steven/homelab/test/internal/repo"
+)
+
+var docsPath = regexp.MustCompile(`docs/[A-Za-z0-9_./-]+\.md`)
+
+// docsPathSources are the files outside docs/ that name docs pages to people: CLI messages, scripts, recipes, the
+// catalog, workflows and CLAUDE.md. The specs and plans in docs/superpowers are history and keep their old links.
+func docsPathSources(t *testing.T) []string {
+	t.Helper()
+	root := repo.Root()
+	files := []string{"CLAUDE.md", "README.md", "justfile", "test/scopes.yaml"}
+	for _, dir := range []string{"cli", "scripts", ".github", "infra/_modules"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if d.Name() == ".terragrunt-cache" || d.Name() == "__pycache__" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			// Go tests name made-up pages as fixtures
+			if strings.HasSuffix(d.Name(), "_test.go") {
+				return nil
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			files = append(files, rel)
+			return nil
+		})
+		require.NoError(t, err)
+	}
+	return files
+}
+
+// Every docs page a person is pointed to exists: a moved page breaks a CLI message or a script's hint silently
+// (18a-1, docs/superpowers/specs/2026-12-16-docs-design.md)
+func TestDocsPathsExist(t *testing.T) {
+	root := repo.Root()
+	for _, file := range docsPathSources(t) {
+		body, err := os.ReadFile(filepath.Join(root, file))
+		require.NoError(t, err)
+		for _, match := range docsPath.FindAllString(string(body), -1) {
+			if strings.HasPrefix(match, "docs/superpowers/") {
+				continue
+			}
+			assert.FileExists(t, filepath.Join(root, match), "%s names %s", file, match)
+		}
+	}
+}
+
+// mkdocsRedirects reads mkdocs.yml's redirects plugin map. mkdocs.yml carries !!python/name tags, so it is walked as
+// nodes rather than decoded into a struct.
+func mkdocsRedirects(t *testing.T) map[string]string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(repo.Root(), "mkdocs.yml"))
+	require.NoError(t, err)
+	var doc yaml.Node
+	require.NoError(t, yaml.Unmarshal(body, &doc))
+	plugins := mappingValue(doc.Content[0], "plugins")
+	require.NotNil(t, plugins, "mkdocs.yml has no plugins")
+	for _, plugin := range plugins.Content {
+		redirects := mappingValue(plugin, "redirects")
+		if redirects == nil {
+			continue
+		}
+		maps := mappingValue(redirects, "redirect_maps")
+		require.NotNil(t, maps, "the redirects plugin has no redirect_maps")
+		out := map[string]string{}
+		for i := 0; i+1 < len(maps.Content); i += 2 {
+			out[maps.Content[i].Value] = maps.Content[i+1].Value
+		}
+		return out
+	}
+	t.Fatal("mkdocs.yml has no redirects plugin")
+	return nil
+}
+
+func mappingValue(node *yaml.Node, key string) *yaml.Node {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if node.Content[i].Value == key {
+			return node.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// The pages 18a-1 moved keep their old URLs: one redirect per page that was under these directories
+func TestDocsRedirects(t *testing.T) {
+	root := repo.Root()
+	moved := []string{"installation/", "getting-started/", "how-to-guides/", "concepts/"}
+	redirects := mkdocsRedirects(t)
+	assert.Len(t, redirects, 47, "one redirect per page moved out of %v", moved)
+	for from, to := range redirects {
+		known := false
+		for _, prefix := range moved {
+			known = known || strings.HasPrefix(from, prefix)
+		}
+		assert.True(t, known, "redirect from %s, outside the moved directories", from)
+		assert.NoFileExists(t, filepath.Join(root, "docs", from), "redirect from a page that still exists")
+		assert.FileExists(t, filepath.Join(root, "docs", to), "redirect from %s to a missing page", from)
+	}
+}

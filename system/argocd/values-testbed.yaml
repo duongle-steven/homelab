@@ -1,10 +1,10 @@
 # Testbed: three VMs on the workstation, proving what needs several nodes (docs/superpowers/specs/2026-11-02-testbed-design.md,
-# docs/installation/testbed.md). Argo CD syncs GitHub branch testbed, which just testbed pushes, as the sandbox's syncs
+# docs/how-to/install/testbed.md). Argo CD syncs GitHub branch testbed, which just testbed pushes, as the sandbox's syncs
 # branch sandbox; there is no Forgejo here. Helm replaces lists and anchors do not cross files, so generators and sources
 # are restated.
 #
 # What runs is the list below, which grows by layers, each measured from a fresh install: this workstation's numbers are
-# in docs/installation/testbed.md. Another machine extends it. lab infra forgejo verify derives what the testbed proves
+# in docs/how-to/install/testbed.md. Another machine extends it. lab infra forgejo verify derives what the testbed proves
 # from this list: a release changing only what is not here needs no testbed run.
 argo-cd:
   configs:

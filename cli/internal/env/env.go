@@ -69,7 +69,7 @@ func (e Env) GitHubRepository() (string, error) {
 // never goes unproven by omission.
 func (e Env) Proof() (string, error) {
 	if e.ReleaseProof != "testbed" && e.ReleaseProof != "staging" {
-		return "", fmt.Errorf("infra/%s/cluster/config.json: release_proof must be testbed or staging, not %q (docs/installation/testbed.md)", e.Name, e.ReleaseProof)
+		return "", fmt.Errorf("infra/%s/cluster/config.json: release_proof must be testbed or staging, not %q (docs/how-to/install/testbed.md)", e.Name, e.ReleaseProof)
 	}
 	return e.ReleaseProof, nil
 }

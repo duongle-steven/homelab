@@ -17,21 +17,21 @@ Save the following files to a safe location like a password manager (if you're u
     - Password: run `ENV=production ./scripts/argocd-admin-password`
 - Forgejo (people log in with Kanidm; `forgejo_admin` works only while the Forgejo pod keeps running: it does not start while Kanidm is unreachable, so bring Kanidm back first after an outage):
     - Username: `forgejo_admin`
-    - Password: OpenBao `secret/forgejo/generated/admin` (`password`), read with [the admin role](../concepts/secrets-management.md#reading-a-generated-value)
+    - Password: OpenBao `secret/forgejo/generated/admin` (`password`), read with [the admin role](../../explanation/secrets-management.md#reading-a-generated-value)
 - Kanidm:
     - Usernames: `admin` and `idm_admin`
     - Password: kept by the kaniop operator, `kubectl -n kanidm get secret kanidm-admin-passwords -o jsonpath='{.data.IDM_ADMIN_PASSWORD}' | base64 -d` (`ADMIN_PASSWORD` for `admin`)
-- Jellyfin and other applications in the \*arr stack: see the [dedicated guide for media management](../how-to-guides/media-management.md)
+- Jellyfin and other applications in the \*arr stack: see the [dedicated guide for media management](../operate/media-management.md)
 - zot: people log in with Kanidm; the `ci` account (htpasswd, password in OpenBao `secret/zot/generated/ci`) is for automation
 - Other apps:
     - Username: `admin`
     - Password: OpenBao `secret/<app>/generated/admin` (the property is the entry's `key` in
-      `platform/generated-secrets/values.yaml`), read with [the admin role](../concepts/secrets-management.md#reading-a-generated-value)
+      `platform/generated-secrets/values.yaml`), read with [the admin role](../../explanation/secrets-management.md#reading-a-generated-value)
 
 ## Backup
 
 Now is a good time to set up backups for your homelab.
-Follow the [backup and restore guide](../how-to-guides/backup-and-restore.md) to get started.
+Follow the [backup and restore guide](../operate/backup-and-restore.md) to get started.
 
 ## Run the full test suite
 

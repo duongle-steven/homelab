@@ -9,7 +9,7 @@ nix develop
 ## The nodes, the first time
 
 `infra/production/metal` installs the machines of `infra/production/metal/hosts.json` the first time (`nixie` wakes
-them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [PXE boot](../../concepts/pxe-boot.md)),
+them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [PXE boot](../../../explanation/pxe-boot.md)),
 joins them into one k3s cluster (`lab cluster enroll`), writes `infra/production/kubeconfig.yaml`, then upgrades nodes
 already installed in place, one at a time (`lab cluster upgrade`). Before the first run:
 
@@ -178,4 +178,4 @@ Yes it's that simple!
     <script id="asciicast-xkBRkwC6e9RAzVuMDXH3nGHp7" src="https://asciinema.org/a/xkBRkwC6e9RAzVuMDXH3nGHp7.js" async></script>
 
 It will take a while to download everything,
-you can read the [architecture document](../../reference/architecture/overview.md) while waiting for the deployment to complete.
+you can read the [architecture document](../../../reference/architecture/overview.md) while waiting for the deployment to complete.

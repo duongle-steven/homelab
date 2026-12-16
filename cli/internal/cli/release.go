@@ -14,7 +14,7 @@ import (
 )
 
 func newReleaseCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "release", Short: "Release rules: the next version, its candidate, its notes (docs/how-to-guides/releases.md)"}
+	cmd := &cobra.Command{Use: "release", Short: "Release rules: the next version, its candidate, its notes (docs/how-to/operate/releases.md)"}
 	cmd.AddCommand(newReleasePlanCmd(), newReleaseCheckPullCmd(), newReleasePromotableCmd(), newReleaseNotesCmd())
 	return cmd
 }
@@ -139,7 +139,7 @@ func newReleaseCheckPullCmd() *cobra.Command {
 			if len(problems) == 0 {
 				return nil
 			}
-			return fmt.Errorf("upgrade notes missing (docs/how-to-guides/releases.md):\n  %s\nadd one with: git commit --allow-empty -m \"chore: upgrade notes\" -m \"Upgrade: <what a running cluster must do, or none>\"", strings.Join(problems, "\n  "))
+			return fmt.Errorf("upgrade notes missing (docs/how-to/operate/releases.md):\n  %s\nadd one with: git commit --allow-empty -m \"chore: upgrade notes\" -m \"Upgrade: <what a running cluster must do, or none>\"", strings.Join(problems, "\n  "))
 		},
 	}
 	cmd.Flags().StringVar(&base, "base", "", "the pull request's base commit")

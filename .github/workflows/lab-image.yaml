@@ -1,7 +1,7 @@
 # lab's image for the scheduled rotation (platform/secrets-rotation), from master when cli/ changes: one short build
 # per release, tagged with the commit; platform/secrets-rotation/values.yaml pins it by digest, set by hand after
-# the release (docs/how-to-guides/secrets-rotation.md). Signed keyless (this workflow's GitHub OIDC identity, no key
-# kept) with its SBOM attested: production's Kyverno checks both (system/kyverno, docs/how-to-guides/supply-chain.md)
+# the release (docs/how-to/operate/secrets-rotation.md). Signed keyless (this workflow's GitHub OIDC identity, no key
+# kept) with its SBOM attested: production's Kyverno checks both (system/kyverno, docs/how-to/operate/supply-chain.md)
 name: lab-image
 
 on:
