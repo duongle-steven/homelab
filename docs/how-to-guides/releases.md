@@ -101,7 +101,13 @@ A GitHub App of its own, `duongle-lab-release`, holds the only right to create `
    permissions Contents read and write, Metadata read; only this account may install it.
 2. Install it on `homelab` only.
 3. Generate a private key. In the repository's Actions settings set the variable `RELEASE_APP_CLIENT_ID` (the App's
-   Client ID) and the secret `RELEASE_APP_KEY` (the key's contents); delete the downloaded file.
+   Client ID), set the secret from the downloaded file, which keeps its line breaks (a key pasted into the web form
+   can lose them, and the release then fails with `Invalid keyData`), and delete the file:
+
+    ```sh
+    gh secret set RELEASE_APP_KEY < ~/Downloads/<app>.<date>.private-key.pem
+    ```
+
 4. Put the App's numeric id (App ID) as `actor_id` in `.github/rulesets/protect-release-tags.json` through a pull
    request, then apply the ruleset:
 
