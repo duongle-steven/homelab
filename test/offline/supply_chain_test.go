@@ -29,14 +29,14 @@ func renderKyverno(t *testing.T, env, expr string) string {
 }
 
 // lab's image is signed by lab-image.yaml on master, keyless, with its SBOM attested; production's Kyverno checks
-// both (Audit until 15b-2); the sandbox runs lab's image built from the checkout, unsigned, so it has no such policy
+// both (refused at admission since v0.8.0 signed it); the sandbox runs lab's image built from the checkout, unsigned, so it has no such policy
 // (verify-ci-images, the golden path's, runs everywhere: TestCISigningRender)
 func TestLabImagePolicy(t *testing.T) {
 	t.Parallel()
 	policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-lab-image")`
 	assert.Equal(t, "verify-ci-images\nverify-backstage-image\nverify-lab-image\nverify-tessdata-image", renderKyverno(t, "", `select(.kind == "ImageValidatingPolicy") | .metadata.name`))
 	assert.Equal(t, labImage, renderKyverno(t, "", policy+` | .spec.matchImageReferences[].glob`))
-	assert.Equal(t, "Audit", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
+	assert.Equal(t, "Deny", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
 	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
 	// Exactly master's run of the workflow: a regex would let a branch's run pass
 	assert.Equal(t, labImageIssuer, renderKyverno(t, "", identity+` | .issuer`))
@@ -56,7 +56,7 @@ func TestBackstageImagePolicy(t *testing.T) {
 	t.Parallel()
 	policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-backstage-image")`
 	assert.Equal(t, "ghcr.io/duongle-steven/homelab-backstage*", renderKyverno(t, "", policy+` | .spec.matchImageReferences[].glob`))
-	assert.Equal(t, "Audit", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
+	assert.Equal(t, "Deny", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
 	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
 	assert.Equal(t, labImageIssuer, renderKyverno(t, "", identity+` | .issuer`))
 	assert.Equal(t, "https://github.com/duongle-steven/homelab/.github/workflows/backstage-image.yaml@refs/heads/master", renderKyverno(t, "", identity+` | .subject`))
@@ -75,7 +75,7 @@ func TestTessdataImagePolicy(t *testing.T) {
 	t.Parallel()
 	policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-tessdata-image")`
 	assert.Equal(t, "ghcr.io/duongle-steven/homelab-tessdata-vie*", renderKyverno(t, "", policy+` | .spec.matchImageReferences[].glob`))
-	assert.Equal(t, "Audit", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
+	assert.Equal(t, "Deny", renderKyverno(t, "", policy+` | .spec.validationActions | join(",")`))
 	identity := policy + ` | .spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0]`
 	assert.Equal(t, "https://github.com/duongle-steven/homelab/.github/workflows/tessdata-image.yaml@refs/heads/master", renderKyverno(t, "", identity+` | .subject`))
 	assert.Equal(t, "volumes", renderKyverno(t, "", policy+` | .spec.images[].name`))

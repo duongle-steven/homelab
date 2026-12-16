@@ -22,8 +22,10 @@ import (
 // start while Kyverno is down *(user, 2026-11-29)*
 var kyvernoExcluded = []string{"istio-system", "kube-system", "kyverno", "rook-ceph"}
 
-// The signature policies audit until the first release signs (CLAUDE.md, before the first production deploy)
-var kyvernoAuditOnly = []string{"verify-backstage-image", "verify-ci-images", "verify-lab-image", "verify-tessdata-image"}
+// The image signature policies: those of the images GitHub Actions signs on master refuse at admission since the
+// first release signed (v0.8.0); verify-ci-images audits until Kyverno reads zot (12b-3c, zot's OIDC tokens)
+var kyvernoImagePolicies = []string{"verify-backstage-image", "verify-ci-images", "verify-lab-image", "verify-tessdata-image"}
+var kyvernoAuditOnly = []string{"verify-ci-images"}
 
 func TestKyvernoEnforce(t *testing.T) {
 	for _, env := range []string{"", "dev"} {
@@ -54,14 +56,29 @@ func TestKyvernoEnforce(t *testing.T) {
 			images := strings.Split(q(`select(.kind == "ImageValidatingPolicy") | .metadata.name`), "\n")
 			slices.Sort(images)
 			if env == "" {
-				assert.Equal(t, kyvernoAuditOnly, images)
+				assert.Equal(t, kyvernoImagePolicies, images)
 			}
 			for _, name := range images {
 				policy := `select(.kind == "ImageValidatingPolicy" and .metadata.name == "` + name + `")`
-				assert.Equal(t, "Audit", q(policy+` | .spec.validationActions | join(",")`), name)
-				assert.Equal(t, "Ignore", q(policy+` | .spec.failurePolicy`), name)
-				timeout := q(policy + ` | .spec.webhookConfiguration.timeoutSeconds`)
-				assert.Contains(t, []string{"5", "10"}, timeout, "%s: a slow signature service never holds a pod long", name)
+				conditions := q(policy + ` | .spec.matchConditions[].expression`)
+				// Pods only, as the ValidatingPolicies: autogen sent Deployments and CronJobs too, and production's
+				// verification (6 to 12 s) timed two of them out in two days (2026-12-16)
+				assert.Contains(t, conditions, "request.resource.resource == 'pods'", "%s judges only pods at admission", name)
+				assert.Contains(t, conditions, "request.operation != 'UPDATE' || object.spec != oldObject.spec", "%s skips metadata-only updates", name)
+				for _, ns := range kyvernoExcluded {
+					assert.Regexp(t, `request\.namespace in \[[^]]*['"]`+ns+`['"]`, conditions, "%s leaves out %s", name, ns)
+				}
+				if slices.Contains(kyvernoAuditOnly, name) {
+					assert.Equal(t, "Audit", q(policy+` | .spec.validationActions | join(",")`), name)
+					assert.Equal(t, "Ignore", q(policy+` | .spec.failurePolicy`), name)
+					assert.Equal(t, "10", q(policy+` | .spec.webhookConfiguration.timeoutSeconds`), "%s: a slow zot never holds a pod long", name)
+					continue
+				}
+				assert.Equal(t, "Deny", q(policy+` | .spec.validationActions | join(",")`), name)
+				assert.Equal(t, "Fail", q(policy+` | .spec.failurePolicy`), name)
+				// Kubernetes' maximum: a refused pod is retried by its controller, a timed-out one too, but 10 s was
+				// below what production measured
+				assert.Equal(t, "30", q(policy+` | .spec.webhookConfiguration.timeoutSeconds`), name)
 			}
 
 			// Kyverno's webhooks: the four namespaces out, the pods' controllers not sent (pods only at admission)
