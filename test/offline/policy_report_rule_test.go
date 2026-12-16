@@ -26,7 +26,7 @@ func TestPolicyReportRule(t *testing.T) {
 	assert.Equal(t, "kyverno", alert(".labels.source"), "routed past the night's mute, like Falco: a short-lived pod's alert resolves before morning")
 	description := alert(".annotations.description")
 	assert.Contains(t, description, "PolicyException")
-	assert.Contains(t, description, "docs/how-to-guides/policy.md")
+	assert.Contains(t, description, "docs/how-to/operate/policy.md")
 
 	dir := t.TempDir()
 	spec := render.Yq(t, "system/kyverno", "", rule+` | .spec`)

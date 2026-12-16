@@ -37,7 +37,7 @@ variable "github_app_key" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Renovate's GitHub App private key (production; docs/how-to-guides/renovate.md): given once, then kept"
+  description = "Renovate's GitHub App private key (production; docs/how-to/operate/renovate.md): given once, then kept"
 }
 
 module "github_app_key" {
@@ -49,7 +49,7 @@ variable "weather_location" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Glance's weather city (a city name only; docs/how-to-guides/glance.md): kept out of git, given once, then kept"
+  description = "Glance's weather city (a city name only; docs/how-to/operate/glance.md): kept out of git, given once, then kept"
 
   # Glance substitutes it into its YAML config before parsing, so nothing that would change that YAML
   validation {
@@ -62,7 +62,7 @@ variable "telegram_bot_token" {
   type        = string
   default     = ""
   sensitive   = true
-  description = "Alertmanager's Telegram bot token (production; docs/how-to-guides/alerts.md), from the password manager"
+  description = "Alertmanager's Telegram bot token (production; docs/how-to/operate/alerts.md), from the password manager"
 }
 
 variable "telegram_chat_id" {

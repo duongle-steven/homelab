@@ -1,5 +1,5 @@
 {{- if .Values.prometheusRules }}
-# A detector that stops without anyone knowing is the failure this guards (docs/how-to-guides/runtime-detection.md):
+# A detector that stops without anyone knowing is the failure this guards (docs/how-to/operate/runtime-detection.md):
 # a node without a ready Falco, a Falco Prometheus cannot scrape or whose syscall counter stands still, and dropped
 # events (a busy node's ring buffer overflowing). The counters come from Falco's /metrics (falcosecurity_scap_*)
 apiVersion: monitoring.coreos.com/v1
@@ -20,7 +20,7 @@ spec:
             severity: critical
           annotations:
             summary: 'Falco is not running on every node'
-            description: 'A node runs unwatched: kubectl -n {{ .Release.Namespace }} get pods -o wide (docs/how-to-guides/runtime-detection.md)'
+            description: 'A node runs unwatched: kubectl -n {{ .Release.Namespace }} get pods -o wide (docs/how-to/operate/runtime-detection.md)'
         - alert: FalcoStalled
           expr: |
             up{namespace="{{ .Release.Namespace }}", job="falco-metrics"} == 0
@@ -30,7 +30,7 @@ spec:
             severity: critical
           annotations:
             summary: 'Falco on {{ "{{" }} $labels.pod {{ "}}" }} sees no syscall or cannot be scraped'
-            description: 'Its probe may have stopped: check its log (docs/how-to-guides/runtime-detection.md)'
+            description: 'Its probe may have stopped: check its log (docs/how-to/operate/runtime-detection.md)'
         - alert: FalcoEventsDropped
           # A share of what it saw, not any drop: one event of 60 million on production's first day (and one of 436
           # million before) is noise; one in ten thousand means rules may miss something (the Security dashboard shows
@@ -42,5 +42,5 @@ spec:
             severity: warning
           annotations:
             summary: 'Falco on {{ "{{" }} $labels.pod {{ "}}" }} dropped syscall events'
-            description: 'Rules may have missed what happened in them: raise its buffer or its CPU (docs/how-to-guides/runtime-detection.md)'
+            description: 'Rules may have missed what happened in them: raise its buffer or its CPU (docs/how-to/operate/runtime-detection.md)'
 {{- end }}

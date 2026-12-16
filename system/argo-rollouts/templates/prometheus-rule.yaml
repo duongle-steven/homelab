@@ -1,5 +1,5 @@
 # A rollout whose analysis failed is aborted: users are back on the stable version, git still names the bad one
-# (docs/how-to-guides/app-delivery.md: fix forward, or promote the previous Freight in Kargo)
+# (docs/how-to/operate/app-delivery.md: fix forward, or promote the previous Freight in Kargo)
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -23,4 +23,4 @@ spec:
             summary: Rollout {{`{{ $labels.namespace }}/{{ $labels.name }}`}} aborted
             description: >-
               Its canary failed its analysis and every request is back on the stable version; the release file in
-              ops/releases still names the failed tag (docs/how-to-guides/app-delivery.md).
+              ops/releases still names the failed tag (docs/how-to/operate/app-delivery.md).

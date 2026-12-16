@@ -4,7 +4,7 @@ defaultPodOptions:
     seccompProfile:
       type: RuntimeDefault
 # Alerts (Alertmanager posts to topic alerts); published through the Cloudflare Tunnel in production, so nothing is
-# readable or writable without a user (docs/how-to-guides/alerts.md)
+# readable or writable without a user (docs/how-to/operate/alerts.md)
 controllers:
   main:
     defaultContainerOptionsStrategy: merge
@@ -77,7 +77,7 @@ route:
                 - {name: X-Frame-Options, value: SAMEORIGIN}
 persistence:
   data:
-    # Backed up off-site daily (docs/how-to-guides/backup-and-restore.md)
+    # Backed up off-site daily (docs/how-to/operate/backup-and-restore.md)
     labels:
       homelab/backup: daily
     accessMode: ReadWriteOnce

@@ -19,7 +19,7 @@ spec:
             summary: The weekly scan of the public hosts failed
             description: >-
               Job {{ "{{" }} $labels.job_name {{ "}}" }} failed: kubectl -n {{ .Release.Namespace }} logs job/{{ "{{" }} $labels.job_name {{ "}}" }}
-              names the host it could not see (docs/how-to-guides/public-surface.md).
+              names the host it could not see (docs/how-to/operate/public-surface.md).
         - alert: PublicScanMissing
           # Never succeeded counts from the CronJob's creation: a new cluster is not overdue before its first Sunday
           expr: |
@@ -35,4 +35,4 @@ spec:
             summary: No scan of the public hosts succeeded for eight days
             description: >-
               CronJob {{ .Release.Namespace }}/public-scan has not completed a run for eight days: its runs fail, or its pod
-              cannot start (docs/how-to-guides/public-surface.md).
+              cannot start (docs/how-to/operate/public-surface.md).

@@ -1,4 +1,4 @@
-# Alerts on the Trivy Operator's reports (docs/how-to-guides/supply-chain.md). Accepted findings (values.yaml's
+# Alerts on the Trivy Operator's reports (docs/how-to/operate/supply-chain.md). Accepted findings (values.yaml's
 # ignoreFile) are not reported, so they do not alert until they expire. HIGH findings only show on the "Security"
 # dashboard: base images carry many, and alerting on them would bury these. A rollout leaves
 # the old ReplicaSet at 0 replicas with its report (the Deployment's history): `unless` drops those

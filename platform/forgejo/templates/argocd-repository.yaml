@@ -32,7 +32,7 @@ spec:
         key: argocd/forgejo
         property: token
 ---
-# Our apps' versions, which only Kargo writes (docs/how-to-guides/app-delivery.md): the same read-only token
+# Our apps' versions, which only Kargo writes (docs/how-to/operate/app-delivery.md): the same read-only token
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

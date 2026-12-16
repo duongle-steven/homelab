@@ -13,7 +13,7 @@ variable "memory_mib" {
   # 3.5 GB until 2026-11-25: at 3 GB WSL's swap traffic halved and 3.4 GB stayed available, while the nodes hold 1.5-2 GB
   # of anonymous memory; 2.5 GB was not tried, a node that tight fails for reasons production never meets
   default     = 3072
-  description = "Each VM's memory: 3 x 3 GB in WSL's 13 GB (docs/installation/testbed.md)"
+  description = "Each VM's memory: 3 x 3 GB in WSL's 13 GB (docs/how-to/install/testbed.md)"
 }
 
 variable "vcpus" {
@@ -22,7 +22,7 @@ variable "vcpus" {
   # k3s took 142% of two vCPUs at 75% CPU pressure and kept losing its leases and restarting, while the workstation's
   # 16 threads ran at a load of 7. Four at most: the workstation (i5-12500H) has 4 P-cores and 8 E-cores, and nested
   # virtualization takes its share. What broke k3s was the 205 CRDs every environment applied, not the CPU count
-  # (docs/installation/testbed.md's CRDs)
+  # (docs/how-to/install/testbed.md's CRDs)
   default = 4
 }
 

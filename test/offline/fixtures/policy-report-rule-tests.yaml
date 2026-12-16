@@ -33,7 +33,7 @@ tests:
               description: >-
                 Kyverno reports a fail for Deployment web in web under disallow-privilege-escalation, rule check. Fix the
                 workload, or add a PolicyException beside it with its homelab/reason and a sync wave before it
-                (docs/how-to-guides/policy.md). kubectl get policyreports -n web -o yaml
+                (docs/how-to/operate/policy.md). kubectl get policyreports -n web -o yaml
   - name: rollout keeps one alert
     interval: 1m
     input_series:
@@ -167,7 +167,7 @@ tests:
               summary: Pod brief in t breaks require-run-as-nonroot
               description: >-
                 Kyverno reports a fail for Pod brief in t under require-run-as-nonroot. Fix the workload, or add a
-                PolicyException beside it with its homelab/reason and a sync wave before it (docs/how-to-guides/policy.md).
+                PolicyException beside it with its homelab/reason and a sync wave before it (docs/how-to/operate/policy.md).
                 kubectl get policyreports -n t -o yaml
       - alertname: PolicyReportFail
         eval_time: 25m
@@ -197,5 +197,5 @@ tests:
               summary: Namespace t breaks p (r)
               description: >-
                 Kyverno reports a fail for Namespace t under p, rule r. Fix the workload, or add a PolicyException
-                beside it with its homelab/reason and a sync wave before it (docs/how-to-guides/policy.md). kubectl
+                beside it with its homelab/reason and a sync wave before it (docs/how-to/operate/policy.md). kubectl
                 get clusterpolicyreports -o yaml

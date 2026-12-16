@@ -1,4 +1,4 @@
-# The incident pause (docs/how-to-guides/policy.md): an admin may turn one Application's auto-sync off to fix it live
+# The incident pause (docs/how-to/operate/policy.md): an admin may turn one Application's auto-sync off to fix it live
 # (the ApplicationSets ignore /spec/syncPolicy/automated); a day later this reminds a person to put the fix in git and
 # turn auto-sync back on. argocd_app_info comes from Argo CD's application controller (templates/service-monitors.yaml).
 # How long it has been off is counted from the series' history, not by a `for`: a `for` starts again whenever
@@ -32,4 +32,4 @@ spec:
             duration: '{{`{{ printf "%.0f" $value }}`}}'
             description: >-
               Application {{`{{ $labels.name }}`}} has had auto-sync off for more than a day: put the incident's fix in git, then turn
-              auto-sync back on (docs/how-to-guides/policy.md).
+              auto-sync back on (docs/how-to/operate/policy.md).

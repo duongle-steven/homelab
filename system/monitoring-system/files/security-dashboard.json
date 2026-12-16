@@ -13,7 +13,7 @@
   },
   "refresh": "1m",
   "editable": true,
-  "description": "The API server's and OpenBao's audit logs (docs/how-to-guides/security-logs.md)",
+  "description": "The API server's and OpenBao's audit logs (docs/how-to/operate/security-logs.md)",
   "panels": [
     {
       "id": 1,

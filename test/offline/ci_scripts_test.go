@@ -153,7 +153,7 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 		{"guards fail", nil, []string{"VERIFY_FAILS=1"}, []string{cf, "lab infra forgejo verify " + commit}},
 		// The nodes' unit needs the agent: an empty one stops the deploy before anything runs
 		{"empty SSH agent", nil, []string{"EMPTY_AGENT=1"}, []string{""}},
-		// GitHub is down (docs/how-to-guides/deploy-to-forgejo.md): verify checks Forgejo's master before the apply,
+		// GitHub is down (docs/how-to/operate/deploy-to-forgejo.md): verify checks Forgejo's master before the apply,
 		// push says why; the reason's quotes stay out of the shell
 		{"break-glass", []string{"--break-glass", `GitHub "outage"; true`}, nil, []string{
 			cf,

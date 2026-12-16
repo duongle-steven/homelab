@@ -19,7 +19,7 @@ spec:
             summary: The scheduled secrets rotation failed
             description: >-
               Job {{ "{{" }} $labels.job_name {{ "}}" }} failed: kubectl -n {{ .Release.Namespace }} logs job/{{ "{{" }} $labels.job_name {{ "}}" }}
-              names the secret; lab secrets list shows what is due or interrupted (docs/how-to-guides/secrets-rotation.md).
+              names the secret; lab secrets list shows what is due or interrupted (docs/how-to/operate/secrets-rotation.md).
         - alert: SecretRotationOverdue
           # Never succeeded counts from the CronJob's creation: a new cluster is not overdue before its first 03:00.
           # Either branch's value is the time since, for the notification's duration
@@ -37,4 +37,4 @@ spec:
             duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
             description: >-
               CronJob {{ .Release.Namespace }}/secrets-rotation has not completed a run for three days: it is
-              suspended (no image yet), or its runs fail (docs/how-to-guides/secrets-rotation.md).
+              suspended (no image yet), or its runs fail (docs/how-to/operate/secrets-rotation.md).

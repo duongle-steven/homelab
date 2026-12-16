@@ -20,7 +20,7 @@ controllers:
           tag: 4.1.3
         # The web interface and RPC behind a login (without USER and PASS anyone on the LAN or tailnet adds torrents):
         # the image writes them into settings.json at every start. Radarr and Sonarr's download client takes the same
-        # user and password, entered once in their UI (docs/how-to-guides/media-management.md)
+        # user and password, entered once in their UI (docs/how-to/operate/media-management.md)
         envFrom:
           - secretRef:
               name: transmission-auth
@@ -118,7 +118,7 @@ route:
 persistence:
   data:
     # Not backed up: the media can be downloaded again and the config is worth nothing without it
-    # (docs/how-to-guides/backup-and-restore.md)
+    # (docs/how-to/operate/backup-and-restore.md)
     labels:
       homelab/backup: none
     # Keep the PVC name jellyfin-data

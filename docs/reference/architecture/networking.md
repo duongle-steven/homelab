@@ -20,14 +20,14 @@ flowchart TD
 
 The cluster uses k3s's own networking: Flannel, kube-proxy and the network policy controller (and ServiceLB in the sandbox; on the nodes it would overwrite kube-vip's addresses, so it is off). Istio serves two Gateway API `Gateway`s in namespace `istio-system` (`system/istio-system`):
 
-- `gateway` is for the LAN. In production kube-vip gives its LoadBalancer Service its own address (`192.168.0.2`, announced with ARP and moved to another node when one fails); Blocky answers each of its routes' hostnames with it, on the LAN and the tailnet only (the LAN apps' names are in no public DNS: `docs/how-to-guides/lan-dns.md`). It also redirects HTTP to HTTPS and carries Forgejo SSH (port 22, `TCPRoute`), which the nodes' own SSH would block on their addresses. In the sandbox, ServiceLB serves it on the k3d node.
+- `gateway` is for the LAN. In production kube-vip gives its LoadBalancer Service its own address (`192.168.0.2`, announced with ARP and moved to another node when one fails); Blocky answers each of its routes' hostnames with it, on the LAN and the tailnet only (the LAN apps' names are in no public DNS: `docs/how-to/operate/lan-dns.md`). It also redirects HTTP to HTTPS and carries Forgejo SSH (port 22, `TCPRoute`), which the nodes' own SSH would block on their addresses. In the sandbox, ServiceLB serves it on the k3d node.
 - `public` is published through the Cloudflare Tunnel: its Service is `ClusterIP`, cloudflared forwards to it in the cluster, and external-dns points its routes' hostnames at the tunnel. Only apps that attach to it are reachable from the internet.
 
 kube-vip also holds the Kubernetes API address (`192.168.0.10`) and serves LoadBalancer Services of class `kube-vip.io/kube-vip-class`, the only LoadBalancer Services the nodes have.
 
 These addresses are set in `infra/<env>/cluster/config.json` (upstream's format: `vip`, `network`, plus `service_vips`); Argo CD passes them to every chart as `global.addresses.*`, and `scripts/check-env-config` keeps addresses out of charts and app files.
 
-DNS: Blocky (`system/blocky`) holds its own kube-vip address (`service_vips.dns`, `192.168.0.4`) and answers the LAN apps' names with the LAN Gateway's; external-dns publishes only Gateway `public`'s routes. The nodes resolve over DNS over TLS themselves and never ask Blocky; pods ask CoreDNS, which forwards the domain to Blocky and everything else to the node's resolver on the node's own address (UDP/TCP 53 open to the pods only). Who asks whom: `docs/how-to-guides/lan-dns.md`.
+DNS: Blocky (`system/blocky`) holds its own kube-vip address (`service_vips.dns`, `192.168.0.4`) and answers the LAN apps' names with the LAN Gateway's; external-dns publishes only Gateway `public`'s routes. The nodes resolve over DNS over TLS themselves and never ask Blocky; pods ask CoreDNS, which forwards the domain to Blocky and everything else to the node's resolver on the node's own address (UDP/TCP 53 open to the pods only). Who asks whom: `docs/how-to/operate/lan-dns.md`.
 
 Both terminate TLS with one wildcard certificate. Apps attach an `HTTPRoute` to one of them; there are no `Ingress` objects.
 
@@ -57,7 +57,7 @@ When a node restarts, the kubelet recreates its pods while the node's ztunnel ma
 Every namespace Argo CD manages (except `istio-system` and `rook-ceph`) gets `system/egress`: egress is denied except to the cluster (pod and Service ranges: DNS, the Gateway, pods outside the mesh), the Kubernetes API (the node network, port 6443) and the LAN Gateway's VIP. Namespaces listed in `system/egress/values.yaml` also reach the internet (any address except the private ranges) on their ports, and `monitoring-system` the nodes' metrics ports. Nothing reaches the rest of the LAN. Traffic between meshed pods and in-cluster DNS go through ztunnel and are governed by the mesh's AuthorizationPolicies, not by these policies. k3s's network policy controller applies policies to a new pod asynchronously, so a pod's first seconds are not yet restricted.
 
 ESO's controller reads every namespace's Secrets, so it never reaches the internet: anything that needs a token from
-outside mints it in its own namespace (Renovate's GitHub token, in Renovate's pod; `docs/how-to-guides/renovate.md`).
+outside mints it in its own namespace (Renovate's GitHub token, in Renovate's pod; `docs/how-to/operate/renovate.md`).
 
 The nodes themselves drop every packet to the ranges in `config.json`'s `network.blocked_egress`: production names the family network
 (`192.168.1.0/24`, the ISP modem's side of the Archer). A chain `homelab-egress` in the `raw` table, jumped to first from `OUTPUT` (the

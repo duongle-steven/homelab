@@ -82,7 +82,7 @@ locals {
   cache_names = var.cache ? { for host, _ in var.caches : host => "homelab-cache-${replace(host, ".", "-")}" } : {}
   registries = yamlencode({
     mirrors = { for host, name in local.cache_names : host => { endpoint = ["http://k3d-${name}:5000"] } }
-    # Our images in zot (docs/how-to-guides/app-delivery.md): pods pull them with their namespace's zot-pull Secret
+    # Our images in zot (docs/how-to/operate/app-delivery.md): pods pull them with their namespace's zot-pull Secret
     configs = { (var.registry) = { tls = { insecure_skip_verify = true } } }
   })
   registries_file = "${var.manifest_dir}/registries.yaml"

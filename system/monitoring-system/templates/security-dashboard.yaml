@@ -1,5 +1,5 @@
 # Grafana's dashboard "Security" (files/security-dashboard.json): the audit logs' common questions, from Loki
-# (docs/how-to-guides/security-logs.md); Grafana's sidecar loads ConfigMaps labelled grafana_dashboard here
+# (docs/how-to/operate/security-logs.md); Grafana's sidecar loads ConfigMaps labelled grafana_dashboard here
 apiVersion: v1
 kind: ConfigMap
 metadata:

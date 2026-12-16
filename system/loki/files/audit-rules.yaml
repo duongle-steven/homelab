@@ -1,4 +1,4 @@
-# Alerts from the audit logs (step 15c, docs/how-to-guides/security-logs.md): dangerous events no metric shows.
+# Alerts from the audit logs (step 15c, docs/how-to/operate/security-logs.md): dangerous events no metric shows.
 # Loki's ruler evaluates them every minute and sends them to Alertmanager (ntfy, Telegram), which groups them by alert
 # and user. "A person" is any user but service accounts, nodes and the control plane, k3s's own controllers included (system:admin, k3s's admin
 # kubeconfig, is a person: tools using it alert too, accepted). Thresholds: AuditManyDenied and

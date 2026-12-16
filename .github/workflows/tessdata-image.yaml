@@ -1,6 +1,6 @@
 # Tesseract's Vietnamese model as an OCI image (tessdata/Dockerfile) for paperless's OCR, mounted as an image volume
 # (apps/paperless.yaml), from master when tessdata/ changes: tagged with the commit; apps/paperless.yaml will pin it by
-# digest, set by hand after the release (docs/how-to-guides/supply-chain.md). Signed keyless (this workflow's GitHub OIDC identity,
+# digest, set by hand after the release (docs/how-to/operate/supply-chain.md). Signed keyless (this workflow's GitHub OIDC identity,
 # no key kept) with its SBOM attested, like lab's image: production's Kyverno checks both (system/kyverno)
 name: tessdata-image
 

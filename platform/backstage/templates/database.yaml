@@ -1,6 +1,6 @@
 # Backstage's PostgreSQL, one instance, never backed up: the catalog and search rebuild from their sources, but losing
 # it also loses the scaffolder's history, people's settings and the locations templates registered (re-register them:
-# docs/how-to-guides/backstage.md). A lost volume does not heal a one-instance Cluster: delete the Cluster and Argo CD
+# docs/how-to/operate/backstage.md). A lost volume does not heal a one-instance Cluster: delete the Cluster and Argo CD
 # recreates it. CloudNativePG generates the Secret backstage-db-app (owner backstage)
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster

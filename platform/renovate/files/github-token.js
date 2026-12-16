@@ -1,4 +1,4 @@
-// Renovate's GitHub token (docs/how-to-guides/renovate.md), one per run:
+// Renovate's GitHub token (docs/how-to/operate/renovate.md), one per run:
 //   mint    (the CronJob's initContainer): signs a JWT with the App's key (KEY_FILE), asks GitHub for an installation
 //           token with only PERMISSIONS (JSON) and writes it to TOKEN_FILE
 //   revoke  (the Renovate container, when the run ends): revokes the token in TOKEN_FILE

@@ -1,4 +1,4 @@
-# Findings just testbed-scan and just dev-scan accept, each with its reason (docs/how-to-guides/cluster-scan.md).
+# Findings just testbed-scan and just dev-scan accept, each with its reason (docs/how-to/operate/cluster-scan.md).
 # kubescape: controls are accepted whole only when they are noise here; what would let someone reach a node, every
 # Secret or everything else is accepted by resource (a pattern only inside the name), so a new one fails the target.
 kubeBench:
@@ -33,15 +33,15 @@ kubescape:
     - {id: C-0236, reason: "Image signatures: step 15e signs what is ours (lab) and upstream images are pinned; the rest of the world does not sign"}
     - {id: C-0237, reason: "Image signatures: step 15e signs what is ours (lab) and upstream images are pinned; the rest of the world does not sign"}
     - {id: C-0234, reason: "Secrets come from OpenBao through ESO (step 8a), which this control cannot see"}
-    - {id: C-0013, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0017, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0055, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0197, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0198, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0200, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0201, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0210, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
-    - {id: C-0211, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to-guides/policy.md)"}
+    - {id: C-0013, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0017, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0055, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0197, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0198, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0200, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0201, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0210, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
+    - {id: C-0211, reason: "Pod Security, per workload: Kyverno checks the same on every pull request, and each exception has its reason (step 15b, docs/how-to/operate/policy.md)"}
     - {id: C-0193, reason: "Pod Security, per namespace: each managed namespace has its Pod Security Admission level (step 15b), and this reads as if a namespace could only be restricted"}
     - {id: C-0194, reason: "Pod Security, per namespace: each managed namespace has its Pod Security Admission level (step 15b), and this reads as if a namespace could only be restricted"}
     - {id: C-0195, reason: "Pod Security, per namespace: each managed namespace has its Pod Security Admission level (step 15b), and this reads as if a namespace could only be restricted"}

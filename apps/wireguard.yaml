@@ -78,7 +78,7 @@ externalSecrets:
             # deploy. The server's: `terragrunt output -raw wireguard_public_key` in infra/production/secrets;
             # a device's: `wg genkey | tee private.key | wg pubkey` on that device. Keep the tunnel addresses.
             # Clients add the API and Gateway VIPs (infra/<env>/cluster/config.json) to this peer's AllowedIPs
-            # themselves (docs/getting-started/vpn-setup.md); this template cannot read Helm values
+            # themselves (docs/how-to/install/vpn-setup.md); this template cannot read Helm values
             [Peer]
             # homelab (this server)
             PublicKey = qVzEirdt8tkK9vdXGAJDtJ+iAu6mwhhrCH+DiKvM9G0=

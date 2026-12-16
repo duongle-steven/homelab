@@ -1,5 +1,5 @@
 {{- /*
-The signature gate of our apps' road (docs/how-to-guides/app-delivery.md): Kargo admits an image to an app's stage
+The signature gate of our apps' road (docs/how-to/operate/app-delivery.md): Kargo admits an image to an app's stage
 production only once its stage verify ran this on it. A Job in the app's namespace, as its ServiceAccount
 ci-signature: the init container reads ci-signing's public key from ConfigMap ci/ci-signing-public-key through the API
 server (TLS checked against the cluster's CA; publicKeyReaders may read it), cosign verifies the image against zot with

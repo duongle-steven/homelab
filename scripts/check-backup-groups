@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that every volume claim declares its backup group (docs/how-to-guides/backup-and-restore.md).
+"""Checks that every volume claim declares its backup group (docs/how-to/operate/backup-and-restore.md).
 
 Every PersistentVolumeClaim a component renders (production and sandbox) carries the label homelab/backup, with
 value daily (Velero's daily copy off-site, and hourly local snapshots), manual (local snapshots; off-site only

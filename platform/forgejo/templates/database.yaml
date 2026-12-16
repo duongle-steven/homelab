@@ -20,7 +20,7 @@ spec:
       owner: forgejo
   storage:
     size: {{ .size }}
-  # Its volumes are backed up off-site daily, from the same run as forgejo-data (docs/how-to-guides/backup-and-restore.md)
+  # Its volumes are backed up off-site daily, from the same run as forgejo-data (docs/how-to/operate/backup-and-restore.md)
   inheritedMetadata:
     labels:
       homelab/backup: daily

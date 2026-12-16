@@ -1,4 +1,4 @@
-// Package backup drives Velero for lab backup (docs/how-to-guides/backup-and-restore.md): it lists the off-site
+// Package backup drives Velero for lab backup (docs/how-to/operate/backup-and-restore.md): it lists the off-site
 // copies, switches the backup location between read-only and writable, pushes one app off-site and restores volumes.
 // It always names Velero's kinds in full (backups.velero.io): CloudNativePG also serves a kind Backup.
 package backup

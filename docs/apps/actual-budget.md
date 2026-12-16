@@ -9,7 +9,7 @@ works in the browser and keeps a copy on the server, so several devices see the 
 ## First sign-in
 
 Sign in with OpenID (Kanidm). **The first person to sign in becomes the server owner**, who manages the other users
-and every budget file: an admin claims it before anyone else ([user onboarding](../getting-started/user-onboarding.md)).
+and every budget file: an admin claims it before anyone else ([user onboarding](../how-to/extend/onboard-a-user.md)).
 Then create a budget, or open the one you were given access to.
 
 ## Getting transactions in

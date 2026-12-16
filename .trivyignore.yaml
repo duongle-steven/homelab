@@ -1,5 +1,5 @@
 # Findings scripts/check-iac and check-images accept, each with its reason; a CVE also with expired_at at most 90 days
-# away, so it is looked at again (docs/how-to-guides/ci.md)
+# away, so it is looked at again (docs/how-to/operate/ci.md)
 misconfigurations: []
 vulnerabilities:
   - id: CVE-2026-8376

@@ -1,4 +1,4 @@
-# The Trivy Operator watches the images running in the cluster (docs/how-to-guides/supply-chain.md): their
+# The Trivy Operator watches the images running in the cluster (docs/how-to/operate/supply-chain.md): their
 # vulnerabilities, fixed or not, and secrets baked into them. Only what nothing else covers: Kyverno judges the
 # manifests (system/kyverno, step 15b), kube-bench and kubescape the cluster (step 15d)
 trivy-operator:

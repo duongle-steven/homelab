@@ -29,7 +29,7 @@ func TestArgoCDConfigWithoutItsCRDs(t *testing.T) {
 	assert.NotContains(t, string(out), "SkipDryRunOnMissingResource")
 }
 
-// Argo CD reads our apps' versions from ops/releases with argocd's read-only token (docs/how-to-guides/app-delivery.md)
+// Argo CD reads our apps' versions from ops/releases with argocd's read-only token (docs/how-to/operate/app-delivery.md)
 func TestArgoCDReadsReleases(t *testing.T) {
 	// Forgejo's, beside argocd-repo-forgejo: the token exists only where Forgejo runs
 	s := renderVelero(t, "platform/forgejo", "", `select(.kind == "ExternalSecret" and .metadata.name == "argocd-repo-releases") | to_yaml`)

@@ -10,7 +10,7 @@ web client FluffyChat at `chat.<domain>`.
 ## First sign-in
 
 Open `chat.<domain>` and sign in with Kanidm. **The first person ever to sign in becomes the server's admin**, so an
-admin signs in before anyone else is told about it ([user onboarding](../getting-started/user-onboarding.md)).
+admin signs in before anyone else is told about it ([user onboarding](../how-to/extend/onboard-a-user.md)).
 
 ## On a phone
 

@@ -341,7 +341,7 @@ var _ = Describe("SecretsGeneratedOnlyInOpenBao", Serial, Label("sandbox", "test
 			Expect(hash("grafana/generated/admin", "password")).To(Equal(before), "a push replaced an existing value")
 		}
 
-		// A rotation as docs/concepts/secrets-management.md does it: the destination deleted, the next push writes a new
+		// A rotation as docs/explanation/secrets-management.md does it: the destination deleted, the next push writes a new
 		// value, the reader's ExternalSecret refreshed; org ci's webhook secret, which Forgejo's hook and the EventSource
 		// must agree on again afterwards (lab infra forgejo sync, the EventSource restarted), as the catalog's steps say
 		probe := hash("ci/generated/webhook", "token")

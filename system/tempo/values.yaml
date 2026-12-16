@@ -1,4 +1,4 @@
-# Tempo stores the traces the gateway Collector (system/opentelemetry) sends (docs/how-to-guides/traces.md): one
+# Tempo stores the traces the gateway Collector (system/opentelemetry) sends (docs/how-to/operate/traces.md): one
 # binary, local storage on a PVC that is never backed up (telemetry, like Loki), a week of traces
 tempo:
   tempo:

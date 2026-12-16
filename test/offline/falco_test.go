@@ -220,7 +220,7 @@ func TestFalcoLokiRules(t *testing.T) {
 			}
 			assert.NotRegexp(t, `\|\s*(event_)?namespace\s*(!=|=~|!~|=)`, r.Expr, "%s filters the event's namespace", r.Alert)
 			assert.NotEmpty(t, r.Annotations["summary"], r.Alert)
-			assert.Contains(t, r.Annotations["description"], "docs/how-to-guides/runtime-detection.md", r.Alert)
+			assert.Contains(t, r.Annotations["description"], "docs/how-to/operate/runtime-detection.md", r.Alert)
 		}
 	}
 	assert.Len(t, seen, len(want))

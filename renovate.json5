@@ -1,4 +1,4 @@
-// Renovate (platform/renovate, docs/how-to-guides/renovate.md): pull requests into master, labelled sandbox so the
+// Renovate (platform/renovate, docs/how-to/operate/renovate.md): pull requests into master, labelled sandbox so the
 // sandbox runs before a merge; nothing merges automatically
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
@@ -9,7 +9,7 @@
   prConcurrentLimit: 3,
   prHourlyLimit: 1,
   // ghcr.io lists every page of an image's tags (oldest first), thousands for linuxserver's, all anonymous, and a 429 on
-  // an image's first request aborts the whole run (docs/how-to-guides/renovate.md): two requests at a time, two a second
+  // an image's first request aborts the whole run (docs/how-to/operate/renovate.md): two requests at a time, two a second
   hostRules: [
     {
       matchHost: 'ghcr.io',
@@ -56,7 +56,7 @@
   ],
   packageRules: [
     // Our own images in zot (registry.{{ .Values.global.baseDomain }}/<app>): Kargo promotes their versions
-    // (docs/how-to-guides/app-delivery.md), never Renovate
+    // (docs/how-to/operate/app-delivery.md), never Renovate
     {
       matchPackageNames: ['/^registry\\.\\{\\{/'],
       enabled: false,
@@ -71,7 +71,7 @@
       labels: [],
     },
     // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
-    // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to-guides/releases.md)
+    // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
     {
       matchUpdateTypes: ['major'],
       addLabels: ['major'],
@@ -85,7 +85,7 @@
     // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which
     // TestBuildahSeccompProfile makes name this image). The nodes' k3s comes from nixpkgs (the nodes' lock above, a
     // new minor by hand: k3s_1_<minor>). A minor is a new Kubernetes: it waits for approval on the dependency
-    // dashboard until Istio supports it and nixpkgs has it (docs/how-to-guides/renovate.md)
+    // dashboard until Istio supports it and nixpkgs has it (docs/how-to/operate/renovate.md)
     {
       matchPackageNames: ['rancher/k3s'],
       groupName: 'k3s',
