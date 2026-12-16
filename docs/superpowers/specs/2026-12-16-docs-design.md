@@ -32,6 +32,7 @@ yourself" sections, and its answers are explained from the decision records. So 
 - The reference pages whose source is already structured are generated from the code, and CI fails when they are
   stale.
 - Docs paths named in code stay valid, and moved pages keep their old URLs working.
+- Someone else can run the tutorial: a fork's sandbox works on any x86_64 Linux with Docker (below).
 
 ## Non-goals
 
@@ -53,6 +54,54 @@ yourself" sections, and its answers are explained from the decision records. So 
   stay private"). The Ideas line "for each app ... whether to keep it" is the household's decision: the public pages
   describe each app as part of a catalog, and say nothing about which ones run.
 
+## Who can run the tutorial (decided)
+
+*(user, 2026-12-16: option b)* Anyone who forks the repository, not only people who can push to this one.
+
+**A fork's sandbox.**
+- `just dev` force-pushes the commit to branch `sandbox` of the repository that `infra/sandbox/cluster/config.json`'s
+  `seed_repository` names, and Argo CD syncs from it. A fork changes that one line. This keeps the rule that
+  environment settings live only in `config.json`.
+- The preflight (below) fails when `git remote get-url origin` does not match `seed_repository`, saying which line to
+  change.
+- What else names this repository is production's: the signed images' names and the Kyverno policy's subject. That is
+  step 16's.
+
+**Where it runs.** Measured facts, not hopes:
+
+| Environment | Status | Notes |
+|---|---|---|
+| WSL2 on Windows | runs (the maintainer's workstation) | its own settings: memory in `.wslconfig`, mirrored networking, free space on `C:` |
+| x86_64 Linux with Docker | runs (GitHub Actions' Ubuntu runner, every release candidate) | other distributions: expected to work, untested |
+| macOS | only inside a Linux VM (OrbStack, Lima, UTM), untested | Docker Desktop directly cannot work: the tests dial the node's address on the Docker network, which macOS cannot reach, and Falco needs a Linux kernel |
+| ARM (Apple Silicon, Raspberry Pi) | not supported | the repository's images, Nix and builds are x86_64 |
+| A machine large enough for everything | runs | `just dev --full` or `just dev-fresh`; raise `HOMELAB_E2E_PROCS` |
+
+The WSL-specific code on the sandbox path (the localhost proxy, no published ports, the registry caches' addressing)
+is a workaround that also works on plain Linux. GitHub's runner proves it.
+
+**Network.**
+- The sandbox needs only outbound internet to pull images. CGNAT and double NAT affect production's remote access
+  (step 13), never the sandbox.
+- The sandbox resolves through the host. A network that intercepts DNS, like the maintainer's ISP modem, is fixed
+  on the host: Requirements says how to check it.
+
+**A Requirements page** (Install → sandbox) holds:
+- the table above;
+- Nix and Docker;
+- the memory and disk the core needs, and what each group adds. These are measured, starting from
+  `test/scopes.yaml`'s `memory`.
+
+**A preflight in `just dev`** fails fast, with a message saying what to fix. It checks:
+- an x86_64 CPU;
+- Docker running, and the memory it may use;
+- free disk;
+- `172.28.0.0/16` free on Docker;
+- outbound HTTPS and DNS;
+- `origin` against `seed_repository`.
+
+Today a missing piece fails late, with an unclear error.
+
 ## Approaches to the tutorial (decided)
 
 - **A. Build it layer by layer from nothing** (bare k3s, then Argo CD by hand, then the mesh, ...). Rejected *(user,
@@ -60,8 +109,12 @@ yourself" sections, and its answers are explained from the decision records. So 
   It is also most of what 18b's LabSessions will build anyway.
 - **B. A guided tour on the reader's own sandbox**, in dependency order. Chosen *(user, 2026-12-16)*.
   - The reader runs `just dev` on their own machine. Nobody keeps a shared sandbox running.
-  - Chapters on the core (Argo CD, mesh, OpenBao, Kanidm, Kyverno) need only the core. Later chapters add their
-    group (`just dev --apps paperless`, `just dev --tests ci`), so the sandbox grows chapter by chapter.
+  - Each chapter builds only what it needs, with `just dev --tests '<the chapter's label filter>'`: the core plus the
+    groups its specs need, and that run is also the chapter's first check. The sandbox does not accumulate
+    *(Claude's call, after the builder check)*: `just dev` removes the groups a run does not select, and every group
+    at once overloads the 12 GB sandbox, so a chapter never relies on an earlier chapter's groups (the core chapters
+    1 to 5 share the core). A plain `just dev` on an unchanged `master` builds nothing (it tests a change), so chapter
+    0 uses `--tests`.
   - The reader runs `just dev-stop` when done.
   - Each "check yourself" has offline checks (no cluster: `scripts/render-chart`, `scripts/ci-check policy`, the
     offline tests) and sandbox checks (`kubectl`, a UI, the chapter's own specs through
@@ -90,8 +143,9 @@ their apps, not 30 operations pages. It is reviewed like every other page.
 
 **Pages:**
 - One shared page: signing in through Kanidm, the groups (`homelab-admins`, `homelab-editors`, `homelab-users`), and
-  one table of what each group may do in each tool. The table is read from the RBAC in code, like
-  `installation/sandbox.md`'s table today.
+  one table of what each group may do in each tool. The table is written by hand *(Claude's call)*: generating it
+  would parse nine tools' RBAC formats. Each row names the spec that proves it (the `sso` specs sign in as each
+  group), so a change that breaks a row fails a spec, and the review of that pull request updates the row.
 - One page per tool: Argo CD; Grafana (metrics, logs, traces); Kiali; Forgejo; zot; Argo Workflows; Kargo; Backstage;
   and OpenBao's admin role.
 
@@ -122,7 +176,19 @@ The steps are written as text. Screenshots are left out: they go stale with each
 - 7 Storage and backups: CSI, Velero, restore, power cut
 - 8 CI and delivery: Argo Workflows, signing, Kargo, Argo Rollouts, the blog
 - 9 The apps
-- 10 From sandbox to real nodes: the testbed and production. This chapter is a read-through, since it needs hardware.
+- 10 From sandbox to real nodes. This chapter is a read-through: the testbed needs libvirt and nixie through
+  Hyper-V (WSL only today), and production needs hardware and real accounts. Its "check yourself" runs no cluster:
+  "why" questions and offline commands (`scripts/env-values production`, rendering `infra/production`).
+
+  It is written by **roles and features**, not by this homelab's own path *(user, 2026-12-16)*, so that step 16
+  changes its marks without a rewrite:
+  - **Roles:** where an environment runs. The sandbox (k3d) is required. The testbed (VMs) or a staging (its own
+    hardware) is optional, and either can prove a release. Production is real hardware.
+  - **Features:** what reaches outside, each with what it costs and what it gives. The public path (Cloudflare
+    Tunnel), remote access (Tailscale), off-site backups (R2, B2) and alerts outside (Telegram).
+
+  A LAN-only cluster on real hardware is real hardware with those features off. Where the code still requires a
+  feature, the chapter says "required today; step 16 makes it optional".
 
 **Each chapter's parts:**
 1. What this layer does and what it needs from the layers before it.
@@ -131,7 +197,9 @@ The steps are written as text. Screenshots are left out: they go stale with each
 4. **Check yourself.** Two kinds of item:
    - "Why" questions, each with a collapsed answer (mkdocs-material's `??? question`) that links to the decision
      record.
-   - Commands to run, each with its expected result: offline first, then on the sandbox.
+   - Commands to run, each with its expected result: offline first, then on the sandbox. Sandbox commands only
+     read *(Claude's call)*: what disturbs the sandbox (a restore, a power cut, a rotation) is shown by naming the
+     existing `alone` spec and its log, so the snippet specs stay in the parallel main run.
 
    These items are what 18b's exercises grow from.
 5. Links onward: Use the tools for the clicks, Explanation for the depth.
@@ -173,11 +241,15 @@ folded in.
 
 | Page | Source |
 |---|---|
-| Alerts: name, expression, `for`, severity, environment, what to do | the `PrometheusRule`s and Loki's rules in the renders |
+| Alerts: name, expression, `for`, severity, environment, what to do | our own `PrometheusRule`s and Loki's rules in the renders (not kube-prometheus-stack's defaults, which link their upstream runbooks) |
 | The `lab` CLI | cobra's own doc generator |
 | `just` recipes | `just --list` and `just --show`'s doc attributes |
 | Secrets: where each lives, its readers, method, class, period | `cli/internal/rotate/catalog.yaml` |
 | `config.json` | a new JSON schema, which `scripts/check-env-config` also validates every environment's file against |
+
+Our rules carry no `description` today *(builder check)*: delivery PR 2 adds a `description` annotation (what it
+means, what to do first) to each of them, which the generator requires and Alertmanager's Telegram and ntfy messages
+then show *(Claude's call)*.
 
 **Also kept:** Architecture (overview, networking's flow table), Kubernetes upgrades, Roadmap, Releases (the
 changelog's place), FAQ, License, Contributing.
@@ -189,8 +261,11 @@ changelog's place), FAQ, License, Contributing.
   messages) and `catalog.yaml`. A new offline test fails on a `docs/...md` path in them that does not exist.
   - The specs are history. Their links are left as they are and the test skips them.
   - `CLAUDE.md`'s paths are updated in the same pull request that moves a page.
-- Backstage's TechDocs builds from the same `mkdocs.yml` (`catalog-info.yaml`), so the new nav must also build there.
-  The Backstage spec's check, which renders TechDocs, covers it.
+- Backstage's TechDocs builds from the same `mkdocs.yml` (`catalog-info.yaml`) inside its pod, which has only
+  `mkdocs-techdocs-core` *(builder check)*: PR 1 adds `mkdocs-redirects`, pinned, to `backstage/Dockerfile` as well
+  *(Claude's call)*. The sandbox builds that image itself, so `BackstageTechDocs` proves it there; production gets it
+  with the next release's Backstage image, and until then its TechDocs fails to build on the plugin, which nobody
+  but admins reads.
 
 ## Corrections known before the review
 
@@ -205,13 +280,32 @@ changelog's place), FAQ, License, Contributing.
 ## Delivery
 
 Several pull requests, in this order, each one leaving the site building with `mkdocs build --strict`:
-1. The skeleton: the new nav, redirects, the docs-path test, and the known corrections. Pages move without rewriting.
-2. Reference: the generators and `docs-generated`, then the decision records.
-3. Explanation and How-to: the split of the 31 pages.
-4. Use the tools.
-5. The tutorial, chapter by chapter, with its snippet tests.
+1. The skeleton: the new nav, redirects, the docs-path test, the known corrections, and the roadmap lines for 16
+   and 18a-2. Pages move without rewriting.
+2. The fork's sandbox: the preflight, the Requirements page, `seed_repository` checked against `origin`.
+3. Reference: the generators and `docs-generated`, then the decision records.
+4. Explanation and How-to: the split of the 31 pages.
+5. Use the tools.
+6. The tutorial, chapter by chapter, with its snippet tests.
 
-Steps 2 to 5 each include the page-by-page review of the pages they touch.
+Steps 3 to 6 each include the page-by-page review of the pages they touch.
+
+## Step 16, recorded with its scope
+
+Testbed and production portability stays step 16. This step records its scope in the roadmap:
+- **The outward features become optional in `config.json`:** public path, tailnet, off-site backups, outside
+  alerts. Today `just infra deploy production` requires Cloudflare, Tailscale, R2 and B2.
+- **A LAN-only cluster** issues its certificates from its own CA, as the sandbox does, or through another DNS
+  provider's DNS01.
+- **A staging that runs:**
+  - `lab --env staging`;
+  - a deploy recipe;
+  - its CRD list and state backend;
+  - a suite that does not need the sandbox's fixtures (`docs/installation/staging.md`'s list).
+- **What still names this repository:** image names, the signing policy's subject.
+- **Each node resolving over strict DoT** stays the default for everyone. A network that blocks 853 gets a setting.
+
+Order *(user, 2026-12-16)*: 18a-1 → 16 (chapter 10 becomes hands-on) → 18a-2 → 18b.
 
 ## Step 18a-2 (recorded, not built here)
 
