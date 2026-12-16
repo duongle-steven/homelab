@@ -18,6 +18,8 @@ func newDocsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// The CLI's own pages need the command tree, which this package builds
+			docsgen.Generators = append(docsgen.Generators, docsgen.CLIPages(newRootCmd()))
 			return f(root)
 		}
 	}
