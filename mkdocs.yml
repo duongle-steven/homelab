@@ -198,6 +198,12 @@ nav:
       - reference/decisions/seccomp-default.md
       - reference/decisions/runtime-detection-falco.md
       - reference/decisions/audit-logs-in-loki.md
+      - reference/decisions/logs-and-traces.md
+      - reference/decisions/kiali-read-only.md
+      - reference/decisions/rook-ceph.md
+      - reference/decisions/velero-volume-backups.md
+      - reference/decisions/locked-backup-mirror.md
+      - reference/decisions/forgejo-on-cloudnative-pg.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

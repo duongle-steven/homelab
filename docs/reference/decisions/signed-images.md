@@ -1,4 +1,4 @@
-# Our images signed and verified at admission; every image scanned
+# Our images signed and verified; every image scanned
 
 The images this repository builds are signed with an SBOM attested: Kyverno verifies those GitHub Actions build before
 their pods run, Kargo checks the in-cluster CI's before promoting them, and the Trivy Operator scans every running image.

@@ -55,3 +55,15 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [RuntimeDefault seccomp for every pod, a narrow profile for Buildah](seccomp-default.md): RuntimeDefault for every pod, one narrow profile for image builds.
 - [Falco detects at runtime and alerts; it responds to nothing](runtime-detection-falco.md): Falco alerts on what containers do, and acts on nothing.
 - [The API server's and OpenBao's audit logs in Loki, alerted by its ruler](audit-logs-in-loki.md): who did what, from the API server and OpenBao, alerted from Loki.
+
+## Observability
+
+- [Loki, Tempo and the OpenTelemetry Collector for logs and traces](logs-and-traces.md): Loki and Tempo, fed by OpenTelemetry Collectors.
+- [Kiali as a read-only view of the mesh](kiali-read-only.md): a read-only graph of the mesh for admins.
+
+## Storage
+
+- [Rook-Ceph on the nodes' own disks](rook-ceph.md): replicated volumes on the nodes' own disks.
+- [Velero backs up volumes; restore is a command; a new cluster starts read-only](velero-volume-backups.md): volumes backed up daily off-site, restored only by command.
+- [A second, locked copy of the backups at another provider](locked-backup-mirror.md): a second copy at another provider that the cluster cannot delete.
+- [Forgejo on CloudNativePG](forgejo-on-cloudnative-pg.md): the cluster's forge on a PostgreSQL cluster that fails over.
