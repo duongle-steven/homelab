@@ -46,6 +46,7 @@ plugins:
   - redirects:
       redirect_maps:
         concepts/certificate-management.md: explanation/certificate-management.md
+        reference/architecture/decision-records.md: reference/decisions/index.md
         concepts/development-shell.md: explanation/development-shell.md
         concepts/pxe-boot.md: explanation/pxe-boot.md
         concepts/secrets-management.md: explanation/secrets-management.md
@@ -167,7 +168,9 @@ nav:
     - Architecture:
       - reference/architecture/overview.md
       - reference/architecture/networking.md
-      - reference/architecture/decision-records.md
+    - Decision records:
+      - reference/decisions/index.md
+      - reference/decisions/wrapper-charts-and-applicationsets.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md
