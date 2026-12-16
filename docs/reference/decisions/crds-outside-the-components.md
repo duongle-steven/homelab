@@ -30,8 +30,8 @@ rendering a CRD also let Argo CD prune it, and with it every object of its kind.
 
 - No Application waits on another's CRD; first syncs fail only while webhooks come up, which Argo CD's retry covers.
 - A chart bump that changes CRDs needs `scripts/vendor-crds`, and reaches a cluster at its next bootstrap.
-- Exceptions remain: Argo CD's own CRDs (`system/argocd`) and rook-ceph's `csi.ceph.io` (its operator has no
-  switch).
+- Exceptions remain: Argo CD's own CRDs (`system/argocd`), rook-ceph's `csi.ceph.io` (its operator has no switch)
+  and Gateway API's, which k3s's auto-deploy manifests install with the cluster.
 - A small cluster stays under the number of CRDs its API server handles (the testbed's k3s failed with 205).
 
 ## What would change it

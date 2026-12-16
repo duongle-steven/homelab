@@ -1,7 +1,8 @@
-# Releases are proven tags, and production deploys only tags
+# Releases are proven tags, and production deploys them
 
 Work is trunk-based on `master`; a release is a tag `vX.Y.Z` that a fresh sandbox proved, and
-`just infra deploy production --version` deploys only such a tag. Replaces: branch `dev` merged into `master`, and
+`just infra deploy production --version` deploys such a tag. The earlier rule (a merged `master` commit) remains
+without `--version` until it is removed. Replaces: branch `dev` merged into `master`, and
 production deploys tagged `prod-YYYY.MM.DD` by hand.
 
 ## Context

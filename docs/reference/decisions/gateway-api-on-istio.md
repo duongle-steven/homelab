@@ -14,7 +14,8 @@ platform owns two Gateways, each app attaches its routes.
 - Two Gateways in `system/istio-system`: `gateway` (LAN, at kube-vip's address) and `public` (reached only through
   the Cloudflare Tunnel, [public path](public-path-through-cloudflare.md)).
 - Istio implements them, so the Gateways are part of the mesh and its telemetry.
-- Gateway API's CRDs come from `system/crds` at the latest release; k3s's packaged copy is disabled.
+- Gateway API's CRDs come from its latest release's `standard-install.yaml` through k3s's auto-deploy manifests,
+  pinned in the nodes' flake (`k3s-server.nix`) and the sandbox's k3d module; k3s's packaged copy is disabled.
 - `scripts/render-chart` renders Gateway API kinds as `v1`, as Argo CD does.
 
 ## Alternatives considered

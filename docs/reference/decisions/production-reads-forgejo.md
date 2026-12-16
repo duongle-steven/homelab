@@ -12,8 +12,9 @@ reconcile. But pull requests, CI and Renovate work best on GitHub, where the rep
 
 - Production's Argo CD reads `ops/homelab` on Forgejo with a read-only token (user `argocd`).
 - `lab infra forgejo push` (run by `just infra deploy production`) pushes as user `deploy`, the only one allowed to
-  push `master` there, with no force-push or deletion. `lab infra forgejo verify` first refuses anything but a
-  release tag that passed its checks.
+  push `master` there, with no force-push or deletion. `lab infra forgejo verify` runs first: with `--version` it
+  accepts only a promoted release tag ([releases by tag](releases-by-tag.md)); without it, the earlier rule still
+  applies until it is removed (`origin/master` whose `checks` passed and whose pull request's `sandbox` passed).
 - Until Argo CD's token reads `ops/homelab`, a new cluster syncs the seed repository (GitHub); it switches once and
   never back.
 - `--break-glass <reason>` deploys while GitHub is down.

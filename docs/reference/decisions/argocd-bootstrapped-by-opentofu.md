@@ -7,16 +7,16 @@ Replaces: Argo CD syncing its own chart, and the yq patches of the rendered Appl
 
 Argo CD must exist before it can sync anything, and some of what the ApplicationSets need is not in git or is known
 only when the cluster is built: the revision to sync, R2's endpoint (it holds the account id), the sandbox's deploy
-groups and optional apps. Argo CD managing its own chart also let one bad commit break the tool that would revert it.
+groups, the stage a new cluster has reached. Argo CD managing its own chart also let one bad commit break the tool that would revert it.
 
 ## Decision
 
-- `infra/_modules/argocd` (a Terragrunt unit per environment) applies, in order: the CRDs (`apply-crds.sh`), Argo
-  CD's cluster Secret `argocd/in-cluster` (`cluster-secret.sh`) and the rendered `system/argocd` chart, again
-  whenever its files, the revision or the cluster change.
-- The cluster Secret carries annotations (`repository`, `revision`, `backupS3Url`) and labels
-  (`homelab/group-<name>`, `homelab/app-<name>`); every ApplicationSet's `clusters` generator selects it and
-  reads them, with `missingkey=error` so a missing value fails instead of rendering empty. This is the GitOps Bridge
+- `infra/_modules/argocd` (a Terragrunt unit per environment) applies, in order: Argo CD's cluster Secret
+  `argocd/in-cluster` (`cluster-secret.sh`), the CRDs of `system/crds` (`apply-crds.sh`), Argo CD's own CRDs and then
+  the rest of the rendered `system/argocd` chart, again whenever its files, the revision or the cluster change.
+- The cluster Secret carries annotations (`repository`, `revision`, `backupS3Url`) and labels (`homelab/bootstrap`,
+  which every ApplicationSet's `clusters` generator selects; `homelab/stage`, which gates what deploys an app; and the
+  sandbox's `homelab/group-<name>`); the generators read them, with `missingkey=error` so a missing value fails instead of rendering empty. This is the GitOps Bridge
   pattern.
 - `system/argocd-config` (Argo CD's Kanidm client, its repository Secret) is synced by Argo CD like any component.
 

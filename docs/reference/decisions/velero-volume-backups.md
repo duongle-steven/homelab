@@ -1,7 +1,7 @@
 # Velero backs up volumes; restore is a command; a new cluster starts read-only
 
-Velero takes hourly Ceph snapshots kept 48 hours and a daily off-site copy to R2 of every volume labelled `daily`;
-resources are not backed up, since git rebuilds them. Replaces: VolSync.
+A CronJob takes hourly local snapshots, kept 48 hours, of every volume labelled `daily` or `manual`, and Velero copies
+those labelled `daily` off-site to R2 every day; resources are not backed up, since git rebuilds them. Replaces: VolSync.
 
 ## Context
 

@@ -14,8 +14,8 @@ correctness has to come from the software and the disks.
 - `lab cluster shutdown` marks the shutdown, stops Argo CD's controller, suspends CronJobs, waits for Jobs, sets
   Ceph's `noout` and powers every node off at once; the unit `cluster-startup` undoes it by itself once most nodes are
   back.
-- Recovery is proven: the sandbox's node power-cut spec, the testbed's VMs destroyed at once, and production's hardware
-  cut with the router.
+- Recovery is proven with data on the sandbox's node power-cut spec and the testbed's VMs destroyed at once, and
+  without data on production's nodes cut with the router.
 - A UPS is its own step when one is bought (line-interactive, pure sine wave, NUT with `shutdown.return`).
 
 ## Alternatives considered
@@ -25,7 +25,7 @@ correctness has to come from the software and the disks.
 
 ## Consequences
 
-- The disks have no power-loss protection, so a cut with data in flight relies on what they acknowledged.
+- A cut with data in flight relies on the disks keeping what they acknowledged.
 - After a cut, services return in minutes, not seconds.
 
 ## What would change it

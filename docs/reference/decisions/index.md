@@ -22,7 +22,8 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Where the homelab runs lives only in config.json](settings-in-config-json.md): the domain, addresses and other per-environment settings live in one file.
 - [OpenTofu with Terragrunt, state encrypted on R2 with a lock](opentofu-and-terragrunt.md): what comes before or outside the cluster, with encrypted state on R2.
 - [Production syncs Forgejo, updated only by a verified push](production-reads-forgejo.md): production syncs its own Forgejo, which only a verified deploy updates.
-- [Releases are proven tags, and production deploys only tags](releases-by-tag.md): trunk-based work, proven release tags, and production deploying only tags.
+- [Releases are proven tags, and production deploys them](releases-by-tag.md): trunk-based work, proven release tags,
+  and production deploying them.
 - [`just` for recipes, `lab` only for commands with state and decisions](just-and-lab.md): recipes in just, and a Go CLI only for commands worth tests.
 - [Every tool from the flake's dev shell](nix-dev-shell.md): every tool pinned in the flake's dev shell.
 
