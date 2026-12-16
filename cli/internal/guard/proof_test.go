@@ -107,7 +107,7 @@ func statuses(t *testing.T, states map[string]string) GitHub {
 	return GitHub{BaseURL: server.URL, HTTP: server.Client()}
 }
 
-// A mark on an earlier commit holds when only paths staging does not run changed since (a docs merge into dev)
+// A mark on an earlier commit holds when only paths staging does not run changed since (a docs merge into master)
 func TestProofGateAcceptsEarlierMark(t *testing.T) {
 	r := newProofRepo(t)
 	deployed := r.git("rev-parse", "HEAD")
