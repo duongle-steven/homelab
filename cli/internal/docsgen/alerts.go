@@ -24,6 +24,13 @@ var alertEnvs = []struct{ name, shown string }{{"prod", "production"}, {"dev", "
 // lokiRules is the ConfigMap holding Loki's own alert rules (system/loki/files/*-rules.yaml)
 const lokiRules = "loki-audit-rules"
 
+// inertMarkdown turns what Markdown acts on even inside raw HTML (emphasis, code spans, links, escapes) into entities
+var inertMarkdown = strings.NewReplacer("*", "&#42;", "_", "&#95;", "`", "&#96;", "[", "&#91;", "]", "&#93;", `\`, "&#92;")
+
+// inert makes a rule's text show as written: HTML-escaped (a description names kargo.<domain>), then Markdown-inert
+// (LogQL's .* and __error__, Falco's backticks)
+func inert(s string) string { return inertMarkdown.Replace(html.EscapeString(s)) }
+
 // sourceRe reads the template Helm names above each rendered document
 var sourceRe = regexp.MustCompile(`(?m)^# Source: (\S+)`)
 
@@ -218,9 +225,9 @@ func Alerts(root string) ([]Page, error) {
 		if forDur == "" {
 			forDur = "—"
 		}
-		expr := "<code>" + html.EscapeString(strings.Join(strings.Fields(r.Expr), " ")) + "</code>"
+		expr := "<code>" + inert(strings.Join(strings.Fields(r.Expr), " ")) + "</code>"
 		rows = append(rows, []string{r.Alert, strings.Join(f.envs, ", "), r.Labels["severity"], forDur, f.component,
-			r.Annotations["summary"], r.Annotations["description"], expr})
+			inert(r.Annotations["summary"]), inert(r.Annotations["description"]), expr})
 	}
 	var b strings.Builder
 	b.WriteString(Header)

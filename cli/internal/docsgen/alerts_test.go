@@ -175,3 +175,28 @@ func TestAlertsSkipSubchartRules(t *testing.T) {
 		t.Fatalf("page: %s", page)
 	}
 }
+
+func TestAlertsMarkdownInert(t *testing.T) {
+	rule := strings.NewReplacer(
+		`sum(x{a="b|c"})`, "sum(count_over_time({job=\"a\"} | json | __error__=\"\" | user!~\"x.*|y.*\" | line_format `[x]` [5m]))",
+		"Do the thing", "open kargo.<domain> *now*",
+		"A fired", "a_b_c fired",
+	).Replace(ruleA)
+	root := fakeAlerts(t, map[string]string{"system/foo prod": rule},
+		map[string][]string{"prod": {"system/foo"}})
+	rows := row(t, alertsPage(t, root), "AlertA")
+	if len(rows) != 1 {
+		t.Fatalf("rows: %q", rows)
+	}
+	r := rows[0]
+	for _, bad := range []string{"*", "__error__", "`", "<domain>", "a_b_c", "[5m]"} {
+		if strings.Contains(r, bad) {
+			t.Errorf("Markdown could act on %q in %s", bad, r)
+		}
+	}
+	for _, want := range []string{"&#95;&#95;error&#95;&#95;", "&#42;", "&#96;", "&lt;domain&gt;", "&#91;5m&#93;"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("row lacks %q: %s", want, r)
+		}
+	}
+}
