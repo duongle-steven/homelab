@@ -67,3 +67,11 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Velero backs up volumes; restore is a command; a new cluster starts read-only](velero-volume-backups.md): volumes backed up daily off-site, restored only by command.
 - [A second, locked copy of the backups at another provider](locked-backup-mirror.md): a second copy at another provider that the cluster cannot delete.
 - [Forgejo on CloudNativePG](forgejo-on-cloudnative-pg.md): the cluster's forge on a PostgreSQL cluster that fails over.
+
+## CI and delivery
+
+- [This repository's CI on GitHub Actions, in the dev shell](ci-on-github-actions.md): this repository's checks on GitHub Actions, the sandbox on a label and for releases.
+- [Argo Workflows and Argo Events for the in-cluster CI](argo-workflows-ci.md): the golden path for repositories in Forgejo org ci.
+- [Our apps promoted by Kargo and released by Argo Rollouts](kargo-and-rollouts.md): our apps promoted by Kargo after a signature check, released progressively.
+- [Backstage as the portal: a generated catalog, these docs, admin-only templates](backstage-portal.md): a generated catalog, the docs and admin-only templates.
+- [Renovate in the cluster, through a GitHub App](renovate-in-cluster.md): daily dependency updates through our own GitHub App.

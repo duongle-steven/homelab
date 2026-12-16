@@ -204,6 +204,11 @@ nav:
       - reference/decisions/velero-volume-backups.md
       - reference/decisions/locked-backup-mirror.md
       - reference/decisions/forgejo-on-cloudnative-pg.md
+      - reference/decisions/ci-on-github-actions.md
+      - reference/decisions/argo-workflows-ci.md
+      - reference/decisions/kargo-and-rollouts.md
+      - reference/decisions/backstage-portal.md
+      - reference/decisions/renovate-in-cluster.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md
