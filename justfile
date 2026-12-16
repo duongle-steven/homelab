@@ -240,4 +240,6 @@ release $dry_run="":
     done
     if [ -z "$run" ]; then echo "the release run did not start within two minutes: gh run list --workflow release.yaml" >&2; exit 1; fi
     gh run watch "$run" --exit-status
-    gh release list --limit 1 --json tagName,url --jq '.[] | "Candidate \(.tagName): \(.url) (sandbox-rc proves it: gh run list --workflow sandbox-rc.yaml)"'
+    # gh release list has no url field: read the newest tag, then view it.
+    tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+    gh release view "$tag" --json tagName,url --jq '"Candidate \(.tagName): \(.url) (sandbox-rc proves it: gh run list --workflow sandbox-rc.yaml)"'
