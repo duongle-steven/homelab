@@ -28,7 +28,7 @@ Security Admission still applies there). Pods that already run keep running, and
 admission. Production runs three admission replicas, one per node, with a PodDisruptionBudget, so a drain or a lost
 node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully** (scaled to zero) removes its own webhook configurations instead, so admission is open until it starts again and puts them
 back: never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
-(`docs/how-to-guides/security-logs.md`). **Deleting** Kyverno (its Application, or its namespace) is not a graceful
+(`docs/how-to/operate/security-logs.md`). **Deleting** Kyverno (its Application, or its namespace) is not a graceful
 stop: its webhook configurations, which it made itself and Argo CD does not track, stay behind and refuse every pod
 outside those four namespaces until Kyverno is back (seen on the sandbox, 2026-12-01, which now keeps Kyverno in its
 core). Then, with the admin kubeconfig and only while Kyverno is really gone:
@@ -47,7 +47,7 @@ the kind in a release file, and Kyverno's ClusterRoles no longer give namespace 
 the homelab's own repositories (AppProject `default`'s `sourceRepos`, `system/argocd-config`), and `homelab-admins` may
 not create Applications in its UI, so "from git" means from the reviewed repository. An exception made with the admin
 kubeconfig is break-glass: Argo CD does not prune it (it never managed it), and the security logs alert on the change
-(`docs/how-to-guides/security-logs.md`). Delete it once the fix is in git. When G6 brings `kubectl` through Kanidm, the
+(`docs/how-to/operate/security-logs.md`). Delete it once the fix is in git. When G6 brings `kubectl` through Kanidm, the
 group `homelab-admins` joins the allowed requesters.
 
 ## An incident: pausing one Application
@@ -146,4 +146,4 @@ What to do:
    `policy`): the labels stay the same across pods and runs, and a silence expires by itself.
 
 A failure nobody expected (a pod no chart renders, in a namespace that should hold none) is a security event, not a
-fix to make: find who created it first (`docs/how-to-guides/security-logs.md`).
+fix to make: find who created it first (`docs/how-to/operate/security-logs.md`).

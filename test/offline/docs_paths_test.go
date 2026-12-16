@@ -18,18 +18,18 @@ import (
 var docsPath = regexp.MustCompile(`docs/[A-Za-z0-9_./-]+\.md`)
 
 // docsPathSources are the files outside docs/ that name docs pages to people: CLI messages, scripts, recipes, the
-// catalog, workflows and CLAUDE.md. The specs and plans in docs/superpowers are history and keep their old links.
+// catalog, workflows, CLAUDE.md and the pages themselves. The specs and plans in docs/superpowers are history and keep their old links.
 func docsPathSources(t *testing.T) []string {
 	t.Helper()
 	root := repo.Root()
 	files := []string{"CLAUDE.md", "README.md", "justfile", "test/scopes.yaml"}
-	for _, dir := range []string{"cli", "scripts", ".github", "infra/_modules"} {
+	for _, dir := range []string{"cli", "scripts", ".github", "infra/_modules", "docs"} {
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if d.IsDir() {
-				if d.Name() == ".terragrunt-cache" || d.Name() == "__pycache__" {
+				if d.Name() == ".terragrunt-cache" || d.Name() == "__pycache__" || d.Name() == "superpowers" {
 					return filepath.SkipDir
 				}
 				return nil

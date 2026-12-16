@@ -41,7 +41,7 @@ an icon that differs from its record. To move to newer icons, change the pinned 
 
 Backstage reads the catalog from the repository Argo CD syncs (`global.gitRepository` at `global.gitRevision`): GitHub's
 branch `sandbox` in the sandbox, Forgejo's `ops/homelab` in production. On GitHub's runners the sandbox's Backstage
-reads GitHub with the job's read-only token, anonymously at home (`docs/how-to-guides/ci.md`). A component's page shows its pods (the
+reads GitHub with the job's read-only token, anonymously at home (`docs/how-to/operate/ci.md`). A component's page shows its pods (the
 Kubernetes plugin: no Secrets, ConfigMaps, logs or exec) and its Argo CD Application (account `backstage`, read-only).
 
 ## A new repository

@@ -59,7 +59,7 @@ host (`cloudflare_zone_setting.security_header`): six months, not the subdomains
 outside Cloudflare), not preloaded (a preload outlives the zone's settings for months). Both came from the scan's
 first run (2026-12-12).
 
-The apex (`hoangduong.dev`) redirects to `www.`, the blog's canonical name (`docs/how-to-guides/blog.md`):
+The apex (`hoangduong.dev`) redirects to `www.`, the blog's canonical name (`docs/how-to/operate/blog.md`):
 `cloudflare_ruleset.redirect` (the zone's `http_request_dynamic_redirect` entry point, its own phase beside the rate
 limit) sends `https://<domain>/<path>?<query>` to `https://www.<domain>/<path>?<query>` with a 301, and
 `cloudflare_dns_record.apex` (a proxied `AAAA 100::`, the discard prefix, never reached) makes Cloudflare answer for

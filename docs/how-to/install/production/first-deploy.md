@@ -23,7 +23,7 @@ wiped and reinstalled freely.
 - Wake-on-LAN boots the normal order (M.2 first) *(user, 2026-12-10)*: every node is recorded in `hosts.json`, so
   `nixie` never reinstalls one, and booting the network first let any LAN device wake a node into an image a rogue PXE
   server offers. A reinstall now needs F12 (or the BIOS, behind its password).
-- The workstation's NRPT rule for the domain (`docs/how-to-guides/lan-dns.md`) is a prerequisite: `lab infra forgejo
+- The workstation's NRPT rule for the domain (`docs/how-to/operate/lan-dns.md`) is a prerequisite: `lab infra forgejo
   sync` reaches `git.<domain>`, which only Blocky answers.
 
 ## The deploy (stage `platform`)
@@ -134,7 +134,7 @@ link in its log, approve the device). One finding:
 | 27 | `www`, `draw` and `ntfy` answered Cloudflare's error 1016 | Gateway `public`'s external-dns target is `homelab-tunnel.<domain>`, OpenTofu named the Tunnel's record `homelab-production-tunnel.<domain>`; the sandbox has no Tunnel and the offline checks never compared the two | live: a CNAME `homelab-tunnel.<domain>` to the Tunnel made by hand (its comment says so); release 5: OpenTofu names the record `homelab-tunnel.<domain>` and `TestPublicTunnelTarget` with the module's tofu test keep both equal |
 
 Two changes asked for after the first nights on call: one alert format on ntfy and Telegram (`[FIRING:n] alertname`,
-a line per alert with its start time, the runbook and Grafana: `docs/how-to-guides/alerts.md`), replacing ntfy's
+a line per alert with its start time, the runbook and Grafana: `docs/how-to/operate/alerts.md`), replacing ntfy's
 block of every field and Telegram's one-liners; and `FalcoEventsDropped` only past one event in ten thousand, after
 it rang for one dropped event of 60 million.
 

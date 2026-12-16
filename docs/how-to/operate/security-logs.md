@@ -64,7 +64,7 @@ this is accepted, and Alertmanager groups the audit alerts by alert and user, so
 | `AuditPolicyExceptionChanged` | warning | a `PolicyException` changed outside Argo CD | an exception bypasses policy; revert it unless it is in git |
 | `OpenBaoRootToken` | critical | root token generation started or went on (`sys/generate-root`); OpenBao's self-initialisation uses a root token of its own at every fresh start and revokes it, which does not alert | nothing needs a root token: find who and why, cancel the generation or revoke the token |
 | `OpenBaoManyFailedLogins` | warning | more than 10 failed logins at one auth path in 5 minutes | a misconfigured role or someone guessing |
-| `OpenBaoConfigChanged` | critical | a policy, an auth method or role, or an audit device changed (not with a root token: `OpenBaoRootToken` covers those) | expected only when a person changes OpenBao with the admin role (`docs/concepts/secrets-management.md`) |
+| `OpenBaoConfigChanged` | critical | a policy, an auth method or role, or an audit device changed (not with a root token: `OpenBaoRootToken` covers those) | expected only when a person changes OpenBao with the admin role (`docs/explanation/secrets-management.md`) |
 | `AuditLogsMissing` | critical | no line from k3s for 15 minutes, or from OpenBao for 2 hours | an audit trail stopped: check the OpenTelemetry agent on the server nodes, the audit flags, `bao audit list` |
 
 ## Retention

@@ -49,7 +49,7 @@ a live run (the CronJob's, or someone else's) keeps its lock.
 Some steps need a person, and `lab` stops to give them:
 
 - **Renovate's GitHub App key:** generate a new key in the App's settings (GitHub has no API for it), give it to
-  OpenTofu (`docs/how-to-guides/renovate.md`), run `just infra deploy production`, then delete the old key.
+  OpenTofu (`docs/how-to/operate/renovate.md`), run `just infra deploy production`, then delete the old key.
 - **Telegram's bot token:** BotFather's `/revoke`, then write the new one ([Alerts](alerts.md)).
 - **ntfy's phone token and password:** people re-enter them in their apps; the old token stays valid until a person
   confirms they did (`lab secrets rotate ntfy.phone-token` again on a terminal).

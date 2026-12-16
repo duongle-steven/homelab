@@ -127,7 +127,7 @@ after:
 | CPU busy, the two nodes | 11–14% | 14–17% |
 
 About 2% of the link and 3 points of CPU: the 1 GbE link, not the CPU, limits it here, unlike the testbed's VMs
-(`docs/installation/testbed.md`). Afterwards `NodePorts`, `NodeWireGuard`, `TestbedNodes`, `TestbedSecretsEncrypted` and
+(`docs/how-to/install/testbed.md`). Afterwards `NodePorts`, `NodeWireGuard`, `TestbedNodes`, `TestbedSecretsEncrypted` and
 `TestbedSeccomp` passed (`--labels proof --focus ...`); `TestbedCeph` and `NodeMeshAgents`, also in `proof`, need
 12b-2's Ceph and Istio and fail until then.
 

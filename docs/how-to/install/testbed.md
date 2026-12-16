@@ -204,14 +204,14 @@ testbed`:
 The bar held on both. WireGuard costs about a third of Ceph's writes and random I/O, a tenth of its reads and most of a
 pod-to-pod stream here: the three VMs' 12 vCPUs share the workstation's 16 threads, and every packet is encrypted on
 that CPU, so the testbed is limited by CPU rather than by a link. It is a comparison only; the gate is on production's
-hardware (`docs/installation/production/deployment.md`). In the first runs `NodeWireGuard` failed on the nodes started
+hardware (`docs/how-to/install/production/deployment.md`). In the first runs `NodeWireGuard` failed on the nodes started
 first: they kept a peer for a later node's previous key (flannel makes a new key at every boot and had not removed the
 old peer two hours later), with no allowed IPs; the spec now counts the peers that route, by each node's current key.
 
 ### The store check, one measurement (G11)
 
 Each node runs `nix-store --verify --check-contents` weekly (`infra/_modules/metal/flake/profiles/node-patches.nix`,
-Sundays from 03:30, two hours apart per node, its reads capped at 40 MB/s, `Nice=19`; `docs/how-to-guides/alerts.md`). Measured once on 2026-11-27
+Sundays from 03:30, two hours apart per node, its reads capped at 40 MB/s, `Nice=19`; `docs/how-to/operate/alerts.md`). Measured once on 2026-11-27
 by `systemctl start nix-store-verify` on `homelab-2` (4 vCPUs, 3 GB), right after a fresh install with layers 1 and 2:
 
 | | |
