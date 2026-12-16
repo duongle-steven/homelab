@@ -246,8 +246,8 @@ func ProofGate(ctx context.Context, root, repository, proofEnv, deployed, releas
 	if capped {
 		found = fmt.Sprintf("has no mark on the %d commits asked about, an older one goes unseen, and has not proved", maxProofChecks)
 	}
-	return fmt.Errorf("%s %s what %.12s changes (%s): run just %s on dev's head, or --skip-proof=<reason> "+
-		"(docs/installation/testbed.md)", proofEnv, found, release, strings.Join(hits, ", "), proofEnv)
+	return fmt.Errorf("%s %s what %.12s changes (%s): run just %s with %.12s checked out, or --skip-proof=<reason> "+
+		"(docs/installation/testbed.md)", proofEnv, found, release, strings.Join(hits, ", "), proofEnv, release)
 }
 
 // SkipProofReason refuses a --skip-proof without a reason someone can read later
@@ -314,7 +314,7 @@ func (g GitHub) CommitStatus(ctx context.Context, repository, sha, context strin
 
 // ProofCandidates are the commits a mark may sit on for a release whose pull request head is head: head, then its history
 // back to deployed (exclusive; the newest 200 when nothing is deployed), merged branches included. just testbed marks a
-// branch's tip or dev's head, so merges and their parents come first: the gate asks about only maxProofChecks of them.
+// branch's tip or master's head, so merges and their parents come first: the gate asks about only maxProofChecks of them.
 func ProofCandidates(root, deployed, head string) ([]string, error) {
 	args := []string{"rev-list", "--parents", head}
 	if deployed != "" {
