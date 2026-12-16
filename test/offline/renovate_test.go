@@ -2,13 +2,14 @@ package offline
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
@@ -26,7 +27,7 @@ func renderRenovate(t *testing.T, expr string) string {
 
 // Renovate's token is minted per run in its own pod (docs/superpowers/specs/2026-10-20-renovate-design.md, decision 2):
 // only the initContainer mounts the App's key, the token lives in memory, the pod has no service account token, ESO
-// mints nothing; its CronJob runs at 05:00 local time
+// mints nothing; its CronJob runs at 05:17 local time, off the hour
 func TestRenovateGitHubApp(t *testing.T) {
 	pod := `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec`
 	keyVolume := renderRenovate(t, pod+` | .volumes[] | select(.secret.secretName == "renovate-github-app") | .name`)
@@ -61,7 +62,7 @@ func TestRenovateGitHubApp(t *testing.T) {
 	all := renderRenovate(t, `.`)
 	assert.NotContains(t, all, "GithubAccessToken")
 	assert.NotContains(t, all, "forgejo")
-	assert.Equal(t, "0 5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
+	assert.Equal(t, "17 5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
 	assert.Equal(t, "Asia/Ho_Chi_Minh", renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
 }
 
@@ -102,7 +103,6 @@ func TestRenovateConfig(t *testing.T) {
 func TestRenovateLockMaintenanceInRun(t *testing.T) {
 	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
 	require.Len(t, cron, 5)
-	require.Equal(t, "0", cron[0], "the run starts on the hour")
 	require.Equal(t, "*", cron[4], "the run is daily, Mondays included")
 	timezone := renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`)
 	script := `const path = require("path"), fs = require("fs");
@@ -122,9 +122,14 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 	require.NoError(t, err)
 	// 2026-11-30 is a Monday; the run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
 	require.Equal(t, "Asia/Ho_Chi_Minh", timezone, "the offset below is +07:00")
+	hour, err := strconv.Atoi(cron[1])
+	require.NoError(t, err)
+	minute, err := strconv.Atoi(cron[0])
+	require.NoError(t, err)
+	start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
 	var at []string
-	for _, minute := range []string{"00", "30", "54"} {
-		at = append(at, "2026-11-30T"+fmt.Sprintf("%02s", cron[1])+":"+minute+":00+07:00")
+	for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
+		at = append(at, start.Add(after).Format(time.RFC3339))
 	}
 	arg, err := json.Marshal(at)
 	require.NoError(t, err)
