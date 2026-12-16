@@ -180,6 +180,14 @@ nav:
       - reference/decisions/releases-by-tag.md
       - reference/decisions/just-and-lab.md
       - reference/decisions/nix-dev-shell.md
+      - reference/decisions/k3s-networking-defaults.md
+      - reference/decisions/istio-ambient-mesh.md
+      - reference/decisions/gateway-api-on-istio.md
+      - reference/decisions/default-deny.md
+      - reference/decisions/public-path-through-cloudflare.md
+      - reference/decisions/lan-dns-blocky.md
+      - reference/decisions/node-traffic-encrypted.md
+      - reference/decisions/tailnet-for-remote-access.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

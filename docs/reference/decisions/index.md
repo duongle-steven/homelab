@@ -25,3 +25,14 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Releases are proven tags, and production deploys only tags](releases-by-tag.md): trunk-based work, proven release tags, and production deploying only tags.
 - [`just` for recipes, `lab` only for commands with state and decisions](just-and-lab.md): recipes in just, and a Go CLI only for commands worth tests.
 - [Every tool from the flake's dev shell](nix-dev-shell.md): every tool pinned in the flake's dev shell.
+
+## Network
+
+- [k3s's own networking: Flannel, kube-proxy and its network policy](k3s-networking-defaults.md): k3s's Flannel, kube-proxy and network policy, with Istio on top.
+- [Istio's ambient mesh, with strict mTLS](istio-ambient-mesh.md): strict mTLS between pods without sidecars.
+- [Gateway API, served by Istio, with no Ingress objects](gateway-api-on-istio.md): routes on two Istio Gateways, LAN and public.
+- [Default deny, both ways](default-deny.md): nothing in or out unless a policy allows it.
+- [The public path only through Cloudflare's Tunnel, to an allow-list](public-path-through-cloudflare.md): public apps only through a Cloudflare Tunnel to an allow-listed Gateway.
+- [Blocky for the LAN's names, strict DoT on the nodes](lan-dns-blocky.md): LAN names and filtering from Blocky; the nodes resolve over strict DoT.
+- [Traffic between nodes encrypted, and the nodes' cluster ports closed to others](node-traffic-encrypted.md): WireGuard between the nodes, their cluster ports closed to other devices.
+- [Remote access through Tailscale, managed by OpenTofu, until Headscale](tailnet-for-remote-access.md): Tailscale, configured by OpenTofu, until Headscale.
