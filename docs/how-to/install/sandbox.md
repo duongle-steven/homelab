@@ -51,7 +51,7 @@ On Windows with WSL, open these from the Windows browser.
 
 Everything goes through the Gateway `istio-system/gateway` (Istio), which ServiceLB serves on the k3d node; a localhost proxy (`homelab-dev-proxy`, recreated when the node's address changes) forwards `127.0.0.1:80/443/22` to it, because Windows cannot reach ports Docker publishes under WSL mirrored networking. The tests connect to the node directly. The Argo CD CLI works through it with `--grpc-web`.
 
-Certificates are issued by a local CA that is recreated with the cluster. To remove the browser warning, export it and import it into your trust store (on Windows: double-click `homelab-dev-ca.crt` → Install Certificate → Local Machine → Trusted Root Certification Authorities):
+Certificates are issued by a local CA that is recreated with the cluster. Trust it in your browser: without it the pages warn, and a passkey cannot be made at all (WebAuthn refuses a site with a certificate error). Export it, then on Windows double-click `homelab-dev-ca.crt` → Install Certificate → Current User → Trusted Root Certification Authorities, and restart the browser. A rebuilt sandbox has a new CA: install the new one and delete the old one in `certmgr.msc`:
 
 ```sh
 kubectl -n cert-manager get secret homelab-dev-ca -o jsonpath='{.data.ca\.crt}' | base64 -d > homelab-dev-ca.crt
@@ -70,11 +70,15 @@ Kanidm (<https://auth.127-0-0-1.nip.io>) runs in the sandbox, and every app logs
 
 The identity tests use the sandbox-only client `smoke` (`platform/kanidm`).
 
-The identity tests give each test account a password and TOTP the first time they run, and store them in the `identity-test-credentials` Secret in namespace `kanidm`:
+Kanidm accepts passkeys only. The identity tests enrol a software passkey for each test account the first time they run, through a reset token from `idm_admin`, and keep it in the Secret `identity-test-credentials` in namespace `kanidm`. A browser cannot use that passkey.
+
+To sign in as a test account by hand, give it a passkey of your own beside the tests' one:
 
 ```sh
-kubectl -n kanidm get secret identity-test-credentials -o jsonpath='{.data.dev-admin}' | base64 -d
+ENV=sandbox scripts/onboard-user --reset dev-admin
 ```
+
+Open the link it prints, add a passkey, keep the one named `test-passkey`, and save. The tests keep signing in with theirs. When the tests enrol an account again (a rebuilt sandbox, or an entry missing from the Secret), they replace its credentials, yours included: run `--reset` again.
 
 What each group may do:
 
@@ -88,12 +92,9 @@ Actual Budget admits only `homelab-budget`, paperless only `homelab-documents` (
 
 Argo CD and Grafana keep their local `admin` account, Forgejo its `forgejo_admin`; zot has a `ci` account for automation (password in OpenBao `secret/zot/generated/ci`; [reading it](../../explanation/secrets-management.md#reading-a-generated-value)).
 
-Use the `totpSecret` there in any authenticator app to log in by hand. Kanidm asks for the TOTP code before the password.
-
-If an account has credentials in Kanidm but none in that Secret (for example a run stopped mid-way), the tests cannot log in. Recreate the account so kaniop issues a new reset token:
+If the tests cannot sign in as an account (its passkey was removed by hand, for example), delete its entry and the next run enrols it again:
 
 ```sh
-kubectl -n kanidm delete kanidmpersonaccount dev-admin  # ArgoCD recreates it
 kubectl -n kanidm patch secret identity-test-credentials --type json -p '[{"op":"remove","path":"/data/dev-admin"}]'
 ```
 
