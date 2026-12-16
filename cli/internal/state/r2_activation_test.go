@@ -97,8 +97,28 @@ func TestR2CredentialsWaitForActivation(t *testing.T) {
 	if err != nil || credentials.AccessKeyID != "r2-key-id" {
 		t.Fatalf("credentials failed: %v", err)
 	}
-	if fixture.probes.Load() != 3 || fixture.minted.Load() != 1 {
+	// Two refusals, then r2ConsecutiveOK answers in a row
+	if fixture.probes.Load() != 2+r2ConsecutiveOK || fixture.minted.Load() != 1 {
 		t.Fatalf("unexpected activation counts: probes=%d minted=%d", fixture.probes.Load(), fixture.minted.Load())
+	}
+}
+
+// One accepted probe is not enough: R2's nodes learn a new token unevenly, and the production deploy of 2026-12-16
+// got a 401 from OpenTofu right after a probe had passed. A refusal after an answer starts the count again.
+func TestR2CredentialsWaitForConsecutiveAnswers(t *testing.T) {
+	var fixture *r2ActivationFixture
+	fixture = newR2ActivationFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		if fixture.probes.Load() == 2 {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	if _, err := CreateR2Credentials(t.Context(), fixture.api, fixture.client, "test-account", "tfstate-test"); err != nil {
+		t.Fatalf("credentials failed: %v", err)
+	}
+	if got, want := fixture.probes.Load(), int32(2+r2ConsecutiveOK); got != want {
+		t.Fatalf("probes = %d, want %d (one answer, a refusal, then a full run of answers)", got, want)
 	}
 }
 

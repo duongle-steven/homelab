@@ -78,6 +78,10 @@ func CreateR2Credentials(ctx context.Context, api *cloudflare.API, client *http.
 	return credentials, nil
 }
 
+// r2ConsecutiveOK is how many probes in a row must pass before a new token is used: R2's nodes learn it unevenly, and
+// one passed probe was followed by OpenTofu's 401 (the production deploy of 2026-12-16)
+const r2ConsecutiveOK = 3
+
 func waitForR2Credentials(ctx context.Context, client *http.Client, account, bucket string, credentials R2Credentials) error {
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
@@ -87,6 +91,7 @@ func waitForR2Credentials(ctx context.Context, client *http.Client, account, buc
 	identity := aws.Credentials{AccessKeyID: credentials.AccessKeyID, SecretAccessKey: credentials.SecretAccessKey}
 	payload := sha256.Sum256(nil)
 	signer := v4.NewSigner()
+	answered := 0
 	for {
 		request, err := http.NewRequestWithContext(ctx, http.MethodHead, endpoint.String(), nil)
 		if err != nil {
@@ -106,15 +111,19 @@ func waitForR2Credentials(ctx context.Context, client *http.Client, account, buc
 		_ = response.Body.Close()
 		switch response.StatusCode {
 		case http.StatusOK:
-			return nil
-		case http.StatusUnauthorized, http.StatusForbidden:
-			select {
-			case <-ctx.Done():
-				return fmt.Errorf("wait for R2 bucket access: %w", ctx.Err())
-			case <-time.After(time.Second):
+			answered++
+			if answered >= r2ConsecutiveOK {
+				return nil
 			}
+		case http.StatusUnauthorized, http.StatusForbidden:
+			answered = 0
 		default:
 			return fmt.Errorf("R2 bucket access probe returned HTTP %d", response.StatusCode)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for R2 bucket access: %w", ctx.Err())
+		case <-time.After(time.Second):
 		}
 	}
 }

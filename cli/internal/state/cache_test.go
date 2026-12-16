@@ -4,6 +4,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -94,5 +96,37 @@ func TestCachedR2CredentialsWithoutDirAlwaysCreates(t *testing.T) {
 	failing := func() (R2Credentials, error) { return R2Credentials{}, errors.New("boom") }
 	if _, err := CachedR2Credentials(t.TempDir(), "acc", "bucket", time.Now(), failing); err == nil {
 		t.Fatal("a creation error was swallowed")
+	}
+}
+
+// OpenTofu starts every unit's credential process at once: they wait for one another and share one token, instead of
+// each minting its own (four at once on 2026-12-16, one refused while still spreading through R2)
+func TestCachedR2CredentialsConcurrentCallersShareOneToken(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)
+	var calls atomic.Int32
+	create := func() (R2Credentials, error) {
+		calls.Add(1)
+		time.Sleep(200 * time.Millisecond)
+		return R2Credentials{Version: 1, AccessKeyID: "key", SecretAccessKey: "secret", Expiration: now.Add(time.Hour)}, nil
+	}
+	var wg sync.WaitGroup
+	results := make([]R2Credentials, 4)
+	errs := make([]error, 4)
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i], errs[i] = CachedR2Credentials(dir, "acc", "bucket", now, create)
+		}()
+	}
+	wg.Wait()
+	for i := range results {
+		if errs[i] != nil || results[i] != results[0] {
+			t.Fatalf("caller %d: %+v, %v; want the shared token", i, results[i], errs[i])
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("create called %d times, want once", calls.Load())
 	}
 }
