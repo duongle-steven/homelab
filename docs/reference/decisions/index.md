@@ -36,3 +36,13 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Blocky for the LAN's names, strict DoT on the nodes](lan-dns-blocky.md): LAN names and filtering from Blocky; the nodes resolve over strict DoT.
 - [Traffic between nodes encrypted, and the nodes' cluster ports closed to others](node-traffic-encrypted.md): WireGuard between the nodes, their cluster ports closed to other devices.
 - [Remote access through Tailscale, managed by OpenTofu, until Headscale](tailnet-for-remote-access.md): Tailscale, configured by OpenTofu, until Headscale.
+
+## Secrets
+
+- [OpenBao, read through External Secrets](openbao-behind-eso.md): secrets in OpenBao, read into each namespace by External Secrets.
+- [Every secret in a catalog, rotated by its own official method](rotation-catalog.md): every secret listed, rotated by command or on a schedule.
+
+## Identity
+
+- [Kanidm as the identity provider, configured in git, with apps on its OIDC](kanidm-oidc.md): Kanidm's clients and groups in git, apps on its OIDC.
+- [Passkeys are the only credential for people](passkeys-only.md): people sign in only with passkeys.
