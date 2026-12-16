@@ -209,6 +209,13 @@ nav:
       - reference/decisions/kargo-and-rollouts.md
       - reference/decisions/backstage-portal.md
       - reference/decisions/renovate-in-cluster.md
+      - reference/decisions/nixos-base-os.md
+      - reference/decisions/nixie-install.md
+      - reference/decisions/k3s-servers-and-kube-vip.md
+      - reference/decisions/power-without-ups.md
+      - reference/decisions/node-patches.md
+      - reference/decisions/three-environments.md
+      - reference/decisions/ginkgo-e2e-with-scopes.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

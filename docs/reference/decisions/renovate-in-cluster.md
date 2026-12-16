@@ -15,7 +15,7 @@ to bump, and a hosted Renovate would need write access to the repository from ou
 - The GitHub App's key reaches OpenBao through OpenTofu; an initContainer alone mounts it, mints an installation token
   for the run and revokes it after.
 - Renovate reads the charts' dependencies, the images in app files and values, the workflows' actions and the flake's
-  lock files; the nodes' `flake.lock` gets its own weekly pull request (node patches).
+  lock files; the nodes' `flake.lock` gets its own weekly pull request ([node patches](node-patches.md)).
 - Our own registry is skipped (Kargo handles our apps).
 
 ## Alternatives considered

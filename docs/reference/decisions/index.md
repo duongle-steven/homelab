@@ -75,3 +75,16 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Our apps promoted by Kargo and released by Argo Rollouts](kargo-and-rollouts.md): our apps promoted by Kargo after a signature check, released progressively.
 - [Backstage as the portal: a generated catalog, these docs, admin-only templates](backstage-portal.md): a generated catalog, the docs and admin-only templates.
 - [Renovate in the cluster, through a GitHub App](renovate-in-cluster.md): daily dependency updates through our own GitHub App.
+
+## Nodes
+
+- [NixOS as the nodes' operating system](nixos-base-os.md): NixOS on every node, from one flake.
+- [Nodes installed by nixie over PXE](nixie-install.md): nodes installed over PXE by nixie, recorded so none is reinstalled by mistake.
+- [k3s, every node a server, with kube-vip](k3s-servers-and-kube-vip.md): k3s with every node a server, kube-vip for addresses.
+- [No UPS: every outage is a cut, and the cluster recovers by itself](power-without-ups.md): no UPS; the cluster recovers from a cut by itself.
+- [Nodes patched by a weekly lock-file pull request, their store verified](node-patches.md): the nodes patched weekly by pull request, their store verified.
+
+## Testing
+
+- [Three environments: the sandbox, the testbed and production](three-environments.md): a one-node sandbox, a three-VM testbed, and production.
+- [Ginkgo specs on a cluster, selected by what changed; offline tests by package](ginkgo-e2e-with-scopes.md): cluster specs selected by what changed, offline tests by package.
