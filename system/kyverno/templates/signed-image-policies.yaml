@@ -1,19 +1,30 @@
 {{- if .Values.signedImages.enabled }}
 {{- range $name, $i := .Values.signedImages.images }}
 # {{ $i.what }} is signed keyless by .github/workflows/{{ $i.workflow }} on master, with its SBOM attested (SPDX): a pod
-# running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Audited until
-# the first release signs (12b-3a; then Deny and Fail together) (docs/how-to/operate/supply-chain.md)
+# running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Refused at
+# admission since the first release signed (v0.8.0) (docs/how-to/operate/supply-chain.md)
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
   name: verify-{{ $name }}-image
 spec:
-  validationActions: [Audit]
-  # Fail-open while it only audits: a slow Sigstore, GitHub or zot never holds a pod
-  failurePolicy: Ignore
+  validationActions: [Deny]
+  # Fail-closed like every other policy: an unverified image never runs. While Sigstore or GitHub cannot answer, a new
+  # pod of these images waits and its controller retries
+  failurePolicy: Fail
   webhookConfiguration:
-    timeoutSeconds: 10
+    # Kubernetes' maximum: production's verification took 6 to 12 s (2026-12-16), over the 10 s it had
+    timeoutSeconds: 30
+  matchConditions:
+    # Pods only, as every ValidatingPolicy here (values.yaml, kyverno-policies.vpolExclude): autogen also sent their
+    # controllers, so a slow Sigstore or zot held Argo CD's syncs
+    - name: pods-only
+      expression: "request.resource.resource == 'pods'"
+    - name: spec-changes-only
+      expression: "request.operation != 'UPDATE' || object.spec != oldObject.spec"
+    - name: not-excluded-namespaces
+      expression: {{ printf "!(request.namespace in %s)" (toJson $.Values.excludedNamespaces) | quote }}
   matchConstraints:
     resourceRules:
       - apiGroups: [""]

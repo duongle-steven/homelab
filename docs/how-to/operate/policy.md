@@ -6,7 +6,8 @@ Two layers keep workloads within the rules (step 15b, `docs/superpowers/specs/20
   every image is **pinned** (a tag other than `latest`, or a digest), and comes from an **allowed registry**
   (`registries` in `system/kyverno/values.yaml`, plus zot). It **refuses** a pod that breaks one at admission
   (12b-3a, `docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md`); the image signature policies
-  (`verify-lab-image`, `verify-backstage-image`, `verify-ci-images`) only audit until the first release signs.
+  of the images GitHub Actions signs (`verify-lab-image`, `verify-backstage-image`, `verify-tessdata-image`) refuse too,
+  since the first release signed (v0.8.0); `verify-ci-images` audits until Kyverno can read zot (12b-3c).
 - **Pod Security Admission** (Kubernetes itself) enforces **baseline** on every managed namespace, and stays in force
   if Kyverno is down. Namespaces whose pods need the node are `privileged`: the mesh (`istio-system`), Ceph
   (`rook-ceph`), `opentelemetry` (its agent), `monitoring-system` (node-exporter), the sandbox's `csi-hostpath`, and the VPN

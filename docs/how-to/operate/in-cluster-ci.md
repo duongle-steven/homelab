@@ -74,7 +74,7 @@ default branch".
 ## Verify an image
 
 The public key is the ConfigMap `ci/ci-signing-public-key`, copied from OpenBao after every sync of `platform/ci`.
-Kyverno's `verify-ci-images` (Audit until step 15b-2) checks every pod's `registry.<domain>/*` image with it:
+Kyverno's `verify-ci-images` (Audit until Kyverno can read zot, which refuses anonymous pulls: 12b-3c) checks every pod's `registry.<domain>/*` image with it:
 
 ```sh
 kubectl -n ci get configmap ci-signing-public-key -o jsonpath='{.data.cosign\.pub}' > cosign.pub

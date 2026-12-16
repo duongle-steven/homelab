@@ -99,7 +99,10 @@ cosign verify-attestation --type spdxjson <same arguments>
 
 Kyverno's `ImageValidatingPolicy` `verify-lab-image` (`system/kyverno/templates/lab-image-policy.yaml`, production
 only: the sandbox runs lab's image built from the checkout, unsigned) checks both for every pod running
-`ghcr.io/duongle-steven/homelab-lab`. It audits, fail-open, until the first release signs (12b-3a; every other policy refuses at admission):
+`ghcr.io/duongle-steven/homelab-lab`. Since the first release signed (v0.8.0) it refuses an image without them at
+admission, fail-closed like every other policy, on pods only (not their controllers), with Kubernetes' longest webhook
+timeout, 30 s: production's verification took 6 to 12 s. While Sigstore or GitHub cannot answer, a new pod of lab's
+image waits and its controller retries (the rotation's CronJob alerts if a night's run never starts). Its last results:
 
 ```sh
 kubectl get policyreports -n secrets-rotation -o yaml | grep -B2 -A6 verify-lab-image
