@@ -54,7 +54,14 @@ func TestBackstageRender(t *testing.T) {
 	assert.Equal(t, "https://github.com/duongle-steven/homelab/blob/sandbox/backstage/templates/templates.yaml", env("dev", "TEMPLATES_LOCATION"))
 	assert.Equal(t, "https://backstage.127-0-0-1.nip.io", env("dev", "BACKSTAGE_BASE_URL"))
 
-	// The sandbox syncs it with its group backstage (test/scopes.yaml); production waits for its first release
+	// Production runs the image master's workflow built and signed (verify-backstage-image), pinned by digest
+	image := renderVelero(t, chart, "", `select(.kind == "Deployment" and .metadata.name == "backstage") | .spec.template.spec.containers[0].image`)
+	assert.Regexp(t, `^ghcr\.io/duongle-steven/homelab-backstage@sha256:[0-9a-f]{64}$`, image)
+	assert.NotContains(t, image, "sha256:0000000000000000000000000000000000000000000000000000000000000000")
+	assert.NotContains(t, renderVelero(t, "system/argocd", "", `select(.kind == "ApplicationSet" and .metadata.name == "root") | @json`),
+		`"path":"platform/backstage","exclude":true`)
+
+	// The sandbox syncs it with its group backstage (test/scopes.yaml)
 	assert.Contains(t, renderVelero(t, "system/argocd", "dev", `select(.kind == "ApplicationSet" and .metadata.name == "root") | .spec.generators[] | select(.matrix.generators[0].clusters.selector.matchLabels["homelab/group-backstage"] == "true") | @json`),
 		`"path":"platform/backstage"`)
 }

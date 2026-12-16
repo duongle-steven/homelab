@@ -77,8 +77,10 @@ TechDocs builds this repository's MkDocs site on first view, inside Backstage's 
 Backstage's app is `backstage/` (Backstage 1.56, made by `@backstage/create-app`). The sandbox builds it from the
 checkout (`scripts/build-backstage-image`, run by every `just dev`); production runs
 the image `.github/workflows/backstage-image.yaml` builds from `master`, signed keyless with its SBOM attested, which
-Kyverno's `verify-backstage-image` checks. After the first release builds it, pin its digest in
-`platform/backstage/values.yaml` and drop `platform/backstage`'s exclusion from `system/argocd/values.yaml`.
+Kyverno's `verify-backstage-image` refuses any other. Its digest is pinned in `platform/backstage/values.yaml`: to
+move to a newer build, check the run's digest first (`cosign verify` and `cosign verify-attestation --type spdxjson`
+with the identity `.github/workflows/backstage-image.yaml@refs/heads/master`, as
+[Supply chain](supply-chain.md) shows for lab's image), then pin it.
 
 The sandbox always runs it (`just dev` builds its image each time; Docker reuses the layers that did not change). Its
 specs are labelled `backstage` (`just dev --tests backstage`).
