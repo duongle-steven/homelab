@@ -20,6 +20,20 @@ just docs
 
 Then visit [localhost:8000](http://localhost:8000)
 
+## Generated pages
+
+The pages under `docs/reference/generated/` are written by `lab docs generate`, never by hand: the alerts (our
+components' `PrometheusRule`s and Loki's rules, rendered for production and the sandbox), the secrets
+(`cli/internal/rotate/catalog.yaml`), `config.json` (its schema `infra/config.schema.json`), the `just` recipes and the
+`lab` CLI (cobra's generator). After changing any of those, regenerate and commit the pages:
+
+```sh
+go -C cli run ./cmd/lab docs generate
+```
+
+The basic check `docs-generated` (`lab docs check`) fails when a page differs from a fresh run, or when a file there is
+no generator's. Each alert of ours needs a `summary` and a `description`: the generator refuses one without.
+
 ## Deployment
 
 It's running on my other cluster in the [khuedoan/horus](https://github.com/khuedoan/horus) project

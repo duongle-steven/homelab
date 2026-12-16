@@ -5,7 +5,7 @@ Every pull request into `master`, and every push to it, runs the basic checks on
 
 | Job | Command |
 |---|---|
-| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `workflows`, `code` | `scripts/ci-check <job>` |
+| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `workflows`, `code`, `docs-generated` | `scripts/ci-check <job>` |
 | `checks` | succeeds only when every job above did: the one status the ruleset requires |
 
 Run them all locally before a commit (the basic checks), in the dev shell:
@@ -33,6 +33,7 @@ are Kyverno's (step 15b), not these jobs'. `code` (Go SAST) is a later step, lis
 | `iac` | a HIGH or CRITICAL Trivy finding | every Dockerfile and OpenTofu (`infra/`), from the root |
 | `images` | a CRITICAL vulnerability that has a fix | the images new in the renders of the charts and app files the change touches |
 | `workflows` | any weakness zizmor finds offline (template injection, dangerous triggers, unpinned actions, credentials left in the checkout) | `.github/` |
+| `docs-generated` | a page under `docs/reference/generated/` that differs from `lab docs generate`'s, or a file there no generator writes ([write the docs](../extend/write-the-docs.md#generated-pages)) | the generated pages, against our rules' renders, the catalog, `infra/config.schema.json`, the `justfile` and the `lab` command tree |
 | `code` | a govulncheck vulnerability reached outside the Go standard library, or a gosec finding | govulncheck on `cli/` and `test/`; gosec on `cli/` |
 | `upgrade-notes` | a breaking commit (`type!:`, `BREAKING CHANGE:`) without an `Upgrade:` footer, or a pull request labelled `major` (Renovate's major bumps) with no commit carrying `Upgrade:`; fix it with `git commit --allow-empty -m "chore: upgrade notes" -m "Upgrade: <what a running cluster must do, or none>"` on the branch ([releases](releases.md)) | the commits from the base to HEAD (`lab release check-pull`) |
 

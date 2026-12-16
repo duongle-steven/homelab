@@ -168,6 +168,12 @@ nav:
       - reference/architecture/overview.md
       - reference/architecture/networking.md
       - reference/architecture/decision-records.md
+    - Generated:
+      - reference/generated/alerts.md
+      - reference/generated/secrets.md
+      - reference/generated/config.md
+      - reference/generated/just.md
+      - lab CLI: reference/generated/cli/lab.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md
