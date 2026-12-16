@@ -16,9 +16,9 @@ chart's values written in HCL.
   `values.yaml`, optional `values-local.yaml` (sandbox and testbed) and `values-dev.yaml` (sandbox only), and a
   `templates/` directory for our own resources.
 - The ApplicationSet `root` in `system/argocd/values.yaml` makes one Application per directory under `system/` and
-  `platform/`; apps are the `apps` ApplicationSet's (app-template values).
+  `platform/`; apps are the `apps` ApplicationSet's ([app-template values](apps-as-app-template-values.md)).
 - What git cannot hold (the revision, the backup endpoint, the sandbox's groups) reaches the ApplicationSets through
-  Argo CD's cluster Secret, which OpenTofu writes.
+  Argo CD's cluster Secret, which [OpenTofu writes](argocd-bootstrapped-by-opentofu.md).
 
 ## Alternatives considered
 

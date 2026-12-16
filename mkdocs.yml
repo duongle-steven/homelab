@@ -171,6 +171,15 @@ nav:
     - Decision records:
       - reference/decisions/index.md
       - reference/decisions/wrapper-charts-and-applicationsets.md
+      - reference/decisions/apps-as-app-template-values.md
+      - reference/decisions/argocd-bootstrapped-by-opentofu.md
+      - reference/decisions/crds-outside-the-components.md
+      - reference/decisions/settings-in-config-json.md
+      - reference/decisions/opentofu-and-terragrunt.md
+      - reference/decisions/production-reads-forgejo.md
+      - reference/decisions/releases-by-tag.md
+      - reference/decisions/just-and-lab.md
+      - reference/decisions/nix-dev-shell.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

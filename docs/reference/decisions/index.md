@@ -16,3 +16,12 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 
 - [Wrapper charts synced by ApplicationSets](wrapper-charts-and-applicationsets.md): each component is a small Helm
   chart in git, rendered and checked offline, that Argo CD syncs through two ApplicationSets.
+- [Each app is one app-template values file](apps-as-app-template-values.md): every app is one values file for app-template, deployed by one ApplicationSet.
+- [Argo CD bootstrapped by OpenTofu, reading what it knows from its cluster Secret](argocd-bootstrapped-by-opentofu.md): OpenTofu installs Argo CD and writes the cluster Secret its ApplicationSets read.
+- [Every CRD from system/crds, applied before the ApplicationSets](crds-outside-the-components.md): every CRD comes from system/crds, applied before anything uses it.
+- [Where the homelab runs lives only in config.json](settings-in-config-json.md): the domain, addresses and other per-environment settings live in one file.
+- [OpenTofu with Terragrunt, state encrypted on R2 with a lock](opentofu-and-terragrunt.md): what comes before or outside the cluster, with encrypted state on R2.
+- [Production syncs Forgejo, updated only by a verified push](production-reads-forgejo.md): production syncs its own Forgejo, which only a verified deploy updates.
+- [Releases are proven tags, and production deploys only tags](releases-by-tag.md): trunk-based work, proven release tags, and production deploying only tags.
+- [`just` for recipes, `lab` only for commands with state and decisions](just-and-lab.md): recipes in just, and a Go CLI only for commands worth tests.
+- [Every tool from the flake's dev shell](nix-dev-shell.md): every tool pinned in the flake's dev shell.
