@@ -192,6 +192,12 @@ nav:
       - reference/decisions/rotation-catalog.md
       - reference/decisions/kanidm-oidc.md
       - reference/decisions/passkeys-only.md
+      - reference/decisions/threat-model.md
+      - reference/decisions/kyverno-enforce.md
+      - reference/decisions/signed-images.md
+      - reference/decisions/seccomp-default.md
+      - reference/decisions/runtime-detection-falco.md
+      - reference/decisions/audit-logs-in-loki.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

@@ -46,3 +46,12 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 
 - [Kanidm as the identity provider, configured in git, with apps on its OIDC](kanidm-oidc.md): Kanidm's clients and groups in git, apps on its OIDC.
 - [Passkeys are the only credential for people](passkeys-only.md): people sign in only with passkeys.
+
+## Security
+
+- [A threat model orders the security work](threat-model.md): one threat model, its gaps closed step by step.
+- [Kyverno enforcing at admission from the first deploy](kyverno-enforce.md): policies refuse at admission from the first deploy, exceptions only through git.
+- [Our images signed and verified at admission; every image scanned](signed-images.md): our images signed and verified, every running image scanned.
+- [RuntimeDefault seccomp for every pod, a narrow profile for Buildah](seccomp-default.md): RuntimeDefault for every pod, one narrow profile for image builds.
+- [Falco detects at runtime and alerts; it responds to nothing](runtime-detection-falco.md): Falco alerts on what containers do, and acts on nothing.
+- [The API server's and OpenBao's audit logs in Loki, alerted by its ruler](audit-logs-in-loki.md): who did what, from the API server and OpenBao, alerted from Loki.
