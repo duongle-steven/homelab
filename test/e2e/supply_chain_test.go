@@ -100,6 +100,9 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 			"metadata": map[string]any{"name": namespace},
 			"spec": map[string]any{
 				"validationActions": []string{"Audit"},
+				// Kubernetes' maximum, as the signed-image policies (system/kyverno): a verification past the default 10 s
+				// failed the unsigned pod's admission on GitHub's runner (#239's sandbox, 2026-12-16)
+				"webhookConfiguration": map[string]int{"timeoutSeconds": 30},
 				"matchConstraints": map[string]any{
 					"namespaceSelector": map[string]any{"matchLabels": map[string]string{"kubernetes.io/metadata.name": namespace}},
 					"resourceRules": []map[string]any{{"apiGroups": []string{""}, "apiVersions": []string{"v1"},
