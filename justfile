@@ -44,7 +44,7 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/master": sandbox-chec
     export KUBECONFIG="$PWD/infra/sandbox/kubeconfig.yaml" KUBE_CONFIG_PATH="$PWD/infra/sandbox/kubeconfig.yaml"
     if [ -n "$tests" ]; then sel=(--tests "$tests")
     elif [ -n "$full" ]; then sel=(--full)
-    else git fetch -q origin dev || echo "just dev: git fetch failed, comparing with the local $base" >&2; sel=(--base "$base"); fi
+    else git fetch -q origin master || echo "just dev: git fetch failed, comparing with the local $base" >&2; sel=(--base "$base"); fi
     main=$({{ lab }} test scope "${sel[@]}")
     alone=$({{ lab }} test scope "${sel[@]}" --alone --each)
     if [ -z "$main$alone" ]; then echo "just dev: nothing to test in the sandbox (no change outside test/scopes.yaml's skip)"; exit 0; fi
