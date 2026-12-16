@@ -67,6 +67,7 @@
               mkdocs-material
               mkdocs-redirects # nixpkgs nixos-26.05 packages 1.2.2 (PyPI has 1.2.3)
               pyyaml # scripts/check-*
+              jsonschema # scripts/check-env-config: every config.json against infra/config.schema.json
             ]))
           ];
         };

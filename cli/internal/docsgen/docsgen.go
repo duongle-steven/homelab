@@ -29,7 +29,7 @@ type Page struct {
 type Generator func(root string) ([]Page, error)
 
 // Generators are every page's generator; the lab command adds the CLI's, which needs the command tree
-var Generators = []Generator{Alerts, Just, Secrets}
+var Generators = []Generator{Alerts, Config, Just, Secrets}
 
 func pages(root string) (map[string][]byte, error) {
 	out := map[string][]byte{}
