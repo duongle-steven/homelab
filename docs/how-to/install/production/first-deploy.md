@@ -41,7 +41,7 @@ its token read `master`. Tag `prod-2026.12.10`.
 | 3 | The wildcard and Kanidm certificates pending 25 minutes, so Kanidm and every app needing it waited | cert-manager's DNS01 self-check asks the authoritative servers on UDP/53, which the ISP modem intercepts | #162 (DoH only); a live patch with the Application paused until it lands |
 | 4 | `lab infra forgejo sync`: OpenBao `503`/`EOF` | the API server's service proxy reaches a meshed pod only from that pod's node (strict mTLS) | #167 (a port-forward; the rotation's pod through the mesh); the deploy finished through `192.168.0.12` |
 | 5 | Untracked `.terraform.lock.hcl` under `infra/production` | three units first applied here | #164 |
-| 6 | R2's state lock: `401` on one unit | a fresh state credential not yet active | rerun |
+| 6 | R2's state lock: `401` on one unit | a fresh state credential not yet active everywhere (again at `v0.8.0`'s deploy) | rerun; then `lab` waits for three answers in a row and the units share one token |
 | 7 | `sync` waited on `git.<domain>` | the workstation had no NRPT rule | the rule added; a prerequisite above |
 | 8 | No Kyverno at all (`Cannot set both .minAvailable and .maxUnavailable`) | Argo CD renders with Helm 4, which keeps a subchart default a parent's null names; the checks ran Helm 3 | #165 (Helm 4 in the dev shell, `render-chart` as Argo CD, no nulls) |
 | 9 | zot rendered two ConfigMaps `zot-config` | the same Helm 4 merge kept the chart's default config | #165 |

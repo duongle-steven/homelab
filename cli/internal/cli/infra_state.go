@@ -51,10 +51,11 @@ func newInfraStateCmd() *cobra.Command {
 		Long:  "Emit AWS credential-process JSON using the cf CLI OAuth login. Grants object read/write access to one R2 bucket for one hour. Requires OAuth account token creation and R2 object write scopes. With --account-id, a credential is cached in $XDG_RUNTIME_DIR (memory-backed, user-only) and reused while it lasts 15 more minutes; credentials expire automatically.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			ctx, cancel := context.WithTimeout(cmd.Context(), time.Minute)
-			defer cancel()
 			create := func(id string) func() (state.R2Credentials, error) {
 				return func() (state.R2Credentials, error) {
+					// The minute starts when this process creates a token, not while it waits for another's (the cache's lock)
+					ctx, cancel := context.WithTimeout(cmd.Context(), time.Minute)
+					defer cancel()
 					token, accountID, err := cloudflareLogin(ctx, id)
 					if err != nil {
 						return state.R2Credentials{}, err
