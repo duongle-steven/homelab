@@ -134,6 +134,7 @@ nav:
     - tutorial/2-gitops.md
     - tutorial/3-network-and-mesh.md
     - tutorial/4-secrets.md
+    - tutorial/5-identity.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md

@@ -14,3 +14,4 @@ The chapters:
 2. [GitOps](2-gitops.md)
 3. [Network and mesh](3-network-and-mesh.md)
 4. [Secrets](4-secrets.md)
+5. [Identity](5-identity.md)

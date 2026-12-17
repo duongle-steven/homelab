@@ -92,6 +92,6 @@ On your sandbox (statuses only: the tutorial never prints a secret's value):
 
 ## Next
 
-5. Identity: who a person is and how each app learns it. The whole picture of this chapter is
+[5. Identity](5-identity.md): who a person is and how each app learns it. The whole picture of this chapter is
 [Secrets](../explanation/secrets.md); reading a value, emergency access and adding a secret are in
 [Secrets: read, add, recover](../how-to/operate/secrets.md).
