@@ -14,8 +14,8 @@ only builds it and makes sure it answers.
 4. `argocd`: Argo CD and its cluster Secret; from there Argo CD syncs everything else from git.
 
 It then runs the specs you asked for. A sandbox builds only what those specs need: the core (Argo CD, Istio,
-cert-manager, OpenBao, External Secrets, Kanidm, Kyverno and a sample app) plus the groups the specs name. Chapters 0
-to 6 need only the core.
+cert-manager, OpenBao, External Secrets, Kanidm, Kyverno and a sample app) plus the groups the specs name. Each chapter's
+"See it run" builds the core only, unless it says which group it adds.
 
 ## Where it lives
 

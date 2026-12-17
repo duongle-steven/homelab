@@ -32,7 +32,7 @@ walls: a new component that calls another needs a line in an `allow`, and one th
 ## See it run
 
 ```sh
-just dev --tests 'gateway || egress'
+just dev --tests 'egress || (gateway && !forgejo && !zot && !public)'
 ```
 
 Open <https://draw.127-0-0-1.nip.io>: your browser reaches the localhost proxy, the Gateway, then the app through the

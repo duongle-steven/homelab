@@ -2,7 +2,9 @@ package offline
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -26,7 +28,7 @@ var tutorialChapters = map[string]string{
 	"0-build-your-sandbox": "smoke",
 	"1-the-toolbox":        "smoke",
 	"2-gitops":             "argocd",
-	"3-network-and-mesh":   "gateway || egress",
+	"3-network-and-mesh":   "egress || (gateway && !forgejo && !zot && !public)",
 }
 
 // Every offline snippet runs and shows what its page says it shows
@@ -105,7 +107,78 @@ func TestTutorialChecksIncluded(t *testing.T) {
 	}
 }
 
-var writingKubectl = regexp.MustCompile(`kubectl\s+(?:\S+\s+)*?(apply|create|delete|edit|patch|annotate|label|scale|exec|cordon|drain|rollout\s+restart|replace|set)\b`)
+// What a sandbox snippet may run: kubectl's reading verbs, and text filters on their output
+var (
+	readingKubectl = map[string]bool{"get": true, "describe": true, "logs": true, "top": true, "explain": true,
+		"api-resources": true, "api-versions": true, "version": true, "config current-context": true, "config view": true,
+		"auth can-i": true, "cluster-info": true}
+	textFilters   = map[string]bool{"grep": true, "jq": true, "yq": true, "head": true, "tail": true, "sort": true, "uniq": true, "wc": true, "cut": true, "tr": true, "awk": true, "echo": true}
+	kubectlValued = map[string]bool{"-n": true, "--namespace": true, "--context": true, "--kubeconfig": true, "-l": true, "--selector": true, "-o": true, "--output": true}
+)
+
+// sandboxSnippetReads fails on any command in script (continuation lines joined, each stage of a pipe or a && / ;
+// list) that is neither kubectl reading nor a text filter: an allow-list, since a list of writers always has holes
+func sandboxSnippetReads(script string) error {
+	script = strings.ReplaceAll(script, "\\\n", " ")
+	for _, line := range strings.Split(script, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		for _, stage := range splitStages(line) {
+			words := strings.Fields(stage)
+			if len(words) == 0 {
+				continue
+			}
+			if textFilters[words[0]] {
+				continue
+			}
+			if words[0] != "kubectl" {
+				return fmt.Errorf("runs %q: only kubectl's reading verbs and text filters", words[0])
+			}
+			var verb []string
+			for i := 1; i < len(words) && len(verb) < 2; i++ {
+				w := words[i]
+				if strings.HasPrefix(w, "-") {
+					if kubectlValued[w] {
+						i++
+					}
+					continue
+				}
+				verb = append(verb, w)
+			}
+			if len(verb) == 0 || !(readingKubectl[verb[0]] || len(verb) == 2 && readingKubectl[verb[0]+" "+verb[1]]) {
+				return fmt.Errorf("kubectl %s: not a reading verb", strings.Join(verb, " "))
+			}
+		}
+	}
+	return nil
+}
+
+// splitStages splits a command line on |, && and ; outside quotes
+func splitStages(line string) []string {
+	var stages []string
+	var cur strings.Builder
+	var quote rune
+	runes := []rune(line)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '\'' || r == '"':
+			quote = r
+		case r == '|' || r == ';' || r == '&':
+			stages = append(stages, cur.String())
+			cur.Reset()
+			continue
+		}
+		cur.WriteRune(r)
+	}
+	return append(stages, cur.String())
+}
 
 // Sandbox snippets only read: they run beside the parallel main run
 func TestTutorialSandboxChecksRead(t *testing.T) {
@@ -115,21 +188,21 @@ func TestTutorialSandboxChecksRead(t *testing.T) {
 	for _, c := range checks {
 		body, err := os.ReadFile(filepath.Join(root, c.Path))
 		require.NoError(t, err)
-		for _, line := range strings.Split(string(body), "\n") {
-			if strings.HasPrefix(strings.TrimSpace(line), "#") {
-				continue
-			}
-			assert.False(t, writingKubectl.MatchString(line), "%s writes: %s", c.Path, line)
-		}
+		assert.NoError(t, sandboxSnippetReads(string(body)), c.Path)
 	}
 }
 
 func TestTutorialSandboxChecksReadRefuses(t *testing.T) {
-	for _, line := range []string{"kubectl -n x delete pod y", "kubectl annotate app x a=b", "kubectl -n a rollout restart deploy/b", "kubectl exec -it p -- sh"} {
-		assert.True(t, writingKubectl.MatchString(line), line)
+	for _, script := range []string{"kubectl -n x delete pod y", "kubectl annotate app x a=b", "kubectl -n a rollout restart deploy/b",
+		"kubectl exec -it p -- sh", "kubectl run x --image=y", "kubectl debug node/x", "kubectl cp a b", "kubectl rollout undo deploy/x",
+		"kubectl port-forward svc/x 80", "helm upgrade x y", "curl -X POST https://x", "bao write x", "just dev", "scripts/get-status",
+		"kubectl -n x \\\n  delete pod y", "kubectl get pods | xargs kubectl delete"} {
+		assert.Error(t, sandboxSnippetReads(script), script)
 	}
-	for _, line := range []string{"kubectl get nodes", "kubectl -n argocd get applications", "kubectl describe gateway x"} {
-		assert.False(t, writingKubectl.MatchString(line), line)
+	for _, script := range []string{"kubectl get nodes", "kubectl -n argocd get applications", "kubectl describe gateway x",
+		"kubectl get ns -l a=b", "kubectl get cm set-x", "kubectl config current-context",
+		"kubectl -n x get networkpolicy -o jsonpath='{.items}' | grep a | sort | head -3", "# a comment\nkubectl logs deploy/x"} {
+		assert.NoError(t, sandboxSnippetReads(script), script)
 	}
 }
 
@@ -167,5 +240,27 @@ func TestScopesSkipDocs(t *testing.T) {
 			}
 		}
 		assert.Equal(t, []string{"(" + filter + ") && tutorial"}, tests, "%s", file)
+	}
+}
+
+// Each chapter's filter builds the core only (chapters 0-6; later chapters name their groups): a reader on the
+// smallest machine Requirements allows runs it, and a label added to a spec cannot quietly grow it
+func TestTutorialChaptersCoreOnly(t *testing.T) {
+	for chapter, filter := range tutorialChapters {
+		cmd := exec.Command("go", "run", "./cmd/lab", "test", "scope", "--groups", "--tests", filter)
+		cmd.Dir = filepath.Join(repo.Root(), "cli")
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+		assert.Empty(t, strings.TrimSpace(string(out)), "%s: %q deploys groups beyond the core", chapter, filter)
+	}
+}
+
+// Every numbered page in docs/tutorial/ is a chapter with a row in tutorialChapters
+func TestTutorialChaptersListed(t *testing.T) {
+	pages, err := filepath.Glob(filepath.Join(repo.Root(), "docs", "tutorial", "[0-9]*.md"))
+	require.NoError(t, err)
+	for _, p := range pages {
+		chapter := strings.TrimSuffix(filepath.Base(p), ".md")
+		assert.Contains(t, tutorialChapters, chapter, "%s has no row in tutorialChapters", chapter)
 	}
 }

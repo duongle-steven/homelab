@@ -8,8 +8,8 @@ component: a change is a commit, and Argo CD makes the cluster equal to it.
 It needs the sandbox of chapter 0 and starts in three steps:
 
 1. The bootstrap (OpenTofu's unit `argocd`, `infra/_modules/argocd`) writes Argo CD's **cluster Secret** `in-cluster`:
-   its label `homelab/bootstrap` and its annotations carry what only OpenTofu knows (the repository, the revision,
-   the backup endpoint, the sandbox's groups).
+   its annotations carry what only OpenTofu knows (the repository, the revision, the backup endpoint), and its
+   labels select it (`homelab/bootstrap`), the stage and the sandbox's groups (`homelab/group-<name>`).
 2. It applies `system/crds` (every CustomResourceDefinition) and then `system/argocd`: Argo CD and its two
    **ApplicationSets**.
 3. The ApplicationSets read the cluster Secret and the repository, and make one **Application** each: `root` for every

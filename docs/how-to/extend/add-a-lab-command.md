@@ -21,7 +21,7 @@ point is a `just` recipe, and glue (call a tool, format its output) is a script 
 
 ```sh
 just cli::test    # go vet and every test, with -race
-just cli::check   # test/scopes.yaml covers the code, gofmt
+just cli::check   # test/scopes.yaml's own check, gofmt
 go -C cli run ./cmd/lab <your command> --help
 ```
 
@@ -33,6 +33,7 @@ by design is accepted at its line with `//#nosec G<rule> -- <reason>`.
 - `go -C cli run ./cmd/lab docs generate` writes the command's page under `docs/reference/generated/cli/`; commit it
   (the basic check `docs-generated` fails otherwise).
 - A new package under `cli/internal/` needs a line in `test/scopes.yaml`: in `skip` if nothing in a cluster runs it,
-  or in the group of what it changes; `just cli::check` fails until it has one.
+  or in the group of what it changes. Nothing fails without one: a file no entry knows makes `just dev` run the whole
+  suite, so check with `go -C cli run ./cmd/lab test scope --base origin/master` before you commit.
 - A command a `just` recipe runs is called as `{{ lab }} <command>` in the `justfile`; one a person runs is listed
   where its task is described (How-to or Use the tools).

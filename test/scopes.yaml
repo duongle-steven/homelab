@@ -275,7 +275,7 @@ groups:
   - paths: [docs/tutorial/checks/2-gitops/**]
     tests: (argocd) && tutorial
   - paths: [docs/tutorial/checks/3-network-and-mesh/**]
-    tests: (gateway || egress) && tutorial
+    tests: (egress || (gateway && !forgejo && !zot && !public)) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full
