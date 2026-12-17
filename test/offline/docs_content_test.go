@@ -85,6 +85,7 @@ func TestDocsRepoPathsExist(t *testing.T) {
 		for _, code := range docsCode(t, page) {
 			for _, word := range strings.Fields(code) {
 				word = strings.Trim(word, `"'(),;:`)
+				word = strings.TrimPrefix(word, "./")
 				if i := strings.IndexAny(word, ":#"); i > 0 {
 					word = word[:i]
 				}
@@ -156,6 +157,7 @@ func TestDocsLabCommandsExist(t *testing.T) {
 // least one decision record of its area, as the records' index groups them
 var explanationAreas = []struct{ page, recordArea string }{
 	{"gitops.md", "GitOps"},
+	{"network-and-mesh.md", "Network"},
 }
 
 // recordsByArea reads the decision records' index: its "## <area>" sections and the record files each links

@@ -69,14 +69,14 @@ imported or deleted.
 
 ```sh
 cf auth login
-terragrunt --working-dir infra/production/cloudflare plan   # creates only what the module declares
+scripts/with-secrets terragrunt --working-dir infra/production/cloudflare plan   # creates only what the module declares
 ```
 
 Apply with the rest of production (`just infra deploy production`), or the unit alone:
 
 ```sh
 cf auth login          # Account API Tokens enabled on its consent page
-terragrunt --working-dir infra/production/cloudflare plan
+scripts/with-secrets terragrunt --working-dir infra/production/cloudflare apply
 ```
 
 ## The weekly scan

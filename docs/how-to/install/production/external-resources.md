@@ -202,8 +202,7 @@ ntfy.sh's free relay.
 To avoid vendor lock-in, each external provider must have an equivalent alternative that is easy to replace:
 
 - Cloudflare DNS:
-    - Update cert-manager and external-dns to use a different provider
-    - [Alternate DNS setup](../../operate/alternate-dns-setup.md)
+    - Update cert-manager and external-dns to use a different provider (step 16 makes it a setting)
 - Cloudflare Tunnel:
     - Use port forwarding if it's available
     - Create a small VPS in the cloud and utilize Wireguard to route traffic via it

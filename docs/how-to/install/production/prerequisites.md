@@ -54,7 +54,8 @@ Additional capabilities:
 
 ## Domain
 
-Buying a domain is highly recommended, but if you don't have one, see [alternate DNS setup](../../operate/alternate-dns-setup.md).
+Production needs a domain whose DNS is on Cloudflare: cert-manager's DNS-01 challenge, external-dns and the Tunnel use
+it. A cluster with no domain, or with another DNS provider, is step 16's (`CLAUDE.md`'s roadmap).
 
 ## BIOS setup
 

@@ -49,8 +49,11 @@ plugins:
   # 18a-1 moved these pages: their old URLs keep working (test/offline/docs_paths_test.go)
   - redirects:
       redirect_maps:
-        concepts/certificate-management.md: explanation/certificate-management.md
+        concepts/certificate-management.md: explanation/network-and-mesh.md
         reference/architecture/decision-records.md: reference/decisions/index.md
+        explanation/certificate-management.md: explanation/network-and-mesh.md
+        how-to/operate/alternate-dns-setup.md: how-to/operate/lan-dns.md
+        how-to/operate/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         concepts/development-shell.md: explanation/development-shell.md
         concepts/pxe-boot.md: explanation/pxe-boot.md
         concepts/secrets-management.md: explanation/secrets-management.md
@@ -59,7 +62,7 @@ plugins:
         getting-started/vpn-setup.md: how-to/install/vpn-setup.md
         how-to-guides/add-or-remove-nodes.md: how-to/operate/add-or-remove-nodes.md
         how-to-guides/alerts.md: how-to/operate/alerts.md
-        how-to-guides/alternate-dns-setup.md: how-to/operate/alternate-dns-setup.md
+        how-to-guides/alternate-dns-setup.md: how-to/operate/lan-dns.md
         how-to-guides/app-delivery.md: how-to/operate/app-delivery.md
         how-to-guides/backstage.md: how-to/operate/backstage.md
         how-to-guides/backup-and-restore.md: how-to/operate/backup-and-restore.md
@@ -67,7 +70,7 @@ plugins:
         how-to-guides/ci.md: how-to/operate/ci.md
         how-to-guides/cluster-scan.md: how-to/operate/cluster-scan.md
         how-to-guides/deploy-to-forgejo.md: how-to/operate/deploy-to-forgejo.md
-        how-to-guides/expose-services-to-the-internet.md: how-to/operate/expose-services-to-the-internet.md
+        how-to-guides/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         how-to-guides/glance.md: how-to/operate/glance.md
         how-to-guides/in-cluster-ci.md: how-to/operate/in-cluster-ci.md
         how-to-guides/kiali.md: how-to/operate/kiali.md
@@ -147,9 +150,7 @@ nav:
       - how-to/operate/supply-chain.md
       - how-to/operate/cluster-scan.md
       - how-to/operate/public-surface.md
-      - how-to/operate/expose-services-to-the-internet.md
       - how-to/operate/lan-dns.md
-      - how-to/operate/alternate-dns-setup.md
       - how-to/operate/backup-and-restore.md
       - how-to/operate/secrets-rotation.md
       - how-to/operate/power.md
@@ -164,8 +165,8 @@ nav:
   - Explanation:
     - explanation/index.md
     - explanation/gitops.md
+    - explanation/network-and-mesh.md
     - explanation/secrets-management.md
-    - explanation/certificate-management.md
     - explanation/testing.md
     - explanation/development-shell.md
     - explanation/pxe-boot.md
