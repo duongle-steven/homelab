@@ -21,4 +21,5 @@ Grafana can also query.
 
 ## Not here
 
-Traces (no Tempo), Kiali's write features, and L7 inside the mesh (it needs waypoints).
+Traces (Kiali's tracing is off: read them in Grafana, [Traces](traces.md)), Kiali's write features, and L7 inside
+the mesh (it needs waypoints).

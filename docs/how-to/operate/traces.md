@@ -16,8 +16,7 @@ namespace to `gateway.senders` in `system/opentelemetry/values.yaml`.
 
 Not traced: the ambient mesh's ztunnel makes no spans (L4 only), so calls between services inside the mesh show no
 span until waypoints come; Loki, Tempo and Kanidm send none (their own telemetry would mostly trace the telemetry path,
-and Kanidm's OTLP is not in kaniop's resources). Apps of our own get an SDK through the Operator's `Instrumentation`
-(Backstage, the next step, is the first).
+and Kanidm's OTLP is not in kaniop's resources). Apps of our own can get an SDK through the Operator's `Instrumentation`; none does yet.
 
 ## From a log line to its trace, and back
 

@@ -19,4 +19,4 @@ Other attributes (the node, the pod's uid, the workload) are structured metadata
 The OpenTelemetry agent (a DaemonSet in namespace `opentelemetry`) reads `/var/log/pods` and the API server's audit log
 on each node, remembers where it stopped and queues what Loki has not taken yet in `/var/lib/otelcol` on the node, so a
 Loki outage plus a restart of the agent loses no line. The gateway Collector gathers the cluster's events once. Logs
-have no backup (step 11 decides).
+are never backed up (Loki's volume is `homelab/backup: none`).

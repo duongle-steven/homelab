@@ -1,5 +1,7 @@
 # Alerts
 
+How alerts are routed and why (the two paths, quiet hours, the heartbeat): [Observability](../../explanation/observability.md#how-an-alert-reaches-a-person).
+
 Alertmanager posts alerts to ntfy (`apps/ntfy.yaml`), topic `alerts`, published at `https://ntfy.<domain>` through the
 Cloudflare Tunnel. Nothing is readable or writable without a user: `phone` reads, `alerts` (Alertmanager) publishes.
 
