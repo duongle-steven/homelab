@@ -56,6 +56,15 @@
     },
   ],
   packageRules: [
+    // backstage/.yarnrc.yml's npmMinimalAgeGate (3d, its preapproved @backstage/* excepted): yarn refuses a younger
+    // version, and that lock file error aborted the whole run (no other pull request, no Dependency Dashboard,
+    // 2026-12-18); Renovate waits as long for the same packages
+    {
+      matchFileNames: ['backstage/**'],
+      matchManagers: ['npm'],
+      matchPackageNames: ['!@backstage/*'],
+      minimumReleaseAge: '3 days',
+    },
     // Our own images in zot (registry.{{ .Values.global.baseDomain }}/<app>): Kargo promotes their versions
     // (docs/how-to/operate/app-delivery.md), never Renovate
     {

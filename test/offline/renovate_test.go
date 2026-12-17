@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func renderRenovate(t *testing.T, expr string) string {
@@ -380,4 +382,55 @@ func TestRenovateScopeFromSeed(t *testing.T) {
 		"--set-string", "global.imageSource=fork/lab", "--set-string", "global.timezone=Europe/Paris")
 	assert.Equal(t, []any{"other/*"}, fork["autodiscoverFilter"])
 	assert.Equal(t, "Europe/Paris", fork["timezone"])
+}
+
+// backstage/.yarnrc.yml's npmMinimalAgeGate quarantines a version younger than the gate (its preapproved packages
+// excepted), so yarn refuses a Renovate update to it and the lock file error aborts the whole run: no other pull
+// request, no Dependency Dashboard (2026-12-18). Renovate waits as long for the same packages
+func TestRenovateFollowsYarnAgeGate(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join(repo.Root(), "backstage", ".yarnrc.yml"))
+	require.NoError(t, err)
+	var yarnrc struct {
+		Gate        string   `yaml:"npmMinimalAgeGate"`
+		Preapproved []string `yaml:"npmPreapprovedPackages"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &yarnrc))
+	days, ok := strings.CutSuffix(yarnrc.Gate, "d")
+	require.True(t, ok, "npmMinimalAgeGate in days: %q", yarnrc.Gate)
+
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8"))));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var config struct {
+		PackageRules []struct {
+			MatchFileNames    []string `json:"matchFileNames"`
+			MatchManagers     []string `json:"matchManagers"`
+			MatchPackageNames []string `json:"matchPackageNames"`
+			MinimumReleaseAge string   `json:"minimumReleaseAge"`
+		} `json:"packageRules"`
+	}
+	require.NoError(t, json.Unmarshal(out, &config))
+	var excluded []string
+	for _, p := range yarnrc.Preapproved {
+		excluded = append(excluded, "!"+p)
+	}
+	found := false
+	for _, r := range config.PackageRules {
+		if r.MinimumReleaseAge == "" || !slices.Contains(r.MatchFileNames, "backstage/**") {
+			continue
+		}
+		found = true
+		assert.Equal(t, days+" days", r.MinimumReleaseAge, "Renovate waits as long as yarn's gate")
+		assert.Equal(t, []string{"npm"}, r.MatchManagers)
+		assert.ElementsMatch(t, excluded, r.MatchPackageNames, "yarn's preapproved packages wait for nothing")
+	}
+	assert.True(t, found, "a packageRule on backstage/** sets minimumReleaseAge")
 }
