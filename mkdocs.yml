@@ -56,7 +56,8 @@ plugins:
         how-to/operate/alternate-dns-setup.md: how-to/operate/lan-dns.md
         how-to/operate/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         explanation/secrets-management.md: explanation/secrets.md
-        concepts/development-shell.md: explanation/development-shell.md
+        concepts/development-shell.md: how-to/install/development-shell.md
+        explanation/development-shell.md: how-to/install/development-shell.md
         concepts/pxe-boot.md: explanation/nodes-and-power.md
         concepts/secrets-management.md: explanation/secrets.md
         concepts/testing.md: explanation/testing.md
@@ -120,6 +121,7 @@ nav:
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
+      - how-to/install/development-shell.md
       - how-to/install/sandbox.md
       - how-to/install/testbed.md
       - how-to/install/staging.md
@@ -178,7 +180,6 @@ nav:
     - explanation/ci-and-delivery.md
     - explanation/nodes-and-power.md
     - explanation/testing.md
-    - explanation/development-shell.md
   - Reference:
     - Architecture:
       - reference/architecture/overview.md

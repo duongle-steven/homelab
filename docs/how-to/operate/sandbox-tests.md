@@ -17,7 +17,8 @@ top-level container only, from the fixed list in `test/scopes.yaml` (`labels:`):
 
 ## Groups: the sandbox runs what the specs need
 
-The sandbox is for testing what is being built, so a run deploys only the **core** (Argo CD's config, Istio,
+Why the sandbox deploys only what the specs need: [Testing](../../explanation/testing.md#the-sandbox-deploys-what-the-specs-need).
+A run deploys only the **core** (Argo CD's config, Istio,
 cert-manager, the volumes, External Secrets, OpenBao, Kanidm, Kyverno (every run is under Enforce, as production is),
 Excalidraw as the specs' sample workload, and every
 CRD from `system/crds`) and the **groups** its
@@ -56,25 +57,8 @@ On a running sandbox `just dev` applies the commit's `system/crds` before it pus
 (`infra/_modules/argocd/apply-crds.sh`): a component that stops rendering a CRD would otherwise have Argo CD prune it,
 with every object of its kind.
 
-### What a run deploys, measured
-
-On 2026-11-19 a `just dev --tests delivery` run deployed the whole platform: the k3d node held 10–11.6 GiB of its
-12.66 GiB, and with no room left for the page cache it re-read its files without pause, **2.5 TB read and 135 GB
-written in 66 minutes** (0.6–1 GB/s): the workstation's disk at 100%, k3s losing its leases, new pods' DNS failing. On
-2026-11-20, with groups, from scratch (`just dev-clean`, then `just dev --tests ci`: the in-cluster CI's Buildah builds,
-the heaviest load `dev` has; `docker stats` of the node every 15 s):
-
-| | Whole platform (2026-11-19) | Groups `backstage ci git` (2026-11-20) |
-|---|---|---|
-| Applications | every one | 16 |
-| First sync, from the ApplicationSets to every Application synced and healthy | about 20 minutes | 7 min 26 s |
-| Node memory | 10–11.6 GiB (79–92%) | at most 8.08 GiB (64%), 7.1 GiB on average |
-| Block reads | 0.6–1 GB/s | 2.4 MB/s on average, 22.6 MB/s at most (15 s) |
-| Block writes | 34 MB/s | 17 MB/s |
-| Specs | | 15 passed in 16.5 minutes |
-
-`just dev --tests logs` (groups `metrics observability`, 15 Applications) passed its 13 specs in 3.6 minutes on a
-synced sandbox.
+How much a run deploys and reads, measured with and without groups:
+[Measurements and records](../../reference/measurements.md#what-a-sandbox-run-deploys).
 
 ### Runs that fit the node's memory
 
@@ -121,14 +105,8 @@ Loki, delete OpenBao's or Alertmanager's pods, make Kyverno's admission unreacha
 Ginkgo runs them after the parallel ones, one at a time; `TestE2EAloneIsSerial` keeps the list
 (`test/offline/e2e_serial_test.go`, each with its reason), and an `alone` spec is always `Serial` too.
 
-Measured on GitHub's runner (the whole suite, `--apps all`):
-
-| Run | Main run | Sandbox job |
-|---|---|---|
-| Release 6, 1 process (2026-12-13) | 5809 s | |
-| Release 7, 1 process (2026-12-15) | 5617 s | 2 h 30 min |
-| 14i, 3 processes, shorter windows (2026-12-14; failed: three specs on rate limits and a sign-in) | 2802 s | 63 min |
-| 14i, 3 processes (2026-12-15; failed: TrivyOperator timed out after its 30 minutes) | 3596 s | 77 min |
+The suite's duration with one and three processes, measured on GitHub's runner:
+[Measurements and records](../../reference/measurements.md#the-sandbox-suites-duration).
 
 The shorter windows (`delivery-test`'s canary pauses and Warehouse, Policy's pause, the sandbox's analysis timings in
 `system/argo-rollouts/values-dev.yaml`) saved a few minutes (AppDelivery's abort spec 727 → 480 s, its unsigned spec 187 → 126 s), the processes the rest. Locally the

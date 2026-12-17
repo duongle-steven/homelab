@@ -15,7 +15,7 @@ with what to change. The testbed and production have their own pages.
 
 ## Software
 
-- Nix with flakes: the [development shell](../../explanation/development-shell.md) brings every other tool.
+- Nix with flakes: the [development shell](development-shell.md) brings every other tool.
 - Docker.
 
 ## Memory and disk
