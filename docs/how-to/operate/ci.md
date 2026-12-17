@@ -1,7 +1,8 @@
 # Continuous integration
 
 Every pull request into `master`, and every push to it, runs the basic checks on GitHub Actions
-(`.github/workflows/checks.yaml`), in the same Nix dev shell as the workstation.
+(`.github/workflows/checks.yaml`), in the same Nix dev shell as the workstation. Why it runs this way:
+[CI and delivery](../../explanation/ci-and-delivery.md#this-repositorys-ci).
 
 | Job | Command |
 |---|---|

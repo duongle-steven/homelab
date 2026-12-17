@@ -4,41 +4,10 @@ Our own apps (images the in-cluster CI builds from repositories in Forgejo's org
 later, anything Backstage's template creates) reach production by a road of their own. The rest of the homelab keeps
 the platform road. Design: `docs/superpowers/specs/2026-11-18-app-delivery-design.md`.
 
-## The two roads
+## The two roads, and how a version travels
 
-| | The platform road | The app road |
-| --- | --- | --- |
-| What | charts, components, third-party apps and their upgrades, an app's configuration | a new version of one of our apps (only its image tag) |
-| Who changes it | a pull request into `master`, Renovate's included | the app's CI, then Kargo |
-| Tested by | the basic checks and the sandbox | the app's CI, then the canary's analysis in production |
-| Deployed by | `just infra deploy production` (Forgejo's `ops/homelab`) | Kargo writing Forgejo's `ops/releases` |
-
-Renovate leaves our images alone (`renovate.json5`: names starting `registry.{{`).
-
-## How a version travels
-
-1. A push to the app's default branch: the CI builds, pushes to zot, signs, and only then tags the image
-   `registry.<domain>/<app>:<commit>` ([in-cluster CI](in-cluster-ci.md)). Only the CI (zot user `ci`) and `homelab-admins` push to zot.
-2. Kargo's `Warehouse` for the app sees the newest build and makes Freight of it.
-3. Stage `verify` runs `ClusterAnalysisTemplate` `ci-signature` (`platform/ci`): a Job in the app's namespace checks
-   the image's signature against `ci-signing`'s public key. An unsigned image stops here.
-4. Stage `production` (automatic for the blog; an app may leave it to a person) writes the whole file
-   `ops/releases/<app>.yaml` (the image's repository and `tag@digest`), pushes it as Forgejo user `kargo`, and asks Argo
-   CD to sync the app's Application.
-5. The app's `Rollout` (Argo Rollouts, `system/argo-rollouts`) sends 20%, then 50% of the traffic to the new version
-   through its `HTTPRoute` (the Gateway API plugin), while `gateway-success-rate` reads its share of 5xx and its p95
-   latency at the Gateway, from 45 s after the canary takes traffic, four times 20 s apart. A failed analysis aborts it:
-   every request is back on the stable version, `RolloutAborted` fires (ntfy, Telegram), and `ops/releases` still
-   names the failed version. A canary that never becomes healthy is aborted at its progress deadline
-   (`progressDeadlineAbort`) and alerts the same way. With no visitors the Gateway's metrics have nothing to judge
-   and pass, so `canary-responds` also sends 20 requests to the canary Service itself, from a Job in the app's
-   namespace, and fails on any 5xx or no answer: a quiet app is still judged, on its main page.
-
-   A static site releases **blue-green** instead (the blog, [The blog](blog.md)): its hashed assets cannot be mixed
-   across versions request by request. The new version comes up behind a `preview` Service, `static-site-responds`
-   fetches its page and every same-origin asset it names before the switch, every visitor moves at once, and
-   `gateway-success-rate` watches the live version after it, sending everyone back to the previous one (kept up by
-   `scaleDownDelaySeconds`) if it fails.
+The platform's road and our apps' road, and each stage a version passes from a push to a canary in production:
+[CI and delivery](../../explanation/ci-and-delivery.md#two-roads-to-production).
 
 ## When a version is aborted
 
