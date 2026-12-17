@@ -102,7 +102,7 @@ renovate:
       {
         "platform": "github",
         "autodiscover": true,
-        "autodiscoverFilter": ["{{ index (splitList "/" .Values.global.seedRepository) 3 }}/*"],
+        "autodiscoverFilter": ["{{ index (splitList `/` .Values.global.seedRepository) 3 }}/*"],
         "onboarding": false,
         "forkProcessing": "enabled",
         "requireConfig": "required",

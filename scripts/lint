@@ -15,5 +15,6 @@ if [ -d .github/workflows ]; then actionlint; fi
 # platform/renovate, each validated as its kind (docs/how-to/operate/renovate.md)
 global=$(mktemp --suffix=.json)
 trap 'rm -f "$global"' EXIT
-yq '.renovate.renovate.config' platform/renovate/values.yaml > "$global"
+# Rendered as Argo CD renders it: the config is templated (production's seed owner and time zone)
+scripts/render-chart platform/renovate | yq 'select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]' > "$global"
 RENOVATE_CONFIG_FILE="$global" renovate-config-validator --strict
