@@ -134,10 +134,17 @@ nav:
       - how-to/install/post-installation.md
       - how-to/install/vpn-setup.md
     - Operate:
-      - how-to/operate/sandbox-tests.md
-      - how-to/operate/ci.md
       - how-to/operate/releases.md
       - how-to/operate/deploy-to-forgejo.md
+      - how-to/operate/backup-and-restore.md
+      - how-to/operate/secrets-rotation.md
+      - how-to/operate/secrets.md
+      - how-to/operate/upgrade-kubernetes.md
+      - how-to/operate/power.md
+      - how-to/operate/add-or-remove-nodes.md
+      - how-to/operate/single-node-cluster-adjustments.md
+      - how-to/operate/sandbox-tests.md
+      - how-to/operate/ci.md
       - how-to/operate/renovate.md
       - how-to/operate/in-cluster-ci.md
       - how-to/operate/app-delivery.md
@@ -155,15 +162,10 @@ nav:
       - how-to/operate/cluster-scan.md
       - how-to/operate/public-surface.md
       - how-to/operate/lan-dns.md
-      - how-to/operate/backup-and-restore.md
-      - how-to/operate/secrets.md
-      - how-to/operate/secrets-rotation.md
-      - how-to/operate/power.md
-      - how-to/operate/add-or-remove-nodes.md
-      - how-to/operate/upgrade-kubernetes.md
-      - how-to/operate/single-node-cluster-adjustments.md
       - how-to/operate/media-management.md
     - Extend:
+      - how-to/extend/add-an-app.md
+      - how-to/extend/add-a-component.md
       - how-to/extend/onboard-a-user.md
       - how-to/extend/write-the-docs.md
     - Troubleshoot:

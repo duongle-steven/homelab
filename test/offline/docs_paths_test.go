@@ -167,3 +167,31 @@ func TestReferencePagesInNav(t *testing.T) {
 		assert.Contains(t, reference, page, "%s is not in the Reference nav", page)
 	}
 }
+
+// The How-to nav has the spec's four groups, in order, and Extend lists its four pages
+func TestHowToNav(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(repo.Root(), "mkdocs.yml"))
+	require.NoError(t, err)
+	var doc yaml.Node
+	require.NoError(t, yaml.Unmarshal(body, &doc))
+	var howTo *yaml.Node
+	for _, section := range mappingValue(doc.Content[0], "nav").Content {
+		if v := mappingValue(section, "How-to guides"); v != nil {
+			howTo = v
+		}
+	}
+	require.NotNil(t, howTo, "mkdocs.yml's nav has no How-to guides section")
+	var groups []string
+	pages := map[string][]string{}
+	for _, item := range howTo.Content {
+		if item.Kind != yaml.MappingNode {
+			continue
+		}
+		name := item.Content[0].Value
+		groups = append(groups, name)
+		pages[name] = navLeaves(item.Content[1])
+	}
+	assert.Equal(t, []string{"Install", "Operate", "Extend", "Troubleshoot"}, groups)
+	assert.Equal(t, []string{"how-to/extend/add-an-app.md", "how-to/extend/add-a-component.md",
+		"how-to/extend/onboard-a-user.md", "how-to/extend/write-the-docs.md"}, pages["Extend"])
+}

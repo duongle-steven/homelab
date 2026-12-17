@@ -6,7 +6,7 @@ Every pull request into `master`, and every push to it, runs the basic checks on
 
 | Job | Command |
 |---|---|
-| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `workflows`, `code`, `docs-generated` | `scripts/ci-check <job>` |
+| `render`, `go`, `cli`, `infra`, `docs`, `mesh`, `backup-groups`, `rotation-catalog`, `catalog`, `crds`, `backstage`, `env-config`, `secret-stores`, `lint`, `leaks`, `iac`, `images`, `policy`, `workflows`, `code`, `upgrade-notes`, `docs-generated` | `scripts/ci-check <job>` |
 | `checks` | succeeds only when every job above did: the one status the ruleset requires |
 
 Run them all locally before a commit (the basic checks), in the dev shell:
