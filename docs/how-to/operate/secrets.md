@@ -1,38 +1,7 @@
-# Secrets management
+# Secrets: read, add, recover
 
-## Overview
-
-- [OpenBao](https://openbao.org) (`platform/openbao`) holds the cluster's secrets in its KV store `secret/`.
-- Every namespace reads its own branch, `secret/<namespace>/<name>`, through its `SecretStore` `openbao`
-  (`system/secret-store`, rendered by every Application) and [External Secrets](https://external-secrets.io)
-  `ExternalSecret`s. OpenBao refuses a read of another namespace's branch.
-- Values come from three places:
-  - generated secrets: `platform/generated-secrets` pushes each one to its readers' branches, under
-    `secret/<namespace>/generated/`, the only paths its role `writer` reaches;
-  - OpenTofu's secrets (Cloudflare's tokens and Tunnel credentials, WireGuard's key, the backup bucket's credentials
-    file and Kopia's repository password from `infra/<env>/backup`): the unit `infra/<env>/secrets`
-    writes them as Secrets into namespace `infra-secrets`, and `platform/infra-secrets` pushes them anywhere except
-    `generated/` (role `infra`);
-  - Kanidm's OAuth2 client secrets: the kaniop operator, directly in each client's namespace.
-
-```mermaid
-flowchart TD
-  subgraph generated-secrets[generated-secrets namespace]
-    generators[Password generators] -- PushSecret generatorRef, IfNotExists --> writer[SecretStore openbao-writer]
-  end
-  writer -- role writer: generated/ --> openbao[(OpenBao secret/)]
-  subgraph infra-secrets[infra-secrets namespace]
-    tofu[OpenTofu infra/env/secrets] -- server-side apply --> tofusecrets[Secrets]
-    tofusecrets -- PushSecret, Replace --> infra[SecretStore openbao-infra]
-  end
-  infra -- role infra: all but generated/ --> openbao
-  subgraph app[application namespace]
-    store[SecretStore openbao] -- role apps: secret/&lt;namespace&gt;/ --> openbao
-    ExternalSecret --- store
-    ExternalSecret -- create --> Secret
-    App -- read --> Secret
-  end
-```
+The steps for OpenBao's secrets. How they fit together (the stores, the roles, the generated secrets, the unseal
+key) and why: [Secrets](../../explanation/secrets.md). Rotation has its own page: [Rotating secrets](secrets-rotation.md).
 
 ## Reading a secret
 
@@ -56,27 +25,6 @@ spec:
 namespace's branch, and a generated secret that nobody reads or that is read but never pushed. A secret two namespaces
 need is pushed to both branches (`destinations` in `platform/generated-secrets/values.yaml`).
 
-## Unsealing and configuration
-
-- OpenBao unseals itself (`seal "static"`) with a 32-byte key that the OpenTofu unit `infra/<env>/openbao` creates,
-  keeps in its state (`.state/`, readable only by you; Cloudflare R2 with state encryption from step 8c) and writes into
-  Secret `openbao/openbao-unseal`. Losing the key loses everything OpenBao holds.
-- On first start OpenBao configures itself from `platform/openbao/values.yaml` (`initialize` stanzas):
-  - the KV v2 store `secret/` and Kubernetes auth;
-  - the policies `apps` (read `secret/<namespace>/`), `writer` (push: `create`, `read`, `update` on
-    `secret/<namespace>/generated/` only, because External Secrets reads before it writes; no `delete`), `infra` (the
-    same everywhere except `generated/`), `snapshot` (read `sys/storage/raft/snapshot`) and `admin`;
-  - their roles: `apps` for every namespace's `default` service account, `writer` for `generated-secrets`', `infra` for
-    `infra-secrets/openbao-infra`, `snapshot` for `openbao/openbao-snapshot` (the hourly raft snapshot) and `admin` for `openbao/openbao-admin`. They accept only service account tokens issued for audience `openbao` (the
-    `SecretStore`s ask for it), so a token sent to OpenBao never works against the API server.
-- These stanzas run only on an empty storage: editing them later changes nothing on a running OpenBao. Apply the
-  change by hand with the admin role (below), or, in the sandbox, `just dev-clean`.
-- No root token and no recovery keys exist.
-- OpenBao's data is backed up as its hourly raft snapshot (CronJob `openbao/openbao-snapshot`, volume
-  `openbao-snapshots`), copied off-site daily ([Backup and restore](../how-to/operate/backup-and-restore.md)). The snapshot
-  is useless without the unseal key, and the Kopia password that encrypts the copies lives in OpenTofu's state, never
-  only in OpenBao.
-
 ## Emergency access
 
 No root token exists: log in with the admin role, as service account `openbao/openbao-admin`.
@@ -97,20 +45,7 @@ Anyone who can create tokens for `openbao-admin` or exec into OpenBao's pod (clu
 
 ## Generated secrets
 
-Random secrets (admin passwords and other random app secrets; kaniop generates the OAuth2 client secrets) are listed
-in `platform/generated-secrets/values.yaml`. Each one is an external-secrets `Password` generator and a `PushSecret`
-that runs it (`selector.generatorRef`) and writes the value to each of its `destinations` in OpenBao (`updatePolicy:
-IfNotExists`): every reconcile (hourly, a force-sync, an ESO restart) generates a value and writes it only where none
-exists, so an existing value never changes and a missing one (an OpenBao that lost its data, a rotation) is written
-within the hour. The destinations of a first push all get the same value. Namespace `generated-secrets` holds no
-Secret: OpenBao's value is the only one. (Until step 8e a Secret in `global-secrets` held a copy: ESO's
-`refreshPolicy: CreatedOnce` regenerates under a stale cache, so the copy could differ from what every app reads.)
-
-```yaml title="./platform/generated-secrets/values.yaml"
---8<--
-./platform/generated-secrets/values.yaml
---8<--
-```
+The list is `platform/generated-secrets/values.yaml`; how a value is made and kept: [Secrets](../../explanation/secrets.md#generated-secrets).
 
 ### Reading a generated value
 
@@ -144,19 +79,21 @@ kubectl -n openbao create token openbao-admin --audience=openbao --duration=10m 
 ### Rotating
 
 `lab secrets rotate <name>` replaces any secret, generated or not, by its own method; a daily CronJob rotates the
-ones with a period ([Rotating secrets](../how-to/operate/secrets-rotation.md)). Kanidm OAuth2 client secrets are
+ones with a period ([Rotating secrets](secrets-rotation.md)). Kanidm OAuth2 client secrets are
 generated by the kaniop operator instead, as `<client>-kanidm-oauth2-credentials` in the client's namespace.
 
-## Forgejo's deploy tokens and org ci's bot
+## Forgejo's tokens
 
-`lab infra forgejo sync` writes two records with the admin role: `secret/forgejo/deploy` (user `deploy`'s token,
+`lab infra forgejo sync` writes these records with the admin role: `secret/forgejo/deploy` (user `deploy`'s token,
 which `lab infra forgejo push` uses) and `secret/argocd/forgejo` (user `argocd`'s read-only token, which the
 ExternalSecret `argocd/argocd-repo-forgejo` reads). Running `sync` again keeps a token Forgejo still accepts and
 replaces one it does not (for example after Forgejo's data was lost), then refreshes Argo CD's credential.
 
-It also keeps `ci-bot`'s token in `secret/ci/forgejo-token` (the golden path's clones and commit statuses), and
+It keeps `kargo`'s token in `secret/kargo/forgejo-token` (Kargo's writes to `ops/releases`) and `backstage`'s in
+`secret/backstage/forgejo-token` (its catalog's reads and its templates' repositories). It also keeps `ci-bot`'s
+token in `secret/ci/forgejo-token` (the golden path's clones and commit statuses), and
 records in `secret/ci/forgejo-webhook` the hash of the webhook header it gave org `ci`'s hook, whose secret is the
-generated `secret/ci/generated/webhook` ([In-cluster CI](../how-to/operate/in-cluster-ci.md)).
+generated `secret/ci/generated/webhook` ([In-cluster CI](in-cluster-ci.md)).
 
 ## Secrets from OpenTofu
 
@@ -170,6 +107,11 @@ back.
 |---|---|
 | `cert-manager/cloudflare`, `external-dns/cloudflare`, `cloudflared/cloudflare` | `infra/production/cloudflare`'s output `secrets` (production) |
 | `wireguard/private-key` | generated by the unit (`wireguard_asymmetric_key`); peers need `terragrunt output wireguard_public_key` in `infra/<env>/secrets` |
+| `renovate/github-app` | the GitHub App's key, a kept value (`HOMELAB_GITHUB_APP_KEY`, [Renovate](renovate.md)) |
+| `velero/repository`, `velero/encryption` | `infra/production/backup`: the off-site bucket's credentials file and Kopia's password |
+| `backup-mirror/rclone` | `infra/_modules/backup`: the mirror's read-only R2 and restricted B2 remotes (production) |
+| `glance/weather` | a kept value (`HOMELAB_WEATHER_LOCATION`), a placeholder in the sandbox |
+| `monitoring-system/telegram` | Alertmanager's Telegram bot and chat, from the password manager (production) |
 
 Tailscale has no auth key: the router logs in once through the link in its log, and the tailnet's OAuth client stays on
 the workstation (`infra/production/tailscale`). OpenTofu's Cloudflare login (`cf auth login`) never reaches the cluster.

@@ -54,9 +54,10 @@ plugins:
         explanation/certificate-management.md: explanation/network-and-mesh.md
         how-to/operate/alternate-dns-setup.md: how-to/operate/lan-dns.md
         how-to/operate/expose-services-to-the-internet.md: how-to/operate/public-surface.md
+        explanation/secrets-management.md: explanation/secrets.md
         concepts/development-shell.md: explanation/development-shell.md
         concepts/pxe-boot.md: explanation/pxe-boot.md
-        concepts/secrets-management.md: explanation/secrets-management.md
+        concepts/secrets-management.md: explanation/secrets.md
         concepts/testing.md: explanation/testing.md
         getting-started/user-onboarding.md: how-to/extend/onboard-a-user.md
         getting-started/vpn-setup.md: how-to/install/vpn-setup.md
@@ -152,6 +153,7 @@ nav:
       - how-to/operate/public-surface.md
       - how-to/operate/lan-dns.md
       - how-to/operate/backup-and-restore.md
+      - how-to/operate/secrets.md
       - how-to/operate/secrets-rotation.md
       - how-to/operate/power.md
       - how-to/operate/add-or-remove-nodes.md
@@ -166,7 +168,7 @@ nav:
     - explanation/index.md
     - explanation/gitops.md
     - explanation/network-and-mesh.md
-    - explanation/secrets-management.md
+    - explanation/secrets.md
     - explanation/testing.md
     - explanation/development-shell.md
     - explanation/pxe-boot.md

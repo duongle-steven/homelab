@@ -35,7 +35,7 @@ the tailnet.
    [iOS](https://apps.apple.com/app/ntfy/id1625396347)).
 2. Settings → Users → add server `https://ntfy.<domain>`, user `phone`, password:
    `secret/ntfy/generated/phone-password`, property `password`, read from OpenBao with
-   [the admin role](../../explanation/secrets-management.md#reading-a-generated-value)
+   [the admin role](secrets.md#reading-a-generated-value)
 3. Subscribe to topic `alerts` on that server.
 
 iOS gets instant notifications through ntfy.sh, which only receives a poll request (a hash of the topic), never the

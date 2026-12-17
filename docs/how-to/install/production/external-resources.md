@@ -23,7 +23,7 @@ You'll be asked to provide these credentials on first build.
 `homelab-tunnel.<domain>` (the name Gateway `public` points external-dns at) and two DNS tokens (cert-manager's DNS-01 challenge and external-dns), for the
 `domain` and `zone` in `infra/production/cluster/config.json`. Their secrets are the unit's sensitive output `secrets`
 (`infra/production/secrets` writes them into namespace `infra-secrets`, from where they reach OpenBao;
-[secrets management](../../../explanation/secrets-management.md#secrets-from-opentofu)).
+[Secrets from OpenTofu](../../operate/secrets.md#secrets-from-opentofu)).
 
 1. Buy a domain on Cloudflare, or [transfer it to Cloudflare](https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare); set `domain` and `zone` in `config.json`.
 2. Enable **Zero Trust** (any team name, the Free plan) so the account can create tunnels.
