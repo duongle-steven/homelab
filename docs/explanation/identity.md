@@ -25,7 +25,8 @@ Two kinds of group decide what a person reaches.
 
 The **role groups** are `homelab-admins`, `homelab-editors` and `homelab-users`. The admin tools (Grafana, Argo CD,
 Argo Workflows, Kargo, Forgejo, zot, Backstage) read them from the claim `homelab_groups`. Each client's `claimMap`
-sends the short names (`admins`, `editors`, `users`), and each tool maps them to its own roles. Kiali admits
+sends the groups' short names, without Kanidm's `@<domain>` suffix (`homelab-admins`,
+`homelab-editors`, `homelab-users`), and each tool maps them to its own roles. Kiali admits
 `homelab-admins` only, through its client's `scopeMap`.
 
 The **access groups** are `homelab-budget`, `homelab-documents` and `homelab-files`. An app holding personal data

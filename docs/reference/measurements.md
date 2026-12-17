@@ -5,9 +5,7 @@ has its date: a later bump can change it. The pages that act on them link here.
 
 ## Falco
 
-Measured on a fresh sandbox during a full suite (`just dev-fresh`, step 15g, November 2026).
-
-In the sandbox, Falco's pod was measured during a full suite on a fresh sandbox (`just dev-fresh`). Its requests in
+Falco's pod, measured during a full suite on a fresh sandbox (`just dev-fresh`, step 15g, November 2026). Its requests in
 `values-local.yaml` are near the median and its limits about twice the peak (production keeps the chart's: 100m and
 512Mi requested, 1 core and 1Gi at most).
 
@@ -151,7 +149,7 @@ Three HP EliteDesk Minis (one 800 G4, two 800 G3), one 256 GB NVMe each, on a TP
 ### WireGuard between the nodes (2026-11-27)
 
 G12 (`docs/reference/architecture/networking.md`, "What crosses the LAN"): the three nodes reinstalled from VXLAN to
-flannel's `wireguard-native` as above, in about 7 minutes from the apply to three Ready nodes. `scripts/node-iperf
+flannel's `wireguard-native` (the reinstall in the [deployment guide](../how-to/install/production/deployment.md)), in about 7 minutes from the apply to three Ready nodes. `scripts/node-iperf
 production` (iperf3 between pods on `homelab-1` and `homelab-2`, 30 s with 4 streams each way), the same job before and
 after:
 
@@ -233,7 +231,7 @@ testbed`:
 The bar held on both. WireGuard costs about a third of Ceph's writes and random I/O, a tenth of its reads and most of a
 pod-to-pod stream here: the three VMs' 12 vCPUs share the workstation's 16 threads, and every packet is encrypted on
 that CPU, so the testbed is limited by CPU rather than by a link. It is a comparison only; the gate is on production's
-hardware (`docs/how-to/install/production/deployment.md`). In the first runs `NodeWireGuard` failed on the nodes started
+hardware ([its numbers above](#wireguard-between-the-nodes-2026-11-27)). In the first runs `NodeWireGuard` failed on the nodes started
 first: they kept a peer for a later node's previous key (flannel makes a new key at every boot and had not removed the
 old peer two hours later), with no allowed IPs; the spec now counts the peers that route, by each node's current key.
 

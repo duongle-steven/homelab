@@ -55,7 +55,7 @@ flowchart LR
 The platform and our apps change in different ways, so they reach production by different roads.
 Why: [Our apps promoted by Kargo and released by Argo Rollouts](../reference/decisions/kargo-and-rollouts.md).
 
-### The two roads
+### What each road carries
 
 | | The platform road | The app road |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Renovate leaves our images alone (`renovate.json5`: names starting `registry.{{`
    and pass, so `canary-responds` also sends 20 requests to the canary Service itself, from a Job in the app's
    namespace, and fails on any 5xx or no answer: a quiet app is still judged, on its main page.
 
-   A static site releases **blue-green** instead (the blog, [The blog](blog.md)): its hashed assets cannot be mixed
+   A static site releases **blue-green** instead ([The blog](../how-to/operate/blog.md)): its hashed assets cannot be mixed
    across versions request by request. The new version comes up behind a `preview` Service, `static-site-responds`
    fetches its page and every same-origin asset it names before the switch, every visitor moves at once, and
    `gateway-success-rate` watches the live version after it, sending everyone back to the previous one (kept up by
