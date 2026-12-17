@@ -1,7 +1,7 @@
 # Deploy to Forgejo
 
-GitHub is where work happens (pull requests, `checks`, the sandbox). Production's Argo CD syncs `ops/homelab` on
-Forgejo, which changes only when a commit is deployed:
+Production's Argo CD syncs `ops/homelab` on Forgejo, which changes only when a release is deployed (why:
+[GitOps](../../explanation/gitops.md#from-a-pull-request-to-production)):
 
 ```sh
 just infra deploy production       # the infrastructure, Forgejo's orgs ops and ci, the push, the Argo CD bootstrap
@@ -43,6 +43,10 @@ what is missing:
 - `ops/homelab`, private, default branch `master`, created empty: the first deploy fills it;
 - local users `deploy` (write) and `argocd` (read), restricted to the repositories they collaborate on; `sync`
   refuses a user of that name who signed in with Kanidm, and a team granting either of them more;
+- local user `backstage` (read on `ops/homelab`, its catalog and docs), in `ci`'s team `templates` to create
+  repositories from Backstage's templates, and its token in `secret/backstage/forgejo-token`;
+- `ops/releases` (default branch `main`, our apps' promoted versions): only local user `kargo` pushes its `main`,
+  `argocd` reads it, and `kargo`'s token is in `secret/kargo/forgejo-token` ([App delivery](app-delivery.md));
 - `master`'s protection: only `deploy` may push, nobody force-pushes or deletes it, Forgejo's site admins included
   (they can still edit the protection, which the next `sync` restores);
 - their tokens in OpenBao: `secret/forgejo/deploy` (the push) and `secret/argocd/forgejo` (Argo CD's read-only

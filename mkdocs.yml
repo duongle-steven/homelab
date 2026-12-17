@@ -163,6 +163,7 @@ nav:
       - how-to/troubleshoot/pxe-boot.md
   - Explanation:
     - explanation/index.md
+    - explanation/gitops.md
     - explanation/secrets-management.md
     - explanation/certificate-management.md
     - explanation/testing.md

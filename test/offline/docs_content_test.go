@@ -151,3 +151,50 @@ func TestDocsLabCommandsExist(t *testing.T) {
 		}
 	}
 }
+
+// The Explanation pages, in the spec's order (docs/superpowers/specs/2026-12-16-docs-design.md, 5): each links at
+// least one decision record of its area, as the records' index groups them
+var explanationAreas = []struct{ page, recordArea string }{
+	{"gitops.md", "GitOps"},
+}
+
+// recordsByArea reads the decision records' index: its "## <area>" sections and the record files each links
+func recordsByArea(t *testing.T) map[string][]string {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join(repo.Root(), "docs", "reference", "decisions", "index.md"))
+	require.NoError(t, err)
+	areas := map[string][]string{}
+	area := ""
+	link := regexp.MustCompile(`\]\(([a-z0-9-]+\.md)\)`)
+	for _, line := range strings.Split(string(body), "\n") {
+		if strings.HasPrefix(line, "## ") {
+			area = strings.TrimPrefix(line, "## ")
+			continue
+		}
+		for _, m := range link.FindAllStringSubmatch(line, -1) {
+			areas[area] = append(areas[area], m[1])
+		}
+	}
+	return areas
+}
+
+// Each Explanation page exists, is in mkdocs.yml's nav, and links a decision record of its area
+func TestExplanationAreas(t *testing.T) {
+	root := repo.Root()
+	records := recordsByArea(t)
+	nav, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
+	require.NoError(t, err)
+	for _, a := range explanationAreas {
+		body, err := os.ReadFile(filepath.Join(root, "docs", "explanation", a.page))
+		if !assert.NoError(t, err, "explanation/%s", a.page) {
+			continue
+		}
+		assert.Contains(t, string(nav), "explanation/"+a.page, "explanation/%s is not in the nav", a.page)
+		require.NotEmpty(t, records[a.recordArea], "no records under ## %s on the index", a.recordArea)
+		linked := false
+		for _, record := range records[a.recordArea] {
+			linked = linked || strings.Contains(string(body), "../reference/decisions/"+record)
+		}
+		assert.True(t, linked, "explanation/%s links no record of %s", a.page, a.recordArea)
+	}
+}
