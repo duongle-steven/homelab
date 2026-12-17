@@ -105,12 +105,13 @@ func mappingValue(node *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
-// The pages 18a-1 moved keep their old URLs: one redirect per page that was under these directories
+// The pages 18a-1 moved keep their old URLs: one redirect per page that was under these directories, and the decision
+// records' old page
 func TestDocsRedirects(t *testing.T) {
 	root := repo.Root()
-	moved := []string{"installation/", "getting-started/", "how-to-guides/", "concepts/"}
+	moved := []string{"installation/", "getting-started/", "how-to-guides/", "concepts/", "reference/architecture/decision-records.md"}
 	redirects := mkdocsRedirects(t)
-	assert.Len(t, redirects, 47, "one redirect per page moved out of %v", moved)
+	assert.Len(t, redirects, 48, "one redirect per page moved out of %v", moved)
 	for from, to := range redirects {
 		known := false
 		for _, prefix := range moved {
