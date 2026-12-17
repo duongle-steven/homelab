@@ -93,6 +93,6 @@ On your sandbox:
 
 ## Next
 
-The last chapters (the apps, and from the sandbox to real nodes) come with the tutorial's fourth part; until then,
-the whole picture of this one is [CI and delivery](../explanation/ci-and-delivery.md), and the steps are in
+[10. The apps](10-the-apps.md): the apps people use, each built on every layer before it. The whole picture of this
+one is [CI and delivery](../explanation/ci-and-delivery.md), and the steps are in
 [In-cluster CI](../how-to/operate/in-cluster-ci.md) and [App delivery](../how-to/operate/app-delivery.md).
