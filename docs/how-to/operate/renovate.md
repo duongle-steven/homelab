@@ -18,7 +18,9 @@ failed run is retried once, a run stops after 55 minutes (its token lives an hou
    CronJob and polls; nothing listens for events).
 2. Repository permissions: Contents, Pull requests, Workflows, Issues (Renovate's Dependency Dashboard): **Read and
    write**; Commit statuses, Checks: **Read-only**; Metadata: Read-only (always). No organization or account
-   permissions. "Only on this account".
+   permissions. "Only on this account". The Dependency Dashboard is an issue, so the repository needs Issues on, which a
+   fork has off: `gh repo edit --enable-issues`. Without it the dashboard never appears, and a k3s minor, which waits for
+   approval there, never gets a pull request.
 3. Create it, note the **Client ID** (the JWT's issuer) and the **App ID**, then **Generate a private key** (a `.pem` downloads once).
 4. Install App → your account → **Only select repositories** → `homelab`. The installation's URL ends with its
    **installation ID** (`.../settings/installations/<id>`).

@@ -18,7 +18,7 @@
       maxRequestsPerSecond: 2,
     },
   ],
-  // The window must hold the daily run (platform/renovate's CronJob, 05:00, at most 55 minutes): "before 5am" never did
+  // The window must hold the daily run (platform/renovate's CronJob, 05:17, at most 55 minutes): "before 5am" never did
   lockFileMaintenance: {
     enabled: true,
     schedule: ['before 7am on monday'],
