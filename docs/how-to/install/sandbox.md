@@ -88,13 +88,7 @@ ENV=sandbox scripts/onboard-user --reset dev-admin
 
 Open the link it prints, add a passkey, keep the one named `test-passkey`, and save. The tests keep signing in with theirs. When the tests enrol an account again (a rebuilt sandbox, or an entry missing from the Secret), they replace its credentials, yours included: run `--reset` again.
 
-What each group may do:
-
-| Group | Grafana | Argo CD | zot | Forgejo |
-|---|---|---|---|---|
-| `homelab-admins` | Admin, server admin | admin | read, push, delete | site admin |
-| `homelab-editors` | Editor | view, sync, actions, logs, exec into `apps/*` | read, push | user |
-| `homelab-users` | Viewer | read-only | read | user |
+What each group may do in the tools: [Use the tools](../../tools/index.md#what-each-group-may-do).
 
 Actual Budget admits only `homelab-budget`, paperless only `homelab-documents` (members of `homelab-admins` become paperless superusers), OpenCloud only `homelab-files` (members of `homelab-admins` get the Admin role, the others User).
 
