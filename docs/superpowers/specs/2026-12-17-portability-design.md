@@ -129,7 +129,7 @@ Offline tests (`test/offline`), run by `scripts/ci-check` like every offline tes
 
 ### The DoT setting
 
-- `config.json`'s `network` gains `dns_over_tls`: `strict` (default when absent; today's behaviour), `opportunistic`
+- `config.json`'s `network` gains `dns_over_tls`: `strict` (today's behaviour; the field is required, since the ApplicationSets read it under `missingkey=error`), `opportunistic`
   (systemd-resolved's mode: TLS when port 853 answers, plain DNS otherwise) or `off`. With `opportunistic` or `off`, an
   optional `network.dns_servers` replaces the resolvers (a network that blocks 853 may also intercept 53 to outside
   resolvers, as this home's ISP modem does; then the router is the resolver).

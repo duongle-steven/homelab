@@ -94,3 +94,27 @@ func TestEnvConfigRefusesOwner(t *testing.T) {
 		require.NoError(t, err, "%q: %s", ok, out)
 	}
 }
+
+// The ApplicationSets read network.dns_over_tls under missingkey=error, so the schema requires it (an absent field
+// would pass the schema and fail every render), and dns_servers names at least one resolver
+func TestConfigSchemaRequiresDNSOverTLS(t *testing.T) {
+	root := repo.Root()
+	raw, err := os.ReadFile(filepath.Join(root, "infra", "sandbox", "cluster", "config.json"))
+	require.NoError(t, err)
+	check := func(edit func(network map[string]any)) ([]byte, error) {
+		var config map[string]any
+		require.NoError(t, json.Unmarshal(raw, &config))
+		edit(config["network"].(map[string]any))
+		body, err := json.Marshal(config)
+		require.NoError(t, err)
+		file := filepath.Join(t.TempDir(), "config.json")
+		require.NoError(t, os.WriteFile(file, body, 0o644))
+		cmd := exec.Command(filepath.Join(root, "scripts", "check-env-config"), "--schema-only", file)
+		cmd.Dir = root
+		return cmd.CombinedOutput()
+	}
+	out, err := check(func(n map[string]any) { delete(n, "dns_over_tls") })
+	require.Error(t, err, string(out))
+	out, err = check(func(n map[string]any) { n["dns_over_tls"] = "off"; n["dns_servers"] = []string{} })
+	require.Error(t, err, string(out))
+}

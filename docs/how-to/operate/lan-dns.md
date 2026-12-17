@@ -83,7 +83,8 @@ Grafana's dashboard **Blocky** shows the queries, the blocked share, the cache a
 ## If DoT stops passing
 
 If the ISP ever blocks TCP 853, `NodesResolveQuickly` fails and the nodes lose DNS (systemd-resolved has no DoH).
-`config.json`'s `network.dns_over_tls` is the setting for it, `strict` by default:
+`config.json`'s `network.dns_over_tls` is the setting for it, required in every environment and `strict` in all of
+this repository's:
 
 - `opportunistic`: TLS when port 853 answers, plain DNS otherwise. Anyone who drops 853 downgrades it.
 - `off`, with `network.dns_servers` naming the resolver: this home's ISP modem also intercepts port 53 to outside

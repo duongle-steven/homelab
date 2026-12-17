@@ -6,8 +6,9 @@
 }:
 
 let
-  # config.json's network.dns_over_tls (docs/superpowers/specs/2026-12-17-portability-design.md): strict unless a
-  # network that blocks TCP 853 says otherwise; opportunistic is downgraded to plain DNS by anyone who drops 853
+  # config.json's network.dns_over_tls (docs/superpowers/specs/2026-12-17-portability-design.md, required by its
+  # schema): strict unless a network that blocks TCP 853 says otherwise; opportunistic is downgraded to plain DNS by
+  # anyone who drops 853. Absent (a fixture), strict
   mode = network.dns_over_tls or "strict";
   dnsOverTLS =
     {

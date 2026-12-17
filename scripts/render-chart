@@ -12,8 +12,8 @@ env="${2:-prod}"
 argocd=system/argocd
 shift
 [ $# -eq 0 ] || shift
-# The caller's helm arguments go last, so a --set of theirs wins over the environment's values (one per line: none
-# holds a newline)
+# The caller's helm arguments go last, so a --set-string of theirs wins over the environment's values (one per
+# line: an argument holding a newline is split, and an empty one dropped; no caller passes either)
 extra=$(printf '%s\n' "$@")
 set --
 # ArgoCD passes the cluster's API versions; charts pick Gateway API versions from them
@@ -94,6 +94,13 @@ if [ -f "$target" ]; then
       --destination "$charts" >/dev/null
   }
   [ -f "$chart" ] || locked pull_chart
+  # The caller's arguments, last (see above)
+  IFS='
+'
+  for arg in $extra; do
+    set -- "$@" "$arg"
+  done
+  unset IFS
   exec helm template "$name" "$chart" --namespace "$name" --include-crds -f "$target" "$@"
 fi
 
@@ -128,6 +135,7 @@ if stale_dependencies; then locked update_dependencies; fi
 # applies; HOMELAB_RENDER_CRDS=1 renders them anyway (scripts/vendor-crds)
 crds=--skip-crds
 if [ "$name" = argocd ] || [ "$name" = crds ] || [ "${HOMELAB_RENDER_CRDS:-}" = 1 ]; then crds=--include-crds; fi
+# The caller's arguments, last (see above)
 IFS='
 '
 for arg in $extra; do

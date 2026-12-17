@@ -19,7 +19,7 @@ Each environment's settings that depend on where it runs, in `infra/<env>/cluste
 | network.gateway | string | yes | The router's address |
 | network.prefix_length | integer | yes | The LAN's prefix length |
 | network.blocked_egress | array of string | no | Networks the nodes drop every packet to, in their raw table (the family's network; production) |
-| network.dns_over_tls |  | no | How the nodes and Blocky reach their resolvers: strict DNS over TLS (the default), opportunistic (TLS when TCP 853 answers, plain DNS otherwise, so anyone who drops 853 downgrades it) or off, for a network that blocks 853 |
+| network.dns_over_tls |  | yes | How the nodes and Blocky reach their resolvers (required: Argo CD's ApplicationSets read it): strict DNS over TLS (this repository's choice), opportunistic (TLS when TCP 853 answers, plain DNS otherwise, so anyone who drops 853 downgrades it) or off, for a network that blocks 853 |
 | network.dns_servers | array of string | no | The nodes' resolvers instead of Quad9's and Cloudflare's, without strict DoT only (a network that also intercepts port 53 to outside resolvers: the router) |
 | service_vips | object | yes | LAN addresses kube-vip serves, outside the router's DHCP range |
 | service_vips.gateway | string | yes | The LAN Gateway's address (every LAN app) |
