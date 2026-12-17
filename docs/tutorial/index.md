@@ -19,3 +19,4 @@ The chapters:
 7. [Observability](7-observability.md)
 8. [Storage and backups](8-storage-and-backups.md)
 9. [CI and delivery](9-ci-and-delivery.md)
+10. [The apps](10-the-apps.md)

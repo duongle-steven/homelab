@@ -139,6 +139,7 @@ nav:
     - tutorial/7-observability.md
     - tutorial/8-storage-and-backups.md
     - tutorial/9-ci-and-delivery.md
+    - tutorial/10-the-apps.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md

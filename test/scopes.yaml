@@ -289,6 +289,8 @@ groups:
     tests: (storage) && tutorial
   - paths: [docs/tutorial/checks/9-ci-and-delivery/**]
     tests: (ci) && tutorial
+  - paths: [docs/tutorial/checks/10-the-apps/**]
+    tests: (glance || actual-budget) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full

@@ -76,3 +76,7 @@ var _ = Describe("TutorialStorage", Label("sandbox", "tutorial", "storage"), fun
 var _ = Describe("TutorialCI", Label("sandbox", "tutorial", "ci"), func() {
 	tutorialChecks("9-ci-and-delivery")
 })
+
+var _ = Describe("TutorialApps", Label("sandbox", "tutorial", "glance", "actual-budget"), func() {
+	tutorialChecks("10-the-apps")
+})

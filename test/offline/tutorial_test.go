@@ -38,6 +38,9 @@ var tutorialChapters = map[string]string{
 	"7-observability":       "monitoring || logs",
 	"8-storage-and-backups": "storage",
 	"9-ci-and-delivery":     "ci",
+	"10-the-apps":           "glance || actual-budget",
+	// A read-through (the spec): the testbed and production need what a sandbox has not, so no sandbox run
+	"11-from-sandbox-to-real-nodes": "",
 }
 
 // coreChapter: chapters 0 to 6 build the core only
@@ -93,7 +96,14 @@ func TestTutorialChapters(t *testing.T) {
 			}
 			at += i + 1
 		}
-		assert.Contains(t, text, "just dev --tests '"+filter+"'", "%s: builds with another filter than its spec", page)
+		if filter == "" {
+			assert.NotContains(t, text, "just dev --tests", "%s is a read-through: it builds no sandbox", page)
+			sandbox, err := filepath.Glob(filepath.Join(root, tutorial.Dir, chapter, "sandbox-*.sh"))
+			require.NoError(t, err)
+			assert.Empty(t, sandbox, "%s is a read-through: its checks run offline", page)
+		} else {
+			assert.Contains(t, text, "just dev --tests '"+filter+"'", "%s: builds with another filter than its spec", page)
+		}
 		questions := questionBlock.FindAllStringSubmatch(text, -1)
 		assert.NotEmpty(t, questions, "%s has no ??? question", page)
 		for _, q := range questions {
@@ -255,6 +265,9 @@ func TestScopesSkipDocs(t *testing.T) {
 		assert.True(t, match(scopes.Skip, file), "%s is not skipped", file)
 	}
 	for chapter, filter := range tutorialChapters {
+		if filter == "" {
+			continue
+		}
 		file := "docs/tutorial/checks/" + chapter + "/sandbox-1.sh"
 		assert.False(t, match(scopes.Skip, file), "%s is skipped", file)
 		var tests []string
@@ -280,7 +293,7 @@ func TestTutorialChaptersCoreOnly(t *testing.T) {
 // A chapter beyond the core names, on its page, every group its filter deploys: the reader sees the cost first
 func TestTutorialChaptersNameTheirGroups(t *testing.T) {
 	for chapter, filter := range tutorialChapters {
-		if coreChapter(chapter) {
+		if coreChapter(chapter) || filter == "" {
 			continue
 		}
 		page, err := os.ReadFile(filepath.Join(repo.Root(), "docs", "tutorial", chapter+".md"))
