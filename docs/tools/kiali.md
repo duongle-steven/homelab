@@ -48,7 +48,7 @@ exist.
 - **No HTTP edges inside the mesh:** expected; only the Gateways see HTTP.
 - **Access Denied at sign-in:** you are not in `homelab-admins`.
 
-Traces are not in Kiali (its tracing is off): read them in [Grafana](grafana.md#open-a-trace-from-the-gateway).
+Traces are not in Kiali (its tracing is off): read them in [Grafana](grafana.md#open-a-trace-from-the-gateway-editors-and-admins).
 
 ## More
 

@@ -22,7 +22,8 @@ Every tool but OpenBao signs in through Kanidm (`https://auth.<domain>`) with yo
 apps ([Your account](../apps/account.md)). The tools are on the LAN only: away from home, turn Tailscale on first.
 
 Kanidm tells each tool your groups in the claim `homelab_groups`, and each tool maps them to its own roles. A change of
-group takes effect at your next sign-in.
+group takes effect at your next sign-in; API keys and tokens made earlier keep working until deleted
+([offboarding](../how-to/extend/onboard-a-user.md)).
 
 ## The groups
 
@@ -42,12 +43,15 @@ The apps holding personal data have access groups of their own, independent of t
 | [Argo CD](argocd.md) | administer: sync, update and delete Applications | view, sync, run actions, read logs, open a terminal in the apps' pods (`apps/*`) | view | `SSOArgoCD` |
 | [Grafana](grafana.md) | Grafana Admin: every organisation, user and setting | Editor: edit dashboards, explore | Viewer: read dashboards | `SSOGrafana` |
 | [Kiali](kiali.md) | read the mesh's graph and configuration | refused | refused | `SSOKiali` |
-| [Forgejo](forgejo.md) | site admin; owners of org `ci` | an account; developers in org `ci` | an account | `SSOForgejo` |
+| [Forgejo](forgejo.md) | site admin; owners of org `ci` | an account; developers in org `ci` (the repositories they create) | an account | `SSOForgejo` |
 | [zot](zot.md) | pull, push and delete images | pull | pull | `SSOZot` |
 | [Argo Workflows](argo-workflows.md) | read, run and change workflows and their templates | read, run and rerun workflows, read their logs | read workflows and templates | `SSOArgoWorkflows` |
 | [Kargo](kargo.md) | administer: promote, approve, change projects | read Freight and promotions | refused | `SSOKargo` |
 | [Backstage](backstage.md) | everything, templates included | read and refresh the catalog | refused | `BackstageSignIn` |
 | [OpenBao](openbao.md) | the admin role, through an admin kubeconfig | none | none | `SecretsAdmin` |
 
-Each row is checked by the spec it names, signing in as each group in the sandbox. A change that breaks a row fails
-that spec, and the pull request that makes the change updates the row.
+Each row names the spec that signs in to that tool as each group in the sandbox and checks its key rights: who gets
+in, who administers, and the one right that separates editors from admins (zot's push, Argo CD's delete, Argo
+Workflows' templates, Kargo's projects). The finer rights in a cell are read from the tool's configuration, not
+checked by the spec. A change that breaks a checked right fails that spec, and the pull request that makes the change
+updates the row.

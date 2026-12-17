@@ -7,8 +7,8 @@ cluster, the nodes and each component, **Explore** for questions no dashboard an
 three fit together: [Observability](../explanation/observability.md).
 
 It is at `https://grafana.<domain>` (the sandbox: `https://grafana.127-0-0-1.nip.io`). Choose **Sign in with
-Kanidm**. The local `admin` account is for when Kanidm is down; its password is in OpenBao
-([Post-installation](../how-to/install/post-installation.md#admin-credentials)).
+Kanidm**. The local `admin` account is for when Kanidm is down; its password is OpenBao's
+`secret/grafana/generated/admin` (`password`), read with [the admin role](openbao.md#read-a-value).
 
 ## Who may do what
 
@@ -22,7 +22,7 @@ the repository instead. The rights of every tool side by side: [what each group 
 
 ## Common tasks
 
-### Find a pod's logs in Loki
+### Find a pod's logs in Loki (editors and admins)
 
 1. **Explore**, data source **Loki**.
 2. Switch to **Code** and query by namespace and container, for example
@@ -31,7 +31,7 @@ the repository instead. The rights of every tool side by side: [what each group 
 
 More queries (events, one app, the node): [Logs](../how-to/operate/logs.md).
 
-### Open a trace from the Gateway
+### Open a trace from the Gateway (editors and admins)
 
 1. **Explore**, data source **Loki**, query the Gateways' access log:
    `{k8s_namespace_name="istio-system"} |= "/api/health"`.
@@ -40,7 +40,7 @@ More queries (events, one app, the node): [Logs](../how-to/operate/logs.md).
 
 What sends spans, and how to send a request with your own trace id: [Traces](../how-to/operate/traces.md).
 
-### Read a metric
+### Read a metric (editors and admins)
 
 1. **Explore**, data source **Prometheus**.
 2. Use the **Metrics browser**, or type a query such as

@@ -4,7 +4,7 @@
 
 Forgejo is the homelab's own git server. It holds two kinds of repository:
 
-- org `ops`: `ops/homelab`, what production's Argo CD syncs, changed only by a deploy
+- org `ops` (private, admins only): `ops/homelab`, what production's Argo CD syncs, changed only by a deploy
   ([Deploy to Forgejo](../how-to/operate/deploy-to-forgejo.md)), and `ops/releases`, the versions Kargo writes for
   our apps ([App delivery](../how-to/operate/app-delivery.md));
 - org `ci`: the repositories the in-cluster CI builds, such as the blog ([Argo Workflows](argo-workflows.md)).
@@ -17,7 +17,8 @@ both on the LAN Gateway. Choose **Sign in with Kanidm**: accounts come only from
 ## Who may do what
 
 - `homelab-admins`: site admins (**Site administration**), and owners of org `ci`.
-- `homelab-editors`: an account, and members of team `developers` in org `ci`: create repositories there and push.
+- `homelab-editors`: an account, and members of team `developers` in org `ci`: create repositories there and push
+  to the ones they create or an owner adds them to.
 - `homelab-users`: an account, reading what is shared with them.
 
 Membership of org `ci` follows the Kanidm groups at each sign-in, and leaving a group removes it. Nobody pushes to
@@ -26,12 +27,14 @@ tool side by side: [what each group may do](index.md#what-each-group-may-do).
 
 ## Common tasks
 
-### See what production runs
+### See what production runs (admins)
 
 Open `ops/homelab`: its latest commit and tag are the release production syncs. `ops/releases` shows each delivered
 app's current version, one file per app.
 
 ### Push to a repository in org `ci` (editors and admins)
+
+Editors push to the repositories they created or were added to; owners (admins) to every one.
 
 1. Add your SSH public key: **Settings → SSH / GPG Keys → Add Key**.
 2. Clone with the SSH address the repository page shows.
@@ -43,7 +46,7 @@ Or clone over HTTPS with an access token (**Settings → Applications → Genera
 
 ### Create a repository (editors and admins)
 
-**+ → New Repository**, owner `ci`. For a website, start from Backstage's template instead, which writes the
+**+ → New Repository**, owner `ci`. For a website, start from Backstage's template `hugo-site` instead, which writes the
 pipeline's files ([Backstage](backstage.md)).
 
 ## When it breaks

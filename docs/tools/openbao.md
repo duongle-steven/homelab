@@ -50,7 +50,8 @@ Generated values are under `secret/<namespace>/generated/`, for example
 ### Set a value written by hand
 
 ```sh
-bao kv patch secret/<namespace>/<name> <property>=-   # reads the value from standard input
+bao kv put secret/<namespace>/<name> <property>=-     # a new secret, or replace all its properties (value from stdin)
+bao kv patch secret/<namespace>/<name> <property>=-   # change one property of an existing secret
 ```
 
 Then make External Secrets copy it now instead of at its next refresh:

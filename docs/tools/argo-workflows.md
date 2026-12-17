@@ -28,13 +28,14 @@ by side: [what each group may do](index.md#what-each-group-may-do).
 1. **Workflows** (the first icon), namespace `ci`. The newest run is at the top, named `ci-` and a random suffix;
    its parameters (`repo`, `sha`, `event`) say which repository, commit and event (`push` or `pull_request`) started
    it.
-2. Open it: the graph shows the steps in order: `pending`, `clone`, `settings`, `build`, then on a push `sbom`, `sign`
-   and `publish`, and `status`, which reports back to Forgejo.
+2. Open it: the graph shows the steps in order: `pending`, `clone`, `settings`, `build`, then on a push to the default
+   branch `sbom`, `sign` and `publish`, and `status`, which reports back to Forgejo.
 3. A green step passed, a red one failed; Forgejo's commit status `ci/pipeline` links the same run.
 
 ### Read a build step's log (editors and admins)
 
-1. Open the run and select the step (for example `build`).
+1. Open the run and select the step (for example `build`). Passed steps' pods are deleted at once, so **Logs**
+   is there for a failed or running step.
 2. **Logs** shows its output: Buildah's for `build`, with the failing `RUN` line near the end.
 3. **Summary** on the same step shows its inputs and its exit message.
 
@@ -47,7 +48,7 @@ Open the run and choose **Resubmit**. A push's run cannot be resubmitted (it wou
 - **No run starts after a push:** check the repository is in org `ci`, then the Sensor's log in Grafana
   (`{k8s_namespace_name="ci"} |= "sensor"`): Forgejo's webhook reaches it through the EventSource.
 - **A run passes but builds nothing:** the repository has no `Containerfile` or `Dockerfile` at the context's root.
-- **`publish` is refused:** the run did not come from a push to the default branch.
+- **`sbom`, `sign` and `publish` are skipped:** the run was not a push to the default branch.
 - **You see the run but no logs:** `homelab-users` cannot read pods' logs.
 - **The UI still shows old rights after a group change:** sign out and in again.
 

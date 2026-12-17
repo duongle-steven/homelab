@@ -35,9 +35,9 @@ rights of every tool side by side: [what each group may do](index.md#what-each-g
 
 ### Start a repository from the template (admins)
 
-1. **Create** → **A repository in org ci**.
-2. Give a name and a description. Backstage makes the repository in Forgejo's org `ci` with a `Containerfile`, a
-   `README.md` and its `catalog-info.yaml`, and registers it.
+1. **Create**, then one of the two templates: **A repository in org ci** (any image: a `Containerfile`, a `README.md`
+   and its `catalog-info.yaml`) or **A Hugo site in org ci** (a website like the blog, served by `static-web-server`).
+2. Give a name and a description. Backstage makes the repository in Forgejo's org `ci` and registers it.
 3. Push real content before anything else: the first push to its default branch builds and publishes it.
 
 ### Refresh a component (editors and admins)
@@ -49,8 +49,8 @@ next scheduled pass.
 
 - **The catalog is empty or the template fails right after a production install:** Backstage reads its Forgejo token
   only at start; restart it once the token exists ([Backstage](../how-to/operate/backstage.md#productions-first-deploy)).
-- **A repository the template made is gone from the catalog:** its registration lived in Backstage's database; register
-  it again (**Create** → **Register Existing Component**).
+- **A repository the template made is gone from the catalog:** its registration lived in Backstage's database; an admin
+  registers it again (**Create** → **Register Existing Component**).
 - **Access Denied at sign-in:** you are in neither `homelab-admins` nor `homelab-editors`.
 
 ## More
