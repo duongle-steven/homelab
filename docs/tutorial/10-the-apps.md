@@ -88,5 +88,5 @@ On your sandbox:
 
 ## Next
 
-11. From sandbox to real nodes: what changes on a testbed and on real hardware. Using the apps day to day is
+[11. From sandbox to real nodes](11-from-sandbox-to-real-nodes.md): what changes on a testbed and on real hardware. Using the apps day to day is
 [Use the apps](../apps/index.md); adding one is [Add an app](../how-to/extend/add-an-app.md).
