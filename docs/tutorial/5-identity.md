@@ -89,6 +89,6 @@ On your sandbox:
 
 ## Next
 
-6. Policy and security: what a workload may be, and what watches it. The whole picture of this chapter is
+[6. Policy and security](6-policy-and-security.md): what a workload may be, and what watches it. The whole picture of this chapter is
 [Identity](../explanation/identity.md); adding a person and a lost passkey are in
 [User onboarding](../how-to/extend/onboard-a-user.md), and what a person sees is [Your account](../apps/account.md).
