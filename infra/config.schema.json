@@ -4,7 +4,7 @@
   "title": "infra/<env>/cluster/config.json",
   "description": "Where an environment runs: every setting that depends on it. scripts/check-env-config validates each environment's file against this schema; docs/reference/generated/config.md is written from it.",
   "type": "object",
-  "required": ["domain", "zone", "timezone", "seed_repository", "vip", "network", "service_vips"],
+  "required": ["domain", "zone", "timezone", "seed_repository", "image_source", "vip", "network", "service_vips"],
   "additionalProperties": false,
   "properties": {
     "domain": {
@@ -34,6 +34,11 @@
     "disk": {
       "type": "string",
       "description": "The disk every node installs on: installation erases it, and the rest of it after the system becomes Ceph's OSD (production)"
+    },
+    "image_source": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+      "description": "The GitHub owner/repo whose workflows build and sign the homelab-* images, pushed as ghcr.io/<owner>/homelab-* (a fork that keeps this repository's images leaves it)"
     },
     "release_proof": {
       "type": "string",

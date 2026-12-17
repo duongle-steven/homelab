@@ -17,5 +17,6 @@
   "domain": "hoangduong.dev",
   "zone": "hoangduong.dev",
   "timezone": "Asia/Ho_Chi_Minh",
-  "seed_repository": "https://github.com/duongle-steven/homelab"
+  "seed_repository": "https://github.com/duongle-steven/homelab",
+  "image_source": "duongle-steven/homelab"
 }

@@ -16,6 +16,7 @@
   "zone": "192-168-100-2.nip.io",
   "timezone": "Asia/Ho_Chi_Minh",
   "seed_repository": "https://github.com/duongle-steven/homelab",
+  "image_source": "duongle-steven/homelab",
   "registry_mirrors": {
     "docker.io": "http://192.168.100.1:5101",
     "ghcr.io": "http://192.168.100.1:5102",

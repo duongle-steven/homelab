@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/duongle-steven/homelab/test/internal/repo"
@@ -68,5 +69,28 @@ func TestConfigSchemaDNSOverTLS(t *testing.T) {
 	for _, bad := range []map[string]any{{"dns_over_tls": "plain"}, {"dns_over_tls": "strict", "dns_servers": []string{"10.0.0.1"}}} {
 		out, err := check(bad)
 		require.Error(t, err, "%v: %s", bad, out)
+	}
+}
+
+// A chart or app file naming this repository's owner fails check-env-config, but an image pinned by digest (content a
+// fork repins) and comments (docs/superpowers/specs/2026-12-17-portability-design.md)
+func TestEnvConfigRefusesOwner(t *testing.T) {
+	root := repo.Root()
+	check := func(body string) ([]byte, error) {
+		file := filepath.Join(t.TempDir(), "values.yaml")
+		require.NoError(t, os.WriteFile(file, []byte(body), 0o644))
+		cmd := exec.Command(filepath.Join(root, "scripts", "check-env-config"), "--owner-only", file)
+		cmd.Dir = root
+		return cmd.CombinedOutput()
+	}
+	out, err := check("subject: https://github.com/duongle-steven/x/.github/workflows/a.yaml\n")
+	require.Error(t, err, string(out))
+	for _, ok := range []string{
+		"image: ghcr.io/duongle-steven/homelab-lab@sha256:" + strings.Repeat("a", 64) + "\n",
+		"      repository: duongle-steven/homelab-backstage\n",
+		"# built by duongle-steven/homelab's workflow\n",
+	} {
+		out, err := check(ok)
+		require.NoError(t, err, "%q: %s", ok, out)
 	}
 }

@@ -239,6 +239,8 @@ argocd-apps:
                     baseDomain: '{{ .domain }}'
                     timezone: '{{ .timezone }}'
                     seedRepository: '{{ .seed_repository }}'
+                    # The repository whose workflows build and sign the homelab-* images (config.json's image_source)
+                    imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
                     # Empty in the sandbox: Velero's location keeps values-dev.yaml's endpoint
@@ -474,6 +476,8 @@ argocd-apps:
                     baseDomain: '{{ .domain }}'
                     timezone: '{{ .timezone }}'
                     seedRepository: '{{ .seed_repository }}'
+                    # The repository whose workflows build and sign the homelab-* images (config.json's image_source)
+                    imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
                     addresses: *addresses
