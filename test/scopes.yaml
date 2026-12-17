@@ -275,6 +275,12 @@ groups:
     tests: (argocd) && tutorial
   - paths: [docs/tutorial/checks/3-network-and-mesh/**]
     tests: (egress || (gateway && !forgejo && !zot && !public)) && tutorial
+  - paths: [docs/tutorial/checks/4-secrets/**]
+    tests: (smoke) && tutorial
+  - paths: [docs/tutorial/checks/5-identity/**]
+    tests: (identity) && tutorial
+  - paths: [docs/tutorial/checks/6-policy-and-security/**]
+    tests: (policy) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full

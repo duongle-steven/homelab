@@ -100,6 +100,5 @@ On your sandbox:
 
 ## Next
 
-The next chapters (secrets, identity, policy) come with the tutorial's second part; until then, the whole picture of
-this one is [Network and mesh](../explanation/network-and-mesh.md), with the addresses and flows in
+[4. Secrets](4-secrets.md): where every password, token and key lives. The whole picture of this one is [Network and mesh](../explanation/network-and-mesh.md), with the addresses and flows in
 [Networking](../reference/architecture/networking.md).

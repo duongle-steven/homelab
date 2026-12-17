@@ -13,3 +13,4 @@ The chapters:
 1. [The toolbox](1-the-toolbox.md)
 2. [GitOps](2-gitops.md)
 3. [Network and mesh](3-network-and-mesh.md)
+4. [Secrets](4-secrets.md)

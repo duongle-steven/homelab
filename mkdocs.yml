@@ -133,6 +133,7 @@ nav:
     - tutorial/1-the-toolbox.md
     - tutorial/2-gitops.md
     - tutorial/3-network-and-mesh.md
+    - tutorial/4-secrets.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md

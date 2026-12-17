@@ -45,3 +45,16 @@ var _ = Describe("TutorialGitOps", Label("sandbox", "tutorial", "argocd"), func(
 var _ = Describe("TutorialNetwork", Label("sandbox", "tutorial", "gateway", "egress"), func() {
 	tutorialChecks("3-network-and-mesh")
 })
+
+// The label secrets would pull groups observability, git and ci: chapter 4 reads what the core runs
+var _ = Describe("TutorialSecrets", Label("sandbox", "tutorial", "smoke"), func() {
+	tutorialChecks("4-secrets")
+})
+
+var _ = Describe("TutorialIdentity", Label("sandbox", "tutorial", "identity"), func() {
+	tutorialChecks("5-identity")
+})
+
+var _ = Describe("TutorialPolicy", Label("sandbox", "tutorial", "policy"), func() {
+	tutorialChecks("6-policy-and-security")
+})
