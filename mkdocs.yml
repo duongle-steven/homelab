@@ -76,7 +76,8 @@ plugins:
         how-to-guides/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         how-to-guides/glance.md: how-to/operate/glance.md
         how-to-guides/in-cluster-ci.md: how-to/operate/in-cluster-ci.md
-        how-to-guides/kiali.md: how-to/operate/kiali.md
+        how-to-guides/kiali.md: tools/kiali.md
+        how-to/operate/kiali.md: tools/kiali.md
         how-to-guides/lan-dns.md: how-to/operate/lan-dns.md
         how-to-guides/logs.md: how-to/operate/logs.md
         how-to-guides/media-management.md: how-to/operate/media-management.md
@@ -119,6 +120,7 @@ nav:
     - tools/index.md
     - tools/argocd.md
     - tools/grafana.md
+    - tools/kiali.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
@@ -157,7 +159,6 @@ nav:
       - how-to/operate/logs.md
       - how-to/operate/traces.md
       - how-to/operate/security-logs.md
-      - how-to/operate/kiali.md
       - how-to/operate/policy.md
       - how-to/operate/runtime-detection.md
       - how-to/operate/supply-chain.md

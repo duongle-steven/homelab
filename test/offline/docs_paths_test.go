@@ -113,9 +113,11 @@ func TestDocsRedirects(t *testing.T) {
 		// docs PR 4 (Explanation and How-to): pages folded into the Explanation or into another how-to page
 		"explanation/certificate-management.md", "how-to/operate/alternate-dns-setup.md",
 		"how-to/operate/expose-services-to-the-internet.md", "explanation/secrets-management.md", "explanation/pxe-boot.md", "explanation/development-shell.md",
-		"how-to/install/production/first-deploy.md"}
+		"how-to/install/production/first-deploy.md",
+		// docs PR 5 (Use the tools)
+		"how-to/operate/kiali.md"}
 	redirects := mkdocsRedirects(t)
-	assert.Len(t, redirects, 55, "one redirect per page moved out of %v", moved)
+	assert.Len(t, redirects, 56, "one redirect per page moved out of %v", moved)
 	for from, to := range redirects {
 		known := false
 		for _, prefix := range moved {
