@@ -313,11 +313,30 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 }
 
 // Each Renovate pull request runs a GitHub Actions sandbox (label sandbox), and GitHub disabled this fork's workflows
-// once: at most three open and one new an hour (docs/superpowers/specs/2026-12-05-first-production-deploy-design.md)
+// once: at most five open. No hourly cap: Renovate runs once a day, so one an hour meant one a day, and the first
+// complete run (2026-12-17) opened a single pull request out of a backlog. The nodes' lock goes first (NodePackagesStale
+// fires after 14 days), then the group of minors and patches, then the majors
 func TestRenovateLimits(t *testing.T) {
 	config := renovateJSON5(t)
-	assert.EqualValues(t, 3, config["prConcurrentLimit"])
-	assert.EqualValues(t, 1, config["prHourlyLimit"])
+	assert.EqualValues(t, 5, config["prConcurrentLimit"])
+	assert.EqualValues(t, 0, config["prHourlyLimit"])
+	priority := map[string]float64{}
+	rules, _ := config["packageRules"].([]any)
+	for _, r := range rules {
+		rule, _ := r.(map[string]any)
+		if p, ok := rule["prPriority"].(float64); ok {
+			if topic, _ := rule["branchTopic"].(string); topic != "" {
+				priority[topic] = p
+			}
+			if slug, _ := rule["groupSlug"].(string); slug != "" {
+				priority[slug] = p
+			}
+		}
+	}
+	require.Contains(t, priority, "lock-file-maintenance-nodes")
+	require.Contains(t, priority, "all-minor-patch")
+	assert.Greater(t, priority["lock-file-maintenance-nodes"], priority["all-minor-patch"])
+	assert.Greater(t, priority["all-minor-patch"], 0.0, "majors keep the default 0")
 }
 
 // ghcr.io answered Renovate's anonymous tag lookups with 429 on every run after the first deploy (2026-12-11 to 13), and
