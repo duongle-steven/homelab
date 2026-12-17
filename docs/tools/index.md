@@ -6,6 +6,16 @@ sign in, what your group may do in it, and the usual tasks step by step.
 
 Household members only need [Use the apps](../apps/index.md).
 
+- [Argo CD](argocd.md): what runs, and whether it matches git
+- [Grafana](grafana.md): metrics, logs and traces
+- [Kiali](kiali.md): the mesh's graph and Istio's configuration
+- [Forgejo](forgejo.md): the homelab's git server
+- [zot](zot.md): the container registry
+- [Argo Workflows](argo-workflows.md): the in-cluster CI's runs
+- [Kargo](kargo.md): our apps' versions on their way to production
+- [Backstage](backstage.md): the catalog, the docs and the repository template
+- [OpenBao](openbao.md): the secrets
+
 ## Signing in
 
 Every tool but OpenBao signs in through Kanidm (`https://auth.<domain>`) with your passkey, the same account as the
@@ -29,15 +39,15 @@ The apps holding personal data have access groups of their own, independent of t
 
 | Tool | `homelab-admins` | `homelab-editors` | `homelab-users` | Proved by |
 |---|---|---|---|---|
-| Argo CD | administer: sync, update and delete Applications | view, sync, run actions, read logs, open a terminal in the apps' pods (`apps/*`) | view | `SSOArgoCD` |
-| Grafana | Grafana Admin: every organisation, user and setting | Editor: edit dashboards, explore | Viewer: read dashboards | `SSOGrafana` |
-| Kiali | read the mesh's graph and configuration | refused | refused | `SSOKiali` |
-| Forgejo | site admin; owners of org `ci` | an account; developers in org `ci` | an account | `SSOForgejo` |
-| zot | pull, push and delete images | pull | pull | `SSOZot` |
-| Argo Workflows | read, run and change workflows and their templates | read, run and rerun workflows, read their logs | read workflows and templates | `SSOArgoWorkflows` |
-| Kargo | administer: promote, approve, change projects | read Freight and promotions | refused | `SSOKargo` |
-| Backstage | everything, templates included | read and refresh the catalog | refused | `BackstageSignIn` |
-| OpenBao | the admin role, through an admin kubeconfig | none | none | `SecretsAdmin` |
+| [Argo CD](argocd.md) | administer: sync, update and delete Applications | view, sync, run actions, read logs, open a terminal in the apps' pods (`apps/*`) | view | `SSOArgoCD` |
+| [Grafana](grafana.md) | Grafana Admin: every organisation, user and setting | Editor: edit dashboards, explore | Viewer: read dashboards | `SSOGrafana` |
+| [Kiali](kiali.md) | read the mesh's graph and configuration | refused | refused | `SSOKiali` |
+| [Forgejo](forgejo.md) | site admin; owners of org `ci` | an account; developers in org `ci` | an account | `SSOForgejo` |
+| [zot](zot.md) | pull, push and delete images | pull | pull | `SSOZot` |
+| [Argo Workflows](argo-workflows.md) | read, run and change workflows and their templates | read, run and rerun workflows, read their logs | read workflows and templates | `SSOArgoWorkflows` |
+| [Kargo](kargo.md) | administer: promote, approve, change projects | read Freight and promotions | refused | `SSOKargo` |
+| [Backstage](backstage.md) | everything, templates included | read and refresh the catalog | refused | `BackstageSignIn` |
+| [OpenBao](openbao.md) | the admin role, through an admin kubeconfig | none | none | `SecretsAdmin` |
 
 Each row is checked by the spec it names, signing in as each group in the sandbox. A change that breaks a row fails
 that spec, and the pull request that makes the change updates the row.

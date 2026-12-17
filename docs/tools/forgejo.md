@@ -7,7 +7,7 @@ Forgejo is the homelab's own git server. It holds two kinds of repository:
 - org `ops`: `ops/homelab`, what production's Argo CD syncs, changed only by a deploy
   ([Deploy to Forgejo](../how-to/operate/deploy-to-forgejo.md)), and `ops/releases`, the versions Kargo writes for
   our apps ([App delivery](../how-to/operate/app-delivery.md));
-- org `ci`: the repositories the in-cluster CI builds, such as the blog ([In-cluster CI](../how-to/operate/in-cluster-ci.md)).
+- org `ci`: the repositories the in-cluster CI builds, such as the blog ([Argo Workflows](argo-workflows.md)).
 
 Work on the homelab itself happens on GitHub; Forgejo serves production.
 
@@ -44,7 +44,7 @@ Or clone over HTTPS with an access token (**Settings → Applications → Genera
 ### Create a repository (editors and admins)
 
 **+ → New Repository**, owner `ci`. For a website, start from Backstage's template instead, which writes the
-pipeline's files ([Backstage](../how-to/operate/backstage.md)).
+pipeline's files ([Backstage](backstage.md)).
 
 ## When it breaks
 

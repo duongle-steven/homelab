@@ -7,7 +7,8 @@ deployed where you are.
 
 Before any of them: an account in Kanidm with a passkey ([your account](account.md)), and on a phone away from home,
 Tailscale ([VPN setup](../how-to/install/vpn-setup.md)). Every app but the public ones (the blog, Excalidraw, ntfy)
-answers only on the home LAN or the tailnet.
+answers only on the home LAN or the tailnet. The tools for whoever runs the homelab (Argo CD, Grafana, Forgejo and the
+rest) have pages of their own: [Use the tools](../tools/index.md).
 
 | App | For | Page |
 |---|---|---|
