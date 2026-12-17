@@ -80,6 +80,15 @@ A chart bump whose CRDs changed fails the basic check `crds` until someone regen
 request: check it out, run `scripts/vendor-crds <component>` (the component's directory name) and push the result
 (`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`).
 
+## How many pull requests
+
+Every minor and patch comes in one pull request, `renovate/all-minor-patch`; each major, the sandbox's k3s and the
+nodes' lock get their own. Each pull request runs a GitHub Actions sandbox (its `sandbox` label), so at most five are
+open at once (`prConcurrentLimit`), with no hourly cap (`prHourlyLimit: 0`): the run is daily, and the old cap of one an
+hour let only one pull request a day through a backlog. Under the limit the nodes' lock goes first, then the group, then
+the majors (`prPriority`). A bump that breaks the group's sandbox holds the group back: hold that package with a
+`packageRules` entry (or move it to its own pull request) in the same fix.
+
 ## When a run opens no pull request
 
 A run that ends with `External host error causing abort - skipping` in its log stopped at one registry's error, and

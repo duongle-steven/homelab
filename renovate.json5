@@ -5,9 +5,10 @@
   extends: ['config:recommended'],
   baseBranchPatterns: ['master'],
   labels: ['sandbox'],
-  // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once
-  prConcurrentLimit: 3,
-  prHourlyLimit: 1,
+  // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once: at most
+  // five open. No hourly cap: the run is daily, so one an hour was one a day (docs/how-to/operate/renovate.md)
+  prConcurrentLimit: 5,
+  prHourlyLimit: 0,
   // ghcr.io lists every page of an image's tags (oldest first), thousands for linuxserver's, all anonymous, and a 429 on
   // an image's first request aborts the whole run (docs/how-to/operate/renovate.md): two requests at a time, two a second
   hostRules: [
@@ -69,6 +70,8 @@
       matchUpdateTypes: ['lockFileMaintenance'],
       branchTopic: 'lock-file-maintenance-nodes',
       labels: [],
+      // First under prConcurrentLimit: NodePackagesStale fires after 14 days
+      prPriority: 10,
     },
     // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
     // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
@@ -80,6 +83,8 @@
       matchUpdateTypes: ['minor', 'patch'],
       groupName: 'all non-major dependencies',
       groupSlug: 'all-minor-patch',
+      // Before the majors (prPriority 0): one sandbox run brings every minor and patch
+      prPriority: 5,
     },
     // The sandbox's k3s in a pull request of its own: it moves the Kubernetes version every test runs on, and its
     // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which
