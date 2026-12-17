@@ -93,6 +93,6 @@ On your sandbox:
 
 ## Next
 
-9. CI and delivery: how our own apps are built, signed and released. The whole picture of this chapter is
+[9. CI and delivery](9-ci-and-delivery.md): how our own apps are built, signed and released. The whole picture of this chapter is
 [Storage and backups](../explanation/storage-and-backups.md); the steps are in
 [Backup and restore](../how-to/operate/backup-and-restore.md).
