@@ -2,10 +2,11 @@
 
 ## Fork this repository
 
-Because [this project](https://github.com/khuedoan/homelab) applies GitOps practices,
-it's the source of truth for _my_ homelab, so you'll need to fork it to make it yours:
+The repository is the source of truth for the homelab it deploys (GitOps), so run your own from a fork:
 
-[:fontawesome-solid-code-fork: Fork khuedoan/homelab](https://github.com/khuedoan/homelab/fork){ .md-button }
+[:fontawesome-solid-code-fork: Fork duongle-steven/homelab](https://github.com/duongle-steven/homelab/fork){ .md-button }
+
+It is itself a fork of [khuedoan/homelab](https://github.com/khuedoan/homelab), and has diverged from it.
 
 By using this project you agree to [the license](../../../reference/license.md).
 

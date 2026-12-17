@@ -1,17 +1,18 @@
 # External resources
 
-!!! info
+Production uses a few services outside the home. `just infra deploy production` requires Cloudflare, Tailscale, R2
+and B2 today; making each one optional is step 16 (portability). See also the [alternatives](#alternatives) below.
 
-    These resources are optional, the homelab still works without them but will lack some features like trusted certificates and offsite backup
-
-Although I try to keep the amount of external resources to the minimum, there's still need for a few of them.
-Below is a list of external resources and why we need them (also see some [alternatives](#alternatives) below).
-
-| Provider        | Resource  | Purpose                                                                                                     |
-| --------        | --------  | -------                                                                                                     |
-| Cloudflare      | DNS       | DNS and [DNS-01 challenge](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) for certificates |
-| Cloudflare      | Tunnel    | Public services to the internet without port forwarding                                                     |
-| ntfy.sh         | Relay     | Instant push to iOS for the self-hosted ntfy (poll requests only, no message content)                       |
+| Provider | Resource | Purpose |
+| -------- | -------- | ------- |
+| Cloudflare | DNS | the domain's DNS, and the [DNS-01 challenge](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) for certificates |
+| Cloudflare | Tunnel | the public apps, with no port open at home |
+| Cloudflare | R2 | OpenTofu's state and the off-site backups |
+| Backblaze | B2 | the locked mirror of the backups |
+| Tailscale | tailnet | the LAN apps away from home |
+| 1Password | vault | production's credentials on the workstation, read by `scripts/with-secrets` |
+| Telegram | bot | the alerts' second path |
+| ntfy.sh | relay | instant push to iOS for the self-hosted ntfy (poll requests only, no message content) |
 
 ## Create credentials
 

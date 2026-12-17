@@ -98,7 +98,8 @@ plugins:
         installation/production/configuration.md: how-to/install/production/configuration.md
         installation/production/deployment.md: how-to/install/production/deployment.md
         installation/production/external-resources.md: how-to/install/production/external-resources.md
-        installation/production/first-deploy.md: how-to/install/production/first-deploy.md
+        installation/production/first-deploy.md: reference/first-deploy.md
+        how-to/install/production/first-deploy.md: reference/first-deploy.md
         installation/production/prerequisites.md: how-to/install/production/prerequisites.md
         installation/sandbox.md: how-to/install/sandbox.md
         installation/staging.md: how-to/install/staging.md
@@ -130,7 +131,6 @@ nav:
         - how-to/install/production/external-resources.md
         - how-to/install/production/configuration.md
         - how-to/install/production/deployment.md
-        - how-to/install/production/first-deploy.md
       - how-to/install/post-installation.md
       - how-to/install/vpn-setup.md
     - Operate:
@@ -239,6 +239,7 @@ nav:
       - reference/generated/just.md
       - lab CLI: reference/generated/cli/lab.md
     - reference/measurements.md
+    - reference/first-deploy.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

@@ -112,9 +112,10 @@ func TestDocsRedirects(t *testing.T) {
 	moved := []string{"installation/", "getting-started/", "how-to-guides/", "concepts/", "reference/architecture/decision-records.md",
 		// docs PR 4 (Explanation and How-to): pages folded into the Explanation or into another how-to page
 		"explanation/certificate-management.md", "how-to/operate/alternate-dns-setup.md",
-		"how-to/operate/expose-services-to-the-internet.md", "explanation/secrets-management.md", "explanation/pxe-boot.md", "explanation/development-shell.md"}
+		"how-to/operate/expose-services-to-the-internet.md", "explanation/secrets-management.md", "explanation/pxe-boot.md", "explanation/development-shell.md",
+		"how-to/install/production/first-deploy.md"}
 	redirects := mkdocsRedirects(t)
-	assert.Len(t, redirects, 54, "one redirect per page moved out of %v", moved)
+	assert.Len(t, redirects, 55, "one redirect per page moved out of %v", moved)
 	for from, to := range redirects {
 		known := false
 		for _, prefix := range moved {
@@ -123,5 +124,46 @@ func TestDocsRedirects(t *testing.T) {
 		assert.True(t, known, "redirect from %s, outside the moved directories", from)
 		assert.NoFileExists(t, filepath.Join(root, "docs", from), "redirect from a page that still exists")
 		assert.FileExists(t, filepath.Join(root, "docs", to), "redirect from %s to a missing page", from)
+	}
+}
+
+// navLeaves collects every page path under a nav node
+func navLeaves(node *yaml.Node) []string {
+	if node == nil {
+		return nil
+	}
+	if node.Kind == yaml.ScalarNode {
+		return []string{node.Value}
+	}
+	var out []string
+	if node.Kind == yaml.MappingNode {
+		for i := 1; i < len(node.Content); i += 2 {
+			out = append(out, navLeaves(node.Content[i])...)
+		}
+		return out
+	}
+	for _, c := range node.Content {
+		out = append(out, navLeaves(c)...)
+	}
+	return out
+}
+
+// The records and measurements docs PR 4 moved out of the how-to pages are Reference pages, listed under Reference
+func TestReferencePagesInNav(t *testing.T) {
+	root := repo.Root()
+	body, err := os.ReadFile(filepath.Join(root, "mkdocs.yml"))
+	require.NoError(t, err)
+	var doc yaml.Node
+	require.NoError(t, yaml.Unmarshal(body, &doc))
+	var reference []string
+	for _, section := range mappingValue(doc.Content[0], "nav").Content {
+		if v := mappingValue(section, "Reference"); v != nil {
+			reference = navLeaves(v)
+		}
+	}
+	require.NotEmpty(t, reference, "mkdocs.yml's nav has no Reference section")
+	for _, page := range []string{"reference/first-deploy.md", "reference/measurements.md"} {
+		assert.FileExists(t, filepath.Join(root, "docs", page))
+		assert.Contains(t, reference, page, "%s is not in the Reference nav", page)
 	}
 }

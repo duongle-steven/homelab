@@ -108,7 +108,7 @@ just testbed-power
 ```
 
 On a healthy testbed, from the main checkout, alone: it wrecks the cluster's availability, so it is never part of `just testbed` and gives
-no mark. Run it when `lab cluster shutdown|startup`, the node profile or the recovery path change, and before step 12b. `--tests` picks
+no mark. Run it when `lab cluster shutdown|startup`, the node profile or the recovery path change. `--tests` picks
 the specs by label, one run each (`cut-every-node`, `shutdown-startup`, `node-not-returning`, `vip-moves`: PowerCutEveryNode,
 PowerShutdownStartup, PowerNodeNotReturning, TestbedVIPMoves). TestbedVIPMoves shuts the VIP's holder down and starts it
 again; it left `just testbed` on 2026-11-26, when k3s on another node lost its leases two to five minutes after the node
@@ -136,95 +136,13 @@ says what the operator saw before.
 
 **What this does not prove.** `virsh destroy` kills QEMU, and with `cache=unsafe` what the guest handed to QEMU survives in WSL's page cache, a
 flush forced to no disk. So it proves the software recovers and that writes the guest never flushed do not count as acknowledged, not
-that a real disk keeps what it acknowledged. Without a UPS that risk sits entirely in the hardware: step 12b prefers SSDs with power-loss
-protection and repeats the cut before real data.
+that a real disk keeps what it acknowledged. Without a UPS that risk sits entirely in the hardware.
 
-### Falco, one measurement
+### Measurements
 
-Once, on layers 1 and 2 after `just testbed` (2026-11-10, 2 vCPUs, the nodes just upgraded and rebooted), with `system/falco` on
-the list; it is off the list since. `TestbedFalco` passed: the modern eBPF probe loaded on all three nodes and a dropped binary was
-reported. Then 10-minute windows, with Falco, without it, and with it again:
+Falco, CloudNativePG failing over, WireGuard between the nodes and the store check, each measured once on the testbed:
+[Measurements and records](../../reference/measurements.md#the-testbed).
 
-| | With Falco (30 min) | Without Falco | Falco added again |
-| --- | --- | --- | --- |
-| k3s exits, leader changes | 0, 0 | 0, 0 | 1 exit (homelab-2), the API's VIP briefly gone |
-| API or lease errors (`deadline exceeded`) | 3, 12, 0 | 0, 0, 0 | |
-| Heartbeat warnings | 0, 30, 0 | 0, 4, 0 | |
-| `k3s server`'s CPU, of 2 vCPUs | 50–88% | 17–33% | load average 11–18 |
-| CPU idle in each node | 0–20% | 74–77% (one node 12%, Argo CD catching up) | |
-| WSL's lowest available | 2.18 GB | | |
-
-Falco itself used 7–12% CPU per node; the cost is the probe on every system call, which `k3s server` makes the most of. So the
-driver's proof on NixOS is this run, by hand: add `system/falco` to `system/argocd/values-testbed.yaml` on a branch, run `just
-testbed`, then `just test e2e --env testbed --labels falco`, and take it off again. Taking it off the list leaves it running:
-`root` keeps the resources of a path it drops (`preserveResourcesOnDeletion`), so delete them too (`kubectl -n argocd delete
-application falco`, `kubectl delete namespace falco`). 15h's upgrade found it still on the nodes, where it restarted kube-vip
-and lost the API's address during a drain. Production's nodes are larger; its own numbers come from `FalcoEventsDropped` and
-the nodes' load in the first days.
-
-### CloudNativePG, one measurement
-
-Once, not on the list and not in the mark (`just testbed-power --tests cut-postgres`, PowerCutPostgres, the operator rendered and applied by hand with its `PodMonitor`
-removed, an instance on each node, 2 vCPUs):
-
-| | |
-| --- | --- |
-| Result | pass: the same primary with the write after 4m20s, two replicas streaming after 5m37s |
-| k3s exits | 1, on one node, 49 s after its boot (below) |
-| CPU idle in each node, average over 15 minutes (lowest 0) | 10–30% |
-| I/O wait, average; highest | 0–3%; 21% |
-| MemAvailable in each node, lowest | 1.08–1.21 GB |
-| Disk, average per sample of about a minute | written 120–140 MB, read 330–890 MB |
-| WSL's lowest available | 1.69 GB |
-
-The nodes ran short of CPU, not of disk or memory, while everything restarted at once, and rode it out. No lease was lost: 12a-2's finding
-did not recur, so it says nothing about that and was not repeated at 4 vCPUs. k3s stopped itself twice across the two runs, both on one node shortly after a boot, and systemd restarted it: `failed to start
-networking: unable to initialize network policy controller: error getting node subnet` here, and in a first run (failed by a test reading stale status) a nil pointer in Flannel 0.28.4's
-`watchVXLANDevice`. Neither stopped the recovery; both go with k3s's own updates.
-
-### WireGuard between the nodes (G12)
-
-The nodes carry pod traffic through flannel's `wireguard-native` (`docs/reference/architecture/networking.md`, "What
-crosses the LAN"). Measured on 2026-11-27 at 4 vCPUs and 3 GB per VM, layers 1 and 2, WireGuard installed fresh from
-G12's branch the day before and its VMs started again two minutes apart, VXLAN installed fresh from `dev`; then twice
-`just testbed` with 30 minutes watched after each; then `scripts/ceph-fio testbed` (twice) and `scripts/node-iperf
-testbed`:
-
-| | VXLAN | WireGuard |
-| --- | --- | --- |
-| `just testbed`, twice | pass, pass | pass, pass (`NodeWireGuard` fixed between, below) |
-| k3s exits during the suites; in the 30 minutes after | 1 (one node); 0 | 0; 0 |
-| Ceph, 1 MiB sequential write | 25, 19 MiB/s | 14, 15 MiB/s |
-| Ceph, 1 MiB sequential read | 48, 42 MiB/s | 44, 37 MiB/s |
-| Ceph, 4 KiB random read and write | 171, 173 IOPS each | 114, 117 IOPS each |
-| Nodes' CPU busy during fio | 70–90% | 87–97% |
-| iperf3 pod to pod, 4 streams, each way | 1126, 859 Mbit/s | 180, 314 Mbit/s |
-| Nodes' CPU busy during iperf3 | 59–85% | 72–95% |
-
-The bar held on both. WireGuard costs about a third of Ceph's writes and random I/O, a tenth of its reads and most of a
-pod-to-pod stream here: the three VMs' 12 vCPUs share the workstation's 16 threads, and every packet is encrypted on
-that CPU, so the testbed is limited by CPU rather than by a link. It is a comparison only; the gate is on production's
-hardware (`docs/how-to/install/production/deployment.md`). In the first runs `NodeWireGuard` failed on the nodes started
-first: they kept a peer for a later node's previous key (flannel makes a new key at every boot and had not removed the
-old peer two hours later), with no allowed IPs; the spec now counts the peers that route, by each node's current key.
-
-### The store check, one measurement (G11)
-
-Each node runs `nix-store --verify --check-contents` weekly (`infra/_modules/metal/flake/profiles/node-patches.nix`,
-Sundays from 03:30, two hours apart per node, its reads capped at 40 MB/s, `Nice=19`; `docs/how-to/operate/alerts.md`). Measured once on 2026-11-27
-by `systemctl start nix-store-verify` on `homelab-2` (4 vCPUs, 3 GB), right after a fresh install with layers 1 and 2:
-
-| | |
-| --- | --- |
-| Store | 3.2 GB |
-| Time | 304 s, result `node_nix_store_verify_success 1` |
-| Read | 3.46 GB (about 11 MB/s) |
-| CPU | 120 s (the node's CPU 29% user, 39% system, 22% idle on average, the cluster included) |
-| I/O wait | 3% on average (before the 40 MB/s cap, which this run's 11 MB/s stayed under) |
-| Memory peak | 398 MB |
-
-It reads the whole store and hashes every file, so it scales with the store's size: a node's store grows with each
-release until the garbage collector runs. Production's NVMe disks read faster than the VMs' image files.
 ## CRDs
 
 Each environment applies only the CRDs it needs: those of the components it runs and those of the kinds its renders use

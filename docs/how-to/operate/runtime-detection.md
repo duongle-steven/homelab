@@ -83,4 +83,4 @@ a kernel bump. If `FalcoEventsDropped` fires on a busy node, raise the CPU limit
   `FalcoCriticalEvent`'s expression selects them.
 - **Testbed** (`TestbedFalco`, once by hand): Falco runs on the three NixOS nodes with the modern eBPF probe and reports
   a dropped binary. It is off the testbed's list: on its 2-vCPU VMs the probe more than doubled `k3s server`'s CPU
-  ([the measurement](../install/testbed.md#falco-one-measurement)).
+  ([the measurement](../../reference/measurements.md#falco-one-measurement)).

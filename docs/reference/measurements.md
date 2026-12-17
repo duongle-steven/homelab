@@ -128,3 +128,129 @@ Measured on GitHub's runner (the whole suite, `--apps all`):
 | 14i, 3 processes, shorter windows (2026-12-14; failed: three specs on rate limits and a sign-in) | 2802 s | 63 min |
 | 14i, 3 processes (2026-12-15; failed: TrivyOperator timed out after its 30 minutes) | 3596 s | 77 min |
 
+## Production hardware
+
+### Measured on the hardware (2026-11-11)
+
+Three HP EliteDesk Minis (one 800 G4, two 800 G3), one 256 GB NVMe each, on a TP-Link Archer C64:
+
+- **Install:** the three in parallel in about 3 minutes, from `nixie` waking them to the record, over the laptop's Wi-Fi.
+- **DNS** through the Archer (DoH): an NXDOMAIN and an AAAA-less name in 110–140 ms on the nodes, 60–110 ms in a pod.
+  Through `8.8.8.8` on UDP, the ISP modem's interception made the NXDOMAIN take 5 s.
+- **fio, etcd's pattern** (p99 fdatasync, budget 10 ms): `homelab-2` and `homelab-3` (Samsung MZAL8256HDJD) 5.1–5.7 ms;
+  `homelab-1` (SK hynix BC901) 10.7, 16.4 and 14.1 ms in three runs, over the budget every time. Its etcd's own WAL
+  fsync averaged about 4 times the others'. A finding for step 12b-2.
+- **fio on rook-data** (173.5 GB per node): about 2.5 GiB/s sequential write, 3 GiB/s sequential read, 185–210k random 4k
+  write IOPS and 260–277k random read IOPS on every node.
+- **kube-bench:** no finding outside `.cluster-scan-accepted.yaml`.
+- **The VIP:** the API answered through it 3–4 s after its holder powered off; Wake-on-LAN brought the node back in
+  2m43s (it tries the network first, finds no `nixie`, then boots its NVMe).
+- **A power cut** of the three nodes and the Archer together: every node booted by itself and the API answered at its
+  VIP 1m11s after it went. Data written before a cut is checked in 12b-2, with Ceph.
+
+### WireGuard between the nodes (2026-11-27)
+
+G12 (`docs/reference/architecture/networking.md`, "What crosses the LAN"): the three nodes reinstalled from VXLAN to
+flannel's `wireguard-native` as above, in about 7 minutes from the apply to three Ready nodes. `scripts/node-iperf
+production` (iperf3 between pods on `homelab-1` and `homelab-2`, 30 s with 4 streams each way), the same job before and
+after:
+
+| | VXLAN | WireGuard |
+| --- | --- | --- |
+| `homelab-2` to `homelab-1` | 810 Mbit/s | 792 Mbit/s |
+| `homelab-1` to `homelab-2` | 898 Mbit/s | 876 Mbit/s |
+| CPU busy, the two nodes | 11–14% | 14–17% |
+
+About 2% of the link and 3 points of CPU: the 1 GbE link, not the CPU, limits it here, unlike the testbed's VMs
+(below). Afterwards `NodePorts`, `NodeWireGuard`, `TestbedNodes`, `TestbedSecretsEncrypted` and
+`TestbedSeccomp` passed (`--labels proof --focus ...`); `TestbedCeph` and `NodeMeshAgents`, also in `proof`, need
+12b-2's Ceph and Istio and fail until then.
+
+## The testbed
+
+### Falco, one measurement
+
+Once, on layers 1 and 2 after `just testbed` (2026-11-10, 2 vCPUs, the nodes just upgraded and rebooted), with `system/falco` on
+the list; it is off the list since. `TestbedFalco` passed: the modern eBPF probe loaded on all three nodes and a dropped binary was
+reported. Then 10-minute windows, with Falco, without it, and with it again:
+
+| | With Falco (30 min) | Without Falco | Falco added again |
+| --- | --- | --- | --- |
+| k3s exits, leader changes | 0, 0 | 0, 0 | 1 exit (homelab-2), the API's VIP briefly gone |
+| API or lease errors (`deadline exceeded`) | 3, 12, 0 | 0, 0, 0 | |
+| Heartbeat warnings | 0, 30, 0 | 0, 4, 0 | |
+| `k3s server`'s CPU, of 2 vCPUs | 50–88% | 17–33% | load average 11–18 |
+| CPU idle in each node | 0–20% | 74–77% (one node 12%, Argo CD catching up) | |
+| WSL's lowest available | 2.18 GB | | |
+
+Falco itself used 7–12% CPU per node; the cost is the probe on every system call, which `k3s server` makes the most of. So the
+driver's proof on NixOS is this run, by hand: add `system/falco` to `system/argocd/values-testbed.yaml` on a branch, run `just
+testbed`, then `just test e2e --env testbed --labels falco`, and take it off again. Taking it off the list leaves it running:
+`root` keeps the resources of a path it drops (`preserveResourcesOnDeletion`), so delete them too (`kubectl -n argocd delete
+application falco`, `kubectl delete namespace falco`). 15h's upgrade found it still on the nodes, where it restarted kube-vip
+and lost the API's address during a drain. Production's nodes are larger; its own numbers come from `FalcoEventsDropped` and
+the nodes' load in the first days.
+
+### CloudNativePG, one measurement
+
+Once, not on the list and not in the mark (`just testbed-power --tests cut-postgres`, PowerCutPostgres, the operator rendered and applied by hand with its `PodMonitor`
+removed, an instance on each node, 2 vCPUs):
+
+| | |
+| --- | --- |
+| Result | pass: the same primary with the write after 4m20s, two replicas streaming after 5m37s |
+| k3s exits | 1, on one node, 49 s after its boot (below) |
+| CPU idle in each node, average over 15 minutes (lowest 0) | 10–30% |
+| I/O wait, average; highest | 0–3%; 21% |
+| MemAvailable in each node, lowest | 1.08–1.21 GB |
+| Disk, average per sample of about a minute | written 120–140 MB, read 330–890 MB |
+| WSL's lowest available | 1.69 GB |
+
+The nodes ran short of CPU, not of disk or memory, while everything restarted at once, and rode it out. No lease was lost: 12a-2's finding
+did not recur, so it says nothing about that and was not repeated at 4 vCPUs. k3s stopped itself twice across the two runs, both on one node shortly after a boot, and systemd restarted it: `failed to start
+networking: unable to initialize network policy controller: error getting node subnet` here, and in a first run (failed by a test reading stale status) a nil pointer in Flannel 0.28.4's
+`watchVXLANDevice`. Neither stopped the recovery; both go with k3s's own updates.
+
+### WireGuard between the nodes (G12)
+
+The nodes carry pod traffic through flannel's `wireguard-native` (`docs/reference/architecture/networking.md`, "What
+crosses the LAN"). Measured on 2026-11-27 at 4 vCPUs and 3 GB per VM, layers 1 and 2, WireGuard installed fresh from
+G12's branch the day before and its VMs started again two minutes apart, VXLAN installed fresh from `dev`; then twice
+`just testbed` with 30 minutes watched after each; then `scripts/ceph-fio testbed` (twice) and `scripts/node-iperf
+testbed`:
+
+| | VXLAN | WireGuard |
+| --- | --- | --- |
+| `just testbed`, twice | pass, pass | pass, pass (`NodeWireGuard` fixed between, below) |
+| k3s exits during the suites; in the 30 minutes after | 1 (one node); 0 | 0; 0 |
+| Ceph, 1 MiB sequential write | 25, 19 MiB/s | 14, 15 MiB/s |
+| Ceph, 1 MiB sequential read | 48, 42 MiB/s | 44, 37 MiB/s |
+| Ceph, 4 KiB random read and write | 171, 173 IOPS each | 114, 117 IOPS each |
+| Nodes' CPU busy during fio | 70–90% | 87–97% |
+| iperf3 pod to pod, 4 streams, each way | 1126, 859 Mbit/s | 180, 314 Mbit/s |
+| Nodes' CPU busy during iperf3 | 59–85% | 72–95% |
+
+The bar held on both. WireGuard costs about a third of Ceph's writes and random I/O, a tenth of its reads and most of a
+pod-to-pod stream here: the three VMs' 12 vCPUs share the workstation's 16 threads, and every packet is encrypted on
+that CPU, so the testbed is limited by CPU rather than by a link. It is a comparison only; the gate is on production's
+hardware (`docs/how-to/install/production/deployment.md`). In the first runs `NodeWireGuard` failed on the nodes started
+first: they kept a peer for a later node's previous key (flannel makes a new key at every boot and had not removed the
+old peer two hours later), with no allowed IPs; the spec now counts the peers that route, by each node's current key.
+
+### The store check, one measurement (G11)
+
+Each node runs `nix-store --verify --check-contents` weekly (`infra/_modules/metal/flake/profiles/node-patches.nix`,
+Sundays from 03:30, two hours apart per node, its reads capped at 40 MB/s, `Nice=19`; `docs/how-to/operate/alerts.md`). Measured once on 2026-11-27
+by `systemctl start nix-store-verify` on `homelab-2` (4 vCPUs, 3 GB), right after a fresh install with layers 1 and 2:
+
+| | |
+| --- | --- |
+| Store | 3.2 GB |
+| Time | 304 s, result `node_nix_store_verify_success 1` |
+| Read | 3.46 GB (about 11 MB/s) |
+| CPU | 120 s (the node's CPU 29% user, 39% system, 22% idle on average, the cluster included) |
+| I/O wait | 3% on average (before the 40 MB/s cap, which this run's 11 MB/s stayed under) |
+| Memory peak | 398 MB |
+
+It reads the whole store and hashes every file, so it scales with the store's size: a node's store grows with each
+release until the garbage collector runs. Production's NVMe disks read faster than the VMs' image files.
