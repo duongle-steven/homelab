@@ -122,6 +122,7 @@ nav:
     - tools/grafana.md
     - tools/kiali.md
     - tools/forgejo.md
+    - tools/zot.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
