@@ -296,7 +296,8 @@ Steps 3 to 6 each include the page-by-page review of the pages they touch.
 
 ## Step 16, recorded with its scope
 
-Testbed and production portability stays step 16. This step records its scope in the roadmap:
+Narrowed on 2026-12-17 by `docs/superpowers/specs/2026-12-17-portability-design.md`: the staging a guide, the outward
+features required, the repository's name and the DoT setting in `config.json`. The scope first recorded here was:
 - **The outward features become optional in `config.json`:** public path, tailnet, off-site backups, outside
   alerts. Today `just infra deploy production` requires Cloudflare, Tailscale, R2 and B2.
 - **A LAN-only cluster** issues its certificates from its own CA, as the sandbox does, or through another DNS

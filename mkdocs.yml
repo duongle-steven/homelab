@@ -228,6 +228,7 @@ nav:
       - reference/decisions/lan-dns-blocky.md
       - reference/decisions/node-traffic-encrypted.md
       - reference/decisions/tailnet-for-remote-access.md
+      - reference/decisions/outward-features-required.md
       - reference/decisions/openbao-behind-eso.md
       - reference/decisions/rotation-catalog.md
       - reference/decisions/kanidm-oidc.md

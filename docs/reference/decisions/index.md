@@ -37,6 +37,7 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Blocky for the LAN's names, strict DoT on the nodes](lan-dns-blocky.md): LAN names and filtering from Blocky; the nodes resolve over strict DoT.
 - [Traffic between nodes encrypted, and the nodes' cluster ports closed to others](node-traffic-encrypted.md): WireGuard between the nodes, their cluster ports closed to other devices.
 - [Remote access through Tailscale, managed by OpenTofu, until Headscale](tailnet-for-remote-access.md): Tailscale, configured by OpenTofu, until Headscale.
+- [The outward features stay required](outward-features-required.md): Cloudflare, Tailscale, R2 and B2 required; a fork changes providers by hand.
 
 ## Secrets
 

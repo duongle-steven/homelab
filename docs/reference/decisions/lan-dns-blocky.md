@@ -17,7 +17,8 @@ intercepts plain DNS on port 53. And names should not leave the home in plain te
   allowlist in git.
 - CoreDNS forwards the domain to Blocky's address; pods resolve through the node's resolver.
 - The nodes resolve over strict DoT on their own (systemd-resolved), never through Blocky, so the cluster starts
-  without the cluster.
+  without the cluster. A network that blocks port 853 sets `network.dns_over_tls` (`opportunistic` or `off`, with
+  `dns_servers`), and Blocky then leaves out its DoT upstreams.
 - The tailnet's split DNS sends the domain to Blocky.
 
 ## Alternatives considered
@@ -35,8 +36,7 @@ intercepts plain DNS on port 53. And names should not leave the home in plain te
 
 ## What would change it
 
-A router that serves DNS over TLS to the whole LAN (the network segmentation idea), or a network that blocks port 853
-(a setting, under portability).
+A router that serves DNS over TLS to the whole LAN (the network segmentation idea).
 
 ## Sources
 

@@ -64,3 +64,26 @@ func TestStagingExample(t *testing.T) {
 		return nil
 	}))
 }
+
+// Step 16 kept the outward features required (docs/superpowers/specs/2026-12-17-portability-design.md): no page
+// promises it makes them optional
+func TestNoPromiseOfStep16(t *testing.T) {
+	root := repo.Root()
+	require.NoError(t, filepath.WalkDir(filepath.Join(root, "docs"), func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == "superpowers" {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".md") {
+			return nil
+		}
+		body, err := os.ReadFile(path)
+		require.NoError(t, err)
+		for _, promise := range []string{"step 16 makes", "is step 16's", "step 16 (portability)"} {
+			assert.NotContains(t, string(body), promise, path)
+		}
+		return nil
+	}))
+}
