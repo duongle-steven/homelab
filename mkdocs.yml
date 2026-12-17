@@ -126,6 +126,7 @@ nav:
     - tools/argo-workflows.md
     - tools/kargo.md
     - tools/backstage.md
+    - tools/openbao.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
