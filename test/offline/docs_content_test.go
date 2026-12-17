@@ -160,6 +160,7 @@ var explanationAreas = []struct{ page, recordArea string }{
 	{"network-and-mesh.md", "Network"},
 	{"secrets.md", "Secrets"},
 	{"identity.md", "Identity"},
+	{"policy-and-security.md", "Security"},
 }
 
 // recordsByArea reads the decision records' index: its "## <area>" sections and the record files each links

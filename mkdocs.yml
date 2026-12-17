@@ -170,6 +170,7 @@ nav:
     - explanation/network-and-mesh.md
     - explanation/secrets.md
     - explanation/identity.md
+    - explanation/policy-and-security.md
     - explanation/testing.md
     - explanation/development-shell.md
     - explanation/pxe-boot.md
@@ -231,6 +232,7 @@ nav:
       - reference/generated/config.md
       - reference/generated/just.md
       - lab CLI: reference/generated/cli/lab.md
+    - reference/measurements.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

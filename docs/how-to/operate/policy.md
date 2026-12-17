@@ -1,6 +1,6 @@
 # Policy: Kyverno and Pod Security Admission
 
-Two layers keep workloads within the rules (step 15b, `docs/superpowers/specs/2026-10-27-policy-design.md`).
+Two layers keep workloads within the rules. Why they work this way: [Policy and security](../../explanation/policy-and-security.md#admission).
 
 - **Kyverno** (`system/kyverno`) applies the Pod Security Standards at **restricted**, plus two rules of this repository:
   every image is **pinned** (a tag other than `latest`, or a digest), and comes from an **allowed registry**
@@ -10,7 +10,7 @@ Two layers keep workloads within the rules (step 15b, `docs/superpowers/specs/20
   since the first release signed (v0.8.0); `verify-ci-images` audits until Kyverno can read zot (12b-3c).
 - **Pod Security Admission** (Kubernetes itself) enforces **baseline** on every managed namespace, and stays in force
   if Kyverno is down. Namespaces whose pods need the node are `privileged`: the mesh (`istio-system`), Ceph
-  (`rook-ceph`), `opentelemetry` (its agent), `monitoring-system` (node-exporter), the sandbox's `csi-hostpath`, and the VPN
+  (`rook-ceph`), `opentelemetry` (its agent), `monitoring-system` (node-exporter), `falco` (its probe), the sandbox's `csi-hostpath`, and the VPN
   routers (`tailscale`, `wireguard`). The labels come from Argo CD's ApplicationSets (`system/argocd/values.yaml`).
 
 ## Refused at admission, and when Kyverno is down
