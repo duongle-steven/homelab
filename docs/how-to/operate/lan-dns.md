@@ -31,7 +31,7 @@ modem intercepts every UDP/53 query leaving the LAN; TCP 853 (DoT) and 443 (DoH)
    it, so it would go out as plain UDP/53, which the modem intercepts exactly when Blocky is down.
 3. MagicDNS and override local DNS: on.
 
-`apps/tailscale` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
+`apps/tailscale.yaml` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
 router's tag: only the router itself is approved by hand, once per install
 ([VPN setup](../install/vpn-setup.md#tailscale-requires-third-party-account)).
 

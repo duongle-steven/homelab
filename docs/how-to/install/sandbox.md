@@ -106,7 +106,7 @@ If the tests cannot sign in as an account (its passkey was removed by hand, for 
 kubectl -n kanidm patch secret identity-test-credentials --type json -p '[{"op":"remove","path":"/data/dev-admin"}]'
 ```
 
-Group membership in the sandbox is declared in `platform/kanidm/values-dev.yaml`; people added by hand with `scripts/onboard-user` are removed from those groups on the next reconcile.
+Group membership in the sandbox (and the testbed) is declared in `platform/kanidm/values-local.yaml`; people added by hand with `scripts/onboard-user` are removed from those groups on the next reconcile.
 
 ## Make changes
 
