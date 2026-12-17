@@ -15,7 +15,8 @@ with passkeys only.
 - **People are not in git.** An admin creates each one with `scripts/onboard-user`, which prints a link where the
   person adds a passkey.
 
-It needs chapter 4's secrets (Kanidm's own) and chapter 3's Gateway (sign-in is a page at `auth.<domain>`). Every
+It needs chapter 3's Gateway (sign-in is a page at `auth.<domain>`) and cert-manager's certificate; kaniop generates
+Kanidm's own admin credentials, so it reads nothing from OpenBao. Every
 admin tool of the later chapters signs in through it.
 
 ## Where it lives

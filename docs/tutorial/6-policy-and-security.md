@@ -25,7 +25,8 @@ It needs chapter 2's Argo CD (the only way an exception gets in) and judges ever
 2. `system/kyverno/templates/images.yaml`: the two image rules, as Kyverno `ValidatingPolicy`s.
 3. `system/kyverno/templates/exception-admission.yaml`: who may create a `PolicyException`.
 4. An exception: `apps/excalidraw.yaml`'s `rawResources` (its image is nginx running as root).
-5. `system/argocd/values.yaml`'s `templatePatch`: the Pod Security label of each namespace.
+5. `system/argocd/values.yaml`: the Pod Security label of each namespace, `baseline` from the shared
+   `managedNamespaceMetadata` and `privileged` from the `templatePatch`.
 6. `scripts/check-policy`: the basic check, running the policies on every render.
 
 ## See it run
@@ -57,8 +58,8 @@ Two parts of this layer are in groups beyond the core. Falco: `just dev --tests 
 
 ??? question "Why are our images signed, when Kyverno already pins them?"
 
-    A pinned tag says which image, not who built it: a signature proves it came from this repository's workflow on
-    `master`. See [Our images signed and verified at admission](../reference/decisions/signed-images.md).
+    A pinned tag says which image, not who built it: a signature proves it came from this repository's own build
+    (GitHub Actions on `master`, or the in-cluster CI with OpenBao's key). See [Our images signed and verified at admission](../reference/decisions/signed-images.md).
 
 ??? question "Why does Falco only alert, and never block?"
 

@@ -2,8 +2,8 @@
 
 ## What this layer does
 
-Every password, token and key the cluster uses lives in OpenBao, and nowhere in git. A component never talks to
-OpenBao itself: External Secrets (ESO) reads the value and writes the Secret the component mounts.
+Every password, token and key the cluster uses lives in OpenBao, and nowhere in git, with one exception: Kanidm's
+OAuth2 client secrets (chapter 5). A component never talks to OpenBao itself: External Secrets (ESO) reads the value and writes the Secret the component mounts.
 
 - **OpenBao** (`platform/openbao`) keeps the values in its KV store `secret/`, each namespace in its own branch,
   `secret/<namespace>/`. It unseals itself with a key that OpenTofu made (`infra/<env>/openbao`), and configures its
@@ -11,10 +11,10 @@ OpenBao itself: External Secrets (ESO) reads the value and writes the Secret the
 - **A `SecretStore` `openbao` in every namespace** (`system/secret-store`) signs in to OpenBao as that namespace's
   service account, with OpenBao's role `apps`: it reads its own branch and nothing else.
 - **`ExternalSecret`s** name the keys to read and the Secret to write.
-- **Values come from three places:** random ones are generated in the cluster (`platform/generated-secrets`: a
-  generator and a `PushSecret` per value, written once to every namespace that reads it), OpenTofu's (Cloudflare's
-  tokens, the backup credentials) are pushed by `platform/infra-secrets`, and Kanidm's client secrets come from kaniop
-  (chapter 5).
+- **Values come from two places:** random ones are generated in the cluster (`platform/generated-secrets`: a
+  generator and a `PushSecret` per value, written once into the OpenBao branch of every namespace that reads it), and
+  OpenTofu's (Cloudflare's tokens, the backup credentials) are pushed by `platform/infra-secrets`. Kanidm's client
+  secrets never pass through OpenBao: kaniop writes them straight into each client's namespace (chapter 5).
 
 It needs chapter 2's Argo CD and chapter 3's mesh (ESO reaches OpenBao through it). Every later chapter's credentials
 come through it.
@@ -36,7 +36,7 @@ just dev --tests 'smoke'
 
 OpenBao, External Secrets and the generated secrets are in the core. The chapter's own specs, `just dev --tests
 'secrets'`, also check that the values reach their readers in other groups, so that run adds the groups
-`observability`, `git` and `ci` (about 6.9Gi of the sandbox's 8Gi): run it on a machine with room to spare.
+`metrics`, `observability`, `git` and `ci` (about 6.9Gi of the sandbox's 8Gi): run it on a machine with room to spare.
 
 The wall between namespaces is the spec `SecretsNamespaceBranches` (`test/e2e/secrets_test.go`): it signs in as one
 namespace and is refused another's branch. It runs commands inside OpenBao's pod, so it is named here rather than
@@ -58,8 +58,10 @@ copied as a command.
 
 ??? question "What happens if OpenBao's unseal key is lost?"
 
-    Everything OpenBao holds is lost with it: the key lives only in OpenTofu's encrypted state, and no root token or
-    recovery key exists. See [OpenBao behind External Secrets](../reference/decisions/openbao-behind-eso.md) and
+    Everything OpenBao holds is lost with it: besides the cluster's own Secret `openbao/openbao-unseal`, its only copy
+    is OpenTofu's encrypted state, and no root token or recovery key exists
+    ([Unsealing and configuration](../explanation/secrets.md#unsealing-and-configuration)). See
+    [OpenBao behind External Secrets](../reference/decisions/openbao-behind-eso.md) and
     [OpenTofu and Terragrunt](../reference/decisions/opentofu-and-terragrunt.md).
 
 Without a cluster:

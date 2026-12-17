@@ -29,7 +29,7 @@ var tutorialChapters = map[string]string{
 	"1-the-toolbox":        "smoke",
 	"2-gitops":             "argocd",
 	"3-network-and-mesh":   "egress || (gateway && !forgejo && !zot && !public)",
-	// The label secrets pulls groups observability, git and ci: its specs check consumers there
+	// The label secrets pulls groups metrics, observability, git and ci: its specs check consumers there
 	"4-secrets":             "smoke",
 	"5-identity":            "identity",
 	"6-policy-and-security": "policy",
