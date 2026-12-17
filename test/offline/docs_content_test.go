@@ -207,4 +207,16 @@ func TestExplanationAreas(t *testing.T) {
 		}
 		assert.True(t, linked, "explanation/%s links no record of %s", a.page, a.recordArea)
 	}
+	// Every area of the records' index has its page, and every record is linked from at least one Explanation page
+	assert.Len(t, explanationAreas, len(records), "an Explanation page per area of the decision records' index")
+	var all strings.Builder
+	for _, a := range explanationAreas {
+		body, _ := os.ReadFile(filepath.Join(root, "docs", "explanation", a.page))
+		all.Write(body)
+	}
+	for area, list := range records {
+		for _, record := range list {
+			assert.Contains(t, all.String(), "../reference/decisions/"+record, "record %s (%s) is linked from no Explanation page", record, area)
+		}
+	}
 }
