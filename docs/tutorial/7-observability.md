@@ -84,6 +84,6 @@ On your sandbox:
 
 ## Next
 
-8. Storage and backups: where the data lives and how it comes back. The whole picture of this chapter is
+[8. Storage and backups](8-storage-and-backups.md): where the data lives and how it comes back. The whole picture of this chapter is
 [Observability](../explanation/observability.md); the steps are in [Alerts](../how-to/operate/alerts.md),
 [Logs](../how-to/operate/logs.md) and [Traces](../how-to/operate/traces.md).

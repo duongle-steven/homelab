@@ -17,3 +17,4 @@ The chapters:
 5. [Identity](5-identity.md)
 6. [Policy and security](6-policy-and-security.md)
 7. [Observability](7-observability.md)
+8. [Storage and backups](8-storage-and-backups.md)

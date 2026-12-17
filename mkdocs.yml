@@ -137,6 +137,7 @@ nav:
     - tutorial/5-identity.md
     - tutorial/6-policy-and-security.md
     - tutorial/7-observability.md
+    - tutorial/8-storage-and-backups.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
