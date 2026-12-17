@@ -124,6 +124,7 @@ nav:
     - tools/forgejo.md
     - tools/zot.md
     - tools/argo-workflows.md
+    - tools/kargo.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
