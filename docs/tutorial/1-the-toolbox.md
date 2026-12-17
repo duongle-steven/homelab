@@ -91,5 +91,5 @@ On your sandbox:
 
 ## Next
 
-2. GitOps: how the repository becomes the cluster. Adding a command of your own:
+[2. GitOps](2-gitops.md): how the repository becomes the cluster. Adding a command of your own:
 [Add a lab command](../how-to/extend/add-a-lab-command.md).
