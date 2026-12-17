@@ -27,20 +27,12 @@ From the webhook to a signed image, and why the image is tagged only after its s
 Builds run with Buildah in their own user namespace under the seccomp profile `homelab/buildah.json`
 (`infra/_modules/metal/flake/seccomp`), unprivileged; `vfs` storage, so no layer cache between runs.
 
-## Who signs in
+## What a run may publish
 
-`https://ci.<domain>` (LAN only) signs people in with Kanidm:
-
-| Kanidm group      | In Argo's UI                                          |
-|-------------------|-------------------------------------------------------|
-| `homelab-admins`  | everything in namespace `ci`, the templates included  |
-| `homelab-editors` | runs, resubmits and reads Workflows and their logs    |
-| `homelab-users`   | reads Workflows and templates                         |
-| anyone else       | refused by Kanidm                                     |
-
-Forgejo's Kanidm login source also makes `homelab-admins` the owners of org `ci` and `homelab-editors` its team
-`developers` (create and push repositories). Whatever the UI or the API is asked, the controller runs only Workflows
-that reference the golden path's templates (`templateReferencing: Strict`).
+Who signs in to Argo's UI and what each group may do there: [Argo Workflows](../../tools/argo-workflows.md). Forgejo's
+Kanidm login source also makes `homelab-admins` the owners of org `ci` and `homelab-editors` its team `developers`
+(create and push repositories). Whatever the UI or the API is asked, the controller runs only Workflows that reference
+the golden path's templates (`templateReferencing: Strict`).
 
 Only Forgejo's events publish. A run started from the UI or the API (Submit on the template `pipeline`) builds and
 reports its status but never pushes or signs: the admission policy `ci-workflow-arguments` refuses `event=push` from
