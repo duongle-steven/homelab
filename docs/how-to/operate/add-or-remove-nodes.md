@@ -12,14 +12,16 @@ Add its details to the inventory:
 
 ```diff title="infra/production/metal/hosts.json"
  {
-   "homelab-1": {"ip": "192.168.1.110", "mac_address": "02:00:00:00:00:01"},
-   "homelab-2": {"ip": "192.168.1.111", "mac_address": "02:00:00:00:00:02"},
-   "homelab-3": {"ip": "192.168.1.112", "mac_address": "02:00:00:00:00:03"},
-+  "homelab-4": {"ip": "192.168.1.113", "mac_address": "02:00:00:00:00:04"},
+   "homelab-1": {"ip": "192.168.0.110", "mac_address": "02:00:00:00:00:01", "machine_id_hash": "…"},
+   "homelab-2": {"ip": "192.168.0.111", "mac_address": "02:00:00:00:00:02", "machine_id_hash": "…"},
+   "homelab-3": {"ip": "192.168.0.112", "mac_address": "02:00:00:00:00:03", "machine_id_hash": "…"},
++  "homelab-4": {"ip": "192.168.0.113", "mac_address": "02:00:00:00:00:04"},
  }
 ```
 
-Install the OS (`nixie`) and join the cluster (`lab cluster enroll`):
+A new machine gets only its address and MAC: `nixie` adds `machine_id_hash` once it installed it, and never installs a
+recorded machine again. The deploy first rebuilds the installed nodes with the new address (their firewall admits only
+the nodes), then installs the OS (`nixie`) and joins the cluster (`lab cluster enroll`):
 
 ```
 just infra deploy production
@@ -32,7 +34,6 @@ export KUBECONFIG="$PWD/infra/production/kubeconfig.yaml"
 kubectl get nodes
 ```
 
-That's it!
 
 ## Remove a node
 
@@ -68,15 +69,16 @@ Remove it from the inventory:
 
 ```diff title="infra/production/metal/hosts.json"
  {
-   "homelab-1": {"ip": "192.168.1.110", "mac_address": "02:00:00:00:00:01"},
-   "homelab-2": {"ip": "192.168.1.111", "mac_address": "02:00:00:00:00:02"},
-   "homelab-3": {"ip": "192.168.1.112", "mac_address": "02:00:00:00:00:03"},
--  "homelab-4": {"ip": "192.168.1.113", "mac_address": "02:00:00:00:00:04"},
+   "homelab-1": {"ip": "192.168.0.110", "mac_address": "02:00:00:00:00:01", "machine_id_hash": "…"},
+   "homelab-2": {"ip": "192.168.0.111", "mac_address": "02:00:00:00:00:02", "machine_id_hash": "…"},
+   "homelab-3": {"ip": "192.168.0.112", "mac_address": "02:00:00:00:00:03", "machine_id_hash": "…"},
+-  "homelab-4": {"ip": "192.168.0.113", "mac_address": "02:00:00:00:00:04", "machine_id_hash": "…"},
  }
 ```
 
 Reapply the environment with `just infra deploy production`.
-Don't replace the initializer with a fresh server in an existing cluster.
+Don't remove the initializer (`init_host` in `infra/production/cluster/config.json`) and add a fresh server in its
+place in an existing cluster: a fresh initializer starts a new cluster instead of joining.
 
 Optionally, after Ceph finishes recovering, clean up the removed node's OSD records using the [Rook guide](https://rook.io/docs/rook/latest/Storage-Configuration/Advanced/ceph-osd-mgmt/#remove-an-osd).
 

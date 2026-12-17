@@ -73,24 +73,9 @@ match (a value under `in` is a list). A process seen only on the workstation goe
 
 ## What it costs
 
-In the sandbox, Falco's pod was measured during a full suite on a fresh sandbox (`just dev-fresh`). Its requests in
-`values-local.yaml` are near the median and its limits about twice the peak (production keeps the chart's: 100m and
-512Mi requested, 1 core and 1Gi at most).
-
-| | Median | Peak | Request | Limit |
-|---|---|---|---|---|
-| Memory | 145Mi | 165Mi | 160Mi | 1Gi |
-| CPU | 0.036 core | 0.095 core | 40m | 200m |
-
-The memory limit is set by the start, not the run. Loading the modern probe, Linux 7.0's BPF verifier keeps its
-states in unreclaimable slab charged to Falco's pod: 544Mi at the peak on a GitHub runner's 7.0 kernel (82Mi once
-Falco runs), against about 165Mi on WSL's 6.18. The old 384Mi limit OOM-killed Falco at every start there, before it
-loaded (the OOM report's `slab_unreclaimable` and `bpf_prog_load` in its trace). The nodes run 7.0 too
-(`linuxPackages_latest`), and production's 1Gi is about twice that peak: measure it again on a kernel bump
-(`memory.peak` of the pod's cgroup).
-
-No event was dropped during that run, so `base_syscalls` stays at Falco's default. If `FalcoEventsDropped` fires on a
-busy node, raise the CPU limit first.
+Falco's measured CPU and memory, and why its memory limit is set by the start rather than the run:
+[Measurements and records](../../reference/measurements.md#falco). Measure again (`memory.peak` of the pod's cgroup) on
+a kernel bump. If `FalcoEventsDropped` fires on a busy node, raise the CPU limit first.
 
 ## What is proven where
 
@@ -98,7 +83,4 @@ busy node, raise the CPU limit first.
   `FalcoCriticalEvent`'s expression selects them.
 - **Testbed** (`TestbedFalco`, once by hand): Falco runs on the three NixOS nodes with the modern eBPF probe and reports
   a dropped binary. It is off the testbed's list: on its 2-vCPU VMs the probe more than doubled `k3s server`'s CPU
-  ([the measurement](../install/testbed.md#falco-one-measurement)).
-- **Production**: its own workloads (cloudflared, the VPN routers, jellyfin, Ceph's daemons, kube-vip) were
-  never watched. Review Falco's events in the first days after the first deploy, and accept each with its reason or fix
-  its cause.
+  ([the measurement](../../reference/measurements.md#falco-one-measurement)).

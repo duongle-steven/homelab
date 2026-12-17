@@ -1,7 +1,7 @@
 # Power
 
-The homelab comes back by itself after losing power, with nobody home. There is no UPS for now, so every outage is a sudden
-cut of every node, and that is the main path. Nothing runs on the cluster to recover from one.
+The homelab comes back by itself after losing power, with nobody home. Why it works this way (no UPS, the shutdown's
+marker): [Nodes and power](../../explanation/nodes-and-power.md#power).
 
 ## After an outage
 
@@ -12,8 +12,7 @@ The nodes boot, k3s and etcd form a cluster again, then Ceph and the mesh follow
 this takes about 3 minutes from the VMs starting, with only Ceph and the mesh on it. The whole platform takes longer: on the
 one-node sandbox a cut took from 5.5 to 23 minutes, the mesh's restart deadlock accounting for the slowest
 (`docs/reference/architecture/networking.md`), so wait that long before going home to look. Hardware has its own numbers: the
-testbed does not prove a real disk keeps what it acknowledged, so 12b prefers SSDs with power-loss protection and repeats the
-cut before real data.
+testbed's VMs do not prove a real disk keeps what it acknowledged.
 
 ## Turning the homelab off
 

@@ -2,7 +2,7 @@
 # (secret/<namespace>/generated/<name>, the only paths the writer reaches): a Password generator and a PushSecret
 # each (templates/), no Secret in this namespace. Readers use their namespace's SecretStore openbao. A value two
 # namespaces need is two destinations of one entry, written by the same push; a destination added later gets the
-# existing value by hand first (docs/explanation/secrets-management.md). Never rotated automatically.
+# existing value by hand first (docs/how-to/operate/secrets.md). Never rotated automatically.
 secrets:
   - name: forgejo.admin
     key: password

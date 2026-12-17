@@ -97,7 +97,7 @@ cosign verify ghcr.io/duongle-steven/homelab-lab@sha256:<digest> \
 cosign verify-attestation --type spdxjson <same arguments>
 ```
 
-Kyverno's `ImageValidatingPolicy` `verify-lab-image` (`system/kyverno/templates/lab-image-policy.yaml`, production
+Kyverno's `ImageValidatingPolicy` `verify-lab-image` (`system/kyverno/templates/signed-image-policies.yaml`, production
 only: the sandbox runs lab's image built from the checkout, unsigned) checks both for every pod running
 `ghcr.io/duongle-steven/homelab-lab`. Since the first release signed (v0.8.0) it refuses an image without them at
 admission, fail-closed like every other policy, on pods only (not their controllers), with Kubernetes' longest webhook

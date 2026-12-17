@@ -1,17 +1,18 @@
 # External resources
 
-!!! info
+Production uses a few services outside the home. `just infra deploy production` requires Cloudflare, Tailscale, R2
+and B2 today; making each one optional is step 16 (portability). See also the [alternatives](#alternatives) below.
 
-    These resources are optional, the homelab still works without them but will lack some features like trusted certificates and offsite backup
-
-Although I try to keep the amount of external resources to the minimum, there's still need for a few of them.
-Below is a list of external resources and why we need them (also see some [alternatives](#alternatives) below).
-
-| Provider        | Resource  | Purpose                                                                                                     |
-| --------        | --------  | -------                                                                                                     |
-| Cloudflare      | DNS       | DNS and [DNS-01 challenge](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) for certificates |
-| Cloudflare      | Tunnel    | Public services to the internet without port forwarding                                                     |
-| ntfy.sh         | Relay     | Instant push to iOS for the self-hosted ntfy (poll requests only, no message content)                       |
+| Provider | Resource | Purpose |
+| -------- | -------- | ------- |
+| Cloudflare | DNS | the domain's DNS, and the [DNS-01 challenge](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) for certificates |
+| Cloudflare | Tunnel | the public apps, with no port open at home |
+| Cloudflare | R2 | OpenTofu's state and the off-site backups |
+| Backblaze | B2 | the locked mirror of the backups |
+| Tailscale | tailnet | the LAN apps away from home |
+| 1Password | vault | production's credentials on the workstation, read by `scripts/with-secrets` |
+| Telegram | bot | the alerts' second path |
+| ntfy.sh | relay | instant push to iOS for the self-hosted ntfy (poll requests only, no message content) |
 
 ## Create credentials
 
@@ -23,7 +24,7 @@ You'll be asked to provide these credentials on first build.
 `homelab-tunnel.<domain>` (the name Gateway `public` points external-dns at) and two DNS tokens (cert-manager's DNS-01 challenge and external-dns), for the
 `domain` and `zone` in `infra/production/cluster/config.json`. Their secrets are the unit's sensitive output `secrets`
 (`infra/production/secrets` writes them into namespace `infra-secrets`, from where they reach OpenBao;
-[secrets management](../../../explanation/secrets-management.md#secrets-from-opentofu)).
+[Secrets from OpenTofu](../../operate/secrets.md#secrets-from-opentofu)).
 
 1. Buy a domain on Cloudflare, or [transfer it to Cloudflare](https://developers.cloudflare.com/registrar/get-started/transfer-domain-to-cloudflare); set `domain` and `zone` in `config.json`.
 2. Enable **Zero Trust** (any team name, the Free plan) so the account can create tunnels.
@@ -202,8 +203,7 @@ ntfy.sh's free relay.
 To avoid vendor lock-in, each external provider must have an equivalent alternative that is easy to replace:
 
 - Cloudflare DNS:
-    - Update cert-manager and external-dns to use a different provider
-    - [Alternate DNS setup](../../operate/alternate-dns-setup.md)
+    - Update cert-manager and external-dns to use a different provider (step 16 makes it a setting)
 - Cloudflare Tunnel:
     - Use port forwarding if it's available
     - Create a small VPS in the cloud and utilize Wireguard to route traffic via it

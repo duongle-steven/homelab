@@ -157,7 +157,9 @@ same second; the run again passed with the same token.
 | 28 | `ImageExposedSecret` for an app the sandbox never runs | its image carries upstream's self-signed TLS key for a port the app neither serves nor allows | accepted by path in `system/trivy-operator` with the reason (#191) |
 | 29 | A phone on the tailnet reached the router (through DERP) but no LAN page loaded | Tailscale chose legacy iptables, which the nodes' kernel lacks: its router config failed and the subnet routes had no SNAT, so the Gateway's replies left by the node's default route; `TailnetRouter` checked only the login and the routes | live: Application `tailscale`'s auto-sync off and `TS_DEBUG_FIREWALL_MODE=nftables` set on the Deployment; the phone then opened Argo CD and Glance; release 6: the same setting in `apps/tailscale.yaml` (#192), `TailnetRouter` failing on Tailscale's firewall health warning, then auto-sync back on |
 
-## Next
+## Next (as of 2026-12-12)
+
+Later releases are tags from `v0.8.0` on ([Releases](../how-to/operate/releases.md)); what was planned then:
 
 Release 6 with the router's nftables (29), then auto-sync back on for `tailscale`:
 `kubectl -n argocd patch application tailscale --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'`. healthchecks.io, the external dead man's switch, waits for real production

@@ -53,7 +53,7 @@ It creates the tag `vX.Y.Z-rc.N` and its prerelease in one call, with the notes 
 `cliff.toml`).
 
 The candidate tag starts `sandbox-rc` (`.github/workflows/sandbox-rc.yaml`): the whole suite in a fresh sandbox with
-every optional app (about 2h45m), one candidate at a time. On success its job `promote` tags `vX.Y.Z` on the same
+every optional app (about 1h40m to 2h30m in December 2026), one candidate at a time. On success its job `promote` tags `vX.Y.Z` on the same
 commit and publishes the GitHub Release, unless a newer candidate of the same version exists (it promotes itself) or
 the release does already.
 

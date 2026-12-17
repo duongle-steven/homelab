@@ -9,7 +9,7 @@ nix develop
 ## The nodes, the first time
 
 `infra/production/metal` installs the machines of `infra/production/metal/hosts.json` the first time (`nixie` wakes
-them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [PXE boot](../../../explanation/pxe-boot.md)),
+them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [Nodes and power](../../../explanation/nodes-and-power.md#installing-a-node)),
 joins them into one k3s cluster (`lab cluster enroll`), writes `infra/production/kubeconfig.yaml`, then upgrades nodes
 already installed in place, one at a time (`lab cluster upgrade`). Before the first run:
 
@@ -95,41 +95,10 @@ than switch, as G12 did on 2026-11-27:
 
 A cluster holding data is not reinstalled this way: its switch is designed and tested when one is needed.
 
-### Measured on the hardware (2026-11-11)
+### Measurements
 
-Three HP EliteDesk Minis (one 800 G4, two 800 G3), one 256 GB NVMe each, on a TP-Link Archer C64:
-
-- **Install:** the three in parallel in about 3 minutes, from `nixie` waking them to the record, over the laptop's Wi-Fi.
-- **DNS** through the Archer (DoH): an NXDOMAIN and an AAAA-less name in 110–140 ms on the nodes, 60–110 ms in a pod.
-  Through `8.8.8.8` on UDP, the ISP modem's interception made the NXDOMAIN take 5 s.
-- **fio, etcd's pattern** (p99 fdatasync, budget 10 ms): `homelab-2` and `homelab-3` (Samsung MZAL8256HDJD) 5.1–5.7 ms;
-  `homelab-1` (SK hynix BC901) 10.7, 16.4 and 14.1 ms in three runs, over the budget every time. Its etcd's own WAL
-  fsync averaged about 4 times the others'. A finding for step 12b-2.
-- **fio on rook-data** (173.5 GB per node): about 2.5 GiB/s sequential write, 3 GiB/s sequential read, 185–210k random 4k
-  write IOPS and 260–277k random read IOPS on every node.
-- **kube-bench:** no finding outside `.cluster-scan-accepted.yaml`.
-- **The VIP:** the API answered through it 3–4 s after its holder powered off; Wake-on-LAN brought the node back in
-  2m43s (it tries the network first, finds no `nixie`, then boots its NVMe).
-- **A power cut** of the three nodes and the Archer together: every node booted by itself and the API answered at its
-  VIP 1m11s after it went. Data written before a cut is checked in 12b-2, with Ceph.
-
-### WireGuard between the nodes (2026-11-27)
-
-G12 (`docs/reference/architecture/networking.md`, "What crosses the LAN"): the three nodes reinstalled from VXLAN to
-flannel's `wireguard-native` as above, in about 7 minutes from the apply to three Ready nodes. `scripts/node-iperf
-production` (iperf3 between pods on `homelab-1` and `homelab-2`, 30 s with 4 streams each way), the same job before and
-after:
-
-| | VXLAN | WireGuard |
-| --- | --- | --- |
-| `homelab-2` to `homelab-1` | 810 Mbit/s | 792 Mbit/s |
-| `homelab-1` to `homelab-2` | 898 Mbit/s | 876 Mbit/s |
-| CPU busy, the two nodes | 11–14% | 14–17% |
-
-About 2% of the link and 3 points of CPU: the 1 GbE link, not the CPU, limits it here, unlike the testbed's VMs
-(`docs/how-to/install/testbed.md`). Afterwards `NodePorts`, `NodeWireGuard`, `TestbedNodes`, `TestbedSecretsEncrypted` and
-`TestbedSeccomp` passed (`--labels proof --focus ...`); `TestbedCeph` and `NodeMeshAgents`, also in `proof`, need
-12b-2's Ceph and Istio and fail until then.
+The install, DNS, the disks, the VIP, a power cut and WireGuard between the nodes, measured on the hardware:
+[Measurements and records](../../../reference/measurements.md#production-hardware).
 
 ## Adding a node
 

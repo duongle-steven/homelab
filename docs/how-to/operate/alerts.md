@@ -1,5 +1,7 @@
 # Alerts
 
+How alerts are routed and why (the two paths, quiet hours, the heartbeat): [Observability](../../explanation/observability.md#how-an-alert-reaches-a-person).
+
 Alertmanager posts alerts to ntfy (`apps/ntfy.yaml`), topic `alerts`, published at `https://ntfy.<domain>` through the
 Cloudflare Tunnel. Nothing is readable or writable without a user: `phone` reads, `alerts` (Alertmanager) publishes.
 
@@ -35,7 +37,7 @@ the tailnet.
    [iOS](https://apps.apple.com/app/ntfy/id1625396347)).
 2. Settings → Users → add server `https://ntfy.<domain>`, user `phone`, password:
    `secret/ntfy/generated/phone-password`, property `password`, read from OpenBao with
-   [the admin role](../../explanation/secrets-management.md#reading-a-generated-value)
+   [the admin role](secrets.md#reading-a-generated-value)
 3. Subscribe to topic `alerts` on that server.
 
 iOS gets instant notifications through ntfy.sh, which only receives a poll request (a hash of the topic), never the

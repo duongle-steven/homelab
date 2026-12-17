@@ -98,7 +98,7 @@ What each group may do:
 
 Actual Budget admits only `homelab-budget`, paperless only `homelab-documents` (members of `homelab-admins` become paperless superusers), OpenCloud only `homelab-files` (members of `homelab-admins` get the Admin role, the others User).
 
-Argo CD and Grafana keep their local `admin` account, Forgejo its `forgejo_admin`; zot has a `ci` account for automation (password in OpenBao `secret/zot/generated/ci`; [reading it](../../explanation/secrets-management.md#reading-a-generated-value)).
+Argo CD and Grafana keep their local `admin` account, Forgejo its `forgejo_admin`; zot has a `ci` account for automation (password in OpenBao `secret/zot/generated/ci`; [reading it](../operate/secrets.md#reading-a-generated-value)).
 
 If the tests cannot sign in as an account (its passkey was removed by hand, for example), delete its entry and the next run enrols it again:
 
@@ -106,7 +106,7 @@ If the tests cannot sign in as an account (its passkey was removed by hand, for 
 kubectl -n kanidm patch secret identity-test-credentials --type json -p '[{"op":"remove","path":"/data/dev-admin"}]'
 ```
 
-Group membership in the sandbox is declared in `platform/kanidm/values-dev.yaml`; people added by hand with `scripts/onboard-user` are removed from those groups on the next reconcile.
+Group membership in the sandbox (and the testbed) is declared in `platform/kanidm/values-local.yaml`; people added by hand with `scripts/onboard-user` are removed from those groups on the next reconcile.
 
 ## Make changes
 

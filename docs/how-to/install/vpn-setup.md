@@ -1,8 +1,8 @@
 # VPN setup
 
-You can choose between [Tailscale](https://tailscale.com),
-[Wireguard](https://www.wireguard.com), or use both like me. I primarily use
-WireGuard but keep Tailscale as a backup for when the WireGuard server is down.
+The catalog has two: [Tailscale](https://tailscale.com), whose tailnet OpenTofu configures, and
+[WireGuard](https://www.wireguard.com), which needs a port forwarded to the home (behind a CGNAT, only step 13's VPS
+can give it one). Why the tailnet: [Network and mesh](../../explanation/network-and-mesh.md#from-outside-the-house).
 
 ## Tailscale (requires third-party account)
 
@@ -47,7 +47,7 @@ Next, configure port forwarding in your router for the WireGuard service.
 
 !!! example
 
-    Each router is different, here's mine for reference:
+    Each router is different; for example:
 
     - Protocol: `UDP`
     - Start Port: `51820`
@@ -60,12 +60,11 @@ The server's key pair comes from OpenTofu (`infra/production/secrets`): its priv
 OpenBao, and its public key, which every peer needs, is
 
 ```sh
-cd infra/production/secrets && terragrunt output -raw wireguard_public_key
+scripts/with-secrets terragrunt --working-dir infra/production/secrets output -raw wireguard_public_key
 ```
 
-I use `172.16.0.0/12` as the private IP range for WireGuard, but you can choose
-any private IP address range you prefer in `./apps/wireguard.yaml`. I
-also recommend removing my peers and adding your own.
+The tunnel uses `172.16.0.0/12` (the server is `172.16.0.1`); another private range works, set in
+`apps/wireguard.yaml`. Its peers carry placeholder public keys: replace each one with a real device's before use.
 
 ### Add a new device to the server
 
@@ -85,12 +84,11 @@ This will generate a private key and a public key, in that order. The private
 key must be saved in a secure password manager, and save the public key for the
 next step.
 
-Update the list of peers in `./apps/wireguard.yaml`, make sure you
-replace all of my peers with yours.
+Add the device to the list of peers in `apps/wireguard.yaml`, with its own tunnel address.
 
 !!! example
 
-    Example configuration for my phone:
+    A phone's entry:
 
     ```ini
     [Peer]
@@ -121,7 +119,7 @@ Replace placeholders with actual values and save as `wg0.conf`.
 
 !!! example
 
-    Example configuration for my phone:
+    The same phone's file:
 
     ```ini
     [Interface]

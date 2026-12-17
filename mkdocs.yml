@@ -2,6 +2,10 @@
 
 site_name: Homelab
 site_url: https://homelab.hoangduong.dev/
+# A link to a missing heading fails mkdocs build --strict (anchors are not checked by default)
+validation:
+  links:
+    anchors: warn
 # The design records (specs, plans, deferred minors) stay in the repository, off the site (docs/superpowers/README.md)
 exclude_docs: |
   superpowers/
@@ -45,17 +49,23 @@ plugins:
   # 18a-1 moved these pages: their old URLs keep working (test/offline/docs_paths_test.go)
   - redirects:
       redirect_maps:
-        concepts/certificate-management.md: explanation/certificate-management.md
+        concepts/certificate-management.md: explanation/network-and-mesh.md
         reference/architecture/decision-records.md: reference/decisions/index.md
-        concepts/development-shell.md: explanation/development-shell.md
-        concepts/pxe-boot.md: explanation/pxe-boot.md
-        concepts/secrets-management.md: explanation/secrets-management.md
+        explanation/certificate-management.md: explanation/network-and-mesh.md
+        explanation/pxe-boot.md: explanation/nodes-and-power.md
+        how-to/operate/alternate-dns-setup.md: how-to/operate/lan-dns.md
+        how-to/operate/expose-services-to-the-internet.md: how-to/operate/public-surface.md
+        explanation/secrets-management.md: explanation/secrets.md
+        concepts/development-shell.md: how-to/install/development-shell.md
+        explanation/development-shell.md: how-to/install/development-shell.md
+        concepts/pxe-boot.md: explanation/nodes-and-power.md
+        concepts/secrets-management.md: explanation/secrets.md
         concepts/testing.md: explanation/testing.md
         getting-started/user-onboarding.md: how-to/extend/onboard-a-user.md
         getting-started/vpn-setup.md: how-to/install/vpn-setup.md
         how-to-guides/add-or-remove-nodes.md: how-to/operate/add-or-remove-nodes.md
         how-to-guides/alerts.md: how-to/operate/alerts.md
-        how-to-guides/alternate-dns-setup.md: how-to/operate/alternate-dns-setup.md
+        how-to-guides/alternate-dns-setup.md: how-to/operate/lan-dns.md
         how-to-guides/app-delivery.md: how-to/operate/app-delivery.md
         how-to-guides/backstage.md: how-to/operate/backstage.md
         how-to-guides/backup-and-restore.md: how-to/operate/backup-and-restore.md
@@ -63,7 +73,7 @@ plugins:
         how-to-guides/ci.md: how-to/operate/ci.md
         how-to-guides/cluster-scan.md: how-to/operate/cluster-scan.md
         how-to-guides/deploy-to-forgejo.md: how-to/operate/deploy-to-forgejo.md
-        how-to-guides/expose-services-to-the-internet.md: how-to/operate/expose-services-to-the-internet.md
+        how-to-guides/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         how-to-guides/glance.md: how-to/operate/glance.md
         how-to-guides/in-cluster-ci.md: how-to/operate/in-cluster-ci.md
         how-to-guides/kiali.md: how-to/operate/kiali.md
@@ -88,7 +98,8 @@ plugins:
         installation/production/configuration.md: how-to/install/production/configuration.md
         installation/production/deployment.md: how-to/install/production/deployment.md
         installation/production/external-resources.md: how-to/install/production/external-resources.md
-        installation/production/first-deploy.md: how-to/install/production/first-deploy.md
+        installation/production/first-deploy.md: reference/first-deploy.md
+        how-to/install/production/first-deploy.md: reference/first-deploy.md
         installation/production/prerequisites.md: how-to/install/production/prerequisites.md
         installation/sandbox.md: how-to/install/sandbox.md
         installation/staging.md: how-to/install/staging.md
@@ -111,6 +122,7 @@ nav:
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
+      - how-to/install/development-shell.md
       - how-to/install/sandbox.md
       - how-to/install/testbed.md
       - how-to/install/staging.md
@@ -119,14 +131,20 @@ nav:
         - how-to/install/production/external-resources.md
         - how-to/install/production/configuration.md
         - how-to/install/production/deployment.md
-        - how-to/install/production/first-deploy.md
       - how-to/install/post-installation.md
       - how-to/install/vpn-setup.md
     - Operate:
-      - how-to/operate/sandbox-tests.md
-      - how-to/operate/ci.md
       - how-to/operate/releases.md
       - how-to/operate/deploy-to-forgejo.md
+      - how-to/operate/backup-and-restore.md
+      - how-to/operate/secrets-rotation.md
+      - how-to/operate/secrets.md
+      - how-to/operate/upgrade-kubernetes.md
+      - how-to/operate/power.md
+      - how-to/operate/add-or-remove-nodes.md
+      - how-to/operate/single-node-cluster-adjustments.md
+      - how-to/operate/sandbox-tests.md
+      - how-to/operate/ci.md
       - how-to/operate/renovate.md
       - how-to/operate/in-cluster-ci.md
       - how-to/operate/app-delivery.md
@@ -143,27 +161,27 @@ nav:
       - how-to/operate/supply-chain.md
       - how-to/operate/cluster-scan.md
       - how-to/operate/public-surface.md
-      - how-to/operate/expose-services-to-the-internet.md
       - how-to/operate/lan-dns.md
-      - how-to/operate/alternate-dns-setup.md
-      - how-to/operate/backup-and-restore.md
-      - how-to/operate/secrets-rotation.md
-      - how-to/operate/power.md
-      - how-to/operate/add-or-remove-nodes.md
-      - how-to/operate/single-node-cluster-adjustments.md
       - how-to/operate/media-management.md
     - Extend:
+      - how-to/extend/add-an-app.md
+      - how-to/extend/add-a-component.md
       - how-to/extend/onboard-a-user.md
       - how-to/extend/write-the-docs.md
     - Troubleshoot:
       - how-to/troubleshoot/pxe-boot.md
   - Explanation:
     - explanation/index.md
-    - explanation/secrets-management.md
-    - explanation/certificate-management.md
+    - explanation/gitops.md
+    - explanation/network-and-mesh.md
+    - explanation/secrets.md
+    - explanation/identity.md
+    - explanation/policy-and-security.md
+    - explanation/observability.md
+    - explanation/storage-and-backups.md
+    - explanation/ci-and-delivery.md
+    - explanation/nodes-and-power.md
     - explanation/testing.md
-    - explanation/development-shell.md
-    - explanation/pxe-boot.md
   - Reference:
     - Architecture:
       - reference/architecture/overview.md
@@ -222,6 +240,8 @@ nav:
       - reference/generated/config.md
       - reference/generated/just.md
       - lab CLI: reference/generated/cli/lab.md
+    - reference/measurements.md
+    - reference/first-deploy.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

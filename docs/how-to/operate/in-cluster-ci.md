@@ -8,31 +8,8 @@ is not one of them: its CI is GitHub Actions ([CI](ci.md)), and `ops/homelab` on
 
 ## How a push becomes an image
 
-```mermaid
-flowchart LR
-  push[push or pull request in org ci] -->|webhook, Bearer secret| es[EventSource forgejo]
-  es --> bus[EventBus JetStream] --> sensor[Sensor forgejo]
-  sensor -->|Workflow from template pipeline| wf[Workflow in namespace ci]
-  wf --> clone --> settings --> build
-  build -->|default branch only| sbom --> sign --> publish
-  wf -->|commit status ci/pipeline| forgejo[Forgejo]
-```
-
-- `lab infra forgejo sync` keeps org `ci`'s webhook (push and pull request events) pointing at the EventSource, with
-  `Authorization: Bearer` and the secret at `secret/ci/generated/webhook`; the EventSource refuses anything else, and
-  only Forgejo's pods may reach it (namespace `ci`'s `allow`).
-- The Sensor starts the template `pipeline` on a push to the default branch (not its deletion) and on a pull request
-  opened, updated or reopened. A push to another branch builds through its pull request only (once, under one status);
-  tags and other events start nothing.
-- Each run has its own volume, deleted with it. Steps: clone the commit as `ci-bot`, read `.ci.yaml`, build with
-  Buildah; on a push to the default branch also push the image to zot (under the tag `pending-signature`), make an
-  SPDX SBOM, sign the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role
-  `ci-signer`; the key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
-  (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
-  one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
-- The commit status `ci/pipeline` goes `pending`, then `success`, `failure` or `error`, linking the run's page.
-- Workflows stay a week; pods of steps that passed go at once, failed ones stay with their Workflow. Logs also reach
-  Loki, like every pod's.
+From the webhook to a signed image, and why the image is tagged only after its signature:
+[CI and delivery](../../explanation/ci-and-delivery.md#how-a-push-becomes-an-image).
 
 ## Bring a repository
 

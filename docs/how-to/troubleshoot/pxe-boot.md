@@ -3,17 +3,17 @@
 ## PXE server logs
 
 View the Nixie output in the terminal running `just infra deploy production` (or `just testbed`).
-To retry metal provisioning:
-
-```sh
-cd infra/production/metal
-terragrunt run apply
-```
+To retry the install, run the metal unit again as the [deployment guide](../install/production/deployment.md) does
+(with `HOMELAB_PXE_ADDRESS` while a machine is not yet recorded). A machine already recorded in `hosts.json` is never
+installed again: to reinstall one, remove its entry first. How the boot works: [Nodes and
+power](../../explanation/nodes-and-power.md#installing-a-node).
 
 ## Nodes not booting from the network
 
 - Plug a monitor and a keyboard to one of the bare metal node if possible to make the debugging process easier
-- Check if the controller (PXE server) is on the same subnet with bare metal nodes (sometimes Wifi will not work or conflict with wired Ethernet, try to turn it off)
+- Check that the machine running `nixie` is on the nodes' subnet. From WSL, Wi-Fi works once the Hyper-V firewall rules
+  let `nixie`'s ports in, and `nixie` binds the address in `HOMELAB_PXE_ADDRESS` (Docker's bridges may otherwise take the
+  broadcasts)
 - Check if bare metal nodes are configured to boot from the network
 - Check if Wake-on-LAN is enabled
 - Check the controller's firewall config to make sure that the following ports are open:

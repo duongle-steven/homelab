@@ -1,6 +1,6 @@
 # Configuration
 
-Open the [development shell](../../../explanation/development-shell.md), which includes all the tools needed:
+Open the [development shell](../development-shell.md), which includes all the tools needed:
 
 ```sh
 nix develop

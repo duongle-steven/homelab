@@ -27,7 +27,7 @@ openbao:
       enabled: true
       # The chart passes this through Helm's tpl: OpenBao's own template (policy apps) is wrapped in {{` `}}.
       # Self-initialisation runs once, on an empty storage; changing it later needs the admin role
-      # (docs/explanation/secrets-management.md). HOSTNAME is replaced by the pod name at start.
+      # (docs/explanation/secrets.md). HOSTNAME is replaced by the pod name at start.
       config: |
         ui = false
         disable_mlock = true

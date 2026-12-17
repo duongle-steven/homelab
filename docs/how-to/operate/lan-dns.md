@@ -1,25 +1,9 @@
 # LAN DNS
 
-How the homelab's names resolve, for whom, and what to set by hand. The design and its reasons:
-`docs/superpowers/specs/2026-11-28-lan-dns-design.md`.
+What to set by hand so the homelab's names resolve, and what to do when they do not.
 
-## Who asks whom
-
-| Who | Asks | For the LAN apps' names | For everything else |
-|---|---|---|---|
-| The nodes | their own systemd-resolved, DNS over TLS | the hosts file (`registry.<domain>` only) | Quad9 and Cloudflare's `1.1.1.2`, strict DoT |
-| Pods | k3s's CoreDNS | forwarded to Blocky's VIP | the node's resolved (on the node's own address), so DoT |
-| Devices on the tailnet | Tailscale's DNS (MagicDNS) | split DNS: Blocky only | Blocky and Mullvad `194.242.2.4` (DoH) |
-| The workstation | Windows' DNS client | NRPT rule: Blocky | Windows' own DoH |
-| The family's devices (`192.168.1.x`) | the ISP modem, or their Private DNS | not reachable from there | the modem, or AdGuard DNS when set |
-
-Blocky (`system/blocky`) runs two replicas on different nodes behind its own VIP (`service_vips.dns` in
-`infra/<env>/cluster/config.json`, `192.168.0.4` in production). It answers the LAN apps' names with the LAN
-Gateway's VIP, blocks ads, trackers and malware (Hagezi Pro), and sends every other name, the public apps' (`www.`,
-`draw.`, `ntfy.`) included, to Quad9 and Cloudflare over DoT and DoH. It keeps no query log.
-
-The nodes never ask Blocky: a node that needed the cluster's DNS to start the cluster would never boot. The ISP's
-modem intercepts every UDP/53 query leaving the LAN; TCP 853 (DoT) and 443 (DoH) pass it.
+Who asks whom for which names, and why the nodes never ask Blocky: [Network and mesh](../../explanation/network-and-mesh.md#names).
+Blocky's VIP is `service_vips.dns` in `infra/<env>/cluster/config.json` (`192.168.0.4` in production).
 
 ## The tailnet (OpenTofu)
 
@@ -31,7 +15,7 @@ modem intercepts every UDP/53 query leaving the LAN; TCP 853 (DoT) and 443 (DoH)
    it, so it would go out as plain UDP/53, which the modem intercepts exactly when Blocky is down.
 3. MagicDNS and override local DNS: on.
 
-`apps/tailscale` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
+`apps/tailscale.yaml` advertises Blocky's VIP beside the Gateway's, and the tailnet's policy approves both routes for the
 router's tag: only the router itself is approved by hand, once per install
 ([VPN setup](../install/vpn-setup.md#tailscale-requires-third-party-account)).
 

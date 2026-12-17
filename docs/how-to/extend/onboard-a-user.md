@@ -1,5 +1,7 @@
 # User onboarding
 
+How groups, clients and passkeys fit together: [Identity](../../explanation/identity.md).
+
 ## Where everything is
 
 Every app is at `https://<name>.<domain>` (the `domain` of `infra/<env>/cluster/config.json`), reachable only on the
@@ -59,7 +61,7 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
 
     - [ ] [Docker](https://docs.docker.com/engine/install)
     - [ ] [Nix](https://nixos.org/download) and [direnv](https://direnv.net) (optional, but highly recommended)
-    - [ ] [Lens](https://k8slens.dev) (optional, you can use the included `kubectl` or `k9s` command in the tools container)
+    - [ ] [Lens](https://k8slens.dev) (optional: the dev shell has `kubectl` and `k9s`)
 
 === "For admin"
 
