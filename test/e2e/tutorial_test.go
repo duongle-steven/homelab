@@ -64,3 +64,15 @@ var _ = Describe("TutorialIdentity", Label("sandbox", "tutorial", "identity"), f
 var _ = Describe("TutorialPolicy", Label("sandbox", "tutorial", "policy"), func() {
 	tutorialChecks("6-policy-and-security")
 })
+
+var _ = Describe("TutorialObservability", Label("sandbox", "tutorial", "monitoring", "logs"), func() {
+	tutorialChecks("7-observability")
+})
+
+var _ = Describe("TutorialStorage", Label("sandbox", "tutorial", "storage"), func() {
+	tutorialChecks("8-storage-and-backups")
+})
+
+var _ = Describe("TutorialCI", Label("sandbox", "tutorial", "ci"), func() {
+	tutorialChecks("9-ci-and-delivery")
+})

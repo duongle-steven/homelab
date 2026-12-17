@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,25 @@ var tutorialChapters = map[string]string{
 	"4-secrets":             "smoke",
 	"5-identity":            "identity",
 	"6-policy-and-security": "policy",
+	// Beyond the core (the spec: only chapters 1 to 6 share it): each page names the groups its filter deploys
+	"7-observability":       "monitoring || logs",
+	"8-storage-and-backups": "storage",
+	"9-ci-and-delivery":     "ci",
+}
+
+// coreChapter: chapters 0 to 6 build the core only
+func coreChapter(chapter string) bool {
+	n, err := strconv.Atoi(strings.SplitN(chapter, "-", 2)[0])
+	return err == nil && n <= 6
+}
+
+// tutorialGroups: the deploy groups beyond the core that a chapter's filter builds
+func tutorialGroups(t *testing.T, filter string) []string {
+	cmd := exec.Command("go", "run", "./cmd/lab", "test", "scope", "--groups", "--tests", filter)
+	cmd.Dir = filepath.Join(repo.Root(), "cli")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	return strings.Fields(string(out))
 }
 
 // Every offline snippet runs and shows what its page says it shows
@@ -251,11 +271,27 @@ func TestScopesSkipDocs(t *testing.T) {
 // smallest machine Requirements allows runs it, and a label added to a spec cannot quietly grow it
 func TestTutorialChaptersCoreOnly(t *testing.T) {
 	for chapter, filter := range tutorialChapters {
-		cmd := exec.Command("go", "run", "./cmd/lab", "test", "scope", "--groups", "--tests", filter)
-		cmd.Dir = filepath.Join(repo.Root(), "cli")
-		out, err := cmd.CombinedOutput()
-		require.NoError(t, err, string(out))
-		assert.Empty(t, strings.TrimSpace(string(out)), "%s: %q deploys groups beyond the core", chapter, filter)
+		if coreChapter(chapter) {
+			assert.Empty(t, tutorialGroups(t, filter), "%s: %q deploys groups beyond the core", chapter, filter)
+		}
+	}
+}
+
+// A chapter beyond the core names, on its page, every group its filter deploys: the reader sees the cost first
+func TestTutorialChaptersNameTheirGroups(t *testing.T) {
+	for chapter, filter := range tutorialChapters {
+		if coreChapter(chapter) {
+			continue
+		}
+		page, err := os.ReadFile(filepath.Join(repo.Root(), "docs", "tutorial", chapter+".md"))
+		if !assert.NoError(t, err, chapter) {
+			continue
+		}
+		groups := tutorialGroups(t, filter)
+		assert.NotEmpty(t, groups, "%s: %q builds the core only: list it with chapters 0 to 6", chapter, filter)
+		for _, g := range groups {
+			assert.Contains(t, string(page), "`"+g+"`", "%s: the page does not name group %s", chapter, g)
+		}
 	}
 }
 

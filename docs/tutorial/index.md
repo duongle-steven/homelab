@@ -16,3 +16,4 @@ The chapters:
 4. [Secrets](4-secrets.md)
 5. [Identity](5-identity.md)
 6. [Policy and security](6-policy-and-security.md)
+7. [Observability](7-observability.md)

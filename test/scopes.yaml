@@ -115,6 +115,7 @@ labels:
   - kargo
   - blog
   - tutorial
+  - storage
   - grafana
   - zot
   - actual-budget
@@ -129,7 +130,7 @@ labels:
 always: smoke
 # Each runs by itself after the main run, in this order (#78)
 alone: [backup-restore, node-power-cut, node-restart, rotation]
-full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation || tutorial
+full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation || tutorial || storage
 # What every sandbox runs, and the groups of components it deploys only when a run needs them
 # (docs/superpowers/specs/2026-11-20-sandbox-groups-design.md): a group goes in when a selected spec carries one of
 # its labels, when the branch changes one of its components, or when a deployed group needs it. Every label a sandbox
@@ -200,7 +201,8 @@ deployGroups:
     memory: 200Mi
     components: [system/velero, platform/secrets-rotation]
     needs: [git, ntfy]
-    labels: [backup-restore, rotation]
+    # storage: the tutorial's chapter 8 reads Velero's schedules
+    labels: [backup-restore, rotation, storage]
   # NodePowerCut checks Forgejo's data after the cut; SecretsGeneratedOnlyInOpenBao reads its Secrets
   git:
     memory: 350Mi
@@ -281,6 +283,12 @@ groups:
     tests: (identity) && tutorial
   - paths: [docs/tutorial/checks/6-policy-and-security/**]
     tests: (policy) && tutorial
+  - paths: [docs/tutorial/checks/7-observability/**]
+    tests: (monitoring || logs) && tutorial
+  - paths: [docs/tutorial/checks/8-storage-and-backups/**]
+    tests: (storage) && tutorial
+  - paths: [docs/tutorial/checks/9-ci-and-delivery/**]
+    tests: (ci) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full

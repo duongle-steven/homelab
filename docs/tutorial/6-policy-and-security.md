@@ -97,6 +97,5 @@ On your sandbox:
 
 ## Next
 
-The next chapters (observability, storage and backups, CI and delivery) come with the tutorial's third part; until
-then, the whole picture of this one is [Policy and security](../explanation/policy-and-security.md), and the steps
+[7. Observability](7-observability.md): what the homelab measures, logs and traces. The whole picture of this one is [Policy and security](../explanation/policy-and-security.md), and the steps
 (an exception, a refused pod) are in [Policy](../how-to/operate/policy.md).
