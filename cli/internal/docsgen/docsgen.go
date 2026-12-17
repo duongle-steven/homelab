@@ -1,5 +1,5 @@
 // Package docsgen writes the Reference pages generated from the repository (docs/reference/generated/): the alerts,
-// the lab CLI, the just recipes, the secrets and config.json (docs/superpowers/specs/2026-12-16-docs-design.md,
+// the lab CLI, the just recipes, the scripts, the secrets and config.json (docs/superpowers/specs/2026-12-16-docs-design.md,
 // "Generated reference"). lab docs check, the basic check docs-generated, fails when a checked-in page differs.
 package docsgen
 
@@ -29,7 +29,7 @@ type Page struct {
 type Generator func(root string) ([]Page, error)
 
 // Generators are every page's generator; the lab command adds the CLI's, which needs the command tree
-var Generators = []Generator{Alerts, Config, Just, Secrets}
+var Generators = []Generator{Alerts, Config, Just, Scripts, Secrets}
 
 func pages(root string) (map[string][]byte, error) {
 	out := map[string][]byte{}

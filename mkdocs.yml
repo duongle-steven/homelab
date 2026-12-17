@@ -249,6 +249,7 @@ nav:
       - reference/generated/secrets.md
       - reference/generated/config.md
       - reference/generated/just.md
+      - reference/generated/scripts.md
       - lab CLI: reference/generated/cli/lab.md
     - reference/measurements.md
     - reference/first-deploy.md

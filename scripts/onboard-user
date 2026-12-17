@@ -1,4 +1,5 @@
 #!/bin/sh
+# Creates a person in Kanidm with a role group and optional access groups, and prints their passkey enrolment link.
 # Usage: scripts/onboard-user <username> <fullname> <mail> <admins|editors|users> [budget] [documents] [files]
 #        scripts/onboard-user --reset <username>   (a new credential reset link, e.g. after a lost passkey)
 # For a person who already exists it only adds the groups (fullname and mail are kept, no reset link): run it again to

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Prints a WireGuard peer's QR code and configuration from the wireguard app's pod.
+# Usage: ENV=<sandbox|testbed|production> scripts/get-wireguard-config <peer>
 
 set -eu
 

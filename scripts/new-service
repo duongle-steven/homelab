@@ -1,4 +1,7 @@
 #!/bin/sh
+# Scaffolds an empty wrapper chart in apps/<name>/ (Chart.yaml, values.yaml). Apps are app-template values files
+# now (apps/<name>.yaml, docs/how-to/extend/add-an-app.md), so this predates them.
+# Usage: scripts/new-service <name>
 
 mkdir -p "apps/${1}"
 

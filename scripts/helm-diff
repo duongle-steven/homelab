@@ -1,4 +1,8 @@
 #!/usr/bin/env python
+"""Compares the Helm charts under a directory between two branches of a repository, rendering each.
+
+Usage: scripts/helm-diff --repository <url> --source <branch> --target <branch> --subpath <dir>
+"""
 
 from argparse import ArgumentParser
 from glob import glob

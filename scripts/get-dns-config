@@ -1,4 +1,6 @@
 #!/bin/sh
+# Prints each route's host name with the address of the Gateway it is attached to, one line per host name.
+# Usage: ENV=<sandbox|testbed|production> scripts/get-dns-config
 
 # The environment is named, never assumed: ENV=sandbox|testbed|production, or KUBECONFIG
 export KUBECONFIG="${KUBECONFIG:-$(dirname "$0")/../infra/${ENV:?set ENV=sandbox, testbed or production (or KUBECONFIG)}/kubeconfig.yaml}"
