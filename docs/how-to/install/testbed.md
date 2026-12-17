@@ -36,7 +36,7 @@ It force-pushes the commit you are on to GitHub branch `testbed`, which the test
    `infra/testbed/metal/hosts.json`) and three VMs (`homelab-1..3`: 3 GB, 4 vCPUs (3.5 GB and 2 until 2026-11-25, see [CRDs](#crds)), UEFI, a sparse 100 GB raw disk,
    `cache=unsafe`, safe against `virsh destroy`: only a crash of WSL itself loses data)
 2. `metal`: `nixie` boots the VMs it has not installed from the network, one at a time, and installs them with
-   `nixos-anywhere` ([PXE boot](../../explanation/pxe-boot.md)); `scripts/testbed-wake` turns its Wake-on-LAN into a power cycle
+   `nixos-anywhere` ([Nodes and power](../../explanation/nodes-and-power.md#installing-a-node)); `scripts/testbed-wake` turns its Wake-on-LAN into a power cycle
    of the VM. Then `lab cluster enroll` joins them (the first, `init_host`, starts the cluster), `lab cluster kubeconfig`
    writes `infra/testbed/kubeconfig.yaml`, and `lab cluster upgrade` rebuilds the nodes already installed whose system
    differs from the flake's, one at a time

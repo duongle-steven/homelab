@@ -164,6 +164,7 @@ var explanationAreas = []struct{ page, recordArea string }{
 	{"observability.md", "Observability"},
 	{"storage-and-backups.md", "Storage"},
 	{"ci-and-delivery.md", "CI and delivery"},
+	{"nodes-and-power.md", "Nodes"},
 }
 
 // recordsByArea reads the decision records' index: its "## <area>" sections and the record files each links

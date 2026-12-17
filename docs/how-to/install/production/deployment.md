@@ -9,7 +9,7 @@ nix develop
 ## The nodes, the first time
 
 `infra/production/metal` installs the machines of `infra/production/metal/hosts.json` the first time (`nixie` wakes
-them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [PXE boot](../../../explanation/pxe-boot.md)),
+them by Wake-on-LAN, boots them from the network and installs each with `nixos-anywhere`; [Nodes and power](../../../explanation/nodes-and-power.md#installing-a-node)),
 joins them into one k3s cluster (`lab cluster enroll`), writes `infra/production/kubeconfig.yaml`, then upgrades nodes
 already installed in place, one at a time (`lab cluster upgrade`). Before the first run:
 

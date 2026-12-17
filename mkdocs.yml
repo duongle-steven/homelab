@@ -52,11 +52,12 @@ plugins:
         concepts/certificate-management.md: explanation/network-and-mesh.md
         reference/architecture/decision-records.md: reference/decisions/index.md
         explanation/certificate-management.md: explanation/network-and-mesh.md
+        explanation/pxe-boot.md: explanation/nodes-and-power.md
         how-to/operate/alternate-dns-setup.md: how-to/operate/lan-dns.md
         how-to/operate/expose-services-to-the-internet.md: how-to/operate/public-surface.md
         explanation/secrets-management.md: explanation/secrets.md
         concepts/development-shell.md: explanation/development-shell.md
-        concepts/pxe-boot.md: explanation/pxe-boot.md
+        concepts/pxe-boot.md: explanation/nodes-and-power.md
         concepts/secrets-management.md: explanation/secrets.md
         concepts/testing.md: explanation/testing.md
         getting-started/user-onboarding.md: how-to/extend/onboard-a-user.md
@@ -157,6 +158,7 @@ nav:
       - how-to/operate/secrets-rotation.md
       - how-to/operate/power.md
       - how-to/operate/add-or-remove-nodes.md
+      - how-to/operate/upgrade-kubernetes.md
       - how-to/operate/single-node-cluster-adjustments.md
       - how-to/operate/media-management.md
     - Extend:
@@ -174,9 +176,9 @@ nav:
     - explanation/observability.md
     - explanation/storage-and-backups.md
     - explanation/ci-and-delivery.md
+    - explanation/nodes-and-power.md
     - explanation/testing.md
     - explanation/development-shell.md
-    - explanation/pxe-boot.md
   - Reference:
     - Architecture:
       - reference/architecture/overview.md
