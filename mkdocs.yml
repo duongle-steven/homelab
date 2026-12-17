@@ -129,6 +129,7 @@ nav:
     - tools/openbao.md
   - Tutorial:
     - tutorial/index.md
+    - tutorial/0-build-your-sandbox.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
