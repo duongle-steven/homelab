@@ -172,6 +172,7 @@ nav:
     - explanation/identity.md
     - explanation/policy-and-security.md
     - explanation/observability.md
+    - explanation/storage-and-backups.md
     - explanation/testing.md
     - explanation/development-shell.md
     - explanation/pxe-boot.md

@@ -2,8 +2,8 @@
 
 !!! danger
 
-    This is not officially supported and I don't regularly test it,
-    I highly recommend using multiple nodes.
+    This repository never tests a single node in production: run three nodes. Ceph's replicas are what keep the
+    data when a disk dies ([Storage and backups](../../explanation/storage-and-backups.md#three-layers)).
 
     Using a single node could lead to data loss unless your backup strategy is rock solid,
     make sure you are **ABSOLUTELY CERTAIN** this is what you want.

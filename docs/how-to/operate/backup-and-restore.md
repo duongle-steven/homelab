@@ -4,41 +4,16 @@ Git rebuilds every resource of the cluster: Argo CD applies it all from the repo
 OpenBao's unseal key) is already on R2, encrypted. What git cannot rebuild is the data in the volumes, and that is
 what backups hold, never Kubernetes resources.
 
-## Three layers
+The three layers (Ceph's replicas, hourly local snapshots, off-site copies) and which volumes each covers:
+[Storage and backups](../../explanation/storage-and-backups.md#three-layers).
 
-| Layer | Where | Covers | Does not cover |
-|---|---|---|---|
-| Ceph's replicas | the nodes' disks | power loss, a sudden shutdown, one disk or node lost | a deletion or corruption (copied to every replica) |
-| Hourly local snapshots, kept 48 hours | Ceph, on the nodes | a deletion, corruption, a failed upgrade: back one hour | losing several nodes or Ceph itself, new hardware |
-| Off-site copies, the newest 30 kept | R2 bucket `homelab-production-backup` | losing every node, new hardware | losing R2 or the state passphrase |
+## Adding a volume
 
-- **Switching the nodes off or losing power** only restarts the cluster that exists: nothing is restored.
-- **Local snapshots** are `VolumeSnapshot`s taken by the CronJob `velero/snapshots`. Taking them and restoring from
-  them needs no internet.
-- **Off-site copies** are Velero's (`system/velero`): CSI snapshots moved into a Kopia repository (deduplicated,
-  compressed, encrypted with a password from OpenTofu) on R2.
-
-## Which volumes
-
-Every volume claim declares its group with the label `homelab/backup` (`scripts/check-backup-groups` fails the basic
-checks otherwise):
-
-| Group | Volumes | Off-site |
-|---|---|---|
-| `daily` | OpenBao (its hourly raft snapshot, `openbao-snapshots`), Kanidm, Forgejo (`forgejo-data` and PostgreSQL `forgejo-db`), ntfy, Matrix (tuwunel's database) | every day at 02:00 |
-| `manual` | Actual Budget, paperless, OpenCloud | only with `lab backup push <app>` |
-| `none` | zot, Loki, jellyfin, everything else | never: rebuilt or downloaded again |
-
-Both `daily` and `manual` get local snapshots.
-
-To add a volume:
+Every volume claim declares its group (`daily`, `manual` or `none`) with the label `homelab/backup`; what
+each group means: [Storage and backups](../../explanation/storage-and-backups.md#which-volumes). To add a volume:
 
 1. Label its claim (in an app file `persistence.<name>.labels`, or the chart's PVC labels).
 2. Add it to `EXPECTED` in `scripts/check-backup-groups` (claims it does not name must be `none`).
-
-A database's volume is copied as it is: PostgreSQL and SQLite recover from a crash-consistent snapshot. Forgejo's two
-volumes come from the same run, snapshotted one right after the other. A few seconds between them can leave Forgejo
-slightly behind its repositories, which `forgejo doctor check --all --fix` repairs.
 
 ## lab backup
 
@@ -99,6 +74,9 @@ lab backup restore forgejo --from offsite                    # the newest off-si
 5. Resumes the sync, then waits for Argo CD to report the app Synced and Healthy.
 
 If a step fails, the app stays paused and stopped, and the error says so. Fix the cause and run the same command again.
+
+After restoring Forgejo, run `kubectl -n forgejo exec deploy/forgejo -- forgejo doctor check --all --fix`: its two
+volumes' snapshots may be a few seconds apart.
 
 After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kanidm-admin-passwords` and every
 `*-kanidm-oauth2-credentials`), so kaniop writes them again from the restored data, and it restarts their readers.
