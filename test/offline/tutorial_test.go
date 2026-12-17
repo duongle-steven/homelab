@@ -169,4 +169,3 @@ func TestScopesSkipDocs(t *testing.T) {
 		assert.Equal(t, []string{"(" + filter + ") && tutorial"}, tests, "%s", file)
 	}
 }
-
