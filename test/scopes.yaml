@@ -17,7 +17,17 @@ skip:
   # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
   - scripts/sandbox-remove-namespaces
   - scripts/sandbox-drop-groups
-  - docs/**
+  # The docs, but the tutorial's sandbox snippets: each runs its chapter's spec (groups, below)
+  - docs/*.md
+  - docs/apps/**
+  - docs/tools/**
+  - docs/how-to/**
+  - docs/explanation/**
+  - docs/reference/**
+  - docs/superpowers/**
+  - docs/tutorial/*.md
+  # Run by test/offline/tutorial_test.go
+  - docs/tutorial/checks/*/offline-*.sh
   - "**/*.md"
   - mkdocs.yml
   - LICENSE.md
@@ -103,6 +113,7 @@ labels:
   - delivery
   - kargo
   - blog
+  - tutorial
   - grafana
   - zot
   - actual-budget
@@ -117,7 +128,7 @@ labels:
 always: smoke
 # Each runs by itself after the main run, in this order (#78)
 alone: [backup-restore, node-power-cut, node-restart, rotation]
-full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation
+full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation || tutorial
 # What every sandbox runs, and the groups of components it deploys only when a run needs them
 # (docs/superpowers/specs/2026-11-20-sandbox-groups-design.md): a group goes in when a selected spec carries one of
 # its labels, when the branch changes one of its components, or when a deployed group needs it. Every label a sandbox
@@ -252,6 +263,16 @@ deployGroups:
     memory: 20Mi
     components: [apps/speedtest.yaml]
 groups:
+  # The tutorial's sandbox snippets (docs/tutorial/checks/<chapter>/sandbox-*.sh), each its chapter's spec
+  # (test/e2e/tutorial_test.go); the filter is test/offline/tutorial_test.go's tutorialChapters
+  - paths: [docs/tutorial/checks/0-build-your-sandbox/**]
+    tests: (smoke) && tutorial
+  - paths: [docs/tutorial/checks/1-the-toolbox/**]
+    tests: (smoke) && tutorial
+  - paths: [docs/tutorial/checks/2-gitops/**]
+    tests: (argocd) && tutorial
+  - paths: [docs/tutorial/checks/3-network-and-mesh/**]
+    tests: (gateway || egress) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full
