@@ -59,7 +59,7 @@ Two parts of this layer are in groups beyond the core. Falco: `just dev --tests 
 ??? question "Why are our images signed, when Kyverno already pins them?"
 
     A pinned tag says which image, not who built it: a signature proves it came from this repository's own build
-    (GitHub Actions on `master`, or the in-cluster CI with OpenBao's key). See [Our images signed and verified at admission](../reference/decisions/signed-images.md).
+    (GitHub Actions on `master`, or the in-cluster CI with OpenBao's key). See [Our images signed and verified](../reference/decisions/signed-images.md).
 
 ??? question "Why does Falco only alert, and never block?"
 
@@ -97,6 +97,5 @@ On your sandbox:
 
 ## Next
 
-The next chapters (observability, storage and backups, CI and delivery) come with the tutorial's third part; until
-then, the whole picture of this one is [Policy and security](../explanation/policy-and-security.md), and the steps
+[7. Observability](7-observability.md): what the homelab measures, logs and traces. The whole picture of this one is [Policy and security](../explanation/policy-and-security.md), and the steps
 (an exception, a refused pod) are in [Policy](../how-to/operate/policy.md).
