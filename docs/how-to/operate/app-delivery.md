@@ -12,8 +12,7 @@ The platform's road and our apps' road, and each stage a version passes from a p
 ## When a version is aborted
 
 Fix it and push: the next good build goes through the same road and replaces it. To go back without a new build,
-promote the previous Freight to `production` in Kargo (`https://kargo.<domain>`, `homelab-admins` only: editors see
-Kargo but change nothing); the Rollout returns to Healthy on it. Promoting an older Freight by hand puts `production`
+promote the previous Freight to `production` in Kargo (`homelab-admins` only: [Kargo](../../tools/kargo.md)); the Rollout returns to Healthy on it. Promoting an older Freight by hand puts `production`
 on hold (Kargo's auto-promotion hold, shown on the Stage): later versions still pass `verify`, but production stays on
 the one you chose until someone promotes a newer Freight by hand, which releases the hold. So after a rollback, the
 fix goes out when you promote it.

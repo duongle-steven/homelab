@@ -49,7 +49,7 @@ export KUBECONFIG=$PWD/infra/sandbox/kubeconfig.yaml  # from the repository root
 - <https://argocd.127-0-0-1.nip.io> (user `admin`, password: `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`)
 - <https://draw.127-0-0-1.nip.io>
 - <https://grafana.127-0-0-1.nip.io> ("Sign in with Kanidm", or user `admin` with `kubectl -n grafana get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`)
-- <https://registry.127-0-0-1.nip.io> (zot; log in with Kanidm, then create an API key under your user menu and `docker login registry.127-0-0-1.nip.io -u <username> -p <key>`)
+- <https://registry.127-0-0-1.nip.io> (zot: [zot](../../tools/zot.md))
 - <https://git.127-0-0-1.nip.io> (Forgejo; "Sign in with Kanidm", or user `forgejo_admin` with `kubectl -n forgejo get secret forgejo-admin -o jsonpath='{.data.password}' | base64 -d`; `ops/homelab` stays empty until `TestForgejoDeploy` runs `lab infra forgejo sync` and `push`; SSH on `127.0.0.1:22`)
 - <https://budget.127-0-0-1.nip.io> (Actual Budget) and <https://paperless.127-0-0-1.nip.io> (each app only when its group is deployed, e.g. `just dev --apps actualbudget,paperless`: [Sandbox tests](../operate/sandbox-tests.md#groups-the-sandbox-runs-what-the-specs-need)): log in with Kanidm (paperless also has a local `admin`, password in OpenBao `secret/paperless/generated/admin`, property `PAPERLESS_ADMIN_PASSWORD`)
 - <https://drive.127-0-0-1.nip.io> (OpenCloud): log in with Kanidm and accept the consent page once
@@ -88,13 +88,7 @@ ENV=sandbox scripts/onboard-user --reset dev-admin
 
 Open the link it prints, add a passkey, keep the one named `test-passkey`, and save. The tests keep signing in with theirs. When the tests enrol an account again (a rebuilt sandbox, or an entry missing from the Secret), they replace its credentials, yours included: run `--reset` again.
 
-What each group may do:
-
-| Group | Grafana | Argo CD | zot | Forgejo |
-|---|---|---|---|---|
-| `homelab-admins` | Admin, server admin | admin | read, push, delete | site admin |
-| `homelab-editors` | Editor | view, sync, actions, logs, exec into `apps/*` | read, push | user |
-| `homelab-users` | Viewer | read-only | read | user |
+What each group may do in the tools: [Use the tools](../../tools/index.md#what-each-group-may-do).
 
 Actual Budget admits only `homelab-budget`, paperless only `homelab-documents` (members of `homelab-admins` become paperless superusers), OpenCloud only `homelab-files` (members of `homelab-admins` get the Admin role, the others User).
 

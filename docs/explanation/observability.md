@@ -2,7 +2,7 @@
 
 What the homelab measures, logs and traces, and how a problem reaches a person. The steps are in
 [Alerts](../how-to/operate/alerts.md), [Logs](../how-to/operate/logs.md), [Traces](../how-to/operate/traces.md) and
-[Kiali](../how-to/operate/kiali.md). Who did what (the audit logs) is in
+[Kiali](../tools/kiali.md). Who did what (the audit logs) is in
 [Policy and security](policy-and-security.md#who-did-what).
 
 ## Metrics

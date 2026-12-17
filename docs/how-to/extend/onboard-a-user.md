@@ -85,7 +85,7 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
     Sign in to the apps with your own account and its passkey. `admin` and `idm_admin` (below) manage Kanidm only:
     they are in no homelab group, so no app lets them in.
 
-    The role group decides access to the admin tools: `admins` administer Grafana, Argo CD and the registry; `editors` edit Grafana dashboards, sync Argo CD apps and push images; `users` view and pull. In Forgejo, every role group gets an account on first login; `admins` are site admins.
+    The role group decides access to the admin tools: [what each group may do](../../tools/index.md#what-each-group-may-do).
 
     Apps with personal data only admit their access group, whatever the role group:
 
