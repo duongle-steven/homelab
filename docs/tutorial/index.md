@@ -12,3 +12,4 @@ The chapters:
 0. [Build your sandbox](0-build-your-sandbox.md)
 1. [The toolbox](1-the-toolbox.md)
 2. [GitOps](2-gitops.md)
+3. [Network and mesh](3-network-and-mesh.md)

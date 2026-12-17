@@ -88,5 +88,5 @@ On your sandbox:
 
 ## Next
 
-3. Network and mesh: how a request reaches an app, and what may talk to what. The whole picture, with production's
+[3. Network and mesh](3-network-and-mesh.md): how a request reaches an app, and what may talk to what. The whole picture, with production's
 path from a pull request to Forgejo: [GitOps](../explanation/gitops.md); the UI: [Argo CD](../tools/argocd.md).
