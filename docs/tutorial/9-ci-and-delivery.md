@@ -12,10 +12,10 @@ How a change reaches production. Two kinds of change, two roads:
   Buildah unprivileged, and on the default branch push to zot, make an SBOM and sign with OpenBao's transit key, whose
   private half never leaves OpenBao.
 - **Delivery:** Kargo sees the new image, checks its signature in a stage `verify`, and writes the release into
-  Forgejo's `ops/releases`; Argo Rollouts then releases it to a share of the traffic first and rolls back on errors.
+  Forgejo's `ops/releases`; Argo Rollouts then releases it as a canary or blue-green, judged at the Gateway, and rolls back on errors.
 
 It needs chapter 4's OpenBao (the signing key, the webhook's secret), chapter 6's policies (the build's seccomp
-profile, the signature checked at admission) and Forgejo, which this chapter's groups bring.
+profile) and Forgejo, which this chapter's groups bring.
 
 ## Where it lives
 
@@ -36,7 +36,8 @@ creates a repository from the template, carries the label `ci`); about 3.7Gi of 
 <https://ci.127-0-0-1.nip.io> ([Argo Workflows](../tools/argo-workflows.md)).
 
 The app road is its own run: `just dev --tests 'delivery'` adds `delivery` and `metrics` (about 6.3Gi), and
-`just dev --tests 'blog'` creates the blog from Backstage's template and releases it blue-green.
+`just dev --tests 'blog'` creates the blog from Backstage's template and releases it blue-green (`blog` too, with
+`backstage`, about 6.3Gi).
 
 ## Check yourself
 
@@ -49,12 +50,16 @@ The app road is its own run: `just dev --tests 'delivery'` adds `delivery` and `
 
 ??? question "Why is an image signed before it is tagged for release?"
 
-    Kargo watches the release tags, so it never finds an image before its signature; Kyverno and the stage `verify`
-    then refuse anything unsigned. See [Our images signed and verified at admission](../reference/decisions/signed-images.md).
+    Kargo watches the release tags, so it never finds an image before its signature, and its stage `verify` refuses
+    an unsigned one. Kyverno's `verify-ci-images` only records our apps' images for now, until it can read zot; it
+    refuses unsigned images, in production, only for those GitHub Actions builds. See
+    [CI and delivery](../explanation/ci-and-delivery.md#how-a-push-becomes-an-image),
+    [Our apps promoted by Kargo and released by Argo Rollouts](../reference/decisions/kargo-and-rollouts.md) and
+    [Our images signed and verified](../reference/decisions/signed-images.md).
 
 ??? question "Why two roads, instead of every change through a pull request?"
 
-    A new version of our own app changes only an image tag, already built, scanned and signed; Kargo promotes it and
+    A new version of our own app changes only an image tag, already built and signed; Kargo promotes it and
     Argo Rollouts limits the damage of a bad one, while the platform's changes keep the pull request and the sandbox.
     See [Our apps promoted by Kargo and released by Argo Rollouts](../reference/decisions/kargo-and-rollouts.md).
 

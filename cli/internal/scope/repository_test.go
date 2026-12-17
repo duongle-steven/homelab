@@ -21,7 +21,7 @@ func TestRepositoryMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || rotation || seccomp || secrets || smoke || sso || supply-chain || traces || trivy-operator || tutorial || storage) && !alone"
+	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || rotation || seccomp || secrets || smoke || sso || storage || supply-chain || traces || trivy-operator || tutorial) && !alone"
 	fullAlone := []string{"backup-restore", "node-power-cut", "node-restart", "rotation"}
 	for _, tc := range []struct {
 		file, main string
@@ -45,7 +45,7 @@ func TestRepositoryMap(t *testing.T) {
 		{"cli/internal/guard/verify.go", "", nil},
 		{"platform/forgejo/values.yaml", "(backup-restore || ci || forgejo || smoke) && !alone", []string{"backup-restore"}},
 		{"platform/ci/values.yaml", "(ci || smoke) && !alone", nil},
-		{"system/velero/values.yaml", "(backup-restore || smoke) && !alone", []string{"backup-restore"}},
+		{"system/velero/values.yaml", "(backup-restore || smoke || storage) && !alone", []string{"backup-restore"}},
 		{"test/offline/ci_settings_test.go", "", nil},
 		{"apps/paperless.yaml", "(paperless || smoke) && !alone", nil},
 		{"apps/blog.yaml", "(blog || smoke) && !alone", nil},

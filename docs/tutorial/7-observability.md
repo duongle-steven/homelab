@@ -23,7 +23,8 @@ Kiali sign in through it). Every later chapter's components bring their own rule
 1. `system/monitoring-system/values.yaml`: Prometheus, Alertmanager and its routes (ntfy, Telegram, the night).
 2. A component's alerts: `system/velero/templates/prometheus-rule.yaml`, or any `templates/*-rule.yaml`.
 3. `system/opentelemetry/templates/`: `agent.yaml` and `gateway.yaml`.
-4. `system/loki/values.yaml`: the retention and the ruler's alerts.
+4. `system/loki/values.yaml` (the retention and the ruler) and `system/loki/templates/audit-rules.yaml` (the log
+   alerts).
 5. `docs/reference/generated/alerts.md`: every alert of the homelab's own, generated from the rules.
 
 ## See it run
@@ -41,8 +42,8 @@ Grafana is at <https://grafana.127-0-0-1.nip.io> ([Grafana](../tools/grafana.md)
 
 ??? question "Why do logs and traces go through the OpenTelemetry Collector?"
 
-    One agent per node for logs, events and the audit log, speaking a standard protocol, instead of a different
-    shipper for each. See [Loki and Tempo through the OpenTelemetry Collector](../reference/decisions/logs-and-traces.md).
+    One collector, on the OpenTelemetry standard, for logs and traces: an agent per node for the pods' and the audit
+    logs, a gateway for the cluster's events and the traces. See [Loki and Tempo through the OpenTelemetry Collector](../reference/decisions/logs-and-traces.md).
 
 ??? question "Why are the API server's and OpenBao's audit logs in Loki, beside the other logs?"
 
