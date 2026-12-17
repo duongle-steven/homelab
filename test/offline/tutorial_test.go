@@ -97,7 +97,7 @@ func TestTutorialChapters(t *testing.T) {
 			at += i + 1
 		}
 		if filter == "" {
-			assert.NotContains(t, text, "just dev --tests", "%s is a read-through: it builds no sandbox", page)
+			assert.NotContains(t, text, "just dev", "%s is a read-through: it builds no sandbox", page)
 			sandbox, err := filepath.Glob(filepath.Join(root, tutorial.Dir, chapter, "sandbox-*.sh"))
 			require.NoError(t, err)
 			assert.Empty(t, sandbox, "%s is a read-through: its checks run offline", page)

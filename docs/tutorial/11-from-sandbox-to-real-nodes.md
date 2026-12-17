@@ -8,7 +8,9 @@ repository runs on several nodes, and on real hardware. Nothing here runs a clus
 **Roles: where an environment runs.**
 
 - **The sandbox** (k3d, `infra/sandbox`) is required: every change is proved there first.
-- **A testbed or a staging** is optional, and either can prove a release. The testbed is three NixOS VMs on the
+- **A testbed or a staging** is optional, and either can prove a release. Today `just infra deploy production`
+  wants the proof of the one `release_proof` names, or `--skip-proof <reason>` recorded at each release; step 16
+  makes it optional. The testbed is three NixOS VMs on the
   workstation (`infra/testbed`), for what needs several nodes: etcd's quorum, Ceph's replicas, a virtual IP moving, a
   power cut of every node. A staging is the same on its own hardware ([Staging](../how-to/install/staging.md)).
   Production's `release_proof` names which one must prove a release.
@@ -21,7 +23,7 @@ repository runs on several nodes, and on real hardware. Nothing here runs a clus
 |---|---|---|---|
 | The public path (Cloudflare Tunnel) | a few public apps, with no port open at home | a Cloudflare account and a domain there | required; step 16 makes it optional |
 | Remote access (Tailscale) | the LAN apps away from home | a tailnet | required; step 16 makes it optional |
-| Off-site backups (R2, mirrored to B2) | the data survives losing every node | two storage accounts | required; step 16 makes it optional |
+| Off-site backups (R2, mirrored to B2) | the data survives losing every node | an R2 bucket (R2 also holds OpenTofu's state) and a B2 account | required; step 16 makes it optional |
 | Alerts outside (Telegram) | a second path when ntfy is down | a bot | optional (Alertmanager starts without it) |
 
 A LAN-only cluster on real hardware is production with these features off: step 16 (portability) makes that a
@@ -32,14 +34,15 @@ setting in `config.json`.
 1. `infra/<env>/`: each environment's OpenTofu units. Production adds `metal` (the nodes), `cloudflare`, `tailscale`
    and `backup`.
 2. `infra/production/cluster/config.json`: where production lives (its domain, addresses, time zone) and
-   `release_proof`; the same keys as the sandbox's.
+   `release_proof`: the sandbox's keys, plus the nodes' (`disk`, `init_host`) and `release_proof`.
 3. `infra/_modules/metal`: the nodes' NixOS flake, shared by the testbed and production.
 4. `just infra deploy production --version vX.Y.Z`: a release, proved by the sandbox and the testbed, onto the nodes.
 
 ## See it run
 
-The testbed needs libvirt and, on WSL, nixie reaching the VMs through Hyper-V ([Testbed](../how-to/install/testbed.md));
-production needs the hardware and the accounts above ([Production](../how-to/install/production/prerequisites.md)).
+The testbed needs KVM and libvirt in WSL ([Testbed](../how-to/install/testbed.md)); production needs the hardware,
+nixie reaching the LAN through WSL's Hyper-V firewall, and the accounts above
+([Production](../how-to/install/production/prerequisites.md)).
 What the testbed and production prove is in their specs: `just test e2e --env testbed` and
 `just test e2e --env production`, with the labels `proof`, `power` and `hardware-proof` for what disturbs a cluster.
 

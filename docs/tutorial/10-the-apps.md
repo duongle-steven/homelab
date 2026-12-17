@@ -13,17 +13,18 @@ asked for:
 - its `HTTPRoute` on the LAN Gateway, or on the public one for the few public apps (chapter 3), and its `allow`;
 - its Kanidm client (chapter 5); an app holding personal data admits only its **access group** (Actual Budget only
   `homelab-budget`);
-- its volume's `homelab/backup` label (chapter 8): `manual` for the apps with personal data, off-site only when a
-  person pushes them;
+- its volume's `homelab/backup` label (chapter 8): `manual` for the apps whose data a person pushes
+  off-site (Actual Budget, paperless, OpenCloud), `daily` for most others;
 - its secrets through External Secrets (chapter 4);
 - a short description, from which `lab catalog generate` writes Backstage's catalog and Glance's bookmarks.
 
-The sandbox builds an app only when a spec needs it, or when you ask: `just dev --apps <name>` (or `all`).
+The sandbox always builds the core's sample app; any other app only when a spec needs it, when your branch changes
+its file, or when you ask: `just dev --apps <name>` (or `all`).
 
 ## Where it lives
 
 1. `apps/actualbudget.yaml`: an app with a volume, a Kanidm client and an access group; `apps/excalidraw.yaml`, the
-   smallest.
+   core's sample app.
 2. `system/argocd/values.yaml`'s ApplicationSet `apps`: how a file becomes an Application.
 3. `catalog/apps.yaml` and `apps/glance.yaml`'s `services.yml`: generated from the descriptions.
 4. `test/scopes.yaml`'s `deployGroups`: which apps the sandbox builds, and when.
@@ -49,14 +50,14 @@ for, and how to use it, is in [Use the apps](../apps/index.md).
 
 ??? question "Why does an app with personal data admit only an access group?"
 
-    A role (admin, editor) says what someone may run, not whose money or papers they may read: an access group keeps
-    the two apart, so a person outside it never gets a token for the app. See
+    Its client's scope map names only that group, so a person outside it never gets a token for the app, whatever
+    their role. See
     [Kanidm for every app](../reference/decisions/kanidm-oidc.md).
 
 ??? question "Why are Backstage's catalog and Glance's bookmarks generated?"
 
-    Written once beside the app, the description cannot drift between two lists, and a check fails when they are
-    stale. See [Backstage as the portal](../reference/decisions/backstage-portal.md).
+    Written once beside the app, the description cannot drift between two lists (and `lab catalog check`, a basic
+    check, fails when the generated files are stale). See [Backstage as the portal](../reference/decisions/backstage-portal.md).
 
 Without a cluster:
 
