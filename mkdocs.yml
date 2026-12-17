@@ -169,6 +169,7 @@ nav:
     - explanation/gitops.md
     - explanation/network-and-mesh.md
     - explanation/secrets.md
+    - explanation/identity.md
     - explanation/testing.md
     - explanation/development-shell.md
     - explanation/pxe-boot.md
