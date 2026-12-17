@@ -154,7 +154,8 @@ core:
     - apps/excalidraw.yaml
   # sso's specs also carry their app's label
   # TestSupplyChain checks Kyverno's verify-lab-image against an image in zot (supply-chain is also the ci group's)
-  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain]
+  # tutorial: each tutorial spec's other labels name the groups its chapter needs
+  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain, tutorial]
 # The node's memory (lab test scope --groups --memory, which just dev runs): each group's and the core's estimate is the
 # pods' working sets summed by namespace on the sandbox, settled after a deploy (kubectl top pods, 2026-12-05); budget
 # is what a run's estimates may reach, set between the runs that passed (8.05Gi: sso without paperless and opencloud,
