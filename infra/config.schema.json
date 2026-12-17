@@ -57,8 +57,20 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "Networks the nodes drop every packet to, in their raw table (the family's network; production)"
+        },
+        "dns_over_tls": {
+          "enum": ["strict", "opportunistic", "off"],
+          "description": "How the nodes and Blocky reach their resolvers: strict DNS over TLS (the default), opportunistic (TLS when TCP 853 answers, plain DNS otherwise, so anyone who drops 853 downgrades it) or off, for a network that blocks 853"
+        },
+        "dns_servers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The nodes' resolvers instead of Quad9's and Cloudflare's, without strict DoT only (a network that also intercepts port 53 to outside resolvers: the router)"
         }
-      }
+      },
+      "if": { "properties": { "dns_over_tls": { "const": "strict" } } },
+      "then": { "not": { "required": ["dns_servers"] } },
+      "else": { "if": { "not": { "required": ["dns_over_tls"] } }, "then": { "not": { "required": ["dns_servers"] } } }
     },
     "service_vips": {
       "type": "object",

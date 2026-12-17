@@ -13,9 +13,17 @@ app-template values, in app-template's context: .Values is app-template's, which
 {{- range $b.allowlist }}
 {{- $allow = append $allow .domain }}
 {{- end }}
+{{- /* config.json's network.dns_over_tls: without strict, no DoT (TCP 853) upstream and a DoH bootstrap */ -}}
+{{- $upstreams := $b.upstreams -}}
+{{- $bootstrap := $b.bootstrapDns -}}
+{{- if ne (.Values.global.dnsOverTls | default "strict") "strict" }}
+{{- $upstreams = list }}
+{{- range $b.upstreams }}{{ if not (hasPrefix "tcp-tls:" .) }}{{ $upstreams = append $upstreams . }}{{ end }}{{ end }}
+{{- $bootstrap = $b.bootstrapDoh }}
+{{- end }}
 {{- $config := dict
-  "upstreams" (dict "groups" (dict "default" $b.upstreams) "strategy" "parallel_best" "timeout" "2s" "init" (dict "strategy" "fast"))
-  "bootstrapDns" $b.bootstrapDns
+  "upstreams" (dict "groups" (dict "default" $upstreams) "strategy" "parallel_best" "timeout" "2s" "init" (dict "strategy" "fast"))
+  "bootstrapDns" $bootstrap
   "customDNS" (dict "customTTL" "5m" "filterUnmappedTypes" true "mapping" $mapping)
   "blocking" (dict
     "denylists" (dict "default" $b.denylists)

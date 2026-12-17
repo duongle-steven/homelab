@@ -833,3 +833,50 @@ func TestMetalStoreVerify(t *testing.T) {
 	}
 	assert.Len(t, calendars, 3, "each node on its own hour: %v", calendars)
 }
+
+// metalDNS evaluates only node-a's resolvers and resolved's settings, for a fixture network (a mode each)
+func metalDNS(t *testing.T, network string) (dns []string, resolved map[string]any) {
+	t.Helper()
+	dir := t.TempDir()
+	out, err := exec.Command("cp", "-r", filepath.Join(repo.Root(), metalFlake)+"/.", dir).CombinedOutput()
+	require.NoError(t, err, string(out))
+	hosts := `{"node-a": {"mac_address": "02:00:00:00:00:01", "ip": "10.0.0.11", "disk": "/dev/vda"}}`
+	cluster := `{"init_host": "node-a", "vip": "` + metalFixtureVIP + `", "disk": "/dev/nvme0n1", "network": ` + network + `,
+		"service_vips": {"gateway": "10.0.0.2", "wireguard": "10.0.0.3"}, "domain": "example.test", "timezone": "Asia/Ho_Chi_Minh"}`
+	for name, body := range map[string]string{"hosts.json": hosts, "cluster.json": cluster, "authorized_keys": "ssh-ed25519 AAAAfixture fixture\n"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
+	}
+	apply := `c: { dns = c.config.systemd.network.networks."10-uplink".dns; resolved = c.config.services.resolved.settings.Resolve; }`
+	cmd := exec.Command("nix", "eval", "--json", "--no-write-lock-file", "path:"+dir+"#nixosConfigurations.node-a", "--apply", apply)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	raw, err := cmd.Output()
+	require.NoError(t, err, stderr.String())
+	var got struct {
+		DNS      []string       `json:"dns"`
+		Resolved map[string]any `json:"resolved"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &got))
+	return got.DNS, got.Resolved
+}
+
+// A network that blocks TCP 853 sets network.dns_over_tls (docs/superpowers/specs/2026-12-17-portability-design.md):
+// strict by default and when absent; opportunistic and off keep today's resolvers unless dns_servers names others
+func TestMetalDNSOverTLSModes(t *testing.T) {
+	today := []string{"9.9.9.9#dns.quad9.net", "149.112.112.112#dns.quad9.net", "1.1.1.2#security.cloudflare-dns.com", "1.0.0.2#security.cloudflare-dns.com"}
+	base := `"prefix_length": 24, "gateway": "10.0.0.1"`
+	for _, c := range []struct {
+		network string
+		tls     any
+		dns     []string
+	}{
+		{`{` + base + `}`, true, today},
+		{`{` + base + `, "dns_over_tls": "strict"}`, true, today},
+		{`{` + base + `, "dns_over_tls": "opportunistic"}`, "opportunistic", today},
+		{`{` + base + `, "dns_over_tls": "off", "dns_servers": ["10.0.0.1"]}`, false, []string{"10.0.0.1"}},
+	} {
+		dns, resolved := metalDNS(t, c.network)
+		assert.Equal(t, c.tls, resolved["DNSOverTLS"], c.network)
+		assert.Equal(t, c.dns, dns, c.network)
+	}
+}

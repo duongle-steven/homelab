@@ -270,3 +270,38 @@ func TestLANNamesStayPrivate(t *testing.T) {
 	assert.Equal(t, "192.168.0.2/32,192.168.0.4/32", routes(""))
 	assert.Equal(t, "", routes("dev"))
 }
+
+// blockyUpstreams renders Blocky's production config with extra helm arguments and returns its upstreams and bootstrap
+func blockyUpstreams(t *testing.T, args ...string) (upstreams, bootstrap []string) {
+	t.Helper()
+	cmd := exec.Command("bash", "-o", "pipefail", "-c",
+		`scripts/render-chart system/blocky prod "$@" | yq 'select(.kind == "ConfigMap" and .metadata.name == "blocky") | .data["config.yml"]'`, "render")
+	cmd.Args = append(cmd.Args, args...)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err)
+	var config struct {
+		Upstreams struct {
+			Groups map[string][]string `yaml:"groups"`
+		} `yaml:"upstreams"`
+		Bootstrap []string `yaml:"bootstrapDns"`
+	}
+	require.NoError(t, yaml.Unmarshal(out, &config))
+	return config.Upstreams.Groups["default"], config.Bootstrap
+}
+
+// Blocky follows network.dns_over_tls (docs/superpowers/specs/2026-12-17-portability-design.md): without strict it
+// drops its DoT upstreams and bootstraps over DoH, so a network blocking TCP 853 still resolves
+func TestBlockyDNSOverTLS(t *testing.T) {
+	upstreams, bootstrap := blockyUpstreams(t)
+	assert.Contains(t, upstreams, "tcp-tls:9.9.9.9:853#dns.quad9.net", "strict keeps DoT")
+	assert.Equal(t, []string{"tcp-tls:9.9.9.9:853#dns.quad9.net", "tcp-tls:1.1.1.2:853#security.cloudflare-dns.com"}, bootstrap)
+	for _, mode := range []string{"opportunistic", "off"} {
+		upstreams, bootstrap := blockyUpstreams(t, "--set-string", "global.dnsOverTls="+mode)
+		require.NotEmpty(t, upstreams, mode)
+		require.NotEmpty(t, bootstrap, mode)
+		for _, u := range append(upstreams, bootstrap...) {
+			assert.True(t, strings.HasPrefix(u, "https://"), "%s: %s is not DoH", mode, u)
+		}
+	}
+}

@@ -5,6 +5,18 @@
   ...
 }:
 
+let
+  # config.json's network.dns_over_tls (docs/superpowers/specs/2026-12-17-portability-design.md): strict unless a
+  # network that blocks TCP 853 says otherwise; opportunistic is downgraded to plain DNS by anyone who drops 853
+  mode = network.dns_over_tls or "strict";
+  dnsOverTLS =
+    {
+      strict = true;
+      opportunistic = "opportunistic";
+      off = false;
+    }
+    .${mode};
+in
 {
   networking = {
     useDHCP = false;
@@ -18,7 +30,7 @@
   # own address, where pods reach it (CoreDNS forwards there through k3s's --resolv-conf, profiles/k3s-server.nix;
   # the firewall admits port 53 from the pods only): the stub on 127.0.0.53 is not reachable from a pod's network
   services.resolved.settings.Resolve = {
-    DNSOverTLS = true;
+    DNSOverTLS = dnsOverTLS;
     DNSStubListenerExtra = hostConfig.ip;
   };
   environment.etc."k3s-resolv.conf".text = "nameserver ${hostConfig.ip}\n";
@@ -31,7 +43,8 @@
     # (docs/superpowers/specs/2026-11-28-lan-dns-design.md): the ISP modem intercepts every UDP/53 query leaving the LAN,
     # TCP 853 passes it (measured 2026-11-28). Never the cluster's Blocky: a node needing the cluster's DNS to start the
     # cluster would never boot
-    dns = [
+    # network.dns_servers replaces them only without strict DoT (the schema refuses it with strict)
+    dns = network.dns_servers or [
       "9.9.9.9#dns.quad9.net"
       "149.112.112.112#dns.quad9.net"
       "1.1.1.2#security.cloudflare-dns.com"
