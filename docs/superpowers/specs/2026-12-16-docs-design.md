@@ -113,7 +113,7 @@ Today a missing piece fails late, with an unclear error.
     groups its specs need, and that run is also the chapter's first check. The sandbox does not accumulate
     *(Claude's call, after the builder check)*: `just dev` removes the groups a run does not select, and every group
     at once overloads the 12 GB sandbox, so a chapter never relies on an earlier chapter's groups (the core chapters
-    1 to 5 share the core). A plain `just dev` on an unchanged `master` builds nothing (it tests a change), so chapter
+    1 to 6 share the core). A plain `just dev` on an unchanged `master` builds nothing (it tests a change), so chapter
     0 uses `--tests`.
   - The reader runs `just dev-stop` when done.
   - Each "check yourself" has offline checks (no cluster: `scripts/render-chart`, `scripts/ci-check policy`, the
@@ -167,16 +167,18 @@ The steps are written as text. Screenshots are left out: they go stale with each
 
 **Chapters, in dependency order:**
 - 0 Build your sandbox
-- 1 GitOps: Argo CD, the ApplicationSets, the cluster Secret, app files
-- 2 Network and mesh: Gateway API, Istio ambient, default deny, egress
-- 3 Secrets: OpenBao, ESO, generated secrets
-- 4 Identity: Kanidm, kaniop, OIDC clients, passkeys
-- 5 Policy and security: Kyverno, Pod Security, Falco, supply chain
-- 6 Observability: metrics, logs, traces, alerts
-- 7 Storage and backups: CSI, Velero, restore, power cut
-- 8 CI and delivery: Argo Workflows, signing, Kargo, Argo Rollouts, the blog
-- 9 The apps
-- 10 From sandbox to real nodes. This chapter is a read-through: the testbed needs libvirt and nixie through
+- 1 The toolbox *(user, 2026-12-17)*: the dev shell, `just`, `lab`, `scripts/`, the basic checks, the offline and
+  sandbox tests with their scope, and writing the docs: what every later chapter uses
+- 2 GitOps: Argo CD, the ApplicationSets, the cluster Secret, app files
+- 3 Network and mesh: Gateway API, Istio ambient, default deny, egress
+- 4 Secrets: OpenBao, ESO, generated secrets
+- 5 Identity: Kanidm, kaniop, OIDC clients, passkeys
+- 6 Policy and security: Kyverno, Pod Security, Falco, supply chain
+- 7 Observability: metrics, logs, traces, alerts
+- 8 Storage and backups: CSI, Velero, restore, power cut
+- 9 CI and delivery: Argo Workflows, signing, Kargo, Argo Rollouts, the blog
+- 10 The apps
+- 11 From sandbox to real nodes. This chapter is a read-through: the testbed needs libvirt and nixie through
   Hyper-V (WSL only today), and production needs hardware and real accounts. Its "check yourself" runs no cluster:
   "why" questions and offline commands (`scripts/env-values production`, rendering `infra/production`).
 
@@ -286,7 +288,9 @@ Several pull requests, in this order, each one leaving the site building with `m
 3. Reference: the generators and `docs-generated`, then the decision records.
 4. Explanation and How-to: the split of the 31 pages.
 5. Use the tools.
-6. The tutorial, chapter by chapter, with its snippet tests.
+6. The tutorial, chapter by chapter, with its snippet tests. With its first part *(user, 2026-12-17)*: a generated
+   reference of `scripts/` (each script's header comment, `lab docs generate`), `write-the-docs.md` covering the Use
+   the tools outline and a tutorial chapter's snippets, and a how-to for adding a `lab` command.
 
 Steps 3 to 6 each include the page-by-page review of the pages they touch.
 
@@ -305,7 +309,7 @@ Testbed and production portability stays step 16. This step records its scope in
 - **What still names this repository:** image names, the signing policy's subject.
 - **Each node resolving over strict DoT** stays the default for everyone. A network that blocks 853 gets a setting.
 
-Order *(user, 2026-12-16)*: 18a-1 → 16 (chapter 10 becomes hands-on) → 18a-2 → 18b.
+Order *(user, 2026-12-16)*: 18a-1 → 16 (chapter 11 becomes hands-on) → 18a-2 → 18b.
 
 ## Step 18a-2 (recorded, not built here)
 

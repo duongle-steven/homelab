@@ -195,5 +195,5 @@ func TestHowToNav(t *testing.T) {
 	}
 	assert.Equal(t, []string{"Install", "Operate", "Extend", "Troubleshoot"}, groups)
 	assert.Equal(t, []string{"how-to/extend/add-an-app.md", "how-to/extend/add-a-component.md",
-		"how-to/extend/onboard-a-user.md", "how-to/extend/write-the-docs.md"}, pages["Extend"])
+		"how-to/extend/onboard-a-user.md", "how-to/extend/write-the-docs.md", "how-to/extend/add-a-lab-command.md"}, pages["Extend"])
 }

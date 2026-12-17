@@ -5,4 +5,11 @@ secrets, identity, policy, observability, storage and backups, CI and delivery, 
 only what it needs with `just dev`, shows where that part lives in the repository, and ends with a "check yourself"
 section of questions and commands.
 
-Start with [the sandbox](../how-to/install/sandbox.md).
+Start with [0. Build your sandbox](0-build-your-sandbox.md).
+
+The chapters:
+
+0. [Build your sandbox](0-build-your-sandbox.md)
+1. [The toolbox](1-the-toolbox.md)
+2. [GitOps](2-gitops.md)
+3. [Network and mesh](3-network-and-mesh.md)

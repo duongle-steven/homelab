@@ -17,7 +17,17 @@ skip:
   # just dev's removal of the groups it leaves out (proven by hand on the sandbox: a namespace held by a finalizer)
   - scripts/sandbox-remove-namespaces
   - scripts/sandbox-drop-groups
-  - docs/**
+  # The docs, but the tutorial's sandbox snippets: each runs its chapter's spec (groups, below)
+  - docs/*.md
+  - docs/apps/**
+  - docs/tools/**
+  - docs/how-to/**
+  - docs/explanation/**
+  - docs/reference/**
+  - docs/superpowers/**
+  - docs/tutorial/*.md
+  # Run by test/offline/tutorial_test.go
+  - docs/tutorial/checks/*/offline-*.sh
   - "**/*.md"
   - mkdocs.yml
   - LICENSE.md
@@ -57,6 +67,8 @@ skip:
   - cli/internal/cli/test*.go
   - cli/internal/cli/infra_state*.go
   - cli/internal/cli/cloudflare*.go
+  # Writes only docs pages: its tests and the basic check docs-generated prove it
+  - cli/internal/docsgen/**
 # The fixed set: environments (where a spec may run), alone (runs by itself after the others, Serial), and one family per
 # spec (its old test name's prefix) with extras where a group names one spec or a family reaches across (a spec carries
 # them only on its top-level container; `just cli check` fails on a label outside this list or one no spec carries)
@@ -103,6 +115,7 @@ labels:
   - delivery
   - kargo
   - blog
+  - tutorial
   - grafana
   - zot
   - actual-budget
@@ -117,7 +130,7 @@ labels:
 always: smoke
 # Each runs by itself after the main run, in this order (#78)
 alone: [backup-restore, node-power-cut, node-restart, rotation]
-full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation
+full: smoke || argocd || identity || sso || gateway || forgejo || mesh || monitoring || egress || secrets || ntfy || logs || traces || ci || backstage || delivery || blog || matrix || seccomp || policy || policy-alerts || dns || glance || supply-chain || trivy-operator || falco || public || node-restart || node-power-cut || backup-restore || rotation || tutorial
 # What every sandbox runs, and the groups of components it deploys only when a run needs them
 # (docs/superpowers/specs/2026-11-20-sandbox-groups-design.md): a group goes in when a selected spec carries one of
 # its labels, when the branch changes one of its components, or when a deployed group needs it. Every label a sandbox
@@ -143,7 +156,8 @@ core:
     - apps/excalidraw.yaml
   # sso's specs also carry their app's label
   # TestSupplyChain checks Kyverno's verify-lab-image against an image in zot (supply-chain is also the ci group's)
-  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain]
+  # tutorial: each tutorial spec's other labels name the groups its chapter needs
+  labels: [smoke, argocd, identity, sso, gateway, egress, secrets, node-restart, node-power-cut, scan, policy, supply-chain, tutorial]
 # The node's memory (lab test scope --groups --memory, which just dev runs): each group's and the core's estimate is the
 # pods' working sets summed by namespace on the sandbox, settled after a deploy (kubectl top pods, 2026-12-05); budget
 # is what a run's estimates may reach, set between the runs that passed (8.05Gi: sso without paperless and opencloud,
@@ -252,6 +266,16 @@ deployGroups:
     memory: 20Mi
     components: [apps/speedtest.yaml]
 groups:
+  # The tutorial's sandbox snippets (docs/tutorial/checks/<chapter>/sandbox-*.sh), each its chapter's spec
+  # (test/e2e/tutorial_test.go); the filter is test/offline/tutorial_test.go's tutorialChapters
+  - paths: [docs/tutorial/checks/0-build-your-sandbox/**]
+    tests: (smoke) && tutorial
+  - paths: [docs/tutorial/checks/1-the-toolbox/**]
+    tests: (smoke) && tutorial
+  - paths: [docs/tutorial/checks/2-gitops/**]
+    tests: (argocd) && tutorial
+  - paths: [docs/tutorial/checks/3-network-and-mesh/**]
+    tests: (egress || (gateway && !forgejo && !zot && !public)) && tutorial
   # Every component's CRDs: what every spec stands on
   - paths: [system/crds/**, scripts/vendor-crds]
     tests: full

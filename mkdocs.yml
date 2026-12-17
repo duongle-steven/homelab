@@ -129,6 +129,10 @@ nav:
     - tools/openbao.md
   - Tutorial:
     - tutorial/index.md
+    - tutorial/0-build-your-sandbox.md
+    - tutorial/1-the-toolbox.md
+    - tutorial/2-gitops.md
+    - tutorial/3-network-and-mesh.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
@@ -177,6 +181,7 @@ nav:
       - how-to/extend/add-a-component.md
       - how-to/extend/onboard-a-user.md
       - how-to/extend/write-the-docs.md
+      - how-to/extend/add-a-lab-command.md
     - Troubleshoot:
       - how-to/troubleshoot/pxe-boot.md
   - Explanation:
@@ -248,6 +253,7 @@ nav:
       - reference/generated/secrets.md
       - reference/generated/config.md
       - reference/generated/just.md
+      - reference/generated/scripts.md
       - lab CLI: reference/generated/cli/lab.md
     - reference/measurements.md
     - reference/first-deploy.md
