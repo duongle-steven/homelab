@@ -117,6 +117,7 @@ nav:
     - apps/small-tools.md
   - Use the tools:
     - tools/index.md
+    - tools/argocd.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
