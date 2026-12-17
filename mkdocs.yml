@@ -130,6 +130,7 @@ nav:
   - Tutorial:
     - tutorial/index.md
     - tutorial/0-build-your-sandbox.md
+    - tutorial/1-the-toolbox.md
   - How-to guides:
     - Install:
       - how-to/install/requirements.md
@@ -178,6 +179,7 @@ nav:
       - how-to/extend/add-a-component.md
       - how-to/extend/onboard-a-user.md
       - how-to/extend/write-the-docs.md
+      - how-to/extend/add-a-lab-command.md
     - Troubleshoot:
       - how-to/troubleshoot/pxe-boot.md
   - Explanation:

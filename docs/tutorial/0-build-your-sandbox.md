@@ -85,5 +85,5 @@ Each `# expect:` line is what the output contains when all is well; a test runs 
 
 ## Next
 
-1. The toolbox: the commands every later chapter uses. The sandbox's addresses and sign-ins:
+[1. The toolbox](1-the-toolbox.md): the commands every later chapter uses. The sandbox's addresses and sign-ins:
 [Development sandbox](../how-to/install/sandbox.md#explore).

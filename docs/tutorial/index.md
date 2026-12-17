@@ -10,3 +10,4 @@ Start with [0. Build your sandbox](0-build-your-sandbox.md).
 The chapters:
 
 0. [Build your sandbox](0-build-your-sandbox.md)
+1. [The toolbox](1-the-toolbox.md)

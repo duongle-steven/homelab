@@ -1,14 +1,18 @@
-# Updating documentation (this website)
+# Write the docs
 
-This project uses the [Diátaxis](https://diataxis.fr) technical documentation framework.
-The website is generated using [Material for MkDocs](https://squidfunk.github.io/mkdocs-material) and can be viewed at [homelab.khuedoan.com](https://homelab.khuedoan.com).
+This site is built with [Material for MkDocs](https://squidfunk.github.io/mkdocs-material) from `docs/` and
+`mkdocs.yml`, and published at the `site_url` in `mkdocs.yml`. Its sections follow [Diátaxis](https://diataxis.fr),
+with two set apart by audience; each has one job and links to the others instead of repeating them
+(`docs/superpowers/specs/2026-12-16-docs-design.md`):
 
-There are 4 main parts:
-
-- [Getting started (tutorials)](https://diataxis.fr/tutorials): learning-oriented
-- [Concepts (explanation)](https://diataxis.fr/explanation): understanding-oriented
-- [How-to guides](https://diataxis.fr/how-to-guides): goal-oriented
-- [Reference](https://diataxis.fr/reference): information-oriented
+| Section | For | Holds |
+|---|---|---|
+| Use the apps (`docs/apps/`) | the household | each app: what it is for, signing in, daily use, phones, its data |
+| Use the tools (`docs/tools/`) | admins and editors | signing in, each group's rights, then each tool's common tasks |
+| Tutorial (`docs/tutorial/`) | someone learning the homelab | a tour of their own sandbox, one chapter per layer |
+| How-to guides (`docs/how-to/`) | whoever runs it | steps: install, operate, extend, troubleshoot |
+| Explanation (`docs/explanation/`) | anyone asking why | one page per area, linking its decision records |
+| Reference (`docs/reference/`) | anyone looking something up | decision records, generated pages, measurements |
 
 ## Local development
 
@@ -32,12 +36,43 @@ Each record has, in order, `## Context`, `## Decision`, `## Alternatives conside
 index under its area and in `mkdocs.yml`'s nav. `TestDecisionRecordsFormat` and `TestDecisionRecordsListed`
 (`test/offline`) check all of this.
 
+## Use the tools
+
+Every page in `docs/tools/` but the index has, in order, `## What it is for`, `## Who may do what`,
+`## Common tasks`, `## When it breaks` and `## More`, and is in the nav under "Use the tools" (`TestToolPages`). Each
+task names the group it needs, as "(editors and admins)". The index's table "What each group may do" has one row per
+tool whose last cell names the e2e spec that signs in as each group (`TestToolRightsNameSpecs`): a change to a tool's
+rights updates the row and that spec together.
+
+## Tutorial chapters
+
+A chapter is `docs/tutorial/<n>-<slug>.md` with, in order, `## What this layer does`, `## Where it lives`,
+`## See it run`, `## Check yourself` and `## Next`. Its "See it run" builds with `just dev --tests '<filter>'`, the
+filter its row in `test/offline/tutorial_test.go`'s `tutorialChapters` names; it never relies on another chapter's
+groups. Its "why" questions are `??? question "..."` blocks, each linking a decision record.
+
+Every command a reader runs is a snippet file, never typed into the page:
+
+- `docs/tutorial/checks/<n>-<slug>/offline-<k>.sh` runs without a cluster, from the repository root in the dev shell;
+  `sandbox-<k>.sh` runs against the sandbox (`KUBECONFIG` set).
+- A comment says what it shows; one or more `# expect: <text>` lines name text its output must contain, and it must
+  exit 0.
+- The page includes it in a `sh` block with `--8<-- "docs/tutorial/checks/<n>-<slug>/offline-1.sh"`.
+- A sandbox snippet only reads (no `apply`, `delete`, `exec` and the like: `TestTutorialSandboxChecksRead`); what
+  disturbs the sandbox is shown by naming the spec that does it.
+
+`TestTutorialOfflineChecks` runs the offline snippets and `TestTutorialChapters`, `TestTutorialChecksIncluded` check
+the pages (`test/offline`); each chapter's spec in `test/e2e/tutorial_test.go` (`Tutorial*`) runs its sandbox
+snippets. A new chapter adds its row to `tutorialChapters`, its spec, and its group to `test/scopes.yaml`, so a change
+to its sandbox snippets runs that spec.
+
 ## Generated pages
 
 The pages under `docs/reference/generated/` are written by `lab docs generate`, never by hand: the alerts (our
 components' `PrometheusRule`s and Loki's rules, rendered for production and the sandbox), the secrets
-(`cli/internal/rotate/catalog.yaml`), `config.json` (its schema `infra/config.schema.json`), the `just` recipes and the
-`lab` CLI (cobra's generator). After changing any of those, regenerate and commit the pages:
+(`cli/internal/rotate/catalog.yaml`), `config.json` (its schema `infra/config.schema.json`), the `just` recipes, the
+scripts (each one's header comment: a script without one fails the generator) and the `lab` CLI (cobra's
+generator). After changing any of those, regenerate and commit the pages:
 
 ```sh
 go -C cli run ./cmd/lab docs generate
