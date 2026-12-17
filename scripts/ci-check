@@ -4,7 +4,7 @@
 # changed since $BASE (default origin/master; lab test charts).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-checks='render go cli infra docs mesh backup-groups rotation-catalog catalog crds backstage env-config secret-stores lint leaks iac images policy workflows code upgrade-notes'
+checks='render go cli infra docs mesh backup-groups rotation-catalog catalog crds backstage env-config secret-stores lint leaks iac images policy workflows code upgrade-notes docs-generated'
 
 check() {
 	case "$1" in
@@ -32,6 +32,8 @@ check() {
 		rotation-catalog) go -C cli run ./cmd/lab secrets check --root "$PWD" ;;
 		# Backstage's catalog and Glance's bookmarks, generated from each app's and component's description
 		catalog) go -C cli run ./cmd/lab catalog check ;;
+		# docs/reference/generated/ against a fresh lab docs generate (the alerts render our rule charts)
+		docs-generated) go -C cli run ./cmd/lab docs check ;;
 		# system/crds against the components' charts: a bumped chart needs scripts/vendor-crds <component>; and each
 		# environment's list of the CRDs it applies (system/crds/environments): lab crds generate after a change
 		crds) scripts/vendor-crds --check && go -C cli run ./cmd/lab crds check ;;

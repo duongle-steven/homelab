@@ -216,6 +216,12 @@ nav:
       - reference/decisions/node-patches.md
       - reference/decisions/three-environments.md
       - reference/decisions/ginkgo-e2e-with-scopes.md
+    - Generated:
+      - reference/generated/alerts.md
+      - reference/generated/secrets.md
+      - reference/generated/config.md
+      - reference/generated/just.md
+      - lab CLI: reference/generated/cli/lab.md
     - reference/kubernetes-upgrades.md
     - reference/license.md
     - reference/changelog.md

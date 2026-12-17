@@ -136,11 +136,12 @@ configMaps:
                     title: Links
                     groups:
                       - links:
+                          # The published docs (GitHub Pages, .github/workflows/docs.yaml): the household's section
                           - title: Documentation
-                            url: https://github.com/duongle-steven/homelab
-                            icon: di:github.svg
-                          - title: Public homelab repository
-                            url: https://github.com/khuedoan/homelab
+                            url: https://homelab.{{ .Values.global.baseDomain }}/apps/
+                            icon: di:mkdocs.svg
+                          - title: Homelab repository
+                            url: '{{ .Values.global.seedRepository }}'
                             icon: di:github.svg
                           - title: Cloudflare Radar (Vietnam)
                             url: https://radar.cloudflare.com/vn

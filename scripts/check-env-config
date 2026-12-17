@@ -8,6 +8,7 @@ checks that each address reaches the component that uses it (USES).
 """
 
 import glob
+import jsonschema
 import ipaddress
 import json
 import os
@@ -18,6 +19,7 @@ import time
 
 import yaml
 
+SCHEMA = "infra/config.schema.json"
 CONFIG = {"prod": "infra/production/cluster/config.json", "dev": "infra/sandbox/cluster/config.json"}
 # Any address, loopback, k3s's pod and Service ranges, the wireguard tunnel
 # and the public resolvers Blocky asks over DoT/DoH (system/blocky: Quad9, Cloudflare's 1.1.1.2), the same everywhere
@@ -140,8 +142,29 @@ def exempt(target, match, prefix, node_network):
     return any(address in n for n in FIXED)
 
 
-def main():
+def schema_failures(paths):
+    """Each config.json against infra/config.schema.json (docs/reference/generated/config.md is written from it)"""
+    with open(SCHEMA) as f:
+        validator = jsonschema.Draft202012Validator(json.load(f))
     failures = []
+    for path in paths:
+        with open(path) as f:
+            config = json.load(f)
+        for error in sorted(validator.iter_errors(config), key=lambda e: list(e.absolute_path)):
+            where = ".".join(str(p) for p in error.absolute_path) or "(top level)"
+            failures.append(f"{path}: {where}: {error.message}")
+    return failures
+
+
+def main():
+    # --schema-only [config.json...]: only the schema check, every environment's file by default
+    if sys.argv[1:2] == ["--schema-only"]:
+        failures = schema_failures(sys.argv[2:] or sorted(glob.glob("infra/*/cluster/config.json")))
+        for failure in failures:
+            print(failure)
+        print(f"check-env-config --schema-only: {len(failures)} failures")
+        sys.exit(1 if failures else 0)
+    failures = schema_failures(sorted(glob.glob("infra/*/cluster/config.json")))
     globals_ = our_globals()
     for env, path in CONFIG.items():
         with open(path) as f:

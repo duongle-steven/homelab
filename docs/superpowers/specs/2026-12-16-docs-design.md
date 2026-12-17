@@ -247,9 +247,9 @@ folded in.
 | Secrets: where each lives, its readers, method, class, period | `cli/internal/rotate/catalog.yaml` |
 | `config.json` | a new JSON schema, which `scripts/check-env-config` also validates every environment's file against |
 
-Our rules carry no `description` today *(builder check)*: delivery PR 2 adds a `description` annotation (what it
-means, what to do first) to each of them, which the generator requires and Alertmanager's Telegram and ntfy messages
-then show *(Claude's call)*.
+Every rule of ours already carries a `summary` and a `description` (what it means, what to do first), which
+Alertmanager's Telegram and ntfy messages show; the generator requires both *(corrected in delivery PR 3: the builder
+check had read them as missing)*.
 
 **Also kept:** Architecture (overview, networking's flow table), Kubernetes upgrades, Roadmap, Releases (the
 changelog's place), FAQ, License, Contributing.
