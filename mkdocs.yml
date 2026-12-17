@@ -121,6 +121,7 @@ nav:
     - tools/argocd.md
     - tools/grafana.md
     - tools/kiali.md
+    - tools/forgejo.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
