@@ -125,6 +125,7 @@ nav:
     - tools/zot.md
     - tools/argo-workflows.md
     - tools/kargo.md
+    - tools/backstage.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
