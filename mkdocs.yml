@@ -118,6 +118,7 @@ nav:
   - Use the tools:
     - tools/index.md
     - tools/argocd.md
+    - tools/grafana.md
   - Tutorial:
     - tutorial/index.md
   - How-to guides:
