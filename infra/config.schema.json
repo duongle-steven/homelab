@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "infra/config.schema.json",
+  "title": "infra/<env>/cluster/config.json",
+  "description": "Where an environment runs: every setting that depends on it. scripts/check-env-config validates each environment's file against this schema; docs/reference/generated/config.md is written from it.",
+  "type": "object",
+  "required": ["domain", "zone", "timezone", "seed_repository", "vip", "network", "service_vips"],
+  "additionalProperties": false,
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "The domain the apps are served under, as <app>.<domain> (charts receive it as global.baseDomain)"
+    },
+    "zone": {
+      "type": "string",
+      "description": "The Cloudflare zone holding the domain: the domain itself, or its parent for a subdomain"
+    },
+    "timezone": {
+      "type": "string",
+      "description": "The time zone (charts receive it as global.timezone; the nodes set it). Renovate's schedule names it in platform/renovate/values.yaml too"
+    },
+    "seed_repository": {
+      "type": "string",
+      "description": "The Git repository the cluster first syncs (global.seedRepository): a fork's own, which the sandbox's preflight compares with origin"
+    },
+    "vip": {
+      "type": "string",
+      "description": "The Kubernetes API's address (kube-vip on the nodes; the k3d node's in the sandbox)"
+    },
+    "init_host": {
+      "type": "string",
+      "description": "The node that starts the cluster (the testbed and production)"
+    },
+    "disk": {
+      "type": "string",
+      "description": "The disk every node installs on: installation erases it, and the rest of it after the system becomes Ceph's OSD (production)"
+    },
+    "release_proof": {
+      "type": "string",
+      "description": "The environment whose commit status proves a release before production deploys it (lab infra forgejo verify; production)"
+    },
+    "network": {
+      "type": "object",
+      "description": "The LAN the nodes are on",
+      "required": ["gateway", "prefix_length"],
+      "additionalProperties": false,
+      "properties": {
+        "gateway": {
+          "type": "string",
+          "description": "The router's address"
+        },
+        "prefix_length": {
+          "type": "integer",
+          "description": "The LAN's prefix length"
+        },
+        "blocked_egress": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Networks the nodes drop every packet to, in their raw table (the family's network; production)"
+        }
+      }
+    },
+    "service_vips": {
+      "type": "object",
+      "description": "LAN addresses kube-vip serves, outside the router's DHCP range",
+      "required": ["gateway", "wireguard", "dns"],
+      "additionalProperties": false,
+      "properties": {
+        "gateway": {
+          "type": "string",
+          "description": "The LAN Gateway's address (every LAN app)"
+        },
+        "wireguard": {
+          "type": "string",
+          "description": "The WireGuard router's address"
+        },
+        "dns": {
+          "type": "string",
+          "description": "Blocky's address, the DNS of the LAN and the tailnet"
+        }
+      }
+    },
+    "registry_mirrors": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Registry host to the pull-through cache k3s pulls it through, with a direct fallback (the testbed: the sandbox's caches)"
+    },
+    "slow_control_plane": {
+      "type": "boolean",
+      "description": "Longer etcd heartbeat and election and controller leases, for CPU-bound VMs (the testbed)"
+    }
+  }
+}

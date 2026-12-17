@@ -16,7 +16,14 @@ import (
 func newInfraStateCmd() *cobra.Command {
 	group := &cobra.Command{Use: "state", Short: "Manage infrastructure state storage"}
 	var account, bucket string
-	group.PersistentFlags().StringVar(&account, "account-id", os.Getenv("CLOUDFLARE_ACCOUNT_ID"), "Cloudflare account ID (defaults to CLOUDFLARE_ACCOUNT_ID)")
+	// Read from the environment when used, not as the flag's default: cobra prints defaults, and lab docs generate would
+	// write a workstation's account into the public docs
+	group.PersistentFlags().StringVar(&account, "account-id", "", "Cloudflare account ID (defaults to CLOUDFLARE_ACCOUNT_ID)")
+	group.PersistentPreRun = func(*cobra.Command, []string) {
+		if account == "" {
+			account = os.Getenv("CLOUDFLARE_ACCOUNT_ID")
+		}
+	}
 	group.PersistentFlags().StringVar(&bucket, "bucket", "", "R2 bucket name (required)")
 	if err := group.MarkPersistentFlagRequired("bucket"); err != nil {
 		panic(err)
