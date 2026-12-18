@@ -532,7 +532,9 @@ const config = json5.parse(fs.readFileSync("renovate.json5", "utf8"));
   for (const u of JSON.parse(process.argv[2])) {
     const r = await applyPackageRules({ ...config, ...u, packageName: u.depName });
     out.push({ groupSlug: r.groupSlug ?? "", dependencyDashboardApproval: !!r.dependencyDashboardApproval,
-      minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])] });
+      minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])],
+      commands: r.postUpgradeTasks?.commands ?? [], fileFilters: r.postUpgradeTasks?.fileFilters ?? [],
+      executionMode: r.postUpgradeTasks?.executionMode ?? "" });
   }
   console.log(JSON.stringify(out));
 })();`
@@ -607,4 +609,40 @@ func TestRenovateMajorsWaitForSandbox(t *testing.T) {
 	})
 	assert.ElementsMatch(t, []any{"major"}, got[0]["labels"], "a major: no sandbox label")
 	assert.Contains(t, got[1]["labels"], "sandbox", "a minor keeps its sandbox")
+}
+
+// A pull request that bumps a chart arrives with what the basic checks would fail on (the check crds,
+// TestTrivyOperatorRender): Renovate runs scripts/renovate-post-upgrade on the branch and commits its files. Only
+// that command is allowed, and it pins the tools Renovate's image lacks to the dev shell's versions
+func TestRenovatePostUpgradeTasks(t *testing.T) {
+	t.Parallel()
+	got := renovateRules(t, []renovateRuleUpdate{
+		{"system/cert-manager/Chart.yaml", "helmv3", "cert-manager", "minor"},
+		{"system/trivy-operator/values.yaml", "helm-values", "aquasec/trivy", "patch"},
+		{"platform/forgejo/Chart.yaml", "helmv3", "forgejo", "major"},
+		{"apps/ntfy.yaml", "helm-values", "docker.io/binwiederhier/ntfy", "minor"},
+		{"cli/go.mod", "gomod", "github.com/spf13/cobra", "minor"},
+	})
+	for i, want := range []bool{true, true, true, false, false} {
+		cmds, _ := got[i]["commands"].([]any)
+		if !want {
+			assert.Empty(t, cmds, "update %d runs no task", i)
+			continue
+		}
+		assert.Equal(t, []any{"scripts/renovate-post-upgrade"}, cmds, "update %d", i)
+		assert.ElementsMatch(t, []any{"system/crds/**", "system/trivy-operator/values*.yaml"}, got[i]["fileFilters"], "update %d", i)
+		assert.Equal(t, "branch", got[i]["executionMode"], "update %d", i)
+	}
+	assert.Equal(t, []any{"^scripts/renovate-post-upgrade$"}, renovateGlobal(t)["allowedCommands"])
+	// The script's Helm is the dev shell's (nix/helm.nix: Argo CD's), its yq the dev shell's
+	script, err := os.ReadFile(filepath.Join(repo.Root(), "scripts/renovate-post-upgrade"))
+	require.NoError(t, err)
+	helm, err := os.ReadFile(filepath.Join(repo.Root(), "nix/helm.nix"))
+	require.NoError(t, err)
+	helmVersion := regexp.MustCompile(`version = "([^"]+)"`).FindSubmatch(helm)
+	require.NotNil(t, helmVersion)
+	assert.Contains(t, string(script), "helm_version="+string(helmVersion[1]))
+	yq, err := exec.Command("yq", "--version").CombinedOutput()
+	require.NoError(t, err, string(yq))
+	assert.Contains(t, string(script), "yq_version="+regexp.MustCompile(`\d+\.\d+\.\d+`).FindString(string(yq)))
 }

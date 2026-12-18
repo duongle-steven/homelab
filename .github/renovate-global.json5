@@ -10,7 +10,7 @@
   binarySource: 'install',
   // Kept between runs by actions/cache, so a run does not update pull requests it has not changed
   repositoryCache: 'enabled',
-  // The commands postUpgradeTasks may run (renovate.json5)
-  allowedCommands: [],
+  // The one command postUpgradeTasks may run (renovate.json5): it regenerates CRDs and a hash, nothing else
+  allowedCommands: ['^scripts/renovate-post-upgrade$'],
   gitAuthor: 'duongle-lab-renovate[bot] <345657674+duongle-lab-renovate[bot]@users.noreply.github.com>',
 }

@@ -141,3 +141,30 @@ func TestImageScanMissingRule(t *testing.T) {
 
 // idleReplicaSets drops the reports of ReplicaSets a rollout left at 0 replicas (kept as the Deployment's history)
 const idleReplicaSets = `unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, "resource_name", "$1", "replicaset", "(.+)")`
+
+// scripts/trivy-config-hash computes what TestTrivyOperatorRender checks, so Renovate's pull requests carry it
+// (renovate.json5's postUpgradeTasks): it prints each values file's own hash, and writing changes nothing on a clean tree
+func TestTrivyConfigHashScript(t *testing.T) {
+	out, err := exec.Command(filepath.Join(repo.Root(), "scripts/trivy-config-hash")).CombinedOutput()
+	require.NoError(t, err, string(out))
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		file, hash, _ := strings.Cut(line, " ")
+		want, err := exec.Command("yq", `.trivy-operator.podAnnotations["homelab/trivy-config"]`, filepath.Join(repo.Root(), file)).CombinedOutput()
+		require.NoError(t, err, string(want))
+		assert.Equal(t, strings.TrimSpace(string(want)), hash, file)
+	}
+	assert.Len(t, strings.Split(strings.TrimSpace(string(out)), "\n"), 3)
+	dir := t.TempDir()
+	for _, f := range []string{"values.yaml", "values-local.yaml", "values-dev.yaml"} {
+		b, err := os.ReadFile(filepath.Join(repo.Root(), "system/trivy-operator", f))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, f), b, 0o600))
+	}
+	out, err = exec.Command(filepath.Join(repo.Root(), "scripts/trivy-config-hash"), "--write").CombinedOutput()
+	require.NoError(t, err, string(out))
+	for _, f := range []string{"values.yaml", "values-local.yaml", "values-dev.yaml"} {
+		before, _ := os.ReadFile(filepath.Join(dir, f))
+		after, _ := os.ReadFile(filepath.Join(repo.Root(), "system/trivy-operator", f))
+		assert.Equal(t, string(before), string(after), "%s changed on a clean tree", f)
+	}
+}

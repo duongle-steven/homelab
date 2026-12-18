@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run by Renovate on its own branch after a bump under system/ or platform/ (renovate.json5's postUpgradeTasks, the
+# only command .github/renovate-global.json5 allows): the CRDs of every pinned chart (the check crds) and the Trivy
+# Operator's config hash (TestTrivyOperatorRender), so the pull request arrives complete. Renovate's image lacks the
+# tools: Helm through containerbase, at the dev shell's version (nix/helm.nix, Argo CD's), and yq from its release, at
+# the dev shell's version, checked against its sha256 (TestRenovatePostUpgradeTasks keeps both in step)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+helm_version=4.2.1
+yq_version=4.53.2
+yq_sha256=d56bf5c6819e8e696340c312bd70f849dc1678a7cda9c2ad63eebd906371d56b
+if ! helm version --short 2>/dev/null | grep -q "^v$helm_version+"; then
+  install-tool helm "$helm_version" >/dev/null
+fi
+if ! yq --version 2>/dev/null | grep -q "v$yq_version\$"; then
+  bin=$(mktemp -d)
+  curl -fsSL -o "$bin/yq" "https://github.com/mikefarah/yq/releases/download/v$yq_version/yq_linux_amd64"
+  echo "$yq_sha256  $bin/yq" | sha256sum -c --quiet
+  chmod +x "$bin/yq"
+  export PATH="$bin:$PATH"
+fi
+scripts/vendor-crds
+scripts/trivy-config-hash --write
