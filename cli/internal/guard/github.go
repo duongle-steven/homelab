@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // GitHub reads check runs and pull requests from GitHub's REST API. The repository is public, so a token is optional:
@@ -170,4 +171,30 @@ func (g GitHub) JobConclusion(ctx context.Context, repository string, runID int6
 		}
 	}
 	return "", nil
+}
+
+// WorkflowState is a workflow's state: active, or why it is not (disabled_manually, disabled_inactivity, ...).
+// file is the workflow's file name, e.g. renovate.yaml.
+func (g GitHub) WorkflowState(ctx context.Context, repository, file string) (string, error) {
+	var w struct {
+		State string `json:"state"`
+	}
+	if err := g.get(ctx, "/repos/"+repository+"/actions/workflows/"+file, nil, &w); err != nil {
+		return "", err
+	}
+	return w.State, nil
+}
+
+// LastSuccessfulRun is when the workflow's newest successful run started; found is false when it never succeeded.
+func (g GitHub) LastSuccessfulRun(ctx context.Context, repository, file string) (started time.Time, found bool, err error) {
+	var page struct {
+		Runs []struct {
+			Started time.Time `json:"run_started_at"`
+		} `json:"workflow_runs"`
+	}
+	err = g.get(ctx, "/repos/"+repository+"/actions/workflows/"+file+"/runs", url.Values{"status": {"success"}, "per_page": {"1"}}, &page)
+	if err != nil || len(page.Runs) == 0 {
+		return time.Time{}, false, err
+	}
+	return page.Runs[0].Started, true, nil
 }
