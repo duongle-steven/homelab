@@ -47,6 +47,10 @@ app-template:
     bootstrapDns:
       - tcp-tls:9.9.9.9:853#dns.quad9.net
       - tcp-tls:1.1.1.2:853#security.cloudflare-dns.com
+    # The bootstrap when config.json's network.dns_over_tls is not strict (a network that blocks TCP 853): DoH on 443
+    bootstrapDoh:
+      - https://9.9.9.9/dns-query#dns.quad9.net
+      - https://1.1.1.2/dns-query#security.cloudflare-dns.com
     # Hagezi Pro: ads, trackers, malware. Not pinned, unlike everything else: a blocklist is data whose worth is being
     # current (Hagezi publishes several times a day), refreshed daily (templates/_config.tpl)
     denylists:

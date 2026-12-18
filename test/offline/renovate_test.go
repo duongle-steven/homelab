@@ -358,3 +358,26 @@ func TestRenovateGHCR(t *testing.T) {
 	assert.EqualValues(t, 2, ghcr["maxRequestsPerSecond"])
 	assert.Nil(t, ghcr["password"], "no credential in the repository")
 }
+
+// Renovate's scope is the seed repository's owner and its time zone the environment's
+// (docs/superpowers/specs/2026-12-17-portability-design.md); production renders today's config
+func TestRenovateScopeFromSeed(t *testing.T) {
+	config := func(args ...string) map[string]any {
+		cmd := exec.Command("bash", "-o", "pipefail", "-c",
+			`scripts/render-chart platform/renovate prod "$@" | yq 'select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]'`, "render")
+		cmd.Args = append(cmd.Args, args...)
+		cmd.Dir = repo.Root()
+		out, err := cmd.Output()
+		require.NoError(t, err)
+		var c map[string]any
+		require.NoError(t, json.Unmarshal(out, &c), string(out))
+		return c
+	}
+	prod := config()
+	assert.Equal(t, []any{"duongle-steven/*"}, prod["autodiscoverFilter"])
+	assert.Equal(t, "Asia/Ho_Chi_Minh", prod["timezone"])
+	fork := config("--set-string", "global.seedRepository=https://github.com/other/homelab",
+		"--set-string", "global.imageSource=fork/lab", "--set-string", "global.timezone=Europe/Paris")
+	assert.Equal(t, []any{"other/*"}, fork["autodiscoverFilter"])
+	assert.Equal(t, "Europe/Paris", fork["timezone"])
+}

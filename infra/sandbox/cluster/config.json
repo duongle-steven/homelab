@@ -2,6 +2,7 @@
   "vip": "",
   "network": {
     "prefix_length": 16,
+    "dns_over_tls": "strict",
     "gateway": "172.28.0.1"
   },
   "service_vips": {
@@ -12,5 +13,6 @@
   "domain": "127-0-0-1.nip.io",
   "zone": "",
   "timezone": "Asia/Ho_Chi_Minh",
-  "seed_repository": "https://github.com/duongle-steven/homelab"
+  "seed_repository": "https://github.com/duongle-steven/homelab",
+  "image_source": "duongle-steven/homelab"
 }

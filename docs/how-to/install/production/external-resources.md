@@ -1,7 +1,8 @@
 # External resources
 
 Production uses a few services outside the home. `just infra deploy production` requires Cloudflare, Tailscale, R2
-and B2 today; making each one optional is step 16 (portability). See also the [alternatives](#alternatives) below.
+and B2, and keeps requiring them: a staging is production on other hardware with the same features, and a cluster
+without them runs in no home here ([the decision](../../../reference/decisions/outward-features-required.md)). See also the [alternatives](#alternatives) below.
 
 | Provider | Resource | Purpose |
 | -------- | -------- | ------- |
@@ -203,7 +204,7 @@ ntfy.sh's free relay.
 To avoid vendor lock-in, each external provider must have an equivalent alternative that is easy to replace:
 
 - Cloudflare DNS:
-    - Update cert-manager and external-dns to use a different provider (step 16 makes it a setting)
+    - Update cert-manager and external-dns to use a different provider (by hand: the cluster issuer in `system/cert-manager` and external-dns's provider)
 - Cloudflare Tunnel:
     - Use port forwarding if it's available
     - Create a small VPS in the cloud and utilize Wireguard to route traffic via it

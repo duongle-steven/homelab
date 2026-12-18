@@ -239,6 +239,10 @@ argocd-apps:
                     baseDomain: '{{ .domain }}'
                     timezone: '{{ .timezone }}'
                     seedRepository: '{{ .seed_repository }}'
+                    # The repository whose workflows build and sign the homelab-* images (config.json's image_source)
+                    imageSource: '{{ .image_source }}'
+                    # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
+                    dnsOverTls: '{{ .network.dns_over_tls }}'
                     # Empty in the sandbox: Velero's location keeps values-dev.yaml's endpoint
                     backupS3Url: '{{ .metadata.annotations.backupS3Url }}'
                     # The repository and revision this Application syncs (the cluster Secret's): what Backstage's catalog reads (not
@@ -472,6 +476,10 @@ argocd-apps:
                     baseDomain: '{{ .domain }}'
                     timezone: '{{ .timezone }}'
                     seedRepository: '{{ .seed_repository }}'
+                    # The repository whose workflows build and sign the homelab-* images (config.json's image_source)
+                    imageSource: '{{ .image_source }}'
+                    # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
+                    dnsOverTls: '{{ .network.dns_over_tls }}'
                     addresses: *addresses
             - repoURL: *repoURL
               targetRevision: *revision

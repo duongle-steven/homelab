@@ -56,7 +56,8 @@ Additional capabilities:
 ## Domain
 
 Production needs a domain whose DNS is on Cloudflare: cert-manager's DNS-01 challenge, external-dns and the Tunnel use
-it. A cluster with no domain, or with another DNS provider, is step 16's (`CLAUDE.md`'s roadmap).
+it. A cluster with no domain, or with another DNS provider, is a fork's change by hand
+([the alternatives](external-resources.md#alternatives)).
 
 ## BIOS setup
 

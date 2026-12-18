@@ -89,3 +89,18 @@ func TestTessdataImagePolicy(t *testing.T) {
 	assert.Contains(t, renderKyverno(t, "", `select(.metadata.name == "verify-lab-image") | [.spec.validations[].expression] | join(" ")`), "images.containers")
 	assert.Empty(t, renderKyverno(t, "dev", policy+` | .metadata.name`))
 }
+
+// A fork that builds its own images sets config.json's image_source (docs/superpowers/specs/2026-12-17-portability-design.md):
+// every signed-image policy then matches its owner's images and its own workflows' signatures
+func TestSignedImagesFollowImageSource(t *testing.T) {
+	cmd := exec.Command("bash", "-o", "pipefail", "-c",
+		`scripts/render-chart system/kyverno prod --set-string global.imageSource=fork/lab | yq -N 'select(.kind == "ImageValidatingPolicy" and .metadata.name != "verify-ci-images") | .metadata.name + " " + .spec.matchImageReferences[0].glob + " " + (.spec.attestors[] | select(.name == "github") | .cosign.keyless.identities[0].subject)'`)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err)
+	assert.Equal(t, strings.Join([]string{
+		"verify-backstage-image ghcr.io/fork/homelab-backstage* https://github.com/fork/lab/.github/workflows/backstage-image.yaml@refs/heads/master",
+		"verify-lab-image ghcr.io/fork/homelab-lab* https://github.com/fork/lab/.github/workflows/lab-image.yaml@refs/heads/master",
+		"verify-tessdata-image ghcr.io/fork/homelab-tessdata-vie* https://github.com/fork/lab/.github/workflows/tessdata-image.yaml@refs/heads/master",
+	}, "\n"), strings.TrimSpace(string(out)))
+}

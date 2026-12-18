@@ -82,6 +82,13 @@ Grafana's dashboard **Blocky** shows the queries, the blocked share, the cache a
 
 ## If DoT stops passing
 
-If the ISP ever blocks TCP 853, `NodesResolveQuickly` fails and the nodes lose DNS (systemd-resolved has no DoH),
-while Blocky keeps working on DoH. The way back for the nodes is the Archer's DoH again: point
-`infra/_modules/metal/flake/profiles/network.nix`'s `dns` at `192.168.0.1` without `DNSOverTLS`, and roll the nodes.
+If the ISP ever blocks TCP 853, `NodesResolveQuickly` fails and the nodes lose DNS (systemd-resolved has no DoH).
+`config.json`'s `network.dns_over_tls` is the setting for it, required in every environment and `strict` in all of
+this repository's:
+
+- `opportunistic`: TLS when port 853 answers, plain DNS otherwise. Anyone who drops 853 downgrades it.
+- `off`, with `network.dns_servers` naming the resolver: this home's ISP modem also intercepts port 53 to outside
+  resolvers, so here that resolver is the Archer (`192.168.0.1`), which forwards over DoH.
+
+Without `strict`, Blocky drops its DoT upstreams and bootstraps over DoH (443) as well. Deploy the change, then roll the
+nodes (`lab cluster upgrade`).

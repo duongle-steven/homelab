@@ -114,21 +114,22 @@ kyverno-policies:
 # Registries images may come from (templates/images.yaml); zot (registry.<domain>) is added there. linuxserver's images
 # come from ghcr.io, not lscr.io: its front answers 429 often enough to abort Renovate's whole run
 registries: [docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, code.forgejo.org, public.ecr.aws]
-# Images GitHub Actions signs keyless on master with their SBOM (templates/signed-image-policies.yaml): production only
+# Images GitHub Actions signs keyless on master with their SBOM (templates/signed-image-policies.yaml): production only.
+# Each is ghcr.io/<owner>/<name>, signed by <image_source>'s workflow (config.json's image_source)
 signedImages:
   enabled: true
   images:
     lab:
       what: lab's image (platform/secrets-rotation)
-      image: ghcr.io/duongle-steven/homelab-lab*
+      name: homelab-lab
       workflow: lab-image.yaml
     backstage:
       what: Backstage's image (platform/backstage)
-      image: ghcr.io/duongle-steven/homelab-backstage*
+      name: homelab-backstage
       workflow: backstage-image.yaml
     tessdata:
       what: Tesseract's Vietnamese model (apps/paperless.yaml)
-      image: ghcr.io/duongle-steven/homelab-tessdata-vie*
+      name: homelab-tessdata-vie
       workflow: tessdata-image.yaml
       # Mounted as an image volume, never run as a container
       volumes: true

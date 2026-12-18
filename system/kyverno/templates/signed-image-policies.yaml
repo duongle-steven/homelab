@@ -1,4 +1,7 @@
 {{- if .Values.signedImages.enabled }}
+{{- /* config.json's image_source: the repository whose workflows build and sign these images, under its owner */ -}}
+{{- $source := .Values.global.imageSource | required "global.imageSource (config.json's image_source)" -}}
+{{- $owner := first (splitList "/" $source) -}}
 {{- range $name, $i := .Values.signedImages.images }}
 # {{ $i.what }} is signed keyless by .github/workflows/{{ $i.workflow }} on master, with its SBOM attested (SPDX): a pod
 # running it must carry both, from that workflow on master only (no regex: a branch's run would pass). Refused at
@@ -32,7 +35,7 @@ spec:
         operations: [CREATE, UPDATE]
         resources: [pods]
   matchImageReferences:
-    - glob: {{ $i.image | quote }}
+    - glob: {{ printf "ghcr.io/%s/%s*" $owner $i.name | quote }}
   {{- if $i.volumes }}
   # Kyverno reads only the pod's containers by itself
   images:
@@ -50,7 +53,7 @@ spec:
         keyless:
           identities:
             - issuer: https://token.actions.githubusercontent.com
-              subject: https://github.com/duongle-steven/homelab/.github/workflows/{{ $i.workflow }}@refs/heads/master
+              subject: https://github.com/{{ $source }}/.github/workflows/{{ $i.workflow }}@refs/heads/master
         ctlog:
           url: https://rekor.sigstore.dev
   attestations:

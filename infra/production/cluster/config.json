@@ -5,6 +5,7 @@
   "disk": "/dev/nvme0n1",
   "network": {
     "prefix_length": 24,
+    "dns_over_tls": "strict",
     "gateway": "192.168.0.1",
     "blocked_egress": ["192.168.1.0/24"]
   },
@@ -16,5 +17,6 @@
   "domain": "hoangduong.dev",
   "zone": "hoangduong.dev",
   "timezone": "Asia/Ho_Chi_Minh",
-  "seed_repository": "https://github.com/duongle-steven/homelab"
+  "seed_repository": "https://github.com/duongle-steven/homelab",
+  "image_source": "duongle-steven/homelab"
 }

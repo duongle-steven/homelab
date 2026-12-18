@@ -96,15 +96,17 @@ renovate:
     # flake.lock with this image, docs/how-to/operate/renovate.md). forkProcessing enabled: this repository is a fork of
     # khuedoan/homelab, and an autodiscovered fork is skipped by default ("Repository is a fork and not manually
     # configured", production's first runs, 2026-12-11); the App is installed on our repository only
+    # Templated (configEnableHelmTpl): its owner from config.json's seed_repository, its time zone from timezone
+    configEnableHelmTpl: true
     config: |
       {
         "platform": "github",
         "autodiscover": true,
-        "autodiscoverFilter": ["duongle-steven/*"],
+        "autodiscoverFilter": ["{{ index (splitList `/` .Values.global.seedRepository) 3 }}/*"],
         "onboarding": false,
         "forkProcessing": "enabled",
         "requireConfig": "required",
-        "timezone": "Asia/Ho_Chi_Minh",
+        "timezone": "{{ .Values.global.timezone }}",
         "binarySource": "install",
         "gitAuthor": "duongle-lab-renovate[bot] <345657674+duongle-lab-renovate[bot]@users.noreply.github.com>"
       }

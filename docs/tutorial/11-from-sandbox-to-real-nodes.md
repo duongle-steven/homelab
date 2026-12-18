@@ -9,8 +9,7 @@ repository runs on several nodes, and on real hardware. Nothing here runs a clus
 
 - **The sandbox** (k3d, `infra/sandbox`) is required: every change is proved there first.
 - **A testbed or a staging** is optional, and either can prove a release. Today `just infra deploy production`
-  wants the proof of the one `release_proof` names, or `--skip-proof <reason>` recorded at each release; step 16
-  makes it optional. The testbed is three NixOS VMs on the
+  wants the proof of the one `release_proof` names, or `--skip-proof <reason>` recorded at each release. The testbed is three NixOS VMs on the
   workstation (`infra/testbed`), for what needs several nodes: etcd's quorum, Ceph's replicas, a virtual IP moving, a
   power cut of every node. A staging is the same on its own hardware ([Staging](../how-to/install/staging.md)).
   Production's `release_proof` names which one must prove a release.
@@ -21,13 +20,14 @@ repository runs on several nodes, and on real hardware. Nothing here runs a clus
 
 | Feature | Gives | Costs | Today |
 |---|---|---|---|
-| The public path (Cloudflare Tunnel) | a few public apps, with no port open at home | a Cloudflare account and a domain there | required; step 16 makes it optional |
-| Remote access (Tailscale) | the LAN apps away from home | a tailnet | required; step 16 makes it optional |
-| Off-site backups (R2, mirrored to B2) | the data survives losing every node | an R2 bucket (R2 also holds OpenTofu's state) and a B2 account | required; step 16 makes it optional |
+| The public path (Cloudflare Tunnel) | a few public apps, with no port open at home | a Cloudflare account and a domain there | required |
+| Remote access (Tailscale) | the LAN apps away from home | a tailnet | required |
+| Off-site backups (R2, mirrored to B2) | the data survives losing every node | an R2 bucket (R2 also holds OpenTofu's state) and a B2 account | required |
 | Alerts outside (Telegram) | a second path when ntfy is down | a bot | optional (Alertmanager starts without it) |
 
-A LAN-only cluster on real hardware is production with these features off: step 16 (portability) makes that a
-setting in `config.json`.
+The three required features stay required: a staging is production on other hardware, with the same features, and a
+cluster without them (LAN only, its own certificate authority) runs in no home here, so it would be code nobody runs.
+A fork that wants one changes the providers by hand ([the alternatives](../how-to/install/production/external-resources.md#alternatives)).
 
 ## Where it lives
 

@@ -13,11 +13,14 @@ Each environment's settings that depend on where it runs, in `infra/<env>/cluste
 | vip | string | yes | The Kubernetes API's address (kube-vip on the nodes; the k3d node's in the sandbox) |
 | init_host | string | no | The node that starts the cluster (the testbed and production) |
 | disk | string | no | The disk every node installs on: installation erases it, and the rest of it after the system becomes Ceph's OSD (production) |
+| image_source | string | yes | The GitHub owner/repo whose workflows build and sign the homelab-* images, pushed as ghcr.io/&lt;owner&gt;/homelab-* (a fork that keeps this repository's images leaves it) |
 | release_proof | string | no | The environment whose commit status proves a release before production deploys it (lab infra forgejo verify; production) |
 | network | object | yes | The LAN the nodes are on |
 | network.gateway | string | yes | The router's address |
 | network.prefix_length | integer | yes | The LAN's prefix length |
 | network.blocked_egress | array of string | no | Networks the nodes drop every packet to, in their raw table (the family's network; production) |
+| network.dns_over_tls |  | yes | How the nodes and Blocky reach their resolvers (required: Argo CD's ApplicationSets read it): strict DNS over TLS (this repository's choice), opportunistic (TLS when TCP 853 answers, plain DNS otherwise, so anyone who drops 853 downgrades it) or off, for a network that blocks 853 |
+| network.dns_servers | array of string | no | The nodes' resolvers instead of Quad9's and Cloudflare's, without strict DoT only (a network that also intercepts port 53 to outside resolvers: the router) |
 | service_vips | object | yes | LAN addresses kube-vip serves, outside the router's DHCP range |
 | service_vips.gateway | string | yes | The LAN Gateway's address (every LAN app) |
 | service_vips.wireguard | string | yes | The WireGuard router's address |

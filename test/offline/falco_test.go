@@ -116,7 +116,8 @@ func TestFalcoAccepted(t *testing.T) {
 		}
 	}
 
-	// --set-json, since render-chart passes helm arguments before the chart's values files
+	// --set-json: a list, which --set-string cannot carry (render-chart passes it after the values files, and any --set
+	// overrides them)
 	fixture := `accepted=[{"rule": "Read sensitive file untrusted", "name": "fixture", "fields": ["k8s.ns.name", "proc.name"], "comps": ["=", "="], "values": [["fixture-ns", "cat"]], "reason": "a fixture"}]`
 	rendered := renderFalco(t, "", `select(.kind == "ConfigMap" and .metadata.name == "falco-accepted-rules") | .data["zz-accepted.yaml"]`, "--set-json", fixture)
 	var rules []struct {

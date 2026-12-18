@@ -1,0 +1,20 @@
+{
+  "init_host": "staging-1",
+  "vip": "192.0.2.10",
+  "disk": "/dev/nvme0n1",
+  "network": {
+    "prefix_length": 24,
+    "dns_over_tls": "strict",
+    "gateway": "192.0.2.1"
+  },
+  "service_vips": {
+    "gateway": "192.0.2.2",
+    "wireguard": "192.0.2.3",
+    "dns": "192.0.2.4"
+  },
+  "domain": "example-staging.net",
+  "zone": "example-staging.net",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "seed_repository": "https://github.com/your-name/homelab",
+  "image_source": "duongle-steven/homelab"
+}

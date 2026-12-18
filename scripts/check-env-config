@@ -80,6 +80,30 @@ def domain_literals():
         if not text.lstrip().startswith("#") and not any(path.startswith(e + "/") for e in EXEMPT):
             hits.append(f"{path}: names a domain: {text.strip()[:80]}")
     return hits
+
+
+# This repository's owner, which a fork changes in config.json (image_source, seed_repository), never in a chart
+OWNER = "duongle-steven"
+# Image references pinned by digest, or an image's repository beside its pinned digest: content a fork repins
+PINNED_IMAGE = re.compile(r"@sha256:[0-9a-f]{64}|^\s*repository: " + OWNER + r"/homelab-[a-z-]+\s*$")
+
+
+def owner_lines(lines):
+    """(path, text) pairs naming the owner outside comments and pinned images (docs/superpowers/specs/2026-12-17-portability-design.md)"""
+    return [f"{path}: names {OWNER}: use config.json's image_source or seed_repository: {text.strip()[:80]}"
+            for path, text in lines
+            if OWNER in text and not text.lstrip().startswith("#") and not PINNED_IMAGE.search(text)]
+
+
+def owner_literals():
+    """Charts and app files naming this repository's owner"""
+    grep = subprocess.run(["grep", "-rn", OWNER, "system", "platform", "apps", "--include=*.yaml", "--include=*.tpl",
+                           "--exclude-dir=charts"], capture_output=True, text=True).stdout
+    lines = []
+    for line in sorted(set(grep.splitlines())):
+        path, _, text = line.split(":", 2)
+        lines.append((path, text))
+    return owner_lines(lines)
 # Components that still name the production domain, and why (listed in CLAUDE.md's production checklist)
 EXEMPT = {
 }
@@ -163,6 +187,17 @@ def main():
         for failure in failures:
             print(failure)
         print(f"check-env-config --schema-only: {len(failures)} failures")
+        sys.exit(1 if failures else 0)
+    # --owner-only file...: only the owner check, on the given files
+    if sys.argv[1:2] == ["--owner-only"]:
+        lines = []
+        for path in sys.argv[2:]:
+            with open(path) as f:
+                lines += [(path, text) for text in f.read().splitlines()]
+        failures = owner_lines(lines)
+        for failure in failures:
+            print(failure)
+        print(f"check-env-config --owner-only: {len(failures)} failures")
         sys.exit(1 if failures else 0)
     failures = schema_failures(sorted(glob.glob("infra/*/cluster/config.json")))
     globals_ = our_globals()
@@ -273,6 +308,8 @@ def main():
                 failures.append(f"system/egress: {table} names {ns}, which nothing deploys into")
     # No domain literal in charts and app files (comments excepted)
     failures += domain_literals()
+    # No owner literal either: a fork's images and Renovate's scope come from config.json
+    failures += owner_literals()
     # Our globals must not collide with a subchart's own global values (argo-cd has global.domain, Istio global.network)
     for chart in sorted(glob.glob("system/*/charts/*.tgz") + glob.glob("platform/*/charts/*.tgz") + glob.glob("apps/*/charts/*.tgz")):
         out = subprocess.run(["helm", "show", "values", chart], capture_output=True, text=True).stdout

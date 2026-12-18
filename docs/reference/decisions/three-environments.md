@@ -18,11 +18,19 @@ of every node. A workstation cannot run production's whole platform on three VMs
   minutes).
 - **Production:** the nodes, deployed only from a release tag.
 - What sandbox and testbed share goes in `values-local.yaml`; the sandbox's own settings in `values-dev.yaml`.
+- **Staging (optional):** production on other hardware, with the same units and features, a zone of its own
+  recommended (Cloudflare's free edge certificate covers one level, so public apps under `staging.<zone>` get none),
+  its own tailnet; a guide with example files, since nobody here has the hardware
+  ([Staging](../../how-to/install/staging.md)).
 
 ## Alternatives considered
 
 - **A staging cluster on hardware for everyone:** the best proof, but more machines; documented as optional.
 - **Testing on production:** its data and uptime are the household's.
+- **A LAN-only staging (the sandbox's choices on hardware):** no domain or account to share, but it would prove
+  nothing of what reaches outside, which is what a staging is for.
+- **Incus for the testbed's VMs:** VMs and system containers over several machines behind one API; the testbed is
+  three VMs on one workstation, already measured on libvirt. Incus fits a staging's VMs over several machines.
 
 ## Consequences
 
@@ -38,4 +46,5 @@ Hardware for a staging cluster, or a workstation able to run the whole platform 
 
 - [Staging](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-10-31-staging-design.md)
 - [Testbed](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-11-02-testbed-design.md)
+- [Portability](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-17-portability-design.md)
 - [Testbed capacity](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-11-25-testbed-capacity-design.md)

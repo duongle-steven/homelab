@@ -35,6 +35,8 @@ The internet reaches only `public`, and only for the namespaces on its allow-lis
 the home opens no port. Cloudflare's edge sits in front of `public` with its rate limit and its WAF, and a weekly scan
 looks at the public hosts as an outsider does.
 Why: [The public path only through Cloudflare's Tunnel](../reference/decisions/public-path-through-cloudflare.md).
+Cloudflare, like the tailnet and the off-site buckets, is required, not an option a cluster can leave out: [The
+outward features stay required](../reference/decisions/outward-features-required.md).
 
 ## Certificates
 

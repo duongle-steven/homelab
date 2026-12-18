@@ -4,7 +4,7 @@
   "title": "infra/<env>/cluster/config.json",
   "description": "Where an environment runs: every setting that depends on it. scripts/check-env-config validates each environment's file against this schema; docs/reference/generated/config.md is written from it.",
   "type": "object",
-  "required": ["domain", "zone", "timezone", "seed_repository", "vip", "network", "service_vips"],
+  "required": ["domain", "zone", "timezone", "seed_repository", "image_source", "vip", "network", "service_vips"],
   "additionalProperties": false,
   "properties": {
     "domain": {
@@ -35,6 +35,11 @@
       "type": "string",
       "description": "The disk every node installs on: installation erases it, and the rest of it after the system becomes Ceph's OSD (production)"
     },
+    "image_source": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+      "description": "The GitHub owner/repo whose workflows build and sign the homelab-* images, pushed as ghcr.io/<owner>/homelab-* (a fork that keeps this repository's images leaves it)"
+    },
     "release_proof": {
       "type": "string",
       "description": "The environment whose commit status proves a release before production deploys it (lab infra forgejo verify; production)"
@@ -42,7 +47,7 @@
     "network": {
       "type": "object",
       "description": "The LAN the nodes are on",
-      "required": ["gateway", "prefix_length"],
+      "required": ["gateway", "prefix_length", "dns_over_tls"],
       "additionalProperties": false,
       "properties": {
         "gateway": {
@@ -57,8 +62,20 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "Networks the nodes drop every packet to, in their raw table (the family's network; production)"
+        },
+        "dns_over_tls": {
+          "enum": ["strict", "opportunistic", "off"],
+          "description": "How the nodes and Blocky reach their resolvers (required: Argo CD's ApplicationSets read it): strict DNS over TLS (this repository's choice), opportunistic (TLS when TCP 853 answers, plain DNS otherwise, so anyone who drops 853 downgrades it) or off, for a network that blocks 853"
+        },
+        "dns_servers": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "The nodes' resolvers instead of Quad9's and Cloudflare's, without strict DoT only (a network that also intercepts port 53 to outside resolvers: the router)"
         }
-      }
+      },
+      "if": { "properties": { "dns_over_tls": { "const": "strict" } } },
+      "then": { "not": { "required": ["dns_servers"] } }
     },
     "service_vips": {
       "type": "object",
