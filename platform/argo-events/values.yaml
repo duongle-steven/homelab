@@ -33,7 +33,7 @@ argo-events:
       # exporter and reloader 0.14.0, which carry CRITICAL CVEs with fixes; NATS's latest images instead
       versions:
         - version: 2.15.3
-          natsImage: nats:2.15.3
+          natsImage: nats:2.15.4
           metricsExporterImage: natsio/prometheus-nats-exporter:0.20.3
           configReloaderImage: natsio/nats-server-config-reloader:0.25.0
           startCommand: /nats-server

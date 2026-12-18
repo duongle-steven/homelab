@@ -14,7 +14,7 @@ velero:
     tag: v1.18.4
   initContainers:
     - name: aws-plugin
-      image: velero/velero-plugin-for-aws:v1.14.4
+      image: velero/velero-plugin-for-aws:v1.15.0
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
@@ -88,7 +88,7 @@ schedule: "0 2 * * *"
 keep: 30
 # Hourly local snapshots, kept 48 hours (templates/snapshots.yaml)
 snapshotHours: 48
-kubectlImage: alpine/kubectl:1.37.1@sha256:8c72f6f732ce7ef11cdb1bea25faa4f4a521872a12c89e3f40ba9edb52a4d4f2
+kubectlImage: alpine/kubectl:1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba
 # Where the credentials file and Kopia's password come from (infra/<env>/backup through infra-secrets)
 credentials:
   cloud: {key: velero/repository, property: cloud}

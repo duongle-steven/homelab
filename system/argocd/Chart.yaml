@@ -3,10 +3,10 @@ name: argocd
 version: 0.0.0
 dependencies:
   - name: argo-cd
-    version: 10.10.3
+    version: 10.20.12
     repository: https://argoproj.github.io/argo-helm
   - name: argocd-apps
-    version: 2.0.6
+    version: 2.0.10
     repository: https://argoproj.github.io/argo-helm
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:

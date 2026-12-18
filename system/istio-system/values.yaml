@@ -125,5 +125,5 @@ ztunnel:
 # follows a node restart
 cniWatchdog:
   # The official kubectl image has no shell
-  image: alpine/kubectl:1.37.1@sha256:8c72f6f732ce7ef11cdb1bea25faa4f4a521872a12c89e3f40ba9edb52a4d4f2
+  image: alpine/kubectl:1.37.4@sha256:136244cac5bf940974aaf48ff41e9a97337d1c48414609a0bdabad914f483fba
   notReadySeconds: 180

@@ -3,10 +3,10 @@ name: rook-ceph
 version: 0.0.0
 dependencies:
   - name: rook-ceph
-    version: v1.21.1
+    version: v1.21.4
     repository: https://charts.rook.io/release
   - name: rook-ceph-cluster
-    version: v1.21.1
+    version: v1.21.4
     repository: https://charts.rook.io/release
   # The CSI drivers (RBD, CephFS) for rook-ceph's ceph-csi-operator, the same release as its subchart
   - name: ceph-csi-drivers
@@ -15,7 +15,7 @@ dependencies:
   # TODO switch to official chart when there is one
   # https://github.com/kubernetes-csi/external-snapshotter/issues/812
   - name: snapshot-controller
-    version: 5.4.0
+    version: 5.4.1
     repository: https://piraeus.io/helm-charts
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:

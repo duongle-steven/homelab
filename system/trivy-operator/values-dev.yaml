@@ -3,7 +3,7 @@
 trivy-operator:
   # The scan Jobs' volumes below change the operator's ConfigMap, so the hash too (values.yaml)
   podAnnotations:
-    homelab/trivy-config: c5f6bd929949bcad
+    homelab/trivy-config: 120e5538d9ecb29c
   # nodeImportedNamespaces, joined
   excludeNamespaces: backstage
   operator:

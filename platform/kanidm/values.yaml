@@ -5,11 +5,11 @@ kaniop:
     enabled: false
 # The apps' icons for Kanidm's application list (templates/icons.yaml), from icons/ (lab catalog generate)
 icons:
-  image: docker.io/joseluisq/static-web-server:2.44.3@sha256:ccf2d666ffe5f8ef2ec96bc40f07757605998c04b78f7d8fdb98a584dd4f5717
+  image: docker.io/joseluisq/static-web-server:2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
 kanidm:
   # Host label: Kanidm serves auth.<global.baseDomain>
   host: auth
-  image: docker.io/kanidm/server:1.11.2
+  image: docker.io/kanidm/server:1.12.4
   storage: 1Gi
   # ConfigMap (key ca.crt) that signs Kanidm's certificate; empty trusts the system CAs (Let's Encrypt)
   backendCA: ""

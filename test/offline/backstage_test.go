@@ -1,9 +1,14 @@
 package offline
 
 import (
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // platform/backstage (Backstage-1, docs/superpowers/specs/2026-11-16-backstage-design.md): the LAN Gateway only, a
@@ -64,4 +69,14 @@ func TestBackstageRender(t *testing.T) {
 	// The sandbox syncs it with its group backstage (test/scopes.yaml)
 	assert.Contains(t, renderVelero(t, "system/argocd", "dev", `select(.kind == "ApplicationSet" and .metadata.name == "root") | .spec.generators[] | select(.matrix.generators[0].clusters.selector.matchLabels["homelab/group-backstage"] == "true") | @json`),
 		`"path":"platform/backstage"`)
+}
+
+// CloudNativePG 1.31 revokes CONNECT from PUBLIC on a new cluster's postgres database, where Backstage checked that its
+// own database exists (every plugin failed "permission denied for database"): CloudNativePG creates it, so Backstage
+// only makes its plugins' schemas in it
+func TestBackstageDatabaseExists(t *testing.T) {
+	out, err := exec.Command("yq", `.backend.database | [.ensureExists, .ensureSchemaExists, .pluginDivisionMode] | map(tostring) | join(" ")`,
+		filepath.Join(repo.Root(), "backstage/app-config.yaml")).CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Equal(t, "false true schema", strings.TrimSpace(string(out)))
 }
