@@ -274,4 +274,4 @@ openbao:
 snapshot:
   schedule: "55 * * * *"
   # The server's image (openbao.server.image.tag), for its bao CLI
-  image: quay.io/openbao/openbao:2.7.1
+  image: quay.io/openbao/openbao:2.7.4

@@ -32,7 +32,7 @@ trivy-operator:
       repository: aquasecurity/trivy
       # The chart's 0.76.1 carries brotli-libs 1.2.0 (CVE-2026-111497), fixed in 0.76.2: drop this once the chart's
       # default is newer
-      tag: 0.76.2
+      tag: 0.77.0
     dbRegistry: ghcr.io
     dbRepository: aquasecurity/trivy-db
     javaDbRegistry: ghcr.io

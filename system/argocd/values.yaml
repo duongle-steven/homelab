@@ -118,13 +118,13 @@ argo-cd:
     # (twice, a whole run each); the tag is the one argo-cd 10.10.3 ships and tests
     image:
       repository: docker.io/library/redis
-      tag: 8.6.4-alpine
+      tag: 8.12.2-alpine
     # The metrics Service and ServiceMonitor scrape this sidecar (without it the target has no endpoints)
     exporter:
       enabled: true
       image:
         repository: ghcr.io/oliver006/redis_exporter
-        tag: v1.94.0
+        tag: v1.100.0
 argocd-apps:
   applicationsets:
     root:
@@ -407,7 +407,7 @@ argocd-apps:
           sources:
             - repoURL: https://bjw-s-labs.github.io/helm-charts
               chart: app-template
-              targetRevision: 5.3.0
+              targetRevision: 5.4.0
               helm:
                 releaseName: '{{ .path.filename | trimSuffix ".yaml" }}'
                 valueFiles:
