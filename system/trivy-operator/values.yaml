@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: eb8d3ebf6471f294
+    homelab/trivy-config: a6ab1043b0e748ac
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -98,11 +98,6 @@ trivy-operator:
             builds rather than a user's text; paperless is LAN only and admits only homelab-documents. Short expiry:
             bump as soon as paperless ships Django 5.2.20
           expired_at: "2027-01-15T00:00:00Z"
-        - id: CVE-2026-137199
-          statement: >-
-            cross-spawn 7.0.6 (fixed in 7.1.0) in ghcr.io/renovatebot/renovate 45.16.0, the latest: the command
-            injection is Windows-only, and Renovate runs on Linux. Bump with Renovate
-          expired_at: "2027-03-06T00:00:00Z"
         - id: CVE-2026-115490
           statement: >-
             mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS

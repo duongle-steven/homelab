@@ -220,7 +220,7 @@ metadata:
     argocd/app-name: renovate
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=renovate
     backstage.io/kubernetes-namespace: renovate
-  description: Dependency updates as pull requests
+  description: Watches Renovate's GitHub Actions workflow
   name: renovate
   title: Renovate
 spec:

@@ -17,87 +17,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func renderRenovate(t *testing.T, expr string) string {
-	t.Helper()
-	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate | yq -N "$0"`, expr)
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	return strings.TrimSpace(string(out))
-}
-
-// Renovate's token is minted per run in its own pod (docs/superpowers/specs/2026-10-20-renovate-design.md, decision 2):
-// only the initContainer mounts the App's key, the token lives in memory, the pod has no service account token, ESO
-// mints nothing; its CronJob runs at 23:17, 02:17 and 05:17 local time, off the hour
-func TestRenovateGitHubApp(t *testing.T) {
-	pod := `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec`
-	keyVolume := renderRenovate(t, pod+` | .volumes[] | select(.secret.secretName == "renovate-github-app") | .name`)
-	require.NotEmpty(t, keyVolume, "no volume holds the App's key")
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | [.initContainers[], .containers[]] | map(select(.volumeMounts[]?.name == "`+keyVolume+`")) | map(.name) | join(",")`),
-		"only the initContainer may mount the App's key")
-	assert.Equal(t, "Memory", renderRenovate(t, pod+` | .volumes[] | select(.name == "github-token") | .emptyDir.medium`))
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | .containers[0].volumeMounts[] | select(.mountPath == "/github-token") | .name`))
-	assert.Equal(t, "renovate", renderRenovate(t, pod+` | .serviceAccountName`))
-	assert.Equal(t, "false", renderRenovate(t, `select(.kind == "ServiceAccount" and .metadata.name == "renovate") | .automountServiceAccountToken`))
-	assert.Equal(t, `{"checks":"read","contents":"write","issues":"write","pull_requests":"write","statuses":"read","workflows":"write"}`,
-		renderRenovate(t, pod+` | .initContainers[] | select(.name == "github-token") | .env[] | select(.name == "PERMISSIONS") | .value | from_json | to_entries | sort_by(.key) | from_entries | to_json(0)`))
-	assert.Equal(t, renderRenovate(t, pod+` | .containers[0].image`), renderRenovate(t, pod+` | .initContainers[] | select(.name == "github-token") | .image`),
-		"the initContainer runs Renovate's own image")
-	// No container but the initContainer names the key's Secret: not through a volume, env or envFrom
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | [.initContainers[], .containers[]] | map(select(
-		([.volumeMounts[]?.name] | any_c(. == "`+keyVolume+`")) or (to_yaml | test("renovate-github-app")))) | map(.name) | join(",")`))
-	// The token is revoked on every exit: an EXIT trap set before renovate runs (set -e would skip a revoke after it)
-	args := renderRenovate(t, pod+` | .containers[0].args[0]`)
-	assert.Regexp(t, `(?s)trap '[^']*github-token\.js revoke[^']*' EXIT\n.*\nrenovate\s*$`, args)
-
-	// A failed run is retried once (the token script retries GitHub's passing trouble), and a run ends before its one-hour token does
-	assert.Equal(t, "1", renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.backoffLimit`))
-	assert.Equal(t, "3300", renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.activeDeadlineSeconds`))
-	// The image's user and group (the key's defaultMode 0440 needs gid 0), no privileges
-	assert.Equal(t, `{"runAsGroup":0,"runAsNonRoot":true,"runAsUser":12021,"seccompProfile":{"type":"RuntimeDefault"}}`,
-		renderRenovate(t, pod+` | .securityContext | to_entries | sort_by(.key) | from_entries | to_json(0)`))
-	for _, container := range []string{".initContainers[0]", ".containers[0]"} {
-		assert.Equal(t, `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}`,
-			renderRenovate(t, pod+` | `+container+` | .securityContext | to_entries | sort_by(.key) | from_entries | to_json(0)`), container)
-	}
-	all := renderRenovate(t, `.`)
-	assert.NotContains(t, all, "GithubAccessToken")
-	assert.NotContains(t, all, "forgejo")
-	assert.Equal(t, "17 23,2,5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	assert.Equal(t, "Asia/Ho_Chi_Minh", renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
-}
-
-// Renovate runs in production only
-func TestRenovateNotInTheSandbox(t *testing.T) {
-	cmd := exec.Command("yq", `.. | select(has("path")) | .path`, "system/argocd/values-dev.yaml")
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	assert.NotContains(t, string(out), "platform/renovate")
-}
-
-// ESO mints nothing for Renovate, so it stays off the internet: its controller reads every Secret
-func TestRenovateTokenEgress(t *testing.T) {
-	cmd := exec.Command("yq", `.internet | has("external-secrets")`, "system/egress/values.yaml")
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	assert.Equal(t, "false", strings.TrimSpace(string(out)))
-}
-
-// Review findings: Renovate reads its schedules in the environment's time zone (TestRenovateLockMaintenanceInRun checks
-// the window against the run)
-func TestRenovateConfig(t *testing.T) {
-	global := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(renderRenovate(t, `select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]`)), &global))
-	timezone, err := exec.Command("jq", "-r", ".timezone", repo.Root()+"/infra/production/cluster/config.json").CombinedOutput()
-	require.NoError(t, err, string(timezone))
-	assert.Equal(t, strings.TrimSpace(string(timezone)), global["timezone"], "Renovate's schedules run in UTC otherwise")
-	assert.Equal(t, strings.TrimSpace(string(timezone)), renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
-	// The image has no nix, go or npm: Renovate installs each when a lock file needs it (G11: the nodes' flake.lock)
-	assert.Equal(t, "install", global["binarySource"])
-}
-
 // Lock file maintenance (the nodes' flake.lock among them, G11) runs only inside its schedule, read by Renovate's own
 // code at a Monday run's start and near its end: "before 5am on monday" never matched the 05:00 run, so no lock file
 // pull request ever opened (G11's final review)
@@ -245,9 +164,7 @@ func TestRenovateLabelRerun(t *testing.T) {
 	types, err := exec.Command("yq", `.on.pull_request.types | join(",")`, repo.Root()+"/.github/workflows/sandbox-label.yaml").CombinedOutput()
 	require.NoError(t, err, string(types))
 	assert.Equal(t, "labeled,synchronize", strings.TrimSpace(string(types)))
-	global := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(renderRenovate(t, `select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]`)), &global))
-	bot := strings.Fields(global["gitAuthor"].(string))[0]
+	bot := strings.Fields(renovateGlobal(t)["gitAuthor"].(string))[0]
 	workflow, err := os.ReadFile(repo.Root() + "/.github/workflows/sandbox-label.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, 2, strings.Count(string(workflow), "'"+bot+"'"), "the job's if and its concurrency group name the bot %s", bot)
@@ -378,7 +295,6 @@ func TestRenovateLimits(t *testing.T) {
 // time, two a second. Not with the App's token (RENOVATE_X_GITHUB_HOST_RULES): Renovate's own docs keep it
 // experimental because it fails with App tokens, and a refused token silently drops every ghcr.io image's updates
 func TestRenovateGHCR(t *testing.T) {
-	assert.Empty(t, renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[] | select(.name == "renovate") | .env[] | select(.name == "RENOVATE_X_GITHUB_HOST_RULES") | .value`))
 	config := renovateJSON5(t)
 	rules, _ := config["hostRules"].([]any)
 	var ghcr map[string]any
@@ -391,29 +307,6 @@ func TestRenovateGHCR(t *testing.T) {
 	assert.EqualValues(t, 2, ghcr["concurrentRequestLimit"])
 	assert.EqualValues(t, 2, ghcr["maxRequestsPerSecond"])
 	assert.Nil(t, ghcr["password"], "no credential in the repository")
-}
-
-// Renovate's scope is the seed repository's owner and its time zone the environment's
-// (docs/superpowers/specs/2026-12-17-portability-design.md); production renders today's config
-func TestRenovateScopeFromSeed(t *testing.T) {
-	config := func(args ...string) map[string]any {
-		cmd := exec.Command("bash", "-o", "pipefail", "-c",
-			`scripts/render-chart platform/renovate prod "$@" | yq 'select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]'`, "render")
-		cmd.Args = append(cmd.Args, args...)
-		cmd.Dir = repo.Root()
-		out, err := cmd.Output()
-		require.NoError(t, err)
-		var c map[string]any
-		require.NoError(t, json.Unmarshal(out, &c), string(out))
-		return c
-	}
-	prod := config()
-	assert.Equal(t, []any{"duongle-steven/*"}, prod["autodiscoverFilter"])
-	assert.Equal(t, "Asia/Ho_Chi_Minh", prod["timezone"])
-	fork := config("--set-string", "global.seedRepository=https://github.com/other/homelab",
-		"--set-string", "global.imageSource=fork/lab", "--set-string", "global.timezone=Europe/Paris")
-	assert.Equal(t, []any{"other/*"}, fork["autodiscoverFilter"])
-	assert.Equal(t, "Europe/Paris", fork["timezone"])
 }
 
 // backstage/.yarnrc.yml's npmMinimalAgeGate quarantines a version younger than the gate (its preapproved packages

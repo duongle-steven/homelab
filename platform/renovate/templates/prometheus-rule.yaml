@@ -1,0 +1,28 @@
+# No watch has succeeded for 9 hours (two runs missed): Renovate's workflow is disabled, failing or has not run for a
+# day, or the watch itself cannot run. Never succeeded counts from the CronJob's creation
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: renovate
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: renovate
+      rules:
+        - alert: RenovateStale
+          expr: |
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="renovate-watch"}) > 9 * 3600)
+            or (
+              (time() - max(kube_cronjob_created{namespace="{{ .Release.Namespace }}", cronjob="renovate-watch"}) > 9 * 3600)
+              and on () absent(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="renovate-watch"})
+            )
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: Renovate has not run
+            duration: '{{`{{ if gt $value 1.0 }}{{ printf "%.0f" $value }}{{ end }}`}}'
+            description: >-
+              kubectl -n {{ .Release.Namespace }} logs job/<the last renovate-watch Job> says why: the workflow
+              disabled (enable it in the repository's Actions tab), or no successful run for a day (its runs on
+              GitHub) (docs/how-to/operate/renovate.md).

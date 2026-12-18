@@ -1,6 +1,6 @@
 # On request: a pull request into master labelled sandbox runs what just dev would run for it (its base
 # to its head). A new commit does not rerun it (remove the label and add it again), except on Renovate's own labelled
-# pull requests (its bot, platform/renovate's gitAuthor), which nobody tests by hand. Not required by any ruleset.
+# pull requests (its bot, .github/renovate-global.json5's gitAuthor), which nobody tests by hand. Not required by any ruleset.
 name: sandbox-label
 
 on:
