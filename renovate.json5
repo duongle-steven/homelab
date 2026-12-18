@@ -9,6 +9,15 @@
   // five open. No hourly cap: the run is daily, so one an hour was one a day (docs/how-to/operate/renovate.md)
   prConcurrentLimit: 5,
   prHourlyLimit: 0,
+  // The GitHub App only reads commit statuses: Renovate's token lives in a pod, and none of its statuses is worth a
+  // writer there (a release's proof is a commit status). A refused status aborts the whole run
+  // (renovate/stability-days, 2026-12-18), so Renovate sets none; an artifact error still shows in its pull request
+  statusCheckWhen: {
+    artifactError: 'never',
+    configValidation: 'never',
+    mergeConfidence: 'never',
+    minimumReleaseAge: 'never',
+  },
   // ghcr.io lists every page of an image's tags (oldest first), thousands for linuxserver's, all anonymous, and a 429 on
   // an image's first request aborts the whole run (docs/how-to/operate/renovate.md): two requests at a time, two a second
   hostRules: [

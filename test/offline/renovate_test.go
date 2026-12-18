@@ -434,3 +434,25 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 	}
 	assert.True(t, found, "a packageRule on backstage/** sets minimumReleaseAge")
 }
+
+// The GitHub App reads commit statuses and cannot write them (its token lives in a pod, and a release's proof is a
+// commit status), so Renovate sets none: a refused status aborted the whole run (renovate/stability-days, 2026-12-18). An artifact error
+// still shows in its pull request's comment
+func TestRenovateSetsNoStatus(t *testing.T) {
+	t.Parallel()
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")).statusCheckWhen ?? {}));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var when map[string]string
+	require.NoError(t, json.Unmarshal(out, &when))
+	for _, check := range []string{"artifactError", "configValidation", "mergeConfidence", "minimumReleaseAge"} {
+		assert.Equal(t, "never", when[check], "statusCheckWhen.%s", check)
+	}
+}
