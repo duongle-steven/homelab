@@ -92,8 +92,9 @@ opens only once its box is ticked in the Dependency Dashboard (it needs work by 
 automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog
 and fixing it, run `just dev` and add `sandbox` only for what the local sandbox cannot prove. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
 Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17), opens at most one pull request a run
-(`prHourlyLimit: 1`) and keeps at most two open (`prConcurrentLimit: 2`): no two of its sandboxes start together, and
-none during the day. Under the limit the nodes' lock goes first, then the group, then the majors (`prPriority`); a major
+(`prHourlyLimit: 1`) and keeps at most three open (`prConcurrentLimit: 3`): its sandboxes run at night, and together
+only when a run updates several open branches (a new release of each within three hours, rare). Under the limit the
+nodes' lock goes first, then the groups (`prPriority`); a major
 waits in the Dependency Dashboard until its box is ticked, which opens it past the limit. A bump that breaks the group's sandbox holds the group back: hold that package with a
 `packageRules` entry (or move it to its own pull request) in the same fix.
 

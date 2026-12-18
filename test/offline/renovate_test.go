@@ -349,12 +349,12 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 }
 
 // Each Renovate pull request runs a GitHub Actions sandbox (label sandbox), and GitHub disabled this fork's workflows
-// once: two open (the nodes' lock and the minors' group), one new a run, the runs three hours apart at night
-// (TestRenovateRunsSpaced), so no two of its sandboxes start together. The nodes' lock goes first (NodePackagesStale
+// once: three open (the nodes' lock and the areas' groups), one new a run, the runs three hours apart at night
+// (TestRenovateRunsSpaced), so its sandboxes run at night and seldom together. The nodes' lock goes first (NodePackagesStale
 // fires after 14 days), then the group of minors and patches, then the majors
 func TestRenovateLimits(t *testing.T) {
 	config := renovateJSON5(t)
-	assert.EqualValues(t, 2, config["prConcurrentLimit"])
+	assert.EqualValues(t, 3, config["prConcurrentLimit"])
 	assert.EqualValues(t, 1, config["prHourlyLimit"])
 	priority := map[string]float64{}
 	rules, _ := config["packageRules"].([]any)

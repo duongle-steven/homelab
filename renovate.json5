@@ -6,10 +6,10 @@
   baseBranchPatterns: ['master'],
   labels: ['sandbox'],
   // Each pull request runs a GitHub Actions sandbox (its label, about an hour), and GitHub disabled this fork's workflows
-  // once: two open (the nodes' lock and the minors' group; a major when its Dependency Dashboard box is ticked), one new
-  // per run, the runs three hours apart at night (platform/renovate's CronJob), so no two sandboxes start together
-  // (docs/how-to/operate/renovate.md)
-  prConcurrentLimit: 2,
+  // once: three open (the nodes' lock and the areas' groups; a major when its Dependency Dashboard box is ticked), one
+  // new per run, the runs three hours apart at night (platform/renovate's CronJob), so its sandboxes run at night and
+  // seldom together: a run starts more than one only when it updates several open branches (docs/how-to/operate/renovate.md)
+  prConcurrentLimit: 3,
   prHourlyLimit: 1,
   // The GitHub App only reads commit statuses: Renovate's token lives in a pod, and none of its statuses is worth a
   // writer there (a release's proof is a commit status). A refused status aborts the whole run
@@ -96,7 +96,7 @@
     // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
     // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
     // It also waits for its box in the Dependency Dashboard: a major needs work by hand, so its pull request would hold
-    // one of the two slots, failing, until then; ticked, it opens past the limits (nothing merges automatically)
+    // one of the three slots, failing, until then; ticked, it opens past the limits (nothing merges automatically)
     // Nor does it run a sandbox when it opens: only the basic checks, which list what breaks; whoever read its changelog
     // and fixed it runs just dev, and adds the label sandbox only for what the local sandbox cannot prove
     {

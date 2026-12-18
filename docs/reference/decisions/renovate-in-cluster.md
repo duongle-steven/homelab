@@ -11,7 +11,7 @@ to bump, and a hosted Renovate would need write access to the repository from ou
 ## Decision
 
 - `platform/renovate` at 23:17, 02:17 and 05:17; pull requests into `master`, labelled `sandbox` so each runs a sandbox
-  (the nodes' lock-file pull request excepted): one new a run, two open at most, so no two sandboxes start together and
+  (the nodes' lock-file pull request and the majors excepted): one new a run, three open at most, so its sandboxes run at night, seldom together, and
   none during the day (2026-12-18). Minors, patches and digests are grouped by area (Backstage, Go modules, OpenTofu,
   Kyverno, the other charts, the rest); a major waits for its box in the Dependency Dashboard. Renovate sets no commit status (its App only reads them), and waits out
   `backstage/.yarnrc.yml`'s three-day age gate for the same npm packages.
