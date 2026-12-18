@@ -76,7 +76,7 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Argo Workflows and Argo Events for the in-cluster CI](argo-workflows-ci.md): the golden path for repositories in Forgejo org ci.
 - [Our apps promoted by Kargo and released by Argo Rollouts](kargo-and-rollouts.md): our apps promoted by Kargo after a signature check, released progressively.
 - [Backstage as the portal: a generated catalog, these docs, admin-only templates](backstage-portal.md): a generated catalog, the docs and admin-only templates.
-- [Renovate in the cluster, through a GitHub App](renovate-in-cluster.md): daily dependency updates through our own GitHub App.
+- [Renovate on GitHub Actions, through a GitHub App](renovate-on-github-actions.md): dependency updates from a workflow, the cluster only watching it.
 
 ## Nodes
 

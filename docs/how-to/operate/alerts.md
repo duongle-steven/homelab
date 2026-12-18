@@ -100,3 +100,9 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
   in `hosts.json`; a run missed while the node was off waits for the next Sunday, never caught up at boot, where the
   three nodes would read at once while Ceph and etcd recover). See `systemctl status nix-store-verify.timer`; run one by hand with
   `systemctl start nix-store-verify`.
+
+## Renovate
+
+- `RenovateStale`: no `renovate-watch` Job succeeded for 9 hours. `kubectl -n renovate logs job/<the last one>` says
+  why: the workflow is disabled (GitHub does that to a fork's scheduled workflows: re-enable it in the repository's
+  Actions tab) or has not succeeded for a day (read its runs on GitHub) ([Renovate](renovate.md)).

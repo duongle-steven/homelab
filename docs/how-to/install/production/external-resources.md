@@ -54,7 +54,7 @@ sees several. `just infra check` needs no login.
 
 Every value a person gives production is read from 1Password when a production command runs, and never kept in a
 file or exported to the shell ([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-05-workstation-secrets-design.md)). These
-values are the state passphrase, Tailscale's and B2's credentials, Renovate's GitHub App key, Glance's city and
+values are the state passphrase, Tailscale's and B2's credentials, Glance's city and
 Telegram's bot. `~/.config/homelab/secrets.env` holds only their 1Password references. `scripts/with-secrets` reads each
 reference with `op.exe read` (1Password's Windows CLI through the desktop app, unlocked by Windows Hello) and runs the
 command with the values. `just infra deploy production` runs itself through it, and production's Terragrunt units refuse
@@ -84,7 +84,6 @@ to run any other way.
     TAILSCALE_OAUTH_CLIENT_SECRET=op://Homelab/tailscale-oauth/password
     B2_APPLICATION_KEY_ID=op://Homelab/b2-management/username
     B2_APPLICATION_KEY=op://Homelab/b2-management/password
-    HOMELAB_GITHUB_APP_KEY=op://Homelab/github-app-key/private-key.pem
     HOMELAB_WEATHER_LOCATION=op://Homelab/weather/password
     HOMELAB_TELEGRAM_BOT_TOKEN=op://Homelab/telegram/password
     HOMELAB_TELEGRAM_CHAT_ID=op://Homelab/telegram/username

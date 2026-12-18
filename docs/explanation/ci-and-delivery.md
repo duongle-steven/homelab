@@ -101,9 +101,11 @@ Why: [Backstage as the portal](../reference/decisions/backstage-portal.md).
 
 ## Dependency updates
 
-Renovate runs in the cluster three times a night (23:17, 02:17, 05:17), as our own GitHub App, and opens pull requests into `master`.
-Minors and patches come together in one pull request; majors, the sandbox's k3s and the nodes' packages each get their
+Renovate runs from a GitHub Actions workflow three times a night (23:17, 02:17, 05:17), by hand, and when a box in its
+Dependency Dashboard is ticked, as our own GitHub App, and opens pull requests into `master`; the cluster only watches
+that it runs (`RenovateStale`).
+Minors and patches come grouped by area; majors, the sandbox's k3s and the nodes' packages each get their
 own, so a bump that breaks holds nothing else back. Each pull request runs a sandbox, so only a few are open at once,
 the nodes' packages first. A new Kubernetes minor waits for a person, who checks the components support it first.
 Our own images are not Renovate's: Kargo moves them.
-Why: [Renovate in the cluster, through a GitHub App](../reference/decisions/renovate-in-cluster.md).
+Why: [Renovate on GitHub Actions, through a GitHub App](../reference/decisions/renovate-on-github-actions.md).

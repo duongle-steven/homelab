@@ -1,60 +1,85 @@
 # Renovate
 
-Renovate runs in the production cluster (`platform/renovate`, at 23:17, 02:17 and 05:17) and opens pull requests into `master` on
-GitHub as the GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox.
-The App's private key goes through OpenTofu into OpenBao and External Secrets into the Secret `renovate-github-app`.
-Each run mints its own installation token: the CronJob's initContainer `github-token` (the only container that mounts
-the key; `platform/renovate/files/github-token.js`) signs a JWT and asks GitHub for a token with Renovate's
-permissions, the Renovate container reads it from memory and revokes it when the run ends, failed or not. Passing
-trouble (the network, GitHub's 5xx or 429) is retried three times; a refused token (a wrong key, client ID or permission)
-fails the Job at once with GitHub's status and message (`kubectl -n renovate logs job/<job> -c github-token`). A
-failed run is retried once, a run stops after 55 minutes (its token lives an hour), and a failed Job reaches ntfy
-(`KubeJobFailed`). The pod runs as the image's user (uid 12021, gid 0) without privileges or a service account token.
+Renovate runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
+GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox. A run starts:
+
+- at 23:17, 02:17 and 05:17 in the homelab's time zone (the cron is UTC, `17 16,19,22 * * *`);
+- by hand: `gh workflow run renovate.yaml`;
+- when someone with write access ticks a box in the Dependency Dashboard (an issue): a major to work on, a rate-limited
+  group, the nodes' lock early. Renovate's own edits of the dashboard start nothing.
+
+A gate job (`.github/scripts/renovate-gate`) decides; scheduled and dashboard runs also need the repository variable
+`RENOVATE_ON_ACTIONS` set to `true` (the changeover, below). One run at a time: a run started meanwhile waits, and
+GitHub keeps one waiting run. Each run mints an installation token for this repository only with Renovate's permissions
+(`actions/create-github-app-token`), revoked when the job ends, from the App's key, a secret of environment `renovate`
+that only `master` may use. Renovate's global settings are `.github/renovate-global.json5` (the time zone comes from
+`infra/production/cluster/config.json`); its rules are `renovate.json5`. A run's log is the job's log on GitHub.
+
+The cluster only watches it: CronJob `renovate-watch` (`platform/renovate`) runs `lab renovate watch` every four hours,
+asking GitHub's public API, with no token, whether the workflow is enabled and succeeded in the last 26 hours.
+`RenovateStale` fires after 9 hours without a successful watch: the Job's log says why (the workflow disabled: GitHub
+does it to a fork's scheduled workflows without a word, re-enable it in the Actions tab; or no success for a day: read
+its runs).
 
 ## Create the App (once)
 
 1. GitHub → Settings → Developer settings → GitHub Apps → New GitHub App: a name of your own (App names are global;
-   this repository's is `duongle-lab-renovate`), homepage the repository's URL, **Webhook: off** (Renovate runs as a
-   CronJob and polls; nothing listens for events).
+   this repository's is `duongle-lab-renovate`), homepage the repository's URL, **Webhook: off** (the workflow's own
+   triggers start Renovate).
 2. Repository permissions: Contents, Pull requests, Workflows, Issues (Renovate's Dependency Dashboard): **Read and
    write**; Commit statuses, Checks: **Read-only**; Metadata: Read-only (always). No organization or account
    permissions. "Only on this account". The Dependency Dashboard is an issue, so the repository needs Issues on, which a
    fork has off: `gh repo edit --enable-issues`. Without it the dashboard never appears, and a k3s minor, which waits for
    approval there, never gets a pull request.
-3. Create it, note the **Client ID** (the JWT's issuer) and the **App ID**, then **Generate a private key** (a `.pem` downloads once).
-4. Install App → your account → **Only select repositories** → `homelab`. The installation's URL ends with its
-   **installation ID** (`.../settings/installations/<id>`).
-5. The bot's user id, for Renovate's commit author: `gh api '/users/<app-name>[bot]' --jq .id`.
+3. Create it, note the **Client ID** (in the workflow's `client-id`), then **Generate a private key** (a `.pem`
+   downloads once).
+4. Install App → your account → **Only select repositories** → `homelab`.
+5. The bot's user id, for Renovate's commit author (`gitAuthor` in `.github/renovate-global.json5`):
+   `gh api '/users/<app-name>[bot]' --jq .id`.
 
-Client ID, installation ID and bot id are not secrets: they live in `platform/renovate/values.yaml`.
+## Give the key to the workflow (once, and after a rotation)
 
-## Give the key to production (once, and after a rotation)
+```sh
+# the environment, usable from master only
+gh api -X PUT repos/<owner>/homelab/environments/renovate \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/<owner>/homelab/environments/renovate/deployment-branch-policies -f name=master -f type=branch
+# the key, from the downloaded file or 1Password's document github-app-key
+gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate < private-key.pem
+gh workflow run renovate.yaml
+```
 
-Add the key file to 1Password as a document in the item `github-app-key` (named `private-key.pem`, referenced from
-`~/.config/homelab/secrets.env`: [External resources](../install/production/external-resources.md)), delete the
-downloaded file, and run `just infra deploy production`. OpenTofu keeps the key in its encrypted state
-(`infra/production/secrets`). `HOMELAB_GITHUB_APP_KEY` holds the key itself, or the path of a file (relative to where
-`just` runs, absolute or `~/`).
-If the unit was applied before the key existed, apply once with the key and
-`-replace=module.github_app_key.terraform_data.kept` in `infra/production/secrets`
-(`scripts/with-secrets terragrunt apply -replace=...`); the plain run refuses rather than ignoring the key.
+Keep the key in 1Password's item `github-app-key` and delete the downloaded file. Then, once a run by hand passed:
+`gh variable set RENOVATE_ON_ACTIONS --body true` turns the schedule and the dashboard on.
 
 ## Rotate the key
 
-Generate a new key on the App's page, then in `infra/production/secrets`:
+Generate a new key on the App's page, replace 1Password's document, `gh secret set RENOVATE_APP_PRIVATE_KEY --env
+renovate`, run the workflow by hand, then delete the old key on GitHub (`lab secrets rotate renovate.github-app-key`
+gives these steps).
 
-```sh
-# after replacing the document in 1Password's item github-app-key
-scripts/with-secrets terragrunt apply -replace=module.github_app_key.terraform_data.kept
-```
+## Upgrade a major
 
-Delete the old key on GitHub once Renovate ran with the new one.
+Tick its box in the Dependency Dashboard: the run it starts opens the pull request within minutes, labelled `major`.
+Read the changelog in its description, fix what it breaks on its branch (its basic checks list it), run `just dev`, and
+add `sandbox` only for what the local sandbox cannot prove.
+
+## The changeover from the cluster (once, 2026-12)
+
+Renovate ran as a CronJob in production until the release that brings this workflow. So it never runs twice:
+
+1. Before merging: the environment and its secret (above), then `gh workflow run renovate.yaml` once the workflow is on
+   `master` (the gate lets a run by hand through without the variable).
+2. Release and deploy: the CronJob gives way to the watch, and OpenTofu drops the key it kept.
+3. `gh variable set RENOVATE_ON_ACTIONS --body true`.
+4. Delete OpenBao's old copy with the admin role: `bao kv metadata delete secret/renovate/github-app`.
+5. Rotate the App's key (above): the copy that sat in the cluster stops working.
 
 ## What it updates
 
 `renovate.json5` adds to Renovate's defaults (charts, `values*.yaml` images, Go, OpenTofu providers, GitHub Actions):
 the images in `apps/*.yaml`, the app-template pin in `system/argocd/values*.yaml` (a regex manager) and `flake.lock`
-(the nix manager, every Monday's lock file maintenance; schedules use the time zone in the global config), and the
+(the nix manager, every Monday's lock file maintenance; schedules use the time zone the workflow passes), and the
 sandbox's k3s image and Gateway API CRDs (`infra/_modules/k3d`, regex managers). `TestRenovateManagers` checks what
 Renovate finds, offline. A new commit from Renovate on its labelled pull request (a rebase, a newer version) runs
 `sandbox-label` again.
@@ -65,8 +90,7 @@ The nodes' flake lock (`infra/_modules/metal/flake/flake.lock`) gets a pull requ
 breaks holds no other lock back. Merging it means a release: the testbed's proof (the node flake is a gated path), then
 `just infra deploy production`, whose `lab cluster upgrade` rolls the nodes one at a time. `NodePackagesStale` fires when
 a node's nixpkgs is over 14 days old. A NixOS release (`nixos-26.05` to the next) comes as its own major pull request
-on `flake.nix`, never inside the lock's. Renovate's image has no Nix: with `binarySource: install` it installs it as the
-pod's user; checked once with this image (2026-11-27: Nix 2.31.2, `nix flake update` moved nixpkgs from 2026-10-29 to
+on `flake.nix`, never inside the lock's. Renovate's image has no Nix: with `binarySource: install` it installs it at run time; checked once with this image (2026-11-27: Nix 2.31.2, `nix flake update` moved nixpkgs from 2026-10-29 to
 2026-11-22), and `renovate --platform=local` showed the two lock branches apart.
 
 The sandbox's k3s (`rancher/k3s` in `infra/_modules/k3d/k3d.yaml`) gets a pull request of its own, `renovate/k3s`:
@@ -78,9 +102,10 @@ Dependency Dashboard: approve it only once Istio supports that Kubernetes, nixpk
 (changed by hand in `profiles/k3s-server.nix`, in the same pull request) and the components' support matrices allow it
 (`docs/reference/kubernetes-upgrades.md`).
 
-A chart bump whose CRDs changed fails the basic check `crds` until someone regenerates `system/crds` on that pull
-request: check it out, run `scripts/vendor-crds <component>` (the component's directory name) and push the result
-(`docs/superpowers/specs/2026-11-20-sandbox-groups-design.md`).
+A bump under `system/` or `platform/` arrives with its CRDs (`scripts/vendor-crds`) and the Trivy Operator's config hash
+(`scripts/trivy-config-hash`) regenerated: Renovate runs `scripts/renovate-post-upgrade` on its branch and commits what
+it changed (`postUpgradeTasks`; the only command `.github/renovate-global.json5` allows). The script installs the Helm
+and yq the dev shell pins (`TestRenovatePostUpgradeTasks` keeps them equal).
 
 ## How many pull requests
 
@@ -103,14 +128,14 @@ waits in the Dependency Dashboard until its box is ticked, which opens it past t
 A run that ends with `External host error causing abort - skipping` in its log stopped at one registry's error, and
 Renovate drops the whole repository then: no pull request, the nodes' lock file's included. Production's first three
 runs (2026-12-11 to 13) all stopped at ghcr.io's `429` on linuxserver's images. ghcr.io lists every page of an image's
-tags, oldest first, thousands of them, all anonymous, counted against the home address; a 429 on a tag page only skips
+tags, oldest first, thousands of them, all anonymous, counted against the caller's address; a 429 on a tag page only skips
 that image, but one on an image's first request (Renovate's auth probe) aborts the run. So `renovate.json5` asks
 ghcr.io two requests at a time and two a second (`hostRules`). Read a stopped run's log
-(`kubectl -n renovate logs job/<job> -c renovate`) for the host and package, and wait for the next day's run before
+(the run's job log on GitHub) for the host and package, and wait for the next day's run before
 changing anything.
 
 Reading ghcr.io with the App's installation token (`RENOVATE_X_GITHUB_HOST_RULES`) would take the tag pages off the
-home address's budget, but Renovate keeps it experimental because it fails with App tokens, and a refused token only
+runners' budget, but Renovate keeps it experimental because it fails with App tokens, and a refused token only
 shows at debug level while every ghcr.io image silently gets no update. Only after proving it: mint a token with
 Renovate's permissions and check that `https://ghcr.io/token?scope=repository:linuxserver/radarr:pull&service=ghcr.io`
 with `USERNAME:<token>` answers 200 (print the status code only: the answer holds the token), then a run at
@@ -118,5 +143,5 @@ with `USERNAME:<token>` answers 200 (print the status code only: the answer hold
 
 ## Add a repository
 
-Install the App on it (App → Configure → Repository access) and add a `renovate.json5`; the next run finds it
-(`autodiscover`, limited to `duongle-steven/*`). Renovate skips repositories without a config.
+Renovate's workflow runs on its own repository only (`RENOVATE_REPOSITORIES` is the workflow's repository). Another
+repository gets its own copy of the workflow, the App installed on it and a `renovate.json5`.
