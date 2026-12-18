@@ -26,8 +26,13 @@ data:
     {{ if eq .Status "firing" }}🔥 [FIRING:{{ len .Alerts.Firing }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.severity }} · {{ . }}{{ end }}{{ else }}✅ [RESOLVED] {{ .CommonLabels.alertname }}{{ end }}{{ with .CommonLabels.namespace }} · {{ . }}{{ end }}
     {{- end }}
 
+    {{/* Alertmanager decodes each value of ntfy's webhook payload as YAML and sends what it finds (still in
+         v0.35.1), so a line holding "word: " or ending in ":" turned the message into a map that ntfy refused: every
+         colon the text shows is followed by a no-break space, which YAML does not count as a separator */}}
+    {{ define "homelab.colon" }}{{ ":\u00a0" }}{{ end }}
+
     {{/* At most 160 characters of an annotation: ntfy refuses a message over 4096 bytes (attachments are off) */}}
-    {{ define "homelab.cut" }}{{ reReplaceAll "^(?s)(.{157}).{4,}$" "${1}…" . }}{{ end }}
+    {{ define "homelab.cut" }}{{ reReplaceAll "(?m):( |$)" ":\u00a0" (reReplaceAll "^(?s)(.{157}).{4,}$" "${1}…" .) }}{{ end }}
 
     {{ define "homelab.summary" }}{{ with .Annotations.summary }}{{ template "homelab.cut" . }}{{ else }}{{ .Labels.alertname }}{{ end }} · {{ if eq .Status "firing" }}{{ with .Annotations.duration }}for {{ template "homelab.duration" . }}{{ else }}alerting since {{ template "homelab.at" $.StartsAt }}{{ end }}{{ else }}{{ with .Annotations.duration }}lasted {{ template "homelab.duration" . }}{{ else }}alerted {{ template "homelab.at" $.StartsAt }} → {{ template "homelab.at" $.EndsAt }}{{ end }}{{ end }}{{ end }}
 
@@ -36,12 +41,12 @@ data:
     {{ define "homelab.text" -}}
     {{ range $i, $a := .Alerts.Firing }}{{ if lt $i 10 }}• {{ template "homelab.summary" $a }}
     {{ if lt $i 3 }}{{ with $a.Annotations.description }}{{ if ne . $a.Annotations.summary }}  {{ template "homelab.cut" . }}
-    {{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ if gt (len .Alerts.Firing) 10 }}… {{ len .Alerts.Firing }} firing in all: see Grafana
-    {{ end }}{{ if .Alerts.Resolved }}{{ if .Alerts.Firing }}Resolved:
+    {{ end }}{{ end }}{{ end }}{{ end }}{{ end }}{{ if gt (len .Alerts.Firing) 10 }}… {{ len .Alerts.Firing }} firing in all{{ template "homelab.colon" }}see Grafana
+    {{ end }}{{ if .Alerts.Resolved }}{{ if .Alerts.Firing }}Resolved{{ template "homelab.colon" }}
     {{ end }}{{ range $i, $a := .Alerts.Resolved }}{{ if lt $i 5 }}✓ {{ template "homelab.summary" $a }}
     {{ end }}{{ end }}{{ if gt (len .Alerts.Resolved) 5 }}… {{ len .Alerts.Resolved }} resolved in all
-    {{ end }}{{ end }}{{ if .Alerts.Firing }}{{ with .CommonAnnotations.runbook_url }}📖 Runbook: {{ . }}
-    {{ end }}📊 Grafana: https://grafana.`}}{{ .Values.global.baseDomain }}{{`/alerting/list{{ end }}
+    {{ end }}{{ end }}{{ if .Alerts.Firing }}{{ with .CommonAnnotations.runbook_url }}📖 Runbook{{ template "homelab.colon" }}{{ . }}
+    {{ end }}📊 Grafana{{ template "homelab.colon" }}https://grafana.`}}{{ .Values.global.baseDomain }}{{`/alerting/list{{ end }}
     {{- end }}
 
     {{ define "homelab.message" }}{{ template "homelab.title" . }}
