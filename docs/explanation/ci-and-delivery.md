@@ -101,7 +101,7 @@ Why: [Backstage as the portal](../reference/decisions/backstage-portal.md).
 
 ## Dependency updates
 
-Renovate runs in the cluster every day at 05:17, as our own GitHub App, and opens pull requests into `master`.
+Renovate runs in the cluster three times a night (23:17, 02:17, 05:17), as our own GitHub App, and opens pull requests into `master`.
 Minors and patches come together in one pull request; majors, the sandbox's k3s and the nodes' packages each get their
 own, so a bump that breaks holds nothing else back. Each pull request runs a sandbox, so only a few are open at once,
 the nodes' packages first. A new Kubernetes minor waits for a person, who checks the components support it first.

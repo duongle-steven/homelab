@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func renderRenovate(t *testing.T, expr string) string {
@@ -27,7 +29,7 @@ func renderRenovate(t *testing.T, expr string) string {
 
 // Renovate's token is minted per run in its own pod (docs/superpowers/specs/2026-10-20-renovate-design.md, decision 2):
 // only the initContainer mounts the App's key, the token lives in memory, the pod has no service account token, ESO
-// mints nothing; its CronJob runs at 05:17 local time, off the hour
+// mints nothing; its CronJob runs at 23:17, 02:17 and 05:17 local time, off the hour
 func TestRenovateGitHubApp(t *testing.T) {
 	pod := `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec`
 	keyVolume := renderRenovate(t, pod+` | .volumes[] | select(.secret.secretName == "renovate-github-app") | .name`)
@@ -62,7 +64,7 @@ func TestRenovateGitHubApp(t *testing.T) {
 	all := renderRenovate(t, `.`)
 	assert.NotContains(t, all, "GithubAccessToken")
 	assert.NotContains(t, all, "forgejo")
-	assert.Equal(t, "17 5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
+	assert.Equal(t, "17 23,2,5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
 	assert.Equal(t, "Asia/Ho_Chi_Minh", renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
 }
 
@@ -120,16 +122,22 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 })();`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	// 2026-11-30 is a Monday; the run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
+	// 2026-11-30 is a Monday; a run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
 	require.Equal(t, "Asia/Ho_Chi_Minh", timezone, "the offset below is +07:00")
-	hour, err := strconv.Atoi(cron[1])
-	require.NoError(t, err)
 	minute, err := strconv.Atoi(cron[0])
 	require.NoError(t, err)
-	start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+	var runs [][]string
 	var at []string
-	for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
-		at = append(at, start.Add(after).Format(time.RFC3339))
+	for _, h := range strings.Split(cron[1], ",") {
+		hour, err := strconv.Atoi(h)
+		require.NoError(t, err)
+		start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+		var run []string
+		for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
+			run = append(run, start.Add(after).Format(time.RFC3339))
+		}
+		runs = append(runs, run)
+		at = append(at, run...)
 	}
 	arg, err := json.Marshal(at)
 	require.NoError(t, err)
@@ -141,8 +149,36 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	result := map[string]bool{}
 	require.NoError(t, json.Unmarshal([]byte(lines[len(lines)-1]), &result), string(out))
-	for _, iso := range at {
-		assert.True(t, result[iso], "lock file maintenance is not scheduled at %s, when Renovate runs", iso)
+	// At least one Monday run lies wholly inside the window (the others may fall outside it)
+	inside := 0
+	for _, run := range runs {
+		whole := true
+		for _, iso := range run {
+			whole = whole && result[iso]
+		}
+		if whole {
+			inside++
+		}
+	}
+	assert.Positive(t, inside, "no Monday run (%s) lies wholly inside lock file maintenance's window", cron[1])
+}
+
+// Each new pull request runs a GitHub Actions sandbox (about an hour): Renovate runs at night, at least two hours apart,
+// so no two of its sandboxes start together, nor during the day's work (the limits: TestRenovateLimits)
+func TestRenovateRunsSpaced(t *testing.T) {
+	t.Parallel()
+	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
+	require.Len(t, cron, 5)
+	var hours []int
+	for _, h := range strings.Split(cron[1], ",") {
+		hour, err := strconv.Atoi(h)
+		require.NoError(t, err)
+		assert.True(t, hour >= 22 || hour < 6, "run at %d:%s is not at night", hour, cron[0])
+		hours = append(hours, (hour+24-12)%24) // from noon, so the night's hours sort in order
+	}
+	slices.Sort(hours)
+	for i := 1; i < len(hours); i++ {
+		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", cron[1])
 	}
 }
 
@@ -313,13 +349,13 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 }
 
 // Each Renovate pull request runs a GitHub Actions sandbox (label sandbox), and GitHub disabled this fork's workflows
-// once: at most five open. No hourly cap: Renovate runs once a day, so one an hour meant one a day, and the first
-// complete run (2026-12-17) opened a single pull request out of a backlog. The nodes' lock goes first (NodePackagesStale
+// once: three open (the nodes' lock and the areas' groups), one new a run, the runs three hours apart at night
+// (TestRenovateRunsSpaced), so its sandboxes run at night and seldom together. The nodes' lock goes first (NodePackagesStale
 // fires after 14 days), then the group of minors and patches, then the majors
 func TestRenovateLimits(t *testing.T) {
 	config := renovateJSON5(t)
-	assert.EqualValues(t, 5, config["prConcurrentLimit"])
-	assert.EqualValues(t, 0, config["prHourlyLimit"])
+	assert.EqualValues(t, 3, config["prConcurrentLimit"])
+	assert.EqualValues(t, 1, config["prHourlyLimit"])
 	priority := map[string]float64{}
 	rules, _ := config["packageRules"].([]any)
 	for _, r := range rules {
@@ -380,4 +416,197 @@ func TestRenovateScopeFromSeed(t *testing.T) {
 		"--set-string", "global.imageSource=fork/lab", "--set-string", "global.timezone=Europe/Paris")
 	assert.Equal(t, []any{"other/*"}, fork["autodiscoverFilter"])
 	assert.Equal(t, "Europe/Paris", fork["timezone"])
+}
+
+// backstage/.yarnrc.yml's npmMinimalAgeGate quarantines a version younger than the gate (its preapproved packages
+// excepted), so yarn refuses a Renovate update to it and the lock file error aborts the whole run: no other pull
+// request, no Dependency Dashboard (2026-12-18). Renovate waits as long for the same packages
+func TestRenovateFollowsYarnAgeGate(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join(repo.Root(), "backstage", ".yarnrc.yml"))
+	require.NoError(t, err)
+	var yarnrc struct {
+		Gate        string   `yaml:"npmMinimalAgeGate"`
+		Preapproved []string `yaml:"npmPreapprovedPackages"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &yarnrc))
+	days, ok := strings.CutSuffix(yarnrc.Gate, "d")
+	require.True(t, ok, "npmMinimalAgeGate in days: %q", yarnrc.Gate)
+
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8"))));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var config struct {
+		PackageRules []struct {
+			MatchFileNames    []string `json:"matchFileNames"`
+			MatchManagers     []string `json:"matchManagers"`
+			MatchPackageNames []string `json:"matchPackageNames"`
+			MinimumReleaseAge string   `json:"minimumReleaseAge"`
+		} `json:"packageRules"`
+	}
+	require.NoError(t, json.Unmarshal(out, &config))
+	var excluded []string
+	for _, p := range yarnrc.Preapproved {
+		excluded = append(excluded, "!"+p)
+	}
+	found := false
+	for _, r := range config.PackageRules {
+		if r.MinimumReleaseAge == "" || !slices.Contains(r.MatchFileNames, "backstage/**") {
+			continue
+		}
+		found = true
+		assert.Equal(t, days+" days", r.MinimumReleaseAge, "Renovate waits as long as yarn's gate")
+		assert.Equal(t, []string{"npm"}, r.MatchManagers)
+		assert.ElementsMatch(t, excluded, r.MatchPackageNames, "yarn's preapproved packages wait for nothing")
+	}
+	assert.True(t, found, "a packageRule on backstage/** sets minimumReleaseAge")
+}
+
+// The GitHub App reads commit statuses and cannot write them (its token lives in a pod, and a release's proof is a
+// commit status), so Renovate sets none: a refused status aborted the whole run (renovate/stability-days, 2026-12-18). An artifact error
+// still shows in its pull request's comment
+func TestRenovateSetsNoStatus(t *testing.T) {
+	t.Parallel()
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")).statusCheckWhen ?? {}));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var when map[string]string
+	require.NoError(t, json.Unmarshal(out, &when))
+	for _, check := range []string{"artifactError", "configValidation", "mergeConfidence", "minimumReleaseAge"} {
+		assert.Equal(t, "never", when[check], "statusCheckWhen.%s", check)
+	}
+}
+
+// Every pull request runs a GitHub Actions sandbox (label sandbox): digest-only bumps ride in the minors' group
+// rather than one pull request each (three on 2026-12-18)
+func TestRenovateGroupsDigests(t *testing.T) {
+	t.Parallel()
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+const rules = json5.parse(fs.readFileSync("renovate.json5", "utf8")).packageRules;
+console.log(JSON.stringify(rules.find((r) => r.groupSlug === "all-minor-patch")?.matchUpdateTypes ?? []));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var types []string
+	require.NoError(t, json.Unmarshal(out, &types))
+	assert.ElementsMatch(t, []string{"minor", "patch", "digest"}, types)
+}
+
+// renovateRuleUpdate is one update as Renovate's package rules see it
+type renovateRuleUpdate struct {
+	PackageFile string `json:"packageFile"`
+	Manager     string `json:"manager"`
+	DepName     string `json:"depName"`
+	UpdateType  string `json:"updateType"`
+}
+
+// renovateRules runs Renovate's own applyPackageRules on renovate.json5 for each update and returns what it sets
+func renovateRules(t *testing.T, updates []renovateRuleUpdate) []map[string]any {
+	t.Helper()
+	in, err := json.Marshal(updates)
+	require.NoError(t, err)
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+const config = json5.parse(fs.readFileSync("renovate.json5", "utf8"));
+(async () => {
+  const { applyPackageRules } = await import(path.join(pkg, "dist/util/package-rules/index.js"));
+  const out = [];
+  for (const u of JSON.parse(process.argv[2])) {
+    const r = await applyPackageRules({ ...config, ...u, packageName: u.depName });
+    out.push({ groupSlug: r.groupSlug ?? "", dependencyDashboardApproval: !!r.dependencyDashboardApproval,
+      minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])] });
+  }
+  console.log(JSON.stringify(out));
+})();`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin, string(in))
+	cmd.Dir = repo.Root()
+	cmd.Env = append(os.Environ(), "LOG_LEVEL=fatal")
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	var got []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(lines[len(lines)-1]), &got), string(out))
+	require.Len(t, got, len(updates))
+	return got
+}
+
+// Renovate's own package rules (applyPackageRules) put each minor, patch and digest in its area's group, so a failure
+// holds back only its area (the one group of 2026-12-18 failed five checks at once); a major opens only once its box is
+// ticked in the Dependency Dashboard (it needs work by hand, and would hold a slot failing until then)
+func TestRenovateGroupsByArea(t *testing.T) {
+	t.Parallel()
+	type result struct {
+		GroupSlug                   string
+		DependencyDashboardApproval bool
+		MinimumReleaseAge           string
+	}
+	type update = renovateRuleUpdate
+	cases := []struct {
+		update update
+		want   result
+	}{
+		{update{"backstage/package.json", "npm", "@opentelemetry/sdk-node", "minor"}, result{GroupSlug: "backstage", MinimumReleaseAge: "3 days"}},
+		{update{"backstage/packages/app/package.json", "npm", "@backstage/cli", "patch"}, result{GroupSlug: "backstage"}},
+		{update{"platform/backstage/Chart.yaml", "helmv3", "backstage", "minor"}, result{GroupSlug: "backstage"}},
+		{update{"cli/go.mod", "gomod", "github.com/spf13/cobra", "minor"}, result{GroupSlug: "go-modules"}},
+		{update{"test/go.mod", "gomod", "k8s.io/utils", "digest"}, result{GroupSlug: "go-modules"}},
+		{update{"infra/_modules/backup/versions.tf", "terraform", "cloudflare", "minor"}, result{GroupSlug: "opentofu"}},
+		{update{"infra/production/argocd/terragrunt.hcl", "terragrunt", "argocd", "patch"}, result{GroupSlug: "opentofu"}},
+		{update{"system/kyverno/Chart.yaml", "helmv3", "kyverno-policies", "minor"}, result{GroupSlug: "kyverno"}},
+		{update{"system/cert-manager/Chart.yaml", "helmv3", "cert-manager", "minor"}, result{GroupSlug: "charts"}},
+		{update{"platform/forgejo/values.yaml", "helm-values", "code.forgejo.org/forgejo/forgejo", "patch"}, result{GroupSlug: "charts"}},
+		{update{"apps/ntfy.yaml", "helm-values", "docker.io/binwiederhier/ntfy", "minor"}, result{GroupSlug: "all-minor-patch"}},
+		{update{".github/workflows/checks.yaml", "github-actions", "cachix/install-nix-action", "patch"}, result{GroupSlug: "all-minor-patch"}},
+		{update{"cli/Dockerfile", "dockerfile", "docker.io/library/golang", "digest"}, result{GroupSlug: "all-minor-patch"}},
+		{update{"infra/_modules/k3d/k3d.yaml", "regex", "rancher/k3s", "patch"}, result{GroupSlug: "k3s"}},
+		{update{"backstage/package.json", "npm", "react", "major"}, result{DependencyDashboardApproval: true, MinimumReleaseAge: "3 days"}},
+		{update{"system/loki/Chart.yaml", "helmv3", "loki", "major"}, result{DependencyDashboardApproval: true}},
+	}
+	var updates []update
+	for _, c := range cases {
+		updates = append(updates, c.update)
+	}
+	got := renovateRules(t, updates)
+	for i, c := range cases {
+		r := result{
+			GroupSlug:                   got[i]["groupSlug"].(string),
+			DependencyDashboardApproval: got[i]["dependencyDashboardApproval"].(bool),
+			MinimumReleaseAge:           got[i]["minimumReleaseAge"].(string),
+		}
+		assert.Equal(t, c.want, r, "%s %s (%s) in %s", c.update.UpdateType, c.update.DepName, c.update.Manager, c.update.PackageFile)
+	}
+}
+
+// A major's pull request runs the basic checks (they list what breaks) but no sandbox until someone, having read its
+// changelog and fixed what it needs, adds the label; minors and patches keep the label, so their sandbox runs at once
+func TestRenovateMajorsWaitForSandbox(t *testing.T) {
+	t.Parallel()
+	got := renovateRules(t, []renovateRuleUpdate{
+		{"system/loki/Chart.yaml", "helmv3", "loki", "major"},
+		{"system/loki/Chart.yaml", "helmv3", "loki", "minor"},
+	})
+	assert.ElementsMatch(t, []any{"major"}, got[0]["labels"], "a major: no sandbox label")
+	assert.Contains(t, got[1]["labels"], "sandbox", "a minor keeps its sandbox")
 }

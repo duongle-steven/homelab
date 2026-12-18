@@ -5,10 +5,21 @@
   extends: ['config:recommended'],
   baseBranchPatterns: ['master'],
   labels: ['sandbox'],
-  // Each pull request runs a GitHub Actions sandbox (its label), and GitHub disabled this fork's workflows once: at most
-  // five open. No hourly cap: the run is daily, so one an hour was one a day (docs/how-to/operate/renovate.md)
-  prConcurrentLimit: 5,
-  prHourlyLimit: 0,
+  // Each pull request runs a GitHub Actions sandbox (its label, about an hour), and GitHub disabled this fork's workflows
+  // once: three open (the nodes' lock and the areas' groups; a major when its Dependency Dashboard box is ticked), one
+  // new per run, the runs three hours apart at night (platform/renovate's CronJob), so its sandboxes run at night and
+  // seldom together: a run starts more than one only when it updates several open branches (docs/how-to/operate/renovate.md)
+  prConcurrentLimit: 3,
+  prHourlyLimit: 1,
+  // The GitHub App only reads commit statuses: Renovate's token lives in a pod, and none of its statuses is worth a
+  // writer there (a release's proof is a commit status). A refused status aborts the whole run
+  // (renovate/stability-days, 2026-12-18), so Renovate sets none; an artifact error still shows in its pull request
+  statusCheckWhen: {
+    artifactError: 'never',
+    configValidation: 'never',
+    mergeConfidence: 'never',
+    minimumReleaseAge: 'never',
+  },
   // ghcr.io lists every page of an image's tags (oldest first), thousands for linuxserver's, all anonymous, and a 429 on
   // an image's first request aborts the whole run (docs/how-to/operate/renovate.md): two requests at a time, two a second
   hostRules: [
@@ -18,7 +29,7 @@
       maxRequestsPerSecond: 2,
     },
   ],
-  // The window must hold the daily run (platform/renovate's CronJob, 05:17, at most 55 minutes): "before 5am" never did
+  // The window must hold a run (platform/renovate's CronJob, 02:17 and 05:17 on Mondays, at most 55 minutes): "before 5am" never did
   lockFileMaintenance: {
     enabled: true,
     schedule: ['before 7am on monday'],
@@ -56,6 +67,15 @@
     },
   ],
   packageRules: [
+    // backstage/.yarnrc.yml's npmMinimalAgeGate (3d, its preapproved @backstage/* excepted): yarn refuses a younger
+    // version, and that lock file error aborted the whole run (no other pull request, no Dependency Dashboard,
+    // 2026-12-18); Renovate waits as long for the same packages
+    {
+      matchFileNames: ['backstage/**'],
+      matchManagers: ['npm'],
+      matchPackageNames: ['!@backstage/*'],
+      minimumReleaseAge: '3 days',
+    },
     // Our own images in zot (registry.{{ .Values.global.baseDomain }}/<app>): Kargo promotes their versions
     // (docs/how-to/operate/app-delivery.md), never Renovate
     {
@@ -75,16 +95,56 @@
     },
     // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
     // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
+    // It also waits for its box in the Dependency Dashboard: a major needs work by hand, so its pull request would hold
+    // one of the three slots, failing, until then; ticked, it opens past the limits (nothing merges automatically)
+    // Nor does it run a sandbox when it opens: only the basic checks, which list what breaks; whoever read its changelog
+    // and fixed it runs just dev, and adds the label sandbox only for what the local sandbox cannot prove
     {
       matchUpdateTypes: ['major'],
-      addLabels: ['major'],
+      labels: ['major'],
+      dependencyDashboardApproval: true,
     },
+    // Digest-only bumps too: each pull request is a GitHub Actions sandbox run
     {
-      matchUpdateTypes: ['minor', 'patch'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
       groupName: 'all non-major dependencies',
       groupSlug: 'all-minor-patch',
       // Before the majors (prPriority 0): one sandbox run brings every minor and patch
       prPriority: 5,
+    },
+    // Then each area its own group (a later rule wins), so a failure holds back only its area: the single group of
+    // 2026-12-18 failed five checks at once (Backstage's types, Go's mocks, Kyverno's policies, the CRDs)
+    {
+      matchFileNames: ['system/**', 'platform/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'charts',
+      groupSlug: 'charts',
+    },
+    // Kyverno's policies judge every workload (production enforces them): a new rule can refuse pods, so its bump
+    // carries the workloads' fixes
+    {
+      matchFileNames: ['system/kyverno/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'kyverno',
+      groupSlug: 'kyverno',
+    },
+    {
+      matchFileNames: ['backstage/**', 'platform/backstage/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'backstage',
+      groupSlug: 'backstage',
+    },
+    {
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'Go modules',
+      groupSlug: 'go-modules',
+    },
+    {
+      matchManagers: ['terraform', 'terragrunt'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'OpenTofu',
+      groupSlug: 'opentofu',
     },
     // The sandbox's k3s in a pull request of its own: it moves the Kubernetes version every test runs on, and its
     // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which

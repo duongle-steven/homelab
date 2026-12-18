@@ -1,6 +1,6 @@
 # Renovate
 
-Renovate runs in the production cluster (`platform/renovate`, daily at 05:17) and opens pull requests into `master` on
+Renovate runs in the production cluster (`platform/renovate`, at 23:17, 02:17 and 05:17) and opens pull requests into `master` on
 GitHub as the GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox.
 The App's private key goes through OpenTofu into OpenBao and External Secrets into the Secret `renovate-github-app`.
 Each run mints its own installation token: the CronJob's initContainer `github-token` (the only container that mounts
@@ -84,11 +84,18 @@ request: check it out, run `scripts/vendor-crds <component>` (the component's di
 
 ## How many pull requests
 
-Every minor and patch comes in one pull request, `renovate/all-minor-patch`; each major, the sandbox's k3s and the
-nodes' lock get their own. Each pull request runs a GitHub Actions sandbox (its `sandbox` label), so at most five are
-open at once (`prConcurrentLimit`), with no hourly cap (`prHourlyLimit: 0`): the run is daily, and the old cap of one an
-hour let only one pull request a day through a backlog. Under the limit the nodes' lock goes first, then the group, then
-the majors (`prPriority`). A bump that breaks the group's sandbox holds the group back: hold that package with a
+Minors, patches and digests come grouped by area, one pull request each: `backstage` (its npm packages and chart),
+`go-modules`, `opentofu` (providers and modules), `kyverno` (its policies judge every workload, so its bump carries the
+workloads' fixes), `charts` (the rest of `system/` and `platform/`) and `all-minor-patch` (apps, workflows, the
+rest), so a failure holds back only its area. Each major, the sandbox's k3s and the nodes' lock get their own; a major
+opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
+automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog
+and fixing it, run `just dev` and add `sandbox` only for what the local sandbox cannot prove. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
+Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17), opens at most one pull request a run
+(`prHourlyLimit: 1`) and keeps at most three open (`prConcurrentLimit: 3`): its sandboxes run at night, and together
+only when a run updates several open branches (a new release of each within three hours, rare). Under the limit the
+nodes' lock goes first, then the groups (`prPriority`); a major
+waits in the Dependency Dashboard until its box is ticked, which opens it past the limit. A bump that breaks the group's sandbox holds the group back: hold that package with a
 `packageRules` entry (or move it to its own pull request) in the same fix.
 
 ## When a run opens no pull request
