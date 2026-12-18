@@ -29,7 +29,7 @@ func renderRenovate(t *testing.T, expr string) string {
 
 // Renovate's token is minted per run in its own pod (docs/superpowers/specs/2026-10-20-renovate-design.md, decision 2):
 // only the initContainer mounts the App's key, the token lives in memory, the pod has no service account token, ESO
-// mints nothing; its CronJob runs at 05:17 local time, off the hour
+// mints nothing; its CronJob runs at 23:17, 02:17 and 05:17 local time, off the hour
 func TestRenovateGitHubApp(t *testing.T) {
 	pod := `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec`
 	keyVolume := renderRenovate(t, pod+` | .volumes[] | select(.secret.secretName == "renovate-github-app") | .name`)
@@ -64,7 +64,7 @@ func TestRenovateGitHubApp(t *testing.T) {
 	all := renderRenovate(t, `.`)
 	assert.NotContains(t, all, "GithubAccessToken")
 	assert.NotContains(t, all, "forgejo")
-	assert.Equal(t, "17 5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
+	assert.Equal(t, "17 23,2,5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
 	assert.Equal(t, "Asia/Ho_Chi_Minh", renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
 }
 
@@ -122,16 +122,22 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 })();`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	// 2026-11-30 is a Monday; the run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
+	// 2026-11-30 is a Monday; a run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
 	require.Equal(t, "Asia/Ho_Chi_Minh", timezone, "the offset below is +07:00")
-	hour, err := strconv.Atoi(cron[1])
-	require.NoError(t, err)
 	minute, err := strconv.Atoi(cron[0])
 	require.NoError(t, err)
-	start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+	var runs [][]string
 	var at []string
-	for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
-		at = append(at, start.Add(after).Format(time.RFC3339))
+	for _, h := range strings.Split(cron[1], ",") {
+		hour, err := strconv.Atoi(h)
+		require.NoError(t, err)
+		start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+		var run []string
+		for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
+			run = append(run, start.Add(after).Format(time.RFC3339))
+		}
+		runs = append(runs, run)
+		at = append(at, run...)
 	}
 	arg, err := json.Marshal(at)
 	require.NoError(t, err)
@@ -143,8 +149,36 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	result := map[string]bool{}
 	require.NoError(t, json.Unmarshal([]byte(lines[len(lines)-1]), &result), string(out))
-	for _, iso := range at {
-		assert.True(t, result[iso], "lock file maintenance is not scheduled at %s, when Renovate runs", iso)
+	// At least one Monday run lies wholly inside the window (the others may fall outside it)
+	inside := 0
+	for _, run := range runs {
+		whole := true
+		for _, iso := range run {
+			whole = whole && result[iso]
+		}
+		if whole {
+			inside++
+		}
+	}
+	assert.Positive(t, inside, "no Monday run (%s) lies wholly inside lock file maintenance's window", cron[1])
+}
+
+// Each new pull request runs a GitHub Actions sandbox (about an hour): Renovate runs at night, at least two hours apart,
+// so no two of its sandboxes start together, nor during the day's work (the limits: TestRenovateLimits)
+func TestRenovateRunsSpaced(t *testing.T) {
+	t.Parallel()
+	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
+	require.Len(t, cron, 5)
+	var hours []int
+	for _, h := range strings.Split(cron[1], ",") {
+		hour, err := strconv.Atoi(h)
+		require.NoError(t, err)
+		assert.True(t, hour >= 22 || hour < 6, "run at %d:%s is not at night", hour, cron[0])
+		hours = append(hours, (hour+24-12)%24) // from noon, so the night's hours sort in order
+	}
+	slices.Sort(hours)
+	for i := 1; i < len(hours); i++ {
+		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", cron[1])
 	}
 }
 
@@ -315,13 +349,13 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 }
 
 // Each Renovate pull request runs a GitHub Actions sandbox (label sandbox), and GitHub disabled this fork's workflows
-// once: at most five open. No hourly cap: Renovate runs once a day, so one an hour meant one a day, and the first
-// complete run (2026-12-17) opened a single pull request out of a backlog. The nodes' lock goes first (NodePackagesStale
+// once: two open (the nodes' lock and the minors' group), one new a run, the runs three hours apart at night
+// (TestRenovateRunsSpaced), so no two of its sandboxes start together. The nodes' lock goes first (NodePackagesStale
 // fires after 14 days), then the group of minors and patches, then the majors
 func TestRenovateLimits(t *testing.T) {
 	config := renovateJSON5(t)
-	assert.EqualValues(t, 5, config["prConcurrentLimit"])
-	assert.EqualValues(t, 0, config["prHourlyLimit"])
+	assert.EqualValues(t, 2, config["prConcurrentLimit"])
+	assert.EqualValues(t, 1, config["prHourlyLimit"])
 	priority := map[string]float64{}
 	rules, _ := config["packageRules"].([]any)
 	for _, r := range rules {

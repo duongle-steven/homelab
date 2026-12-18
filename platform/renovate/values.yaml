@@ -12,8 +12,9 @@ renovate:
     name: renovate
   cronjob:
     # Off the hour: on the hour ghcr.io answered the registry auth probe 429 and every run aborted (2026-12-15 and -16),
-    # while a run at 09:20 made 218 ghcr requests with none
-    schedule: '17 5 * * *'
+    # while a run at 09:20 made 218 ghcr requests with none. Three runs at night, three hours apart: each opens at most
+    # one pull request (renovate.json5's prHourlyLimit), whose GitHub Actions sandbox takes about an hour
+    schedule: '17 23,2,5 * * *'
     # The chart cannot read global.timezone: keep it and "timezone" below equal to config.json's timezone
     timeZone: Asia/Ho_Chi_Minh
     concurrencyPolicy: Forbid

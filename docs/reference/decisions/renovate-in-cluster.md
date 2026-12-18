@@ -10,8 +10,10 @@ to bump, and a hosted Renovate would need write access to the repository from ou
 
 ## Decision
 
-- `platform/renovate`, daily at 05:17; pull requests into `master`, labelled `sandbox` so each runs a sandbox (the
-  nodes' lock-file pull request excepted).
+- `platform/renovate` at 23:17, 02:17 and 05:17; pull requests into `master`, labelled `sandbox` so each runs a sandbox
+  (the nodes' lock-file pull request excepted): one new a run, two open at most, so no two sandboxes start together and
+  none during the day (2026-12-18). Renovate sets no commit status (its App only reads them), and waits out
+  `backstage/.yarnrc.yml`'s three-day age gate for the same npm packages.
 - The GitHub App's key reaches OpenBao through OpenTofu; an initContainer alone mounts it, mints an installation token
   for the run and revokes it after.
 - Renovate reads the charts' dependencies, the images in app files and values, the workflows' actions and the flake's
