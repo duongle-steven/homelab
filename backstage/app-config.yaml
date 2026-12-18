@@ -84,6 +84,10 @@ backend:
     # One database (backstage, which CloudNativePG creates and the user owns), a schema per plugin: the user has no
     # CREATEDB, which Backstage's default database per plugin needs
     pluginDivisionMode: schema
+    # CloudNativePG creates the database; checking it exists means connecting to postgres, where CloudNativePG 1.31
+    # revokes CONNECT from PUBLIC on a new cluster. Each plugin's schema is still created in it
+    ensureExists: false
+    ensureSchemaExists: true
     connection:
       database: backstage
       host: ${POSTGRES_HOST}
