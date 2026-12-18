@@ -53,10 +53,11 @@ Renovate it inherited (upstream `master`, aimed at Gitea) to GitHub. `renovatebo
    `infra-secrets` entry and OpenBao's `renovate/github-app` go.
 4. **Knowing it stopped** *(user: a read-only watch in the cluster)*: GitHub disables a fork's or an idle repository's
    scheduled workflows silently, and a failed run only mails whoever edited the cron. `platform/renovate` becomes a
-   watch: an hourly CronJob (`curlimages/curl` with jq, or another pinned image the repository already uses) asks
+   watch: a CronJob every 4 hours *(user)* (`curlimages/curl` with jq, or another pinned image the repository already uses) asks
    GitHub's public API, with no token, whether the workflow is `active` and when its last successful run started, and
    exits non-zero when it is not active or that run is older than 26 hours (a whole night missed). Alert
-   `RenovateStale` from kube-state-metrics' `kube_cronjob_status_last_successful_time` older than 3 hours, or absent,
+   `RenovateStale` from kube-state-metrics' `kube_cronjob_status_last_successful_time` older than 9 hours (two of its
+runs missed), or absent,
    the way `SecretRotationOverdue` reads its CronJob; it reaches ntfy and Telegram like every alert. Its egress stays
    443 to GitHub; it needs no Falco exception.
 5. **The changeover**, so Renovate never runs twice or not at all: one pull request adds the workflow, the watch and
