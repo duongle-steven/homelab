@@ -64,6 +64,11 @@ Tick its box in the Dependency Dashboard: the run it starts opens the pull reque
 Read the changelog in its description, fix what it breaks on its branch (its basic checks list it), run `just dev`, and
 add `sandbox` only for what the local sandbox cannot prove.
 
+A tick starts a whole run, not one for that box: Renovate always works on the whole repository (Mend's hosted app
+does the same on the same edit). Besides the ticked pull request, the run rebases or updates the open ones that have a
+newer version or a moved `master`, and may open another under the limits. A push to an open pull request labelled
+`sandbox` runs its GitHub Actions sandbox again (`sandbox-label`), so a tick in the day can start a sandbox in the day.
+
 ## The changeover from the cluster (once, 2026-12)
 
 Renovate ran as a CronJob in production until the release that brings this workflow. So it never runs twice:
