@@ -1,4 +1,4 @@
-# A value given once (the GitHub App's private key) and kept in this unit's encrypted state: later applies may give
+# A value given once (Glance's weather city) and kept in this unit's encrypted state: later applies may give
 # none. A different value is refused until applied with -replace=<module>.terraform_data.kept, so a key is never
 # dropped or swapped silently.
 variable "value" {

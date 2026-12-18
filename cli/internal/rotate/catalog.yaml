@@ -410,14 +410,14 @@
   envs: [production]
   kind: manual
   class: 0
-  reason: a GitHub App holds several private keys, so the new one works beside the old
-  paths: [renovate/github-app]
-  readers:
-    - {namespace: renovate, externalSecrets: [renovate-github-app]}
+  reason: >-
+    a GitHub App holds several private keys, so the new one works beside the old; only Renovate's workflow reads it
+    (environment renovate's secret on GitHub, never the cluster)
   steps: >-
     Generate a new private key in the GitHub App's settings (GitHub has no API for it), replace 1Password's document
-    github-app-key with it and apply its kept value (docs/how-to/operate/renovate.md), then delete the old key.
-    lab stops and gives these steps, then deletes the old key
+    github-app-key with it, run gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate < the new key's file, run the
+    workflow renovate by hand (gh workflow run renovate.yaml) and check it passes, then delete the old key
+    (docs/how-to/operate/renovate.md)
 
 - name: glance.weather-location
   envs: [production]
@@ -509,7 +509,9 @@
 
 - name: renovate.token
   kind: automatic
-  reason: each Renovate run mints its own installation token and revokes it when the run ends
+  reason: >-
+    each run of Renovate's workflow mints its own installation token (actions/create-github-app-token), revoked when
+    the job ends
 
 - name: state.r2-credentials
   kind: automatic

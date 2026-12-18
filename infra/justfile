@@ -39,9 +39,7 @@ check:
 # Building lab first keeps a cold Go build out of credential_process, which the AWS SDK times out after a minute.
 # verify and push name the commit the deploy started from, refusing another (a git pull during the apply). The deploy
 # ends naming the secrets due for rotation from here (OpenTofu's: the cluster holds no Cloudflare credentials; Forgejo's
-# tokens: the CronJob never holds Forgejo's admin password). Renovate's GitHub App key (docs/how-to/operate/renovate.md)
-# comes from HOMELAB_GITHUB_APP_KEY: a relative path names a file where just runs, not in the unit's directory
-# (infra/production/secrets); a quoted ~/ is the home directory
+# tokens: the CronJob never holds Forgejo's admin password).
 [arg("break_glass", long="break-glass")]
 [arg("force", long, value="1")]
 [arg("skip_proof", long="skip-proof")]

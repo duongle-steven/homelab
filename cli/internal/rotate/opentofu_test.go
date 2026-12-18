@@ -83,7 +83,7 @@ func TestOpenTofuWaitsForThePush(t *testing.T) {
 // then moves the readers
 func TestManualNeedsConfirmation(t *testing.T) {
 	ctx := context.Background()
-	e := catalogEntry(t, "renovate.github-app-key")
+	e := catalogEntry(t, "glance.weather-location")
 	log := &[]string{}
 	var out strings.Builder
 	m := Manual{Out: &out, Workloads: fakeReaders{log: log}}
@@ -95,7 +95,7 @@ func TestManualNeedsConfirmation(t *testing.T) {
 	if err := m.Prepare(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "GitHub has no API") || asked == "" {
+	if !strings.Contains(out.String(), "1Password's item weather") || asked == "" {
 		t.Fatalf("out %q, asked %q", out.String(), asked)
 	}
 	for _, phase := range []func(context.Context, Entry) error{m.Switch, m.Verify, m.Revoke} {
@@ -103,8 +103,20 @@ func TestManualNeedsConfirmation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !slices.Equal(*log, []string{"refresh renovate/renovate-github-app"}) {
+	if !slices.Equal(*log, []string{"refresh glance/glance-weather"}) {
 		t.Fatalf("readers: %v", *log)
+	}
+}
+
+// Renovate's App key lives only in GitHub (environment renovate's secret, read by its workflow): the cluster reads it
+// nowhere, and the steps say where it goes
+func TestRenovateKeyOnlyInGitHub(t *testing.T) {
+	e := catalogEntry(t, "renovate.github-app-key")
+	if len(e.Paths) != 0 || len(e.Readers) != 0 {
+		t.Fatalf("paths %v, readers %v: the key left OpenBao", e.Paths, e.Readers)
+	}
+	if !strings.Contains(e.Steps, "gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate") || !strings.Contains(e.Steps, "GitHub has no API") {
+		t.Fatalf("steps: %q", e.Steps)
 	}
 }
 
