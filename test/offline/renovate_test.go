@@ -510,3 +510,75 @@ console.log(JSON.stringify(rules.find((r) => r.groupSlug === "all-minor-patch")?
 	require.NoError(t, json.Unmarshal(out, &types))
 	assert.ElementsMatch(t, []string{"minor", "patch", "digest"}, types)
 }
+
+// Renovate's own package rules (applyPackageRules) put each minor, patch and digest in its area's group, so a failure
+// holds back only its area (the one group of 2026-12-18 failed five checks at once); a major opens only once its box is
+// ticked in the Dependency Dashboard (it needs work by hand, and would hold a slot failing until then)
+func TestRenovateGroupsByArea(t *testing.T) {
+	t.Parallel()
+	type update struct {
+		PackageFile string `json:"packageFile"`
+		Manager     string `json:"manager"`
+		DepName     string `json:"depName"`
+		UpdateType  string `json:"updateType"`
+	}
+	type result struct {
+		GroupSlug                   string `json:"groupSlug"`
+		DependencyDashboardApproval bool   `json:"dependencyDashboardApproval"`
+		MinimumReleaseAge           string `json:"minimumReleaseAge"`
+	}
+	cases := []struct {
+		update update
+		want   result
+	}{
+		{update{"backstage/package.json", "npm", "@opentelemetry/sdk-node", "minor"}, result{GroupSlug: "backstage", MinimumReleaseAge: "3 days"}},
+		{update{"backstage/packages/app/package.json", "npm", "@backstage/cli", "patch"}, result{GroupSlug: "backstage"}},
+		{update{"platform/backstage/Chart.yaml", "helmv3", "backstage", "minor"}, result{GroupSlug: "backstage"}},
+		{update{"cli/go.mod", "gomod", "github.com/spf13/cobra", "minor"}, result{GroupSlug: "go-modules"}},
+		{update{"test/go.mod", "gomod", "k8s.io/utils", "digest"}, result{GroupSlug: "go-modules"}},
+		{update{"infra/_modules/backup/versions.tf", "terraform", "cloudflare", "minor"}, result{GroupSlug: "opentofu"}},
+		{update{"infra/production/argocd/terragrunt.hcl", "terragrunt", "argocd", "patch"}, result{GroupSlug: "opentofu"}},
+		{update{"system/kyverno/Chart.yaml", "helmv3", "kyverno-policies", "minor"}, result{GroupSlug: "kyverno"}},
+		{update{"system/cert-manager/Chart.yaml", "helmv3", "cert-manager", "minor"}, result{GroupSlug: "charts"}},
+		{update{"platform/forgejo/values.yaml", "helm-values", "code.forgejo.org/forgejo/forgejo", "patch"}, result{GroupSlug: "charts"}},
+		{update{"apps/ntfy.yaml", "helm-values", "docker.io/binwiederhier/ntfy", "minor"}, result{GroupSlug: "all-minor-patch"}},
+		{update{".github/workflows/checks.yaml", "github-actions", "cachix/install-nix-action", "patch"}, result{GroupSlug: "all-minor-patch"}},
+		{update{"cli/Dockerfile", "dockerfile", "docker.io/library/golang", "digest"}, result{GroupSlug: "all-minor-patch"}},
+		{update{"infra/_modules/k3d/k3d.yaml", "regex", "rancher/k3s", "patch"}, result{GroupSlug: "k3s"}},
+		{update{"backstage/package.json", "npm", "react", "major"}, result{DependencyDashboardApproval: true, MinimumReleaseAge: "3 days"}},
+		{update{"system/loki/Chart.yaml", "helmv3", "loki", "major"}, result{DependencyDashboardApproval: true}},
+	}
+	var updates []update
+	for _, c := range cases {
+		updates = append(updates, c.update)
+	}
+	in, err := json.Marshal(updates)
+	require.NoError(t, err)
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+const config = json5.parse(fs.readFileSync("renovate.json5", "utf8"));
+(async () => {
+  const { applyPackageRules } = await import(path.join(pkg, "dist/util/package-rules/index.js"));
+  const out = [];
+  for (const u of JSON.parse(process.argv[2])) {
+    const r = await applyPackageRules({ ...config, ...u, packageName: u.depName });
+    out.push({ groupSlug: r.groupSlug ?? "", dependencyDashboardApproval: !!r.dependencyDashboardApproval, minimumReleaseAge: r.minimumReleaseAge ?? "" });
+  }
+  console.log(JSON.stringify(out));
+})();`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin, string(in))
+	cmd.Dir = repo.Root()
+	cmd.Env = append(os.Environ(), "LOG_LEVEL=fatal")
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	var got []result
+	require.NoError(t, json.Unmarshal([]byte(lines[len(lines)-1]), &got), string(out))
+	require.Len(t, got, len(cases))
+	for i, c := range cases {
+		assert.Equal(t, c.want, got[i], "%s %s (%s) in %s", c.update.UpdateType, c.update.DepName, c.update.Manager, c.update.PackageFile)
+	}
+}

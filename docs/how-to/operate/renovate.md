@@ -84,8 +84,12 @@ request: check it out, run `scripts/vendor-crds <component>` (the component's di
 
 ## How many pull requests
 
-Every minor and patch comes in one pull request, `renovate/all-minor-patch`; each major, the sandbox's k3s and the
-nodes' lock get their own. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
+Minors, patches and digests come grouped by area, one pull request each: `backstage` (its npm packages and chart),
+`go-modules`, `opentofu` (providers and modules), `kyverno` (its policies judge every workload, so its bump carries the
+workloads' fixes), `charts` (the rest of `system/` and `platform/`) and `all-minor-patch` (apps, workflows, the
+rest), so a failure holds back only its area. Each major, the sandbox's k3s and the nodes' lock get their own; a major
+opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
+automatically). Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
 Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17), opens at most one pull request a run
 (`prHourlyLimit: 1`) and keeps at most two open (`prConcurrentLimit: 2`): no two of its sandboxes start together, and
 none during the day. Under the limit the nodes' lock goes first, then the group, then the majors (`prPriority`); a major

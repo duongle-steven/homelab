@@ -95,9 +95,12 @@
     },
     // A major is breaking for the release's version: the check upgrade-notes (scripts/ci-check) fails its pull request
     // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
+    // It also waits for its box in the Dependency Dashboard: a major needs work by hand, so its pull request would hold
+    // one of the two slots, failing, until then; ticked, it opens past the limits (nothing merges automatically)
     {
       matchUpdateTypes: ['major'],
       addLabels: ['major'],
+      dependencyDashboardApproval: true,
     },
     // Digest-only bumps too: each pull request is a GitHub Actions sandbox run
     {
@@ -106,6 +109,40 @@
       groupSlug: 'all-minor-patch',
       // Before the majors (prPriority 0): one sandbox run brings every minor and patch
       prPriority: 5,
+    },
+    // Then each area its own group (a later rule wins), so a failure holds back only its area: the single group of
+    // 2026-12-18 failed five checks at once (Backstage's types, Go's mocks, Kyverno's policies, the CRDs)
+    {
+      matchFileNames: ['system/**', 'platform/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'charts',
+      groupSlug: 'charts',
+    },
+    // Kyverno's policies judge every workload (production enforces them): a new rule can refuse pods, so its bump
+    // carries the workloads' fixes
+    {
+      matchFileNames: ['system/kyverno/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'kyverno',
+      groupSlug: 'kyverno',
+    },
+    {
+      matchFileNames: ['backstage/**', 'platform/backstage/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'backstage',
+      groupSlug: 'backstage',
+    },
+    {
+      matchManagers: ['gomod'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'Go modules',
+      groupSlug: 'go-modules',
+    },
+    {
+      matchManagers: ['terraform', 'terragrunt'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'OpenTofu',
+      groupSlug: 'opentofu',
     },
     // The sandbox's k3s in a pull request of its own: it moves the Kubernetes version every test runs on, and its
     // containerd can change the base of Buildah's seccomp profile (infra/_modules/metal/flake/seccomp/README.md, which
