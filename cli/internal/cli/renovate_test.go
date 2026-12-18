@@ -11,7 +11,7 @@ import (
 
 // fakeActions answers GitHub's workflow and runs endpoints for owner/repo's renovate.yaml
 // fakeScheduledRun is one scheduled run of the workflow and its job renovate's conclusion (skipped when the gate said
-// no, as before RENOVATE_ON_ACTIONS is set)
+// no)
 type fakeScheduledRun struct {
 	started time.Time
 	job     string
@@ -103,7 +103,7 @@ func TestRenovateWatchAPIErrors(t *testing.T) {
 	}
 }
 
-// A scheduled run whose gate said no (RENOVATE_ON_ACTIONS unset: the job renovate skipped) or whose Renovate failed is
+// A scheduled run whose gate said no (the job renovate skipped) or whose Renovate failed is
 // no success: the newest run where Renovate itself succeeded counts, and none at all means never (the final review)
 func TestRenovateWatchOnlyRenovateItself(t *testing.T) {
 	out, err := watch(t, fakeActions(t, "active", []fakeScheduledRun{ran(time.Hour, "skipped"), ran(4*time.Hour, "failure"), ran(30*time.Hour, "success")}, http.StatusOK))
