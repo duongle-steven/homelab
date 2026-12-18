@@ -17,8 +17,8 @@ import (
 // The syscalls Buildah's chroot isolation needs beyond RuntimeDefault, each seen refused (seccomp/README.md)
 var buildahSeccompAdditions = []string{"mount", "pivot_root", "umount2", "unshare"}
 
-// buildahSeccompBase is the sha256 of the profile without its last entry, re-encoded with sorted keys: k3s 1.37.3's
-// containerd (v2.3.7) RuntimeDefault, unchanged. Regenerating the base (seccomp/README.md) is the only reason to change it
+// buildahSeccompBase is the sha256 of the profile without its last entry, re-encoded with sorted keys: k3s 1.37.4's
+// containerd (v2.3.8, the same profile as v2.3.7) RuntimeDefault, unchanged. Regenerating the base (seccomp/README.md) is the only reason to change it
 const buildahSeccompBase = "31d8eeb0dfcd10af03256c579c1031ed9f2a5d22897c7099babb8598513a228a"
 
 // Buildah's Localhost profile (step 15h) is RuntimeDefault plus only what Buildah was seen to need
@@ -72,7 +72,7 @@ func TestBuildahSeccompProfile(t *testing.T) {
 
 	readme, err := os.ReadFile(filepath.Join(dir, "README.md"))
 	require.NoError(t, err)
-	assert.Contains(t, string(readme), "containerd v2.3.7-k3s1")
+	assert.Contains(t, string(readme), "containerd v2.3.8-k3s1")
 	// A bump of the sandbox's k3s reaches this README, which says whether its containerd changed the base
 	k3d, err := os.ReadFile(filepath.Join(repo.Root(), "infra", "_modules", "k3d", "k3d.yaml"))
 	require.NoError(t, err)
