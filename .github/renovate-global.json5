@@ -1,0 +1,16 @@
+// Renovate's global (self-hosted) settings, read by .github/workflows/renovate.yaml; the repository's own rules are in
+// renovate.json5 (docs/how-to/operate/renovate.md). The workflow names the repository (RENOVATE_REPOSITORIES) and the
+// time zone (RENOVATE_TIMEZONE, from infra/production/cluster/config.json)
+{
+  platform: 'github',
+  onboarding: false,
+  forkProcessing: 'enabled',
+  requireConfig: 'required',
+  // The image has no nix, go or npm: Renovate installs each when a lock file needs it (the nodes' flake.lock)
+  binarySource: 'install',
+  // Kept between runs by actions/cache, so a run does not update pull requests it has not changed
+  repositoryCache: 'enabled',
+  // The commands postUpgradeTasks may run (renovate.json5)
+  allowedCommands: [],
+  gitAuthor: 'duongle-lab-renovate[bot] <345657674+duongle-lab-renovate[bot]@users.noreply.github.com>',
+}

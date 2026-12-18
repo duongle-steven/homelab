@@ -11,10 +11,7 @@ git ls-files -z | xargs -0 sh -c 'for f do
 	if [ -f "$f" ] && head -n 1 "$f" | grep -qE "^#!.*[/ ](ba)?sh( |$)"; then printf "%s\0" "$f"; fi
 done' sh | xargs -0 -r shellcheck
 if [ -d .github/workflows ]; then actionlint; fi
-# Renovate's repository config (renovate.json5, found in the current directory) and the global one in
-# platform/renovate, each validated as its kind (docs/how-to/operate/renovate.md)
-global=$(mktemp --suffix=.json)
-trap 'rm -f "$global"' EXIT
-# Rendered as Argo CD renders it: the config is templated (production's seed owner and time zone)
-scripts/render-chart platform/renovate | yq 'select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]' > "$global"
-RENOVATE_CONFIG_FILE="$global" renovate-config-validator --strict
+# Renovate's repository config (renovate.json5, found in the current directory) and its global one
+# (.github/renovate-global.json5, read by .github/workflows/renovate.yaml), each validated as its kind
+# (docs/how-to/operate/renovate.md)
+RENOVATE_CONFIG_FILE=.github/renovate-global.json5 renovate-config-validator --strict

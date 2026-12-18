@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -103,10 +102,8 @@ func TestRenovateConfig(t *testing.T) {
 // code at a Monday run's start and near its end: "before 5am on monday" never matched the 05:00 run, so no lock file
 // pull request ever opened (G11's final review)
 func TestRenovateLockMaintenanceInRun(t *testing.T) {
-	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	require.Len(t, cron, 5)
-	require.Equal(t, "*", cron[4], "the run is daily, Mondays included")
-	timezone := renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`)
+	minute, hours, loc := renovateLocalRuns(t)
+	timezone := loc.String()
 	script := `const path = require("path"), fs = require("fs");
 const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
 const json5 = require(require.resolve("json5", {paths: [pkg]}));
@@ -122,16 +119,11 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 })();`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	// 2026-11-30 is a Monday; a run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
-	require.Equal(t, "Asia/Ho_Chi_Minh", timezone, "the offset below is +07:00")
-	minute, err := strconv.Atoi(cron[0])
-	require.NoError(t, err)
+	// 2026-11-30 is a Monday; a run ends within the workflow's timeout (55 minutes)
 	var runs [][]string
 	var at []string
-	for _, h := range strings.Split(cron[1], ",") {
-		hour, err := strconv.Atoi(h)
-		require.NoError(t, err)
-		start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+	for _, hour := range hours {
+		start := time.Date(2026, 11, 30, hour, minute, 0, 0, loc)
 		var run []string
 		for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
 			run = append(run, start.Add(after).Format(time.RFC3339))
@@ -160,25 +152,22 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 			inside++
 		}
 	}
-	assert.Positive(t, inside, "no Monday run (%s) lies wholly inside lock file maintenance's window", cron[1])
+	assert.Positive(t, inside, "no Monday run (%v) lies wholly inside lock file maintenance's window", hours)
 }
 
 // Each new pull request runs a GitHub Actions sandbox (about an hour): Renovate runs at night, at least two hours apart,
 // so no two of its sandboxes start together, nor during the day's work (the limits: TestRenovateLimits)
 func TestRenovateRunsSpaced(t *testing.T) {
 	t.Parallel()
-	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	require.Len(t, cron, 5)
+	_, local, _ := renovateLocalRuns(t)
 	var hours []int
-	for _, h := range strings.Split(cron[1], ",") {
-		hour, err := strconv.Atoi(h)
-		require.NoError(t, err)
-		assert.True(t, hour >= 22 || hour < 6, "run at %d:%s is not at night", hour, cron[0])
+	for _, hour := range local {
+		assert.True(t, hour >= 22 || hour < 6, "run at %d is not at night", hour)
 		hours = append(hours, (hour+24-12)%24) // from noon, so the night's hours sort in order
 	}
 	slices.Sort(hours)
 	for i := 1; i < len(hours); i++ {
-		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", cron[1])
+		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", local)
 	}
 }
 
@@ -333,13 +322,19 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 // renovateJSON5 is renovate.json5 parsed with Renovate's own json5
 func renovateJSON5(t *testing.T) map[string]any {
 	t.Helper()
+	return readJSON5(t, "renovate.json5")
+}
+
+// readJSON5 parses a JSON5 file of the repository with Renovate's own json5
+func readJSON5(t *testing.T, file string) map[string]any {
+	t.Helper()
 	script := `const path = require("path"), fs = require("fs");
 const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
 const json5 = require(require.resolve("json5", {paths: [pkg]}));
-console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8"))));`
+console.log(JSON.stringify(json5.parse(fs.readFileSync(process.argv[2], "utf8"))));`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	cmd := exec.Command("node", "-e", script, bin)
+	cmd := exec.Command("node", "-e", script, bin, file)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
