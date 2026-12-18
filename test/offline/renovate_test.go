@@ -456,3 +456,23 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 		assert.Equal(t, "never", when[check], "statusCheckWhen.%s", check)
 	}
 }
+
+// Every pull request runs a GitHub Actions sandbox (label sandbox): digest-only bumps ride in the minors' group
+// rather than one pull request each (three on 2026-12-18)
+func TestRenovateGroupsDigests(t *testing.T) {
+	t.Parallel()
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+const rules = json5.parse(fs.readFileSync("renovate.json5", "utf8")).packageRules;
+console.log(JSON.stringify(rules.find((r) => r.groupSlug === "all-minor-patch")?.matchUpdateTypes ?? []));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.Output()
+	require.NoError(t, err, string(out))
+	var types []string
+	require.NoError(t, json.Unmarshal(out, &types))
+	assert.ElementsMatch(t, []string{"minor", "patch", "digest"}, types)
+}

@@ -97,8 +97,9 @@
       matchUpdateTypes: ['major'],
       addLabels: ['major'],
     },
+    // Digest-only bumps too: each pull request is a GitHub Actions sandbox run
     {
-      matchUpdateTypes: ['minor', 'patch'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
       groupName: 'all non-major dependencies',
       groupSlug: 'all-minor-patch',
       // Before the majors (prPriority 0): one sandbox run brings every minor and patch
