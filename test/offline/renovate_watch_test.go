@@ -9,6 +9,7 @@ import (
 
 	"github.com/duongle-steven/homelab/test/internal/render"
 	"github.com/duongle-steven/homelab/test/internal/repo"
+	"github.com/duongle-steven/homelab/test/internal/scopes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -70,4 +71,29 @@ func TestRenovateWatchInTheSandbox(t *testing.T) {
 	out, err = exec.Command("yq", `.. | select(has("path")) | .path`, filepath.Join(repo.Root(), "system/argocd/values-dev.yaml")).CombinedOutput()
 	require.NoError(t, err, string(out))
 	assert.Contains(t, string(out), "platform/renovate")
+}
+
+// Every sandbox group with a component on lab's image from the checkout (homelab-lab:dev) builds it: just dev built it
+// only for backup's rotation, and Renovate's watch Job then waited forever on ImagePullBackOff
+func TestLabDevImageBuiltForItsGroups(t *testing.T) {
+	m, err := scopes.Load()
+	require.NoError(t, err)
+	raw, err := os.ReadFile(filepath.Join(repo.Root(), "justfile"))
+	require.NoError(t, err)
+	var build string
+	for _, l := range strings.Split(string(raw), "\n") {
+		if strings.Contains(l, "scripts/build-lab-image") && strings.Contains(l, "case ") {
+			build = l
+		}
+	}
+	require.NotEmpty(t, build, "justfile: no case line running scripts/build-lab-image")
+	for name, g := range m.DeployGroups {
+		for _, c := range g.Components {
+			values, err := os.ReadFile(filepath.Join(repo.Root(), c, "values-dev.yaml"))
+			if err != nil || !strings.Contains(string(values), "homelab-lab:dev") {
+				continue
+			}
+			assert.Contains(t, build, `*" `+name+` "*`, "%s runs homelab-lab:dev: just dev must build it for group %s", c, name)
+		}
+	}
 }

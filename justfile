@@ -76,8 +76,8 @@ dev $full="" $tests="" $apps="" $revision="" $base="origin/master": sandbox-chec
     # The bootstrap writes the labels only when its inputs change: a run that failed after sandbox-drop-groups left its
     # state with labels the Secret no longer has, so the chosen groups' labels are written here too
     [ -z "$groups" ] || kubectl -n argocd label --overwrite secret in-cluster $(printf 'homelab/group-%s=true ' $groups) >/dev/null
-    # The images only their groups run: lab's for the scheduled rotation, Backstage's
-    case " $groups " in *" backup "*) scripts/build-lab-image ;; esac
+    # The images only their groups run: lab's for the scheduled rotation and Renovate's watch, Backstage's
+    case " $groups " in *" backup "*|*" renovate "*) scripts/build-lab-image ;; esac
     case " $groups " in *" backstage "*) scripts/build-backstage-image ;; esac
     export HOMELAB_SANDBOX_GROUPS="$groups"
     status=0

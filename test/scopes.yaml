@@ -367,7 +367,7 @@ groups:
     tests: dns
   - paths: [system/kiali/**]
     tests: kiali
-  - paths: [platform/renovate/**, test/e2e/renovate_test.go, cli/internal/cli/renovate*.go]
+  - paths: [platform/renovate/**, test/e2e/renovate_test.go, cli/internal/cli/renovate*.go, cli/internal/guard/github.go]
     tests: renovate
   - paths: [system/kyverno/**, test/e2e/policy_alerts_test.go]
     tests: policy || policy-alerts || supply-chain
