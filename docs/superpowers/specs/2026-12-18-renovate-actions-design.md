@@ -60,12 +60,21 @@ Renovate it inherited (upstream `master`, aimed at Gitea) to GitHub. `renovatebo
 runs missed), or absent,
    the way `SecretRotationOverdue` reads its CronJob; it reaches ntfy and Telegram like every alert. Its egress stays
    443 to GitHub; it needs no Falco exception.
-5. **The changeover**, so Renovate never runs twice or not at all: one pull request adds the workflow, the watch and
-   the removal of the in-cluster run; the CronJob goes when production deploys that release, and the workflow's first
-   runs before then are its `workflow_dispatch` runs by hand. The key's old copies (OpenTofu's state, OpenBao) are
+5. **Its pull requests come complete** *(user)*: `postUpgradeTasks` (allowed by the global `allowedCommands`) run, on
+   the update's branch, what the basic checks would otherwise fail on: `scripts/vendor-crds <component>` after a chart
+   bump (the check `crds`), and the recomputed `homelab/trivy-config` hash after a Trivy Operator bump
+   (`TestTrivyOperatorRender`). Their output is committed by Renovate itself, so it keeps rebasing the branch. The tools
+   they need (bash, `helm`, `yq`) are installed in Renovate's container by containerbase. On GitHub's runners this needs
+   no Falco exception or egress, which in the cluster it would.
+6. **The changeover**, so Renovate never runs twice or not at all: one pull request adds the workflow, the watch and
+   the removal of the in-cluster run; the CronJob goes when production deploys that release. Until then the workflow's
+   scheduled and dashboard runs skip unless the repository variable `RENOVATE_ON_ACTIONS` is `true`, set by hand after
+   that deploy; its first runs are `workflow_dispatch` runs by hand, never beside the CronJob's. The Dependency
+   Dashboard stays the same issue: Renovate finds it by its title among the issues its own App opened, and the App does
+   not change. The key's old copies (OpenTofu's state, OpenBao) are
    deleted at that deploy, and the App's key is rotated once afterwards, so the copy that sat in the cluster is no
    longer valid.
-6. **The records.** `docs/reference/decisions/renovate-in-cluster.md` is replaced by a record of this decision (the
+7. **The records.** `docs/reference/decisions/renovate-in-cluster.md` is replaced by a record of this decision (the
    four approaches above); `docs/how-to/operate/renovate.md` gives the major's upgrade path (tick, the run, the
    changelog, the fix, `just dev`, the label); CLAUDE.md's roadmap line for 10d points here.
 
