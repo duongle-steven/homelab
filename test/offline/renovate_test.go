@@ -230,8 +230,11 @@ func TestRenovateManagers(t *testing.T) {
 	}
 	assert.True(t, managers["nix"], "flake.lock is not managed")
 	assert.Contains(t, deps, "infra/_modules/metal/flake/flake.nix", "the nodes' flake is not managed")
-	// Renovate's image and its initContainer's: one update moves both
-	assert.Equal(t, 2, found["platform/renovate/values.yaml ghcr.io/renovatebot/renovate"], "Renovate's two images are not both managed")
+	// Renovate's own version, in the workflow that runs it, and the workflow's actions
+	workflow := deps[".github/workflows/renovate.yaml"]
+	assert.Contains(t, workflow, "ghcr.io/renovatebot/renovate", "Renovate's version is not managed")
+	assert.Contains(t, workflow, "renovatebot/github-action")
+	assert.Contains(t, workflow, "actions/create-github-app-token")
 	assert.Contains(t, deps["infra/_modules/k3d/k3d.yaml"], "rancher/k3s", "the sandbox's k3s is not managed")
 	assert.Contains(t, deps["infra/_modules/k3d/main.tf"], "kubernetes-sigs/gateway-api", "the Gateway API CRDs are not managed")
 }

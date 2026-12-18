@@ -65,6 +65,14 @@
       depNameTemplate: 'kubernetes-sigs/gateway-api',
       datasourceTemplate: 'github-releases',
     },
+    {
+      // Renovate's own version, which its workflow runs (the github-actions manager reads the action, not this input)
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/renovate\\.yaml$/'],
+      matchStrings: ['renovate-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)'],
+      depNameTemplate: 'ghcr.io/renovatebot/renovate',
+      datasourceTemplate: 'docker',
+    },
   ],
   packageRules: [
     // backstage/.yarnrc.yml's npmMinimalAgeGate (3d, its preapproved @backstage/* excepted): yarn refuses a younger
