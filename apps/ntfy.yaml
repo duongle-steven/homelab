@@ -15,7 +15,7 @@ controllers:
       main:
         image:
           repository: docker.io/binwiederhier/ntfy
-          tag: v2.31.1
+          tag: v2.38.4
         args: [serve]
         env:
           NTFY_BASE_URL: https://ntfy.{{ .Values.global.baseDomain }}

@@ -24,7 +24,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/matrix-construct/tuwunel
-          tag: v2.0.0
+          tag: v2.1.1
         env:
           TUWUNEL_CONFIG: /config/tuwunel.toml
           # Kanidm's discovery through the sandbox CA (global.devCA); the image's own bundle in production
@@ -65,7 +65,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/krille-chan/fluffychat
-          tag: v2.11.5
+          tag: v2.11.6
         securityContext:
           allowPrivilegeEscalation: false
         resources:
