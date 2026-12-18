@@ -228,7 +228,7 @@ rawResources:
         image:
           url: http://icons.kanidm.svc.cluster.local/chat.png
         redirectUrl:
-          - 'https://matrix.{{ .Values.global.baseDomain }}/_matrix/client/unstable/login/sso/callback/matrix'
+          - 'https://matrix.{{ .Values.global.baseDomain }}/_tuwunel/sso/callback/matrix'  # tuwunel 2.1's callback (MSC2324)
         disableConsentPrompt: true
         preferShortUsername: true
         strictRedirectUrl: true
