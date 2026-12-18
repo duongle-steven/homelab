@@ -23,7 +23,7 @@ func TestArgoEventsRender(t *testing.T) {
 		// The JetStream version platform/ci's EventBus names, on NATS's latest images: the chart's own list (nats 2.10.29,
 		// the exporter and reloader 0.14.0) carries CRITICAL CVEs with fixes (the sandbox's TrivyOperator spec)
 		jetstream := `select(.kind == "ConfigMap" and .metadata.name == "argo-events-controller-manager") | .data["controller-config.yaml"] | from_yaml | .eventBus.jetstream.versions[]`
-		assert.Equal(t, "2.15.3 nats:2.15.3 natsio/prometheus-nats-exporter:0.20.3 natsio/nats-server-config-reloader:0.25.0 /nats-server",
+		assert.Equal(t, "2.15.3 nats:2.15.4 natsio/prometheus-nats-exporter:0.20.3 natsio/nats-server-config-reloader:0.25.0 /nats-server",
 			render(jetstream+` | select(.version == "2.15.3") | .version + " " + .natsImage + " " + .metricsExporterImage + " " + .configReloaderImage + " " + .startCommand`), env)
 	}
 }

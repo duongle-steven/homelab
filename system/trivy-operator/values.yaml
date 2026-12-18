@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: a6ab1043b0e748ac
+    homelab/trivy-config: a0948caf72f16d52
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -32,7 +32,7 @@ trivy-operator:
       repository: aquasecurity/trivy
       # The chart's 0.76.1 carries brotli-libs 1.2.0 (CVE-2026-111497), fixed in 0.76.2: drop this once the chart's
       # default is newer
-      tag: 0.76.2
+      tag: 0.77.0
     dbRegistry: ghcr.io
     dbRepository: aquasecurity/trivy-db
     javaDbRegistry: ghcr.io
