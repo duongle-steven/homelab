@@ -97,9 +97,11 @@
     // until a commit on it carries "Upgrade: <what to do>" or "Upgrade: none" (docs/how-to/operate/releases.md)
     // It also waits for its box in the Dependency Dashboard: a major needs work by hand, so its pull request would hold
     // one of the two slots, failing, until then; ticked, it opens past the limits (nothing merges automatically)
+    // Nor does it run a sandbox when it opens: only the basic checks, which list what breaks; whoever read its changelog
+    // and fixed it runs just dev, and adds the label sandbox only for what the local sandbox cannot prove
     {
       matchUpdateTypes: ['major'],
-      addLabels: ['major'],
+      labels: ['major'],
       dependencyDashboardApproval: true,
     },
     // Digest-only bumps too: each pull request is a GitHub Actions sandbox run
