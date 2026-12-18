@@ -17,7 +17,7 @@
     },
     "timezone": {
       "type": "string",
-      "description": "The time zone (charts receive it as global.timezone; the nodes set it). Renovate's schedule names it in platform/renovate/values.yaml too"
+      "description": "The time zone (charts receive it as global.timezone; the nodes set it; Renovate's workflow reads it from here)"
     },
     "seed_repository": {
       "type": "string",

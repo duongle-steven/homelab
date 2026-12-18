@@ -33,18 +33,6 @@ variable "protect" {
   description = "Refuse to replace or destroy the WireGuard key (production): every peer would need the new public key"
 }
 
-variable "github_app_key" {
-  type        = string
-  default     = ""
-  sensitive   = true
-  description = "Renovate's GitHub App private key (production; docs/how-to/operate/renovate.md): given once, then kept"
-}
-
-module "github_app_key" {
-  source = "../kept-value"
-  value  = var.github_app_key
-}
-
 variable "weather_location" {
   type        = string
   default     = ""
@@ -105,7 +93,6 @@ locals {
   secrets = merge(
     var.secrets,
     { "wireguard/private-key" = { "private-key" = wireguard_asymmetric_key.wireguard.private_key } },
-    module.github_app_key.value == "" ? {} : { "renovate/github-app" = { "private-key" = module.github_app_key.value } },
     module.weather_location.value == "" ? {} : { "glance/weather" = { "location" = module.weather_location.value } },
     var.backstage_github_token == null ? {} : { "backstage/github" = { "token" = var.backstage_github_token } },
     var.telegram_bot_token == "" || var.telegram_chat_id == "" ? {} : { "monitoring-system/telegram" = { "bot_token" = var.telegram_bot_token, "chat_id" = var.telegram_chat_id } },

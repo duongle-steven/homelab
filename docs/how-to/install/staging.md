@@ -30,7 +30,8 @@ The Cloudflare, Tailscale and storage accounts can be production's, with three l
 - **R2 and B2:** R2's free tier is per account, and B2's daily caps too. Production's B2 account carries no payment
   method, so a staging's mirror on it can reach the cap (`403 transaction_cap_exceeded`) and stop production's mirror
   for the day. Separate accounts avoid both.
-- **Renovate** runs only in production. A staging runs none: it is proved by releases, not by its own updates.
+- **Renovate** runs on GitHub Actions for the repository, not per environment. A staging's cluster runs its watch
+  (`platform/renovate`) like production's.
 
 ### Its machines
 
@@ -139,5 +140,5 @@ what is content, not configuration:
 
 - the images pinned by digest: `platform/secrets-rotation/values.yaml`, `platform/backstage/values.yaml`,
   `apps/paperless.yaml`;
-- Renovate's GitHub App: its App, client and installation ids and `gitAuthor` in `platform/renovate/values.yaml`, from
-  the fork's own App ([Renovate](../operate/renovate.md)).
+- Renovate's GitHub App: its client id in `.github/workflows/renovate.yaml` and `gitAuthor` in
+  `.github/renovate-global.json5`, from the fork's own App ([Renovate](../operate/renovate.md)).

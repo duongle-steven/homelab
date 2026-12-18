@@ -249,7 +249,7 @@ nav:
       - reference/decisions/argo-workflows-ci.md
       - reference/decisions/kargo-and-rollouts.md
       - reference/decisions/backstage-portal.md
-      - reference/decisions/renovate-in-cluster.md
+      - reference/decisions/renovate-on-github-actions.md
       - reference/decisions/nixos-base-os.md
       - reference/decisions/nixie-install.md
       - reference/decisions/k3s-servers-and-kube-vip.md

@@ -69,19 +69,6 @@ accepted:
     reason: >-
       NixOS's activation (switch-to-configuration, then update-users-groups.pl) reads /etc/shadow when a node takes a
       new configuration (lab cluster upgrade)
-  - rule: Drop and execute new binary in container
-    name: renovate-containerbase-tools
-    fields: [k8s.ns.name, container.image.repository, proc.exepath]
-    comps: ["=", "=", startswith]
-    values:
-      - [renovate, ghcr.io/renovatebot/renovate, /opt/containerbase/tools/]
-      - [renovate, ghcr.io/renovatebot/renovate, /tmp/renovate/cache/others/go/pkg/mod/golang.org/toolchain@]
-    reason: >-
-      Renovate's binarySource install (platform/renovate): containerbase installs node, go and nix under
-      /opt/containerbase/tools at each run, and go fetches the toolchain a go.mod asks for into Renovate's cache; seen at
-      every daily run since 2026-12-16. Only Renovate's own image in its namespace, and only those two paths: any other
-      new binary there, and every other rule, still alerts. The image with the tools built in (-full, 2.7 GB compressed
-      against 0.41) would need no exception but carries dozens of toolchains Trivy would report
 acceptedWorkstation: []
 
 # Off on the testbed: their kinds come from Kyverno and the monitoring operator, which it does not run

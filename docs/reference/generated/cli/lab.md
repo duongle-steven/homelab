@@ -30,6 +30,7 @@ Homelab tools
 * [lab docs](lab_docs.md)	 - Generate the Reference pages written from the repository (docs/reference/generated/)
 * [lab infra](lab_infra.md)	 - Manage infrastructure and deploy to production
 * [lab release](lab_release.md)	 - Release rules: the next version, its candidate, its notes (docs/how-to/operate/releases.md)
+* [lab renovate](lab_renovate.md)	 - Renovate's workflow on GitHub Actions
 * [lab secrets](lab_secrets.md)	 - Secrets rotation: the catalog, its check, list, rotate and force-unlock
 * [lab test](lab_test.md)	 - Choose and check the sandbox tests
 

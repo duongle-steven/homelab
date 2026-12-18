@@ -21,7 +21,7 @@ func TestRepositoryMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || rotation || seccomp || secrets || smoke || sso || storage || supply-chain || traces || trivy-operator || tutorial) && !alone"
+	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || renovate || rotation || seccomp || secrets || smoke || sso || storage || supply-chain || traces || trivy-operator || tutorial) && !alone"
 	fullAlone := []string{"backup-restore", "node-power-cut", "node-restart", "rotation"}
 	for _, tc := range []struct {
 		file, main string

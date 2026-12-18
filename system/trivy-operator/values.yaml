@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: c3d5966ec7ecc2c8
+    homelab/trivy-config: 85efb3a3aaa9ca4a
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -100,8 +100,8 @@ trivy-operator:
           expired_at: "2027-01-15T00:00:00Z"
         - id: CVE-2026-137199
           statement: >-
-            cross-spawn 7.0.6 (fixed in 7.1.0) in ghcr.io/renovatebot/renovate 45.16.0, the latest: the command
-            injection is Windows-only, and Renovate runs on Linux. Bump with Renovate
+            cross-spawn 7.0.6 (fixed in 7.1.0) in docker.io/actualbudget/actual-server 26.12.0, the latest: the
+            command injection is Windows-only, and Actual Budget runs on Linux. Bump with Renovate
           expired_at: "2027-03-06T00:00:00Z"
         - id: CVE-2026-115490
           statement: >-

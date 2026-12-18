@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# The Trivy Operator reads Trivy's settings and its own (the ConfigMaps trivy-operator-trivy-config and trivy-operator)
+# only at start, and its chart's checksum covers neither: each values file sets the pod annotation homelab/trivy-config
+# to their hash, so a change restarts it (TestTrivyOperatorRender computes the same). A chart bump that changes them
+# needs the new hash: Renovate runs this with --write on its own pull request (renovate.json5's postUpgradeTasks).
+# Usage: scripts/trivy-config-hash [--write]   prints "<values file> <hash>" for each environment, or writes them
+set -euo pipefail
+cd "$(dirname "$0")/.."
+write=false
+[[ ${1:-} == --write ]] && write=true
+data() { # $1: environment for render-chart, $2: ConfigMap
+  scripts/render-chart system/trivy-operator "$1" |
+    yq -N "select(.kind == \"ConfigMap\" and .metadata.name == \"$2\") | .data | sort_keys(.) | to_json(0)"
+}
+for pair in prod:values.yaml testbed:values-local.yaml dev:values-dev.yaml; do
+  env=${pair%%:*} file=system/trivy-operator/${pair#*:}
+  hash=$(printf '%s\n%s' "$(data "$env" trivy-operator-trivy-config)" "$(data "$env" trivy-operator)" | sha256sum | cut -c1-16)
+  if $write; then
+    sed -i "s|^\(\s*homelab/trivy-config: \).*|\1$hash|" "$file"
+  else
+    echo "$file $hash"
+  fi
+done

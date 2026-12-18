@@ -375,7 +375,5 @@ kubescape:
     - ids: [C-0012]
       resources:
         - matrix/ConfigMap/matrix-server
-        - renovate/ConfigMap/renovate-github-token
       reason: >-
-        A key's name mentions a secret, its value holds none: tuwunel's config names a mounted file, Renovate's script
-        mints a token from a mounted key at run time
+        A key's name mentions a secret, its value holds none: tuwunel's config names a mounted file

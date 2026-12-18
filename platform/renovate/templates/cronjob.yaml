@@ -1,0 +1,38 @@
+# lab renovate watch: fails unless Renovate's workflow is enabled and succeeded within maxAge. GitHub's public API, no
+# token (60 requests an hour per address; a run makes two); a failed run is a failed Job, and RenovateStale alerts
+{{- $repo := trimSuffix ".git" .Values.global.seedRepository | splitList "/" }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate-watch
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  timeZone: {{ .Values.global.timezone | quote }}
+  {{- if not .Values.image }}
+  suspend: true
+  {{- end }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: watch
+              image: {{ .Values.image | default "none" | quote }}
+              args: [renovate, watch, --repository, {{ printf "%s/%s" (index $repo 3) (index $repo 4) | quote }}, --workflow, renovate.yaml, --max-age, {{ .Values.maxAge | quote }}]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}

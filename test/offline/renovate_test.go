@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,95 +17,12 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func renderRenovate(t *testing.T, expr string) string {
-	t.Helper()
-	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate | yq -N "$0"`, expr)
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	return strings.TrimSpace(string(out))
-}
-
-// Renovate's token is minted per run in its own pod (docs/superpowers/specs/2026-10-20-renovate-design.md, decision 2):
-// only the initContainer mounts the App's key, the token lives in memory, the pod has no service account token, ESO
-// mints nothing; its CronJob runs at 23:17, 02:17 and 05:17 local time, off the hour
-func TestRenovateGitHubApp(t *testing.T) {
-	pod := `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec`
-	keyVolume := renderRenovate(t, pod+` | .volumes[] | select(.secret.secretName == "renovate-github-app") | .name`)
-	require.NotEmpty(t, keyVolume, "no volume holds the App's key")
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | [.initContainers[], .containers[]] | map(select(.volumeMounts[]?.name == "`+keyVolume+`")) | map(.name) | join(",")`),
-		"only the initContainer may mount the App's key")
-	assert.Equal(t, "Memory", renderRenovate(t, pod+` | .volumes[] | select(.name == "github-token") | .emptyDir.medium`))
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | .containers[0].volumeMounts[] | select(.mountPath == "/github-token") | .name`))
-	assert.Equal(t, "renovate", renderRenovate(t, pod+` | .serviceAccountName`))
-	assert.Equal(t, "false", renderRenovate(t, `select(.kind == "ServiceAccount" and .metadata.name == "renovate") | .automountServiceAccountToken`))
-	assert.Equal(t, `{"checks":"read","contents":"write","issues":"write","pull_requests":"write","statuses":"read","workflows":"write"}`,
-		renderRenovate(t, pod+` | .initContainers[] | select(.name == "github-token") | .env[] | select(.name == "PERMISSIONS") | .value | from_json | to_entries | sort_by(.key) | from_entries | to_json(0)`))
-	assert.Equal(t, renderRenovate(t, pod+` | .containers[0].image`), renderRenovate(t, pod+` | .initContainers[] | select(.name == "github-token") | .image`),
-		"the initContainer runs Renovate's own image")
-	// No container but the initContainer names the key's Secret: not through a volume, env or envFrom
-	assert.Equal(t, "github-token", renderRenovate(t, pod+` | [.initContainers[], .containers[]] | map(select(
-		([.volumeMounts[]?.name] | any_c(. == "`+keyVolume+`")) or (to_yaml | test("renovate-github-app")))) | map(.name) | join(",")`))
-	// The token is revoked on every exit: an EXIT trap set before renovate runs (set -e would skip a revoke after it)
-	args := renderRenovate(t, pod+` | .containers[0].args[0]`)
-	assert.Regexp(t, `(?s)trap '[^']*github-token\.js revoke[^']*' EXIT\n.*\nrenovate\s*$`, args)
-
-	// A failed run is retried once (the token script retries GitHub's passing trouble), and a run ends before its one-hour token does
-	assert.Equal(t, "1", renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.backoffLimit`))
-	assert.Equal(t, "3300", renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.activeDeadlineSeconds`))
-	// The image's user and group (the key's defaultMode 0440 needs gid 0), no privileges
-	assert.Equal(t, `{"runAsGroup":0,"runAsNonRoot":true,"runAsUser":12021,"seccompProfile":{"type":"RuntimeDefault"}}`,
-		renderRenovate(t, pod+` | .securityContext | to_entries | sort_by(.key) | from_entries | to_json(0)`))
-	for _, container := range []string{".initContainers[0]", ".containers[0]"} {
-		assert.Equal(t, `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}`,
-			renderRenovate(t, pod+` | `+container+` | .securityContext | to_entries | sort_by(.key) | from_entries | to_json(0)`), container)
-	}
-	all := renderRenovate(t, `.`)
-	assert.NotContains(t, all, "GithubAccessToken")
-	assert.NotContains(t, all, "forgejo")
-	assert.Equal(t, "17 23,2,5 * * *", renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	assert.Equal(t, "Asia/Ho_Chi_Minh", renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
-}
-
-// Renovate runs in production only
-func TestRenovateNotInTheSandbox(t *testing.T) {
-	cmd := exec.Command("yq", `.. | select(has("path")) | .path`, "system/argocd/values-dev.yaml")
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	assert.NotContains(t, string(out), "platform/renovate")
-}
-
-// ESO mints nothing for Renovate, so it stays off the internet: its controller reads every Secret
-func TestRenovateTokenEgress(t *testing.T) {
-	cmd := exec.Command("yq", `.internet | has("external-secrets")`, "system/egress/values.yaml")
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	assert.Equal(t, "false", strings.TrimSpace(string(out)))
-}
-
-// Review findings: Renovate reads its schedules in the environment's time zone (TestRenovateLockMaintenanceInRun checks
-// the window against the run)
-func TestRenovateConfig(t *testing.T) {
-	global := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(renderRenovate(t, `select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]`)), &global))
-	timezone, err := exec.Command("jq", "-r", ".timezone", repo.Root()+"/infra/production/cluster/config.json").CombinedOutput()
-	require.NoError(t, err, string(timezone))
-	assert.Equal(t, strings.TrimSpace(string(timezone)), global["timezone"], "Renovate's schedules run in UTC otherwise")
-	assert.Equal(t, strings.TrimSpace(string(timezone)), renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`))
-	// The image has no nix, go or npm: Renovate installs each when a lock file needs it (G11: the nodes' flake.lock)
-	assert.Equal(t, "install", global["binarySource"])
-}
-
 // Lock file maintenance (the nodes' flake.lock among them, G11) runs only inside its schedule, read by Renovate's own
 // code at a Monday run's start and near its end: "before 5am on monday" never matched the 05:00 run, so no lock file
 // pull request ever opened (G11's final review)
 func TestRenovateLockMaintenanceInRun(t *testing.T) {
-	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	require.Len(t, cron, 5)
-	require.Equal(t, "*", cron[4], "the run is daily, Mondays included")
-	timezone := renderRenovate(t, `select(.kind == "CronJob") | .spec.timeZone`)
+	minute, hours, loc := renovateLocalRuns(t)
+	timezone := loc.String()
 	script := `const path = require("path"), fs = require("fs");
 const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
 const json5 = require(require.resolve("json5", {paths: [pkg]}));
@@ -122,16 +38,11 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 })();`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	// 2026-11-30 is a Monday; a run ends within activeDeadlineSeconds (55 minutes); +07:00 is the time zone's offset
-	require.Equal(t, "Asia/Ho_Chi_Minh", timezone, "the offset below is +07:00")
-	minute, err := strconv.Atoi(cron[0])
-	require.NoError(t, err)
+	// 2026-11-30 is a Monday; a run ends within the workflow's timeout (55 minutes)
 	var runs [][]string
 	var at []string
-	for _, h := range strings.Split(cron[1], ",") {
-		hour, err := strconv.Atoi(h)
-		require.NoError(t, err)
-		start := time.Date(2026, 11, 30, hour, minute, 0, 0, time.FixedZone("+07", 7*3600))
+	for _, hour := range hours {
+		start := time.Date(2026, 11, 30, hour, minute, 0, 0, loc)
 		var run []string
 		for _, after := range []time.Duration{0, 30 * time.Minute, 54 * time.Minute} {
 			run = append(run, start.Add(after).Format(time.RFC3339))
@@ -160,25 +71,22 @@ const schedule = json5.parse(fs.readFileSync("renovate.json5", "utf8")).lockFile
 			inside++
 		}
 	}
-	assert.Positive(t, inside, "no Monday run (%s) lies wholly inside lock file maintenance's window", cron[1])
+	assert.Positive(t, inside, "no Monday run (%v) lies wholly inside lock file maintenance's window", hours)
 }
 
 // Each new pull request runs a GitHub Actions sandbox (about an hour): Renovate runs at night, at least two hours apart,
 // so no two of its sandboxes start together, nor during the day's work (the limits: TestRenovateLimits)
 func TestRenovateRunsSpaced(t *testing.T) {
 	t.Parallel()
-	cron := strings.Fields(renderRenovate(t, `select(.kind == "CronJob") | .spec.schedule`))
-	require.Len(t, cron, 5)
+	_, local, _ := renovateLocalRuns(t)
 	var hours []int
-	for _, h := range strings.Split(cron[1], ",") {
-		hour, err := strconv.Atoi(h)
-		require.NoError(t, err)
-		assert.True(t, hour >= 22 || hour < 6, "run at %d:%s is not at night", hour, cron[0])
+	for _, hour := range local {
+		assert.True(t, hour >= 22 || hour < 6, "run at %d is not at night", hour)
 		hours = append(hours, (hour+24-12)%24) // from noon, so the night's hours sort in order
 	}
 	slices.Sort(hours)
 	for i := 1; i < len(hours); i++ {
-		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", cron[1])
+		assert.GreaterOrEqual(t, hours[i]-hours[i-1], 2, "runs %v less than two hours apart", local)
 	}
 }
 
@@ -241,8 +149,11 @@ func TestRenovateManagers(t *testing.T) {
 	}
 	assert.True(t, managers["nix"], "flake.lock is not managed")
 	assert.Contains(t, deps, "infra/_modules/metal/flake/flake.nix", "the nodes' flake is not managed")
-	// Renovate's image and its initContainer's: one update moves both
-	assert.Equal(t, 2, found["platform/renovate/values.yaml ghcr.io/renovatebot/renovate"], "Renovate's two images are not both managed")
+	// Renovate's own version, in the workflow that runs it, and the workflow's actions
+	workflow := deps[".github/workflows/renovate.yaml"]
+	assert.Contains(t, workflow, "ghcr.io/renovatebot/renovate", "Renovate's version is not managed")
+	assert.Contains(t, workflow, "renovatebot/github-action")
+	assert.Contains(t, workflow, "actions/create-github-app-token")
 	assert.Contains(t, deps["infra/_modules/k3d/k3d.yaml"], "rancher/k3s", "the sandbox's k3s is not managed")
 	assert.Contains(t, deps["infra/_modules/k3d/main.tf"], "kubernetes-sigs/gateway-api", "the Gateway API CRDs are not managed")
 }
@@ -253,9 +164,7 @@ func TestRenovateLabelRerun(t *testing.T) {
 	types, err := exec.Command("yq", `.on.pull_request.types | join(",")`, repo.Root()+"/.github/workflows/sandbox-label.yaml").CombinedOutput()
 	require.NoError(t, err, string(types))
 	assert.Equal(t, "labeled,synchronize", strings.TrimSpace(string(types)))
-	global := map[string]any{}
-	require.NoError(t, json.Unmarshal([]byte(renderRenovate(t, `select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]`)), &global))
-	bot := strings.Fields(global["gitAuthor"].(string))[0]
+	bot := strings.Fields(renovateGlobal(t)["gitAuthor"].(string))[0]
 	workflow, err := os.ReadFile(repo.Root() + "/.github/workflows/sandbox-label.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, 2, strings.Count(string(workflow), "'"+bot+"'"), "the job's if and its concurrency group name the bot %s", bot)
@@ -333,13 +242,19 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 // renovateJSON5 is renovate.json5 parsed with Renovate's own json5
 func renovateJSON5(t *testing.T) map[string]any {
 	t.Helper()
+	return readJSON5(t, "renovate.json5")
+}
+
+// readJSON5 parses a JSON5 file of the repository with Renovate's own json5
+func readJSON5(t *testing.T, file string) map[string]any {
+	t.Helper()
 	script := `const path = require("path"), fs = require("fs");
 const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
 const json5 = require(require.resolve("json5", {paths: [pkg]}));
-console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8"))));`
+console.log(JSON.stringify(json5.parse(fs.readFileSync(process.argv[2], "utf8"))));`
 	bin, err := exec.LookPath("renovate")
 	require.NoError(t, err)
-	cmd := exec.Command("node", "-e", script, bin)
+	cmd := exec.Command("node", "-e", script, bin, file)
 	cmd.Dir = repo.Root()
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(out))
@@ -380,7 +295,6 @@ func TestRenovateLimits(t *testing.T) {
 // time, two a second. Not with the App's token (RENOVATE_X_GITHUB_HOST_RULES): Renovate's own docs keep it
 // experimental because it fails with App tokens, and a refused token silently drops every ghcr.io image's updates
 func TestRenovateGHCR(t *testing.T) {
-	assert.Empty(t, renderRenovate(t, `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[] | select(.name == "renovate") | .env[] | select(.name == "RENOVATE_X_GITHUB_HOST_RULES") | .value`))
 	config := renovateJSON5(t)
 	rules, _ := config["hostRules"].([]any)
 	var ghcr map[string]any
@@ -393,29 +307,6 @@ func TestRenovateGHCR(t *testing.T) {
 	assert.EqualValues(t, 2, ghcr["concurrentRequestLimit"])
 	assert.EqualValues(t, 2, ghcr["maxRequestsPerSecond"])
 	assert.Nil(t, ghcr["password"], "no credential in the repository")
-}
-
-// Renovate's scope is the seed repository's owner and its time zone the environment's
-// (docs/superpowers/specs/2026-12-17-portability-design.md); production renders today's config
-func TestRenovateScopeFromSeed(t *testing.T) {
-	config := func(args ...string) map[string]any {
-		cmd := exec.Command("bash", "-o", "pipefail", "-c",
-			`scripts/render-chart platform/renovate prod "$@" | yq 'select(.kind == "ConfigMap" and .metadata.name == "renovate-config") | .data["config.json"]'`, "render")
-		cmd.Args = append(cmd.Args, args...)
-		cmd.Dir = repo.Root()
-		out, err := cmd.Output()
-		require.NoError(t, err)
-		var c map[string]any
-		require.NoError(t, json.Unmarshal(out, &c), string(out))
-		return c
-	}
-	prod := config()
-	assert.Equal(t, []any{"duongle-steven/*"}, prod["autodiscoverFilter"])
-	assert.Equal(t, "Asia/Ho_Chi_Minh", prod["timezone"])
-	fork := config("--set-string", "global.seedRepository=https://github.com/other/homelab",
-		"--set-string", "global.imageSource=fork/lab", "--set-string", "global.timezone=Europe/Paris")
-	assert.Equal(t, []any{"other/*"}, fork["autodiscoverFilter"])
-	assert.Equal(t, "Europe/Paris", fork["timezone"])
 }
 
 // backstage/.yarnrc.yml's npmMinimalAgeGate quarantines a version younger than the gate (its preapproved packages
@@ -534,7 +425,9 @@ const config = json5.parse(fs.readFileSync("renovate.json5", "utf8"));
   for (const u of JSON.parse(process.argv[2])) {
     const r = await applyPackageRules({ ...config, ...u, packageName: u.depName });
     out.push({ groupSlug: r.groupSlug ?? "", dependencyDashboardApproval: !!r.dependencyDashboardApproval,
-      minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])] });
+      minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])],
+      commands: r.postUpgradeTasks?.commands ?? [], fileFilters: r.postUpgradeTasks?.fileFilters ?? [],
+      executionMode: r.postUpgradeTasks?.executionMode ?? "" });
   }
   console.log(JSON.stringify(out));
 })();`
@@ -609,4 +502,40 @@ func TestRenovateMajorsWaitForSandbox(t *testing.T) {
 	})
 	assert.ElementsMatch(t, []any{"major"}, got[0]["labels"], "a major: no sandbox label")
 	assert.Contains(t, got[1]["labels"], "sandbox", "a minor keeps its sandbox")
+}
+
+// A pull request that bumps a chart arrives with what the basic checks would fail on (the check crds,
+// TestTrivyOperatorRender): Renovate runs scripts/renovate-post-upgrade on the branch and commits its files. Only
+// that command is allowed, and it pins the tools Renovate's image lacks to the dev shell's versions
+func TestRenovatePostUpgradeTasks(t *testing.T) {
+	t.Parallel()
+	got := renovateRules(t, []renovateRuleUpdate{
+		{"system/cert-manager/Chart.yaml", "helmv3", "cert-manager", "minor"},
+		{"system/trivy-operator/values.yaml", "helm-values", "aquasec/trivy", "patch"},
+		{"platform/forgejo/Chart.yaml", "helmv3", "forgejo", "major"},
+		{"apps/ntfy.yaml", "helm-values", "docker.io/binwiederhier/ntfy", "minor"},
+		{"cli/go.mod", "gomod", "github.com/spf13/cobra", "minor"},
+	})
+	for i, want := range []bool{true, true, true, false, false} {
+		cmds, _ := got[i]["commands"].([]any)
+		if !want {
+			assert.Empty(t, cmds, "update %d runs no task", i)
+			continue
+		}
+		assert.Equal(t, []any{"scripts/renovate-post-upgrade"}, cmds, "update %d", i)
+		assert.ElementsMatch(t, []any{"system/crds/**", "system/trivy-operator/values*.yaml"}, got[i]["fileFilters"], "update %d", i)
+		assert.Equal(t, "branch", got[i]["executionMode"], "update %d", i)
+	}
+	assert.Equal(t, []any{"^scripts/renovate-post-upgrade$"}, renovateGlobal(t)["allowedCommands"])
+	// The script's Helm is the dev shell's (nix/helm.nix: Argo CD's), its yq the dev shell's
+	script, err := os.ReadFile(filepath.Join(repo.Root(), "scripts/renovate-post-upgrade"))
+	require.NoError(t, err)
+	helm, err := os.ReadFile(filepath.Join(repo.Root(), "nix/helm.nix"))
+	require.NoError(t, err)
+	helmVersion := regexp.MustCompile(`version = "([^"]+)"`).FindSubmatch(helm)
+	require.NotNil(t, helmVersion)
+	assert.Contains(t, string(script), "helm_version="+string(helmVersion[1]))
+	yq, err := exec.Command("yq", "--version").CombinedOutput()
+	require.NoError(t, err, string(yq))
+	assert.Contains(t, string(script), "yq_version="+regexp.MustCompile(`\d+\.\d+\.\d+`).FindString(string(yq)))
 }

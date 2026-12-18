@@ -8,7 +8,7 @@ Each environment's settings that depend on where it runs, in `infra/<env>/cluste
 | --- | --- | --- | --- |
 | domain | string | yes | The domain the apps are served under, as &lt;app&gt;.&lt;domain&gt; (charts receive it as global.baseDomain) |
 | zone | string | yes | The Cloudflare zone holding the domain: the domain itself, or its parent for a subdomain |
-| timezone | string | yes | The time zone (charts receive it as global.timezone; the nodes set it). Renovate's schedule names it in platform/renovate/values.yaml too |
+| timezone | string | yes | The time zone (charts receive it as global.timezone; the nodes set it; Renovate's workflow reads it from here) |
 | seed_repository | string | yes | The Git repository the cluster first syncs (global.seedRepository): a fork's own, which the sandbox's preflight compares with origin |
 | vip | string | yes | The Kubernetes API's address (kube-vip on the nodes; the k3d node's in the sandbox) |
 | init_host | string | no | The node that starts the cluster (the testbed and production) |

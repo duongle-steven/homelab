@@ -197,6 +197,22 @@ argocd-apps:
                     matchLabels:
                       homelab/bootstrap: "true"
                       homelab/stage: all
+                      homelab/group-renovate: "true"
+              - matrix:
+                  generators:
+                    - git:
+                        repoURL: *repoURL
+                        revision: *revision
+                        directories:
+                          - path: platform/renovate
+                    - git: *config
+        - matrix:
+            generators:
+              - clusters:
+                  selector:
+                    matchLabels:
+                      homelab/bootstrap: "true"
+                      homelab/stage: all
                       homelab/group-security: "true"
               - matrix:
                   generators:

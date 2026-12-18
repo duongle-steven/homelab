@@ -1,0 +1,103 @@
+# Renovate (docs/how-to/operate/renovate.md, docs/superpowers/specs/2026-12-18-renovate-actions-design.md): at 23:17,
+# 02:17 and 05:17 in the homelab's time zone (the cron is UTC: TestRenovateWorkflowRunsAtNight), by hand, and when a
+# Dependency Dashboard box is ticked. The gate (.github/scripts/renovate-gate) decides; scheduled and dashboard runs
+# wait for the variable RENOVATE_ON_ACTIONS (the changeover). platform/renovate's CronJob only watches this workflow
+name: renovate
+
+on:
+  schedule:
+    - cron: '17 16,19,22 * * *'
+  workflow_dispatch:
+  # Renovate itself edits the dashboard with its App's token, which triggers workflows: the gate skips a bot's edit
+  issues:
+    types: [edited]
+
+permissions:
+  contents: read
+
+env:
+  cache_dir: /tmp/renovate/cache/renovate/repository
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # The sender's permission on this repository (a dashboard edit only); the API answers none for a stranger
+      - id: permission
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SENDER: ${{ github.event.sender.login }}
+        run: echo "permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission || echo none)" >> "$GITHUB_OUTPUT"
+      - id: gate
+        env:
+          RENOVATE_ON_ACTIONS: ${{ vars.RENOVATE_ON_ACTIONS }}
+          RENOVATE_SENDER_PERMISSION: ${{ steps.permission.outputs.permission }}
+        run: .github/scripts/renovate-gate "$GITHUB_EVENT_NAME" "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
+
+  renovate:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    # The App's key: an environment secret only master may use
+    environment: renovate
+    # One Renovate at a time, never cancelled. On this job, not the workflow: GitHub keeps one pending run per group
+    # and drops an older one, so the gate-only runs every issue edit starts (Renovate's own dashboard rewrite among
+    # them) would replace a real run waiting here
+    concurrency:
+      group: renovate
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Renovate's schedules run in the homelab's time zone, which only config.json names
+      - name: Time zone
+        run: echo "RENOVATE_TIMEZONE=$(jq -r .timezone infra/production/cluster/config.json)" >> "$GITHUB_ENV"
+      # An installation token for this repository only, with the permissions Renovate needs; revoked when the job ends
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: Iv23liR3yFE2sOThOMAd  # duongle-lab-renovate
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+          permission-issues: write
+          permission-checks: read
+          permission-statuses: read
+      - id: cache-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.cache_dir }}
+          key: renovate-cache-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: renovate-cache-
+      # Renovate reads the restored cache inside its container as user 12021
+      - if: steps.cache-restore.outputs.cache-matched-key != ''
+        run: sudo chown -R 12021:0 /tmp/renovate/
+      - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30  # v48.0.3
+        with:
+          configurationFile: .github/renovate-global.json5
+          renovate-version: 45.41.4
+          token: ${{ steps.token.outputs.token }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          LOG_LEVEL: info
+      - if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ env.cache_dir }}
+          key: renovate-cache-${{ github.run_id }}-${{ github.run_attempt }}

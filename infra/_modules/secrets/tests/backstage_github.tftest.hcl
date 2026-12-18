@@ -1,12 +1,7 @@
 # Offline (test/offline/secrets_module_test.go runs it): only the sandbox writes Backstage's GitHub token, empty at home
 mock_provider "wireguard" {}
 
-# The kept values are unknown until applied, which leaves the whole map unknown at plan
-override_module {
-  target  = module.github_app_key
-  outputs = { value = "" }
-}
-
+# The kept value is unknown until applied, which leaves the whole map unknown at plan
 override_module {
   target  = module.weather_location
   outputs = { value = "" }

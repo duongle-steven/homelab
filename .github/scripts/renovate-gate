@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Whether Renovate's workflow runs (.github/workflows/renovate.yaml): prints run=true or run=false for $GITHUB_OUTPUT.
+# Usage: renovate-gate <event name> <event payload file>
+# A run by hand always; a scheduled or dashboard run only once RENOVATE_ON_ACTIONS is true (the changeover: never
+# beside the cluster's CronJob, docs/how-to/operate/renovate.md); a Dependency Dashboard edit only when someone with
+# write access (RENOVATE_SENDER_PERMISSION, from GitHub's collaborators API) ticked a box. Renovate rewrites the
+# dashboard with its App's token, which triggers workflows: a bot's edit never runs it again
+set -euo pipefail
+event=$1 payload=$2
+decide() {
+  case $event in
+    workflow_dispatch) return 0 ;;
+    schedule) [[ ${RENOVATE_ON_ACTIONS:-} == true ]] ;;
+    issues)
+      [[ ${RENOVATE_ON_ACTIONS:-} == true ]] || return 1
+      [[ $(jq -r '.issue.title' "$payload") == "${RENOVATE_DASHBOARD_TITLE:-Dependency Dashboard}" ]] || return 1
+      [[ $(jq -r '.sender.type' "$payload") != Bot ]] || return 1
+      [[ ${RENOVATE_SENDER_PERMISSION:-} =~ ^(admin|maintain|write)$ ]] || return 1
+      # More ticked boxes than before the edit; a title-only edit has no changes.body
+      jq -e '(.changes.body.from // null) != null
+        and ([.issue.body | scan("- \\[x\\]")] | length) > ([.changes.body.from | scan("- \\[x\\]")] | length)' \
+        "$payload" >/dev/null
+      ;;
+    *) return 1 ;;
+  esac
+}
+if decide; then echo run=true; else echo run=false; fi

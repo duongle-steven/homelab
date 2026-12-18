@@ -65,6 +65,14 @@
       depNameTemplate: 'kubernetes-sigs/gateway-api',
       datasourceTemplate: 'github-releases',
     },
+    {
+      // Renovate's own version, which its workflow runs (the github-actions manager reads the action, not this input)
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/renovate\\.yaml$/'],
+      matchStrings: ['renovate-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)'],
+      depNameTemplate: 'ghcr.io/renovatebot/renovate',
+      datasourceTemplate: 'docker',
+    },
   ],
   packageRules: [
     // backstage/.yarnrc.yml's npmMinimalAgeGate (3d, its preapproved @backstage/* excepted): yarn refuses a younger
@@ -75,6 +83,16 @@
       matchManagers: ['npm'],
       matchPackageNames: ['!@backstage/*'],
       minimumReleaseAge: '3 days',
+    },
+    // A bump under system/ or platform/ arrives with its CRDs and the Trivy Operator's config hash regenerated
+    // (scripts/renovate-post-upgrade, once per branch: the basic checks crds and go would fail otherwise)
+    {
+      matchFileNames: ['system/**', 'platform/**'],
+      postUpgradeTasks: {
+        commands: ['scripts/renovate-post-upgrade'],
+        fileFilters: ['system/crds/**', 'system/trivy-operator/values*.yaml'],
+        executionMode: 'branch',
+      },
     },
     // Our own images in zot (registry.{{ .Values.global.baseDomain }}/<app>): Kargo promotes their versions
     // (docs/how-to/operate/app-delivery.md), never Renovate

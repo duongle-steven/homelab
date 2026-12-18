@@ -1,11 +1,7 @@
 apiVersion: v2
 name: renovate
 version: 0.0.0
-dependencies:
-  - name: renovate
-    version: 46.456.1
-    repository: https://docs.renovatebot.com/helm-charts
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Renovate"
-  homelab/description: "Dependency updates as pull requests"
+  homelab/description: "Watches Renovate's GitHub Actions workflow"
