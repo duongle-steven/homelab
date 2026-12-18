@@ -75,6 +75,12 @@ runs:
           kubectl -n argocd get applications -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISIONS:.status.sync.revisions > sandbox-state/applications.txt 2>&1
           # Why an Application is not Synced and Healthy: its conditions, last operation and resources that are not
           kubectl -n argocd get applications -o yaml | yq ".items[] | select(.status.sync.status != \"Synced\" or .status.health.status != \"Healthy\") | {\"name\": .metadata.name, \"conditions\": .status.conditions, \"operation\": .status.operationState.message, \"resources\": ((.status.resources // []) | map(select(.status != \"Synced\" or (.health.status // \"Healthy\") != \"Healthy\")))}" > sandbox-state/applications-unhealthy.yaml 2>&1
+          # kaniop never wrote its management writer on the Kanidm resource (kaniop.rs/management-writer) in three runs on
+          # 2026-12-18, so every Kanidm client waited and the suite's setup timed out: the Kanidm resource (no secret in
+          # it) and the operator's warnings, errors and Kanidm reconciles, without colours
+          kubectl -n kanidm get kanidms.kaniop.rs -o yaml > sandbox-state/kanidm-resources.yaml 2>&1
+          kubectl -n kanidm logs deploy/kanidm-kaniop --all-containers --tail=20000 2>&1 | sed "s/\x1b\[[0-9;]*m//g" \
+            | grep -E " (WARN|ERROR) |reconcile_kanidm|kaniop_kanidm" | tail -n 1000 > sandbox-state/kaniop.log
           # What an operator was asked for and what it made of it: the Prometheus and Alertmanager resources with their
           # status (a release once had neither StatefulSet), every StatefulSet, and the node's requests against its size
           kubectl get prometheuses.monitoring.coreos.com,alertmanagers.monitoring.coreos.com -A -o yaml > sandbox-state/prometheus-operator-resources.yaml 2>&1
