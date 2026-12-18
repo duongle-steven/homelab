@@ -37,8 +37,9 @@ Ginkgo e2e, Go offline tests.
   or it has none 9 hours after its creation.
 - Nothing names the owner or the domain literally outside `config.json` (`scripts/check-env-config`); the workflow uses
   `github.repository`, the watch `global.seedRepository`.
-- Every commit ends with the session's two attribution lines; the commit removing the in-cluster run carries an
-  `Upgrade:` footer (the environment, its secret and the variable: Task 7's how-to).
+- Every commit ends with the session's two attribution lines. Not a major *(user, 2026-12-18)*: the manual steps are all
+  on GitHub and one person runs the homelab, so no `!` and no `Upgrade:` footer; the how-to's changeover holds the steps.
+- Execution: Native (superpowers:executing-plans) *(user)*.
 
 ## Review Focus
 
@@ -201,8 +202,7 @@ Ginkgo e2e, Go offline tests.
 - [ ] **Step 4: Run** `go -C test test ./offline -run 'TestRenovate|TestTrivy|TestFalco|TestScopes'`, `scripts/ci-check
   render policy mesh env-config` — Expected: PASS. Then from the main checkout `just dev --tests renovate` — Expected:
   `RenovateWatch` passes.
-- [ ] **Step 5: Commit** `feat(renovate)!: the cluster only watches Renovate's workflow` with an `Upgrade:` footer
-  naming Task 7's how-to section.
+- [ ] **Step 5: Commit** `feat(renovate): the cluster only watches Renovate's workflow`.
 
 ### Task 6: The key leaves OpenTofu and OpenBao
 
