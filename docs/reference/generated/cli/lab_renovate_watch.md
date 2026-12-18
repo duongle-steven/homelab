@@ -2,7 +2,7 @@
 
 ## lab renovate watch
 
-Fail unless the workflow is active and succeeded within --max-age
+Fail unless the workflow is active and its job succeeded on a schedule within --max-age
 
 ```
 lab renovate watch [flags]
@@ -12,6 +12,7 @@ lab renovate watch [flags]
 
 ```
   -h, --help                help for watch
+      --job string          the job whose success counts (not the gate's) (default "renovate")
       --max-age duration    the oldest last success that passes (default 26h0m0s)
       --repository string   owner/name on GitHub
       --workflow string     the workflow's file name (default "renovate.yaml")

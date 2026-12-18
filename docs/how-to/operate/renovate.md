@@ -16,7 +16,9 @@ that only `master` may use. Renovate's global settings are `.github/renovate-glo
 `infra/production/cluster/config.json`); its rules are `renovate.json5`. A run's log is the job's log on GitHub.
 
 The cluster only watches it: CronJob `renovate-watch` (`platform/renovate`) runs `lab renovate watch` every four hours,
-asking GitHub's public API, with no token, whether the workflow is enabled and succeeded in the last 26 hours.
+asking GitHub's public API, with no token, whether the workflow is enabled and a scheduled run's `renovate` job
+succeeded in the last 26 hours (a run whose gate said no succeeds with that job skipped: it does not count, nor does a
+run by hand).
 `RenovateStale` fires after 9 hours without a successful watch: the Job's log says why (the workflow disabled: GitHub
 does it to a fork's scheduled workflows without a word, re-enable it in the Actions tab; or no success for a day: read
 its runs).
@@ -64,7 +66,8 @@ Tick its box in the Dependency Dashboard: the run it starts opens the pull reque
 Read the changelog in its description, fix what it breaks on its branch (its basic checks list it), run `just dev`, and
 add `sandbox` only for what the local sandbox cannot prove.
 
-A tick starts a whole run, not one for that box: Renovate always works on the whole repository (Mend's hosted app
+Tick between runs: Renovate rewrites the dashboard at the end of a run, so a box ticked while one runs may be
+undone. A tick starts a whole run, not one for that box: Renovate always works on the whole repository (Mend's hosted app
 does the same on the same edit). Besides the ticked pull request, the run rebases or updates the open ones that have a
 newer version or a moved `master`, and may open another under the limits. A push to an open pull request labelled
 `sandbox` runs its GitHub Actions sandbox again (`sandbox-label`), so a tick in the day can start a sandbox in the day.
@@ -73,10 +76,14 @@ newer version or a moved `master`, and may open another under the limits. A push
 
 Renovate ran as a CronJob in production until the release that brings this workflow. So it never runs twice:
 
-1. Before merging: the environment and its secret (above), then `gh workflow run renovate.yaml` once the workflow is on
-   `master` (the gate lets a run by hand through without the variable).
+1. Before merging: the environment and its secret (above). Once the workflow is on `master`, `gh workflow run
+   renovate.yaml` in the day, never beside the CronJob's 23:17, 02:17 or 05:17 (the gate lets a run by hand through
+   without the variable). Until the deploy, the CronJob reads the new `renovate.json5` without its
+   `allowedCommands`: a `system/` or `platform/` pull request it opens then notes an artifact update problem, which the
+   workflow's next run on that branch clears.
 2. Release and deploy: the CronJob gives way to the watch, and OpenTofu drops the key it kept.
-3. `gh variable set RENOVATE_ON_ACTIONS --body true`.
+3. `gh variable set RENOVATE_ON_ACTIONS --body true`. Until then the schedule's runs skip Renovate, and `RenovateStale`
+   fires about 10 hours after the deploy: the reminder.
 4. Delete OpenBao's old copy with the admin role: `bao kv metadata delete secret/renovate/github-app`.
 5. Rotate the App's key (above): the copy that sat in the cluster stops working.
 

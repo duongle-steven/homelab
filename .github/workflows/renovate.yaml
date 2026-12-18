@@ -15,11 +15,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # One run at a time, never cancelled: GitHub keeps one pending run and drops an older pending one
-  group: renovate
-  cancel-in-progress: false
-
 env:
   cache_dir: /tmp/renovate/cache/renovate/repository
 
@@ -56,6 +51,12 @@ jobs:
     timeout-minutes: 55
     # The App's key: an environment secret only master may use
     environment: renovate
+    # One Renovate at a time, never cancelled. On this job, not the workflow: GitHub keeps one pending run per group
+    # and drops an older one, so the gate-only runs every issue edit starts (Renovate's own dashboard rewrite among
+    # them) would replace a real run waiting here
+    concurrency:
+      group: renovate
+      cancel-in-progress: false
     permissions:
       contents: read
     steps:

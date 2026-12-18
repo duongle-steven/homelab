@@ -20,11 +20,11 @@ func newRenovateCmd() *cobra.Command {
 // scheduled workflows silently, so platform/renovate's CronJob runs this and RenovateStale reads its last success
 // (docs/how-to/operate/renovate.md). The repository is public: no token.
 func newRenovateWatchCmd() *cobra.Command {
-	var repository, workflow string
+	var repository, workflow, job string
 	var maxAge time.Duration
 	cmd := &cobra.Command{
 		Use:   "watch",
-		Short: "Fail unless the workflow is active and succeeded within --max-age",
+		Short: "Fail unless the workflow is active and its job succeeded on a schedule within --max-age",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			base := os.Getenv("GITHUB_API_URL")
@@ -36,7 +36,9 @@ func newRenovateWatchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			started, found, err := gh.LastSuccessfulRun(cmd.Context(), repository, workflow)
+			// Scheduled runs only, and Renovate's own job: a run by hand or a gated-off run proves nothing about the
+			// schedule (RENOVATE_ON_ACTIONS unset, the final review). Five runs span more than --max-age at three a night
+			started, found, err := gh.LastJobSuccess(cmd.Context(), repository, workflow, "schedule", job, 5)
 			if err != nil {
 				return err
 			}
@@ -58,6 +60,7 @@ func newRenovateWatchCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&repository, "repository", "", "owner/name on GitHub")
 	cmd.Flags().StringVar(&workflow, "workflow", "renovate.yaml", "the workflow's file name")
+	cmd.Flags().StringVar(&job, "job", "renovate", "the job whose success counts (not the gate's)")
 	cmd.Flags().DurationVar(&maxAge, "max-age", 26*time.Hour, "the oldest last success that passes")
 	_ = cmd.MarkFlagRequired("repository")
 	return cmd

@@ -54,7 +54,12 @@ func TestRenovateWorkflowTriggers(t *testing.T) {
 	assert.Equal(t, "17 16,19,22 * * *", renovateWorkflowYq(t, `.on.schedule[0].cron`))
 	assert.Equal(t, "true", renovateWorkflowYq(t, `.on | has("workflow_dispatch")`))
 	assert.Equal(t, "edited", renovateWorkflowYq(t, `.on.issues.types | join(",")`))
-	assert.Equal(t, "renovate false", renovateWorkflowYq(t, `.concurrency.group + " " + (.concurrency."cancel-in-progress" | tostring)`))
+	// The queue holds Renovate's job only: at workflow level every issue edit's gate-only run (Renovate's own dashboard
+	// rewrite among them) would replace a real run waiting behind a running one, GitHub keeping one pending run per
+	// group (the final review)
+	assert.Equal(t, "false", renovateWorkflowYq(t, `has("concurrency")`))
+	assert.Equal(t, "false", renovateWorkflowYq(t, `.jobs.gate | has("concurrency")`))
+	assert.Equal(t, "renovate false", renovateWorkflowYq(t, `.jobs.renovate.concurrency.group + " " + (.jobs.renovate.concurrency."cancel-in-progress" | tostring)`))
 	assert.Equal(t, "renovate", renovateWorkflowYq(t, `.jobs.renovate.environment`))
 	assert.Equal(t, "gate", renovateWorkflowYq(t, `.jobs.renovate.needs`))
 	assert.Contains(t, renovateWorkflowYq(t, `.jobs.renovate.if`), "needs.gate.outputs.run == 'true'")

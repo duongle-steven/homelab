@@ -13,5 +13,5 @@ Renovate's workflow on GitHub Actions
 ### SEE ALSO
 
 * [lab](lab.md)	 - Homelab tools
-* [lab renovate watch](lab_renovate_watch.md)	 - Fail unless the workflow is active and succeeded within --max-age
+* [lab renovate watch](lab_renovate_watch.md)	 - Fail unless the workflow is active and its job succeeded on a schedule within --max-age
 

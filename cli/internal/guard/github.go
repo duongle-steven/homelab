@@ -185,16 +185,28 @@ func (g GitHub) WorkflowState(ctx context.Context, repository, file string) (str
 	return w.State, nil
 }
 
-// LastSuccessfulRun is when the workflow's newest successful run started; found is false when it never succeeded.
-func (g GitHub) LastSuccessfulRun(ctx context.Context, repository, file string) (started time.Time, found bool, err error) {
+// LastJobSuccess is when the newest of the workflow's last completed runs started by event whose job named job
+// succeeded; found is false when none of them did. A run can succeed with that job skipped (a gate said no), so the
+// run's own conclusion is not enough.
+func (g GitHub) LastJobSuccess(ctx context.Context, repository, file, event, job string, runs int) (started time.Time, found bool, err error) {
 	var page struct {
 		Runs []struct {
+			ID      int64     `json:"id"`
 			Started time.Time `json:"run_started_at"`
 		} `json:"workflow_runs"`
 	}
-	err = g.get(ctx, "/repos/"+repository+"/actions/workflows/"+file+"/runs", url.Values{"status": {"success"}, "per_page": {"1"}}, &page)
-	if err != nil || len(page.Runs) == 0 {
+	q := url.Values{"event": {event}, "status": {"completed"}, "per_page": {fmt.Sprint(runs)}}
+	if err := g.get(ctx, "/repos/"+repository+"/actions/workflows/"+file+"/runs", q, &page); err != nil {
 		return time.Time{}, false, err
 	}
-	return page.Runs[0].Started, true, nil
+	for _, r := range page.Runs {
+		conclusion, err := g.JobConclusion(ctx, repository, r.ID, job)
+		if err != nil {
+			return time.Time{}, false, err
+		}
+		if conclusion == "success" {
+			return r.Started, true, nil
+		}
+	}
+	return time.Time{}, false, nil
 }
