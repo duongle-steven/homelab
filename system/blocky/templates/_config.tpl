@@ -30,7 +30,7 @@ app-template values, in app-template's context: .Values is app-template's, which
     "clientGroupsBlock" (dict "default" (list "default"))
     "blockType" "zeroIp"
     "blockTTL" "1m"
-    "loading" (dict "refreshPeriod" "24h" "strategy" "fast" "downloads" (dict "timeout" "60s" "attempts" 5 "cooldown" "10s")))
+    "loading" (dict "refreshPeriod" "4h" "strategy" "fast" "downloads" (dict "timeout" "60s" "attempts" 5 "cooldown" "10s")))
   "caching" (dict "prefetching" true "maxItemsCount" $b.cacheItems)
   "queryLog" (dict "type" "none")
   "prometheus" (dict "enable" true "path" "/metrics" "enableClientLabel" false)
