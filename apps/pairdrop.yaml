@@ -9,8 +9,6 @@ controllers:
     defaultContainerOptions:
       securityContext:
         allowPrivilegeEscalation: false
-        capabilities:
-          drop: [ALL]
     containers:
       main:
         image:
@@ -61,10 +59,11 @@ rawResources:
         annotations:
           # Before its workloads: admitted first, they would keep a false fail until the next background scan
           argocd.argoproj.io/sync-wave: "-1"
-          homelab/reason: "linuxserver's pairdrop runs as root (s6-overlay drops to PUID); production only: revisit in 12b"
+          homelab/reason: "linuxserver's pairdrop runs as root (s6-overlay drops to PUID, which needs the default capabilities: with every one dropped s6-applyuidgid cannot set its groups and the app never starts, seen in the sandbox); production only: revisit in 12b"
       spec:
         policyRefs:
           - {name: require-run-as-nonroot, kind: ValidatingPolicy}
+          - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
         matchConditions:
           - name: pairdrop
             expression: "object.metadata.namespace == 'pairdrop' && object.metadata.name.startsWith('pairdrop')"
