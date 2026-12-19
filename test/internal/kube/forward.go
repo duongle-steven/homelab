@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -21,11 +22,22 @@ import (
 // Service's pod is refused by the mesh's strict mTLS, so on several nodes (production) it answered only through the
 // API server on that pod's node. A forward whose pod went (a restart, a power cut) is opened again once.
 func ServiceGet(ctx context.Context, namespace, service string, port int, path string) (string, error) {
-	body, err := serviceGet(ctx, namespace, service, port, path, false)
+	return serviceRequest(ctx, namespace, service, port, http.MethodGet, path, "", "")
+}
+
+// ServicePost posts body (of contentType) to path on a Service's port through the same forward as ServiceGet: for an
+// API whose image has no shell or HTTP client to exec (Alertmanager's distroless image). A forward renewed after a
+// failed connection posts again, so the call must be idempotent
+func ServicePost(ctx context.Context, namespace, service string, port int, path, contentType, body string) (string, error) {
+	return serviceRequest(ctx, namespace, service, port, http.MethodPost, path, contentType, body)
+}
+
+func serviceRequest(ctx context.Context, namespace, service string, port int, method, path, contentType, payload string) (string, error) {
+	body, err := serviceDo(ctx, namespace, service, port, method, path, contentType, payload, false)
 	// Only a connection that failed renews the forward: an answer, even a 503 while the Service starts, proves it works
 	var gone *forwardGone
 	if errors.As(err, &gone) && ctx.Err() == nil {
-		body, err = serviceGet(ctx, namespace, service, port, path, true)
+		body, err = serviceDo(ctx, namespace, service, port, method, path, contentType, payload, true)
 	}
 	return body, err
 }
@@ -36,18 +48,21 @@ type forwardGone struct{ err error }
 func (e *forwardGone) Error() string { return e.err.Error() }
 func (e *forwardGone) Unwrap() error { return e.err }
 
-func serviceGet(ctx context.Context, namespace, service string, port int, path string, renew bool) (string, error) {
+func serviceDo(ctx context.Context, namespace, service string, port int, method, path, contentType, payload string, renew bool) (string, error) {
 	local, err := forwardTo(namespace, service, port, renew)
 	if err != nil {
 		return "", err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d%s", local, path), nil)
+	request, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", local, path), strings.NewReader(payload))
 	if err != nil {
 		return "", err
 	}
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return "", &forwardGone{fmt.Errorf("GET %s/%s:%d%s: %w", namespace, service, port, path, stop(ctx, err))}
+		return "", &forwardGone{fmt.Errorf("%s %s/%s:%d%s: %w", method, namespace, service, port, path, stop(ctx, err))}
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(response.Body)
@@ -55,7 +70,7 @@ func serviceGet(ctx context.Context, namespace, service string, port int, path s
 		return "", err
 	}
 	if response.StatusCode/100 != 2 {
-		return string(body), fmt.Errorf("GET %s/%s:%d%s: %s: %s", namespace, service, port, path, response.Status, body)
+		return string(body), fmt.Errorf("%s %s/%s:%d%s: %s: %s", method, namespace, service, port, path, response.Status, body)
 	}
 	return string(body), nil
 }
