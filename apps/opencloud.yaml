@@ -14,8 +14,10 @@ controllers:
           type: RuntimeDefault
     defaultContainerOptions:
       image:
-        repository: docker.io/opencloudeu/opencloud-rolling
-        tag: 8.1.0
+        # The stable channel: its minors get backported fixes, while a rolling major gets none once the next is out
+        # (8.x missed GHSA-wj8x-m9gv-8fw9's fix)
+        repository: docker.io/opencloudeu/opencloud
+        tag: 9.1.2
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
