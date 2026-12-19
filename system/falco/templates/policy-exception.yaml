@@ -8,10 +8,11 @@ metadata:
   annotations:
     # Before its workloads: admitted first, they would keep a false fail until the next background scan
     argocd.argoproj.io/sync-wave: "-1"
-    homelab/reason: "Falco loads its eBPF probe into the node's kernel and reads every process through the host's /proc, /sys, /etc and the container runtime's sockets (hostPath): a privileged container as root"
+    homelab/reason: "Falco loads its eBPF probe into the node's kernel and reads every process through the host's /proc, /sys, /etc and the container runtime's sockets (hostPath): a privileged container as root, with every capability"
 spec:
   policyRefs:
     - {name: disallow-privileged-containers, kind: ValidatingPolicy}
+    - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
     - {name: disallow-host-path, kind: ValidatingPolicy}
     - {name: disallow-privilege-escalation, kind: ValidatingPolicy}
     - {name: require-run-as-nonroot, kind: ValidatingPolicy}

@@ -22,6 +22,12 @@ zot:
   externalSecrets:
     - secretName: zot-auth
       mountPath: /secret/zot-auth
+  # Pod Security restricted (system/kyverno, disallow-capabilities-strict): zot runs as root but only listens on 5000 and
+  # writes its own volume, so it needs no capability
+  securityContext:
+    capabilities:
+      drop:
+        - ALL
 # zot's config.json, templated (templates/config.yaml)
 config:
   distSpecVersion: "1.1.1"

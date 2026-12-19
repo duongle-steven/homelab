@@ -9,6 +9,8 @@ controllers:
     defaultContainerOptions:
       securityContext:
         allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
     containers:
       main:
         image: &image

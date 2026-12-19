@@ -68,6 +68,8 @@ controllers:
           tag: v2.11.6
         securityContext:
           allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
         resources:
           requests:
             cpu: 10m
