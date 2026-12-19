@@ -122,7 +122,7 @@ ads, trackers or malware domains. The nodes resolve through the Archer C64's sin
   bootstrap lookup in plain DNS: a UDP/53 query would meet the modem), `parallel_best`. The upstreams are
   Quad9's and Cloudflare's malware-blocking resolvers, so a name Hagezi misses still meets their lists.
 - **Blocklists**: Hagezi Pro (pinned to a release tag's URL where Hagezi offers one, otherwise its CDN URL; the
-  builder checks), refreshed daily, downloaded at start (`loading.strategy: fast`: Blocky answers at once and blocks
+  builder checks), refreshed every 4 hours (daily until 2026-12-19: a start whose download failed blocked nothing for a day), downloaded at start (`loading.strategy: fast`: Blocky answers at once and blocks
   once the list is in; `failOnError` off, so a GitHub outage never stops DNS). The allowlist in `values.yaml` with a
   reason per entry. The sandbox loads a small list (`values-dev.yaml`) for its memory, and the spec proves a blocked
   name with it.

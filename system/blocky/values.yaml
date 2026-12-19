@@ -52,7 +52,8 @@ app-template:
       - https://9.9.9.9/dns-query#dns.quad9.net
       - https://1.1.1.2/dns-query#security.cloudflare-dns.com
     # Hagezi Pro: ads, trackers, malware. Not pinned, unlike everything else: a blocklist is data whose worth is being
-    # current (Hagezi publishes several times a day), refreshed daily (templates/_config.tpl)
+    # current (Hagezi publishes several times a day), refreshed every 4 hours (templates/_config.tpl): a start whose
+    # download failed (its DoT upstreams not answering yet) blocks nothing until the next refresh, 24h once
     denylists:
       - https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.txt
     # Names Hagezi blocks that we need, each with its reason
