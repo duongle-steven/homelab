@@ -124,7 +124,11 @@ and yq the dev shell pins (`TestRenovatePostUpgradeTasks` keeps them equal).
 Minors, patches and digests come grouped by area, one pull request each: `backstage` (its npm packages and chart),
 `go-modules`, `opentofu` (providers and modules), `kyverno` (its policies judge every workload, so its bump carries the
 workloads' fixes), `charts` (the rest of `system/` and `platform/`) and `all-minor-patch` (apps, workflows, the
-rest), so a failure holds back only its area. Each major, the sandbox's k3s and the nodes' lock get their own; a major
+rest), so a failure holds back only its area. The sandbox's k3s and the nodes' lock get their own pull request, and so
+does each major, except three groups of majors one proof covers: `ci-majors` (GitHub Actions' actions and runners),
+`backstage-tooling-majors` (its build and test tools; not `typescript`) and `backstage-runtime-majors` (what Backstage
+pins: its packages, React, MUI, React Router and Node, ticked once a Backstage release supports them). Every other
+major stays alone, the safe default for a data migration or a rewrite (`TestRenovateGroupsMajors`); a major
 opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
 automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog
 and fixing it, run `just dev` and add `sandbox` only for what the local sandbox cannot prove. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so

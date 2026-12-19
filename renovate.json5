@@ -179,5 +179,32 @@
       matchUpdateTypes: ['minor'],
       dependencyDashboardApproval: true,
     },
+    // Majors still wait for their box (above), but those one proof covers come as one box and one pull request; any
+    // other major stays alone, the safe default (a data migration, a rewrite, the nodes' NixOS)
+    // GitHub Actions' own actions and runners: the workflows prove themselves
+    {
+      matchManagers: ['github-actions'],
+      matchUpdateTypes: ['major'],
+      groupName: 'CI majors',
+      groupSlug: 'ci-majors',
+    },
+    // Backstage's build and test tools, not in its image: the check backstage proves them (typescript stays alone: 7 is a
+    // rewrite of the compiler)
+    {
+      matchFileNames: ['backstage/**'],
+      matchPackageNames: ['cross-env', 'jsdom', 'node-gyp', 'prettier', '@testing-library/**'],
+      matchUpdateTypes: ['major'],
+      groupName: 'Backstage tooling majors',
+      groupSlug: 'backstage-tooling-majors',
+    },
+    // What Backstage itself pins (its frontend libraries and Node): moved together, once a Backstage release supports
+    // them (its release notes and upgrade helper), never one by one
+    {
+      matchFileNames: ['backstage/**'],
+      matchPackageNames: ['@backstage/**', 'react', 'react-dom', '@types/react', '@types/react-dom', '@mui/**', 'react-router', 'react-router-dom', 'node', 'docker.io/library/node'],
+      matchUpdateTypes: ['major'],
+      groupName: 'Backstage runtime majors',
+      groupSlug: 'backstage-runtime-majors',
+    },
   ],
 }
