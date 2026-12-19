@@ -18,10 +18,6 @@ grafana:
     namespaces: [monitoring-system]
     useExistingRole: grafana-sidecar
   sidecar:
-    # The chart's 2.14.1 bundles certifi's leaked emSign root (GHSA-6q48-6c7w-9gw2), fixed in 2.14.3: drop this once the
-    # chart's default is newer
-    image:
-      tag: 2.14.3
     dashboards:
       enabled: true
       searchNamespace: monitoring-system
@@ -30,6 +26,10 @@ grafana:
       enabled: true
       searchNamespace: monitoring-system
       resource: configmap
+      # Both sidecars start k8s-sidecar's health server on 8080 by default, in the pod's one network namespace: the
+      # second failed to bind (Address in use), and the chart's reload script reads this port
+      env:
+        HEALTH_PORT: "8081"
   # CLIENT_ID and CLIENT_SECRET of the Kanidm client (templates/kanidm-client.yaml)
   envFromSecret: grafana-kanidm-oauth2-credentials
   grafana.ini:
