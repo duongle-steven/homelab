@@ -25,7 +25,7 @@ variable "name" {
 
 variable "gateway_api_version" {
   type    = string
-  default = "v1.7.0"
+  default = "v1.7.1"
 }
 
 variable "audit_policy" {
