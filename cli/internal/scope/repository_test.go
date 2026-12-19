@@ -28,6 +28,13 @@ func TestRepositoryMap(t *testing.T) {
 		alone      []string
 	}{
 		{"docs/index.md", "", nil},
+		// The workflows that prove themselves run nothing; the sandbox's own harness runs a small sandbox
+		{".github/workflows/checks.yaml", "", nil},
+		{".github/workflows/renovate.yaml", "", nil},
+		{".github/zizmor.yml", "", nil},
+		{".github/actions/sandbox/action.yml", "smoke && !alone", nil},
+		{".github/workflows/sandbox-label.yaml", "smoke && !alone", nil},
+		{".github/workflows/sandbox-rc.yaml", "smoke && !alone", nil},
 		{"CLAUDE.md", "", nil},
 		{"system/loki/values.yaml", "(logs || smoke) && !alone", nil},
 		{"apps/glance.yaml", "(glance || smoke) && !alone", nil},

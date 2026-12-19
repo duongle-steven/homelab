@@ -3,7 +3,19 @@
 # `just cli check` fails until its component is added here. Tests are Ginkgo label filters over the specs' labels in
 # test/e2e (on their top-level Describe only); `just test e2e` adds the environment (`&& sandbox`) itself.
 skip:
-  - .github/**
+  # GitHub's own files prove themselves: checks.yaml runs its new version on the pull request, the others run from
+  # master and fail before anything reaches a cluster. Not the sandbox's harness (groups: smoke), and a new workflow is
+  # unknown until it is named here or there
+  - .github/*
+  - .github/rulesets/**
+  - .github/scripts/**
+  - .github/workflows/backstage-image.yaml
+  - .github/workflows/checks.yaml
+  - .github/workflows/docs.yaml
+  - .github/workflows/lab-image.yaml
+  - .github/workflows/release.yaml
+  - .github/workflows/renovate.yaml
+  - .github/workflows/tessdata-image.yaml
   - scripts/ci-check
   # Wraps the offline and lab tests (test/offline/git_maintenance_test.go)
   - scripts/no-git-maintenance
@@ -35,7 +47,6 @@ skip:
   - mkdocs.yml
   - LICENSE.md
   - renovate.json5
-  - .github/**
   - .gitignore
   - .dockerignore
   - .yamllint.yaml
@@ -276,6 +287,10 @@ deployGroups:
     memory: 20Mi
     components: [apps/speedtest.yaml]
 groups:
+  # The sandbox's own harness (the GitHub sandboxes' action and workflows): a small sandbox proves it still builds a
+  # cluster and runs specs, which nothing else would until another pull request's run (#282 ran it by hand)
+  - paths: [.github/actions/sandbox/**, .github/workflows/sandbox*.yaml]
+    tests: smoke
   # The tutorial's sandbox snippets (docs/tutorial/checks/<chapter>/sandbox-*.sh), each its chapter's spec
   # (test/e2e/tutorial_test.go); the filter is test/offline/tutorial_test.go's tutorialChapters
   - paths: [docs/tutorial/checks/0-build-your-sandbox/**]
