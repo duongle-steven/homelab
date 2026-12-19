@@ -46,6 +46,10 @@ controllers:
         image:
           repository: docker.io/library/redis
           tag: 8.12.2
+        # Runs with no capability (main keeps the defaults under its exception)
+        securityContext:
+          capabilities:
+            drop: [ALL]
     # Tesseract's models: the image's own plus the Vietnamese one from the image volume tessdata (below), copied into
     # one directory the main container reads. Not a file mounted beside the image's: containerd mounts only a
     # directory of an image volume, and the image's start-up scripts check the OCR language before any of ours runs
@@ -227,10 +231,11 @@ rawResources:
         annotations:
           # Before its workloads: admitted first, they would keep a false fail until the next background scan
           argocd.argoproj.io/sync-wave: "-1"
-          homelab/reason: "paperless-ngx starts as root (s6-overlay) and drops to USERMAP_UID"
+          homelab/reason: "paperless-ngx starts as root (s6-overlay) and drops to USERMAP_UID, which needs the default capabilities: with every one dropped its init cannot write its bytecode cache and s6 stops the container, seen in the sandbox (its redis and tessdata containers drop them all)"
       spec:
         policyRefs:
           - {name: require-run-as-nonroot, kind: ValidatingPolicy}
+          - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
         matchConditions:
           - name: paperless
             expression: "object.metadata.namespace == 'paperless' && object.metadata.name.startsWith('paperless')"

@@ -270,6 +270,15 @@ openbao:
             }
           }
         }
+    # Pod Security restricted (system/kyverno, disallow-capabilities-strict): the chart's default container context, plus
+    # every capability dropped (it runs as uid 100 and listens on 8200 and 8201)
+    statefulSet:
+      securityContext:
+        container:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
 # The hourly raft snapshot into its own volume, the one Velero copies off-site (templates/snapshot.yaml)
 snapshot:
   schedule: "55 * * * *"

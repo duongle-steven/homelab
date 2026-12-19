@@ -8,11 +8,12 @@ metadata:
   annotations:
     # Before its workloads: admitted first, they would keep a false fail until the next background scan
     argocd.argoproj.io/sync-wave: "-1"
-    homelab/reason: "Velero's node agent reads every pod's volumes on its node as root"
+    homelab/reason: "Velero's node agent reads every pod's volumes on its node as root, whoever owns their files, so it keeps the default capabilities (DAC_OVERRIDE among them)"
 spec:
   policyRefs:
     - {name: require-run-as-nonroot, kind: ValidatingPolicy}
     - {name: require-run-as-non-root-user, kind: ValidatingPolicy}
+    - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
   matchConditions:
     - name: node-agent
       expression: "object.metadata.namespace == '{{ .Release.Namespace }}' && (object.metadata.name.startsWith('node-agent'))"
@@ -41,13 +42,14 @@ metadata:
   annotations:
     # Before its workloads: admitted first, they would keep a false fail until the next background scan
     argocd.argoproj.io/sync-wave: "-1"
-    homelab/reason: "Velero's data mover reads a volume's snapshot in a pod it builds itself as root with no seccomp profile, none of it configurable (v1.18, pkg/exposer): its backup and restore pods, told apart by their label"
+    homelab/reason: "Velero's data mover reads a volume's snapshot in a pod it builds itself as root with no seccomp profile and no container securityContext (so the default capabilities), none of it configurable (v1.18, pkg/exposer): its backup and restore pods, told apart by their label"
 spec:
   policyRefs:
     - {name: require-run-as-nonroot, kind: ValidatingPolicy}
     - {name: require-run-as-non-root-user, kind: ValidatingPolicy}
     - {name: disallow-privilege-escalation, kind: ValidatingPolicy}
     - {name: restrict-seccomp-strict, kind: ValidatingPolicy}
+    - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
   matchConditions:
     - name: data-mover
       expression: "object.metadata.namespace == '{{ .Release.Namespace }}' && has(object.metadata.labels) && 'velero.io/exposer-pod-group' in object.metadata.labels && object.metadata.labels['velero.io/exposer-pod-group'] in ['snapshot-exposer', 'generic-restore-exposer']"
