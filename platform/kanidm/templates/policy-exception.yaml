@@ -7,12 +7,10 @@ metadata:
   annotations:
     # Before its workloads: admitted first, they would keep a false fail until the next background scan
     argocd.argoproj.io/sync-wave: "-1"
-    homelab/reason: "kaniop creates Kanidm's StatefulSet and takes only the pod's securityContext (seccomp is set), not the container's, so its capabilities cannot be dropped; Kanidm's image runs as root (no USER)"
+    homelab/reason: "Kanidm's image runs as root (no USER); its container drops every capability and privilege escalation (templates/kanidm.yaml)"
 spec:
   policyRefs:
-    - {name: disallow-privilege-escalation, kind: ValidatingPolicy}
     - {name: require-run-as-nonroot, kind: ValidatingPolicy}
-    - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
   matchConditions:
     - name: kanidm
       expression: "object.metadata.namespace == '{{ .Release.Namespace }}' && object.metadata.name.startsWith('kanidm-')"
