@@ -27,7 +27,7 @@ runs:
       run: |
         sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
         sudo sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=1048576
-        # Ubuntu 24.04's AppArmor forbids unprivileged user namespaces, which Chromium's sandbox (the SSO tests) needs
+        # Ubuntu's AppArmor (since 24.04) forbids unprivileged user namespaces, which Chromium's sandbox (the SSO tests) needs
         sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
         df -h /
     - name: just dev
