@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
+	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 )
 
 const (
@@ -419,7 +419,7 @@ func ensureToken(ctx context.Context, ep Endpoint, admin *sdk.Client, tokens Tok
 	}
 	for _, t := range existing {
 		if t.Name == a.token {
-			if _, err := user.DeleteAccessToken(a.name, t.ID); err != nil {
+			if _, err := user.DeleteAccessTokenByID(ctx, a.name, t.ID); err != nil {
 				return fmt.Errorf("delete %s's old token: %w", a.name, err)
 			}
 		}

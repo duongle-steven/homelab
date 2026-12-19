@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/cli/internal/workload"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Kind says how a secret is replaced.

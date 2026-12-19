@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // HomeGroups are the household's bookmark groups on Glance's page Home, AdminGroups the admin tools' on its page
@@ -323,10 +323,18 @@ func writeDocs(b *strings.Builder, docs []map[string]any) {
 		if i > 0 {
 			b.WriteString("---\n")
 		}
+		// yaml v3's output: v4's dumper wraps at 80 columns unless told not to, which would reflow every generated file
 		var out bytes.Buffer
-		enc := yaml.NewEncoder(&out)
-		enc.SetIndent(2)
-		_ = enc.Encode(doc)
+		dumper, err := yaml.NewDumper(&out, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithLineWidth(-1))
+		if err != nil {
+			panic(err) // only an invalid option fails, and these are fixed
+		}
+		if err := dumper.Dump(doc); err != nil {
+			panic(err) // a map of strings, lists and maps always dumps
+		}
+		if err := dumper.Close(); err != nil {
+			panic(err)
+		}
 		b.Write(out.Bytes())
 	}
 }

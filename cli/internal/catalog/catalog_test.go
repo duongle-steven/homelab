@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // repo writes a minimal repository: files maps a path to its content
@@ -394,5 +394,20 @@ func TestGlanceMediaGroup(t *testing.T) {
 	everyday, media := strings.Index(services, "title: Everyday\n"), strings.Index(services, "title: Media\n")
 	if everyday < 0 || media < everyday {
 		t.Errorf("Media missing or before Everyday:\n%s", services)
+	}
+}
+
+// A long value stays on one line, as yaml v3 wrote it: v4 wraps at 80 columns, which reflowed every generated file
+// (catalog/, Glance's services) and would break a scalar written inside a line
+func TestLongValuesStayOnOneLine(t *testing.T) {
+	long := "The LAN's and the tailnet's DNS: the LAN apps' names, and ads, trackers and malware blocked, " +
+		"long enough to pass eighty columns"
+	var b strings.Builder
+	writeDocs(&b, []map[string]any{{"metadata": map[string]any{"description": long}}})
+	if got := strings.Count(strings.TrimSpace(b.String()), "\n"); got != 1 {
+		t.Errorf("writeDocs wrapped a long value over %d lines:\n%s", got+1, b.String())
+	}
+	if got := scalar(long); strings.Contains(got, "\n") {
+		t.Errorf("scalar wrapped a long value:\n%s", got)
 	}
 }
