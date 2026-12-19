@@ -2,6 +2,7 @@ package offline
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -474,7 +475,7 @@ func TestRenovateGroupsByArea(t *testing.T) {
 		{update{".github/workflows/checks.yaml", "github-actions", "cachix/install-nix-action", "patch"}, result{GroupSlug: "all-minor-patch"}},
 		{update{"cli/Dockerfile", "dockerfile", "docker.io/library/golang", "digest"}, result{GroupSlug: "all-minor-patch"}},
 		{update{"infra/_modules/k3d/k3d.yaml", "regex", "rancher/k3s", "patch"}, result{GroupSlug: "k3s"}},
-		{update{"backstage/package.json", "npm", "react", "major"}, result{DependencyDashboardApproval: true, MinimumReleaseAge: "3 days"}},
+		{update{"backstage/package.json", "npm", "react", "major"}, result{GroupSlug: "backstage-runtime-majors", DependencyDashboardApproval: true, MinimumReleaseAge: "3 days"}},
 		{update{"system/loki/Chart.yaml", "helmv3", "loki", "major"}, result{DependencyDashboardApproval: true}},
 	}
 	var updates []update
@@ -489,6 +490,43 @@ func TestRenovateGroupsByArea(t *testing.T) {
 			MinimumReleaseAge:           got[i]["minimumReleaseAge"].(string),
 		}
 		assert.Equal(t, c.want, r, "%s %s (%s) in %s", c.update.UpdateType, c.update.DepName, c.update.Manager, c.update.PackageFile)
+	}
+}
+
+// Majors one proof covers come as one Dependency Dashboard box and one pull request; every other major stays alone, and
+// all of them still wait for their box
+func TestRenovateGroupsMajors(t *testing.T) {
+	t.Parallel()
+	type update = renovateRuleUpdate
+	cases := []struct {
+		update update
+		group  string
+	}{
+		{update{".github/workflows/checks.yaml", "github-actions", "cachix/install-nix-action", "major"}, "ci-majors"},
+		{update{".github/workflows/checks.yaml", "github-actions", "ubuntu", "major"}, "ci-majors"},
+		{update{"backstage/package.json", "npm", "prettier", "major"}, "backstage-tooling-majors"},
+		{update{"backstage/packages/app/package.json", "npm", "@testing-library/react", "major"}, "backstage-tooling-majors"},
+		{update{"backstage/package.json", "npm", "typescript", "major"}, ""},
+		{update{"backstage/packages/app/package.json", "npm", "react", "major"}, "backstage-runtime-majors"},
+		{update{"backstage/packages/app/package.json", "npm", "@mui/material", "major"}, "backstage-runtime-majors"},
+		{update{"backstage/packages/backend/package.json", "npm", "@backstage/plugin-catalog-node", "major"}, "backstage-runtime-majors"},
+		{update{"backstage/Dockerfile", "dockerfile", "node", "major"}, "backstage-runtime-majors"},
+		{update{"backstage/package.json", "npm", "node", "major"}, "backstage-runtime-majors"},
+		// Alone: a data migration, a chart's own breaking changes, an API rewrite, the nodes' NixOS
+		{update{"platform/cloudnative-pg/values.yaml", "helm-values", "ghcr.io/cloudnative-pg/postgresql", "major"}, ""},
+		{update{"system/loki/Chart.yaml", "helmv3", "loki", "major"}, ""},
+		{update{"cli/go.mod", "gomod", "github.com/cloudflare/cloudflare-go", "major"}, ""},
+		{update{"infra/_modules/metal/flake/flake.nix", "nix", "nixpkgs", "major"}, ""},
+	}
+	var updates []update
+	for _, c := range cases {
+		updates = append(updates, c.update)
+	}
+	got := renovateRules(t, updates)
+	for i, c := range cases {
+		desc := fmt.Sprintf("major %s (%s) in %s", c.update.DepName, c.update.Manager, c.update.PackageFile)
+		assert.Equal(t, c.group, got[i]["groupSlug"], desc)
+		assert.Equal(t, true, got[i]["dependencyDashboardApproval"], desc+": waits for its box")
 	}
 }
 
