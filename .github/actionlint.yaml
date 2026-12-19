@@ -1,0 +1,5 @@
+# GitHub's ubuntu-26.04 runner (generally available, ubuntu-latest since 2026) is not in actionlint's list yet, not
+# even on its main branch (checked 2026-12-19): declared here until an actionlint release knows it, then removed
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
