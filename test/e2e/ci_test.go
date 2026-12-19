@@ -208,18 +208,28 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 	}, SpecTimeout(45*time.Minute))
 
 	It("refuses a webhook without org ci's secret", func(ctx SpecContext) {
-		before, err := kube.Kubectl(ctx, "ci", "get", "workflows.argoproj.io", "-o", "name")
-		Expect(err).NotTo(HaveOccurred(), before)
+		// Only a Workflow for this request's commit counts: the other CI specs start theirs in parallel processes
+		const sha = "1111111111111111111111111111111111111111"
+		started := func() string {
+			out, err := kube.Kubectl(ctx, "ci", "get", "workflows.argoproj.io", "-o",
+				`jsonpath={range .items[*]}{.metadata.name} {.spec.arguments.parameters[1].value}{"\n"}{end}`)
+			Expect(err).NotTo(HaveOccurred(), out)
+			var names []string
+			for _, line := range strings.Split(out, "\n") {
+				if name, value, _ := strings.Cut(line, " "); value == sha {
+					names = append(names, name)
+				}
+			}
+			return strings.Join(names, ",")
+		}
+		Expect(started()).To(BeEmpty())
 		// From Forgejo's own pod, the only caller the mesh lets in: a push event with no Authorization header
-		body := `{"ref":"refs/heads/main","after":"1111111111111111111111111111111111111111","repository":{"full_name":"ci/none","default_branch":"main"}}`
+		body := `{"ref":"refs/heads/main","after":"` + sha + `","repository":{"full_name":"ci/none","default_branch":"main"}}`
 		out, _ := kube.Kubectl(ctx, "forgejo", "exec", "deploy/forgejo", "-c", "forgejo", "--", "sh", "-c",
 			"wget -q -S -O- --header 'X-Forgejo-Event: push' --header 'Content-Type: application/json' --post-data '"+body+
 				"' http://forgejo-eventsource-svc.ci:12000/forgejo 2>&1 || true")
 		Expect(out).NotTo(ContainSubstring("200 OK"), "the EventSource accepted a request without the secret")
-		Consistently(ctx, func() string {
-			now, _ := kube.Kubectl(ctx, "ci", "get", "workflows.argoproj.io", "-o", "name")
-			return now
-		}).WithTimeout(30*time.Second).WithPolling(5*time.Second).Should(Equal(before), "a Workflow started")
+		Consistently(ctx, started).WithTimeout(30*time.Second).WithPolling(5*time.Second).Should(BeEmpty(), "a Workflow started")
 	}, SpecTimeout(5*time.Minute))
 })
 
