@@ -8,8 +8,7 @@ GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled 
 - when someone with write access ticks a box in the Dependency Dashboard (an issue): a major to work on, a rate-limited
   group, the nodes' lock early. Renovate's own edits of the dashboard start nothing.
 
-A gate job (`.github/scripts/renovate-gate`) decides; scheduled and dashboard runs also need the repository variable
-`RENOVATE_ON_ACTIONS` set to `true` (the changeover, below). One run at a time: a run started meanwhile waits, and
+A gate job (`.github/scripts/renovate-gate`) decides which dashboard edits start a run. One run at a time: a run started meanwhile waits, and
 GitHub keeps one waiting run. Each run mints an installation token for this repository only with Renovate's permissions
 (`actions/create-github-app-token`), revoked when the job ends, from the App's key, a secret of environment `renovate`
 that only `master` may use. Renovate's global settings are `.github/renovate-global.json5` (the time zone comes from
@@ -51,8 +50,9 @@ gh secret set RENOVATE_APP_PRIVATE_KEY --env renovate < private-key.pem
 gh workflow run renovate.yaml
 ```
 
-Keep the key in 1Password's item `github-app-key` and delete the downloaded file. Then, once a run by hand passed:
-`gh variable set RENOVATE_ON_ACTIONS --body true` turns the schedule and the dashboard on.
+Keep the key in 1Password's item `github-app-key` and delete the downloaded file. To give the key straight from
+1Password, without a file: `op read op://Homelab/github-app-key/private-key.pem | gh secret set
+RENOVATE_APP_PRIVATE_KEY --env renovate` (`op.exe` from WSL).
 
 ## Rotate the key
 
@@ -74,16 +74,15 @@ newer version or a moved `master`, and may open another under the limits. A push
 
 ## The changeover from the cluster (once, 2026-12)
 
-Renovate ran as a CronJob in production until the release that brings this workflow. So it never runs twice:
+Renovate ran as a CronJob in production until the release that brought this workflow, at the same 23:17, 02:17 and
+05:17. So the two never ran together, the workflow's schedule and dashboard waited behind a repository variable,
+`RENOVATE_ON_ACTIONS`, removed once the deploy had replaced the CronJob:
 
-1. Before merging: the environment and its secret (above). Once the workflow is on `master`, `gh workflow run
-   renovate.yaml` in the day, never beside the CronJob's 23:17, 02:17 or 05:17 (the gate lets a run by hand through
-   without the variable). Until the deploy, the CronJob reads the new `renovate.json5` without its
-   `allowedCommands`: a `system/` or `platform/` pull request it opens then notes an artifact update problem, which the
-   workflow's next run on that branch clears.
-2. Release and deploy: the CronJob gives way to the watch, and OpenTofu drops the key it kept.
-3. `gh variable set RENOVATE_ON_ACTIONS --body true`. Until then the schedule's runs skip Renovate, and `RenovateStale`
-   fires about 10 hours after the deploy: the reminder.
+1. The environment and its secret (above), then a run by hand, away from the CronJob's times. Until the deploy, the
+   CronJob read the new `renovate.json5` without its `allowedCommands`: a `system/` or `platform/` pull request it
+   opened noted an artifact update problem, which the workflow's next run on that branch cleared.
+2. Release and deploy: the CronJob gave way to the watch, and OpenTofu dropped the key it kept.
+3. The change removing the variable merged: the schedule and the dashboard ran from then on.
 4. Delete OpenBao's old copy with the admin role: `bao kv metadata delete secret/renovate/github-app`.
 5. Rotate the App's key (above): the copy that sat in the cluster stops working.
 
