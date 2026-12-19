@@ -3,6 +3,8 @@ package offline
 import (
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -99,4 +101,36 @@ func TestZizmorUnexplained(t *testing.T) {
     # the reason
     disable: true
 `)))
+}
+
+// Every bash step of the composite actions parses (bash -n): actionlint reads only workflows, and a quote in a comment
+// inside a step's sh -c '...' block once ended the string early, so the sandbox's failure state was lost (2026-12-19)
+func TestCompositeActionStepsParse(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob(filepath.Join(repo.Root(), ".github/actions/*/action.yml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		require.NoError(t, err)
+		var action struct {
+			Runs struct {
+				Steps []struct {
+					Name  string `yaml:"name"`
+					Run   string `yaml:"run"`
+					Shell string `yaml:"shell"`
+				} `yaml:"steps"`
+			} `yaml:"runs"`
+		}
+		require.NoError(t, yaml.Unmarshal(data, &action), file)
+		for i, step := range action.Runs.Steps {
+			if step.Run == "" || step.Shell != "bash" {
+				continue
+			}
+			cmd := exec.Command("bash", "-n")
+			cmd.Stdin = strings.NewReader(step.Run)
+			out, err := cmd.CombinedOutput()
+			assert.NoError(t, err, "%s step %d (%s): %s", file, i, step.Name, out)
+		}
+	}
 }

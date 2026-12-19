@@ -69,6 +69,7 @@ runs:
         { sudo dmesg -T 2>&1 | sed -n '/invoked oom-killer/,/Killed process/p' || true; } > sandbox-state/oom.txt
         { docker logs -t k3d-homelab-dev-server-0 2>&1 | grep -E 'level=(error|fatal|panic)|^[^ ]+ E[0-9]{4} |Starting k3s|signal' | tail -n 3000 || true; } > sandbox-state/k3s-errors.log
         # shellcheck disable=SC2016 # the inner script expands its own variables
+        # One single-quoted script down to done': no apostrophe inside it, not even in a comment (TestCompositeActionStepsParse)
         nix develop --command sh -c '
           kubectl get pods -A -o wide > sandbox-state/pods.txt 2>&1
           kubectl get events -A --sort-by=.lastTimestamp > sandbox-state/events.txt 2>&1
@@ -76,13 +77,13 @@ runs:
           # Why an Application is not Synced and Healthy: its conditions, last operation and resources that are not
           kubectl -n argocd get applications -o yaml | yq ".items[] | select(.status.sync.status != \"Synced\" or .status.health.status != \"Healthy\") | {\"name\": .metadata.name, \"conditions\": .status.conditions, \"operation\": .status.operationState.message, \"resources\": ((.status.resources // []) | map(select(.status != \"Synced\" or (.health.status // \"Healthy\") != \"Healthy\")))}" > sandbox-state/applications-unhealthy.yaml 2>&1
           # kaniop never wrote its management writer on the Kanidm resource (kaniop.rs/management-writer) in three runs on
-          # 2026-12-18, so every Kanidm client waited and the suite's setup timed out: the Kanidm resource (no secret in
-          # it) and the operator's warnings, errors and Kanidm reconciles, without colours
+          # 2026-12-18, so every Kanidm client waited and the suite setup timed out: the Kanidm resource (no secret in
+          # it) and the operator warnings, errors and Kanidm reconciles, without colours
           kubectl -n kanidm get kanidms.kaniop.rs -o yaml > sandbox-state/kanidm-resources.yaml 2>&1
           kubectl -n kanidm logs deploy/kanidm-kaniop --all-containers --tail=20000 2>&1 | sed "s/\x1b\[[0-9;]*m//g" \
             | grep -E " (WARN|ERROR) |reconcile_kanidm|kaniop_kanidm" | tail -n 1000 > sandbox-state/kaniop.log
           # What an operator was asked for and what it made of it: the Prometheus and Alertmanager resources with their
-          # status (a release once had neither StatefulSet), every StatefulSet, and the node's requests against its size
+          # status (a release once had neither StatefulSet), every StatefulSet, and the requests on the node against its size
           kubectl get prometheuses.monitoring.coreos.com,alertmanagers.monitoring.coreos.com -A -o yaml > sandbox-state/prometheus-operator-resources.yaml 2>&1
           kubectl get statefulsets -A -o wide > sandbox-state/statefulsets.txt 2>&1
           kubectl describe nodes > sandbox-state/nodes.txt 2>&1
@@ -94,14 +95,14 @@ runs:
             done
           done
           # Every kubectl in a read loop gets /dev/null as stdin, so it cannot read the rest of the list: these loops
-          # stopped after three pods and never kept a failed pod's log
+          # stopped after three pods and never kept the log of a failed pod
           # A pod that restarted and runs again: its previous container is the one that failed
           kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod ready status restarts rest; do
             [ "$restarts" = 0 ] && continue
             kubectl -n "$ns" logs "$pod" --all-containers --previous --tail=200 < /dev/null > "sandbox-state/$ns.$pod.previous.log" 2>&1
           done
           # A registry or API refusing for its rate limit, in any pod, the events or the tests: an address GitHub runners
-          # share hits these, and the failure itself only shows as a pull back-off or a failed spec (release 2's
+          # share hits these, and the failure itself only shows as a pull back-off or a failed spec (release 2:
           # BackstageTemplate). Matching lines only, cut short, at most 20 per source: the artifact is public
           {
             pattern="rate.?limit|toomanyrequests|too many requests|(status|code)[^0-9]{0,12}429"
