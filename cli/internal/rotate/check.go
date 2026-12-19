@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/cli/internal/forgejo"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // render renders a chart or an app file with the production values, the way Argo CD does (a test replaces it).

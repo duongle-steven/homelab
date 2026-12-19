@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
+	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 	"github.com/duongle-steven/homelab/cli/internal/forgejo"
 	"github.com/duongle-steven/homelab/cli/internal/workload"
 )

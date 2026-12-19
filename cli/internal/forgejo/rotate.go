@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v3"
+	sdk "codeberg.org/mvdkleijn/forgejo-sdk/forgejo/v4"
 )
 
 // TokenValid reports whether user's token still reads what that account reads (the check Sync makes before keeping a
@@ -87,7 +87,7 @@ func RotateToken(ctx context.Context, ep Endpoint, adminPassword string, tokens 
 				return old, nil
 			}
 		}
-		if _, err := c.DeleteAccessToken(a.name, named.ID); err != nil {
+		if _, err := c.DeleteAccessTokenByID(ctx, a.name, named.ID); err != nil {
 			return nil, fmt.Errorf("delete %s's unkept token %s: %w", a.name, newName, err)
 		}
 	}
@@ -120,7 +120,7 @@ func DeleteToken(ctx context.Context, ep Endpoint, adminPassword, user, name str
 	}
 	for _, t := range existing {
 		if t.Name == name {
-			if _, err := c.DeleteAccessToken(a.name, t.ID); err != nil {
+			if _, err := c.DeleteAccessTokenByID(ctx, a.name, t.ID); err != nil {
 				return fmt.Errorf("delete %s's token %s: %w", a.name, name, err)
 			}
 		}
