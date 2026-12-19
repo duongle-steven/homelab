@@ -30,6 +30,9 @@ export function homelabIdentity(claims: Claims): {
   const userEntityRef = `user:default/${user}`;
   return {
     userEntityRef,
-    ownershipEntityRefs: [userEntityRef, ...member.map(g => `group:default/${g}`)],
+    ownershipEntityRefs: [
+      userEntityRef,
+      ...member.map(g => `group:default/${g}`),
+    ],
   };
 }

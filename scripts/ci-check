@@ -37,12 +37,12 @@ check() {
 		# system/crds against the components' charts: a bumped chart needs scripts/vendor-crds <component>; and each
 		# environment's list of the CRDs it applies (system/crds/environments): lab crds generate after a change
 		crds) scripts/vendor-crds --check && go -C cli run ./cmd/lab crds check ;;
-		# backstage/'s own checks (types, lint, unit tests), only when the branch changes it
+		# backstage/'s own checks (types, lint, formatting, unit tests), only when the branch changes it
 		backstage)
 			if git diff --quiet "${BASE:-origin/master}...HEAD" -- backstage && git diff --quiet HEAD -- backstage; then
 				echo "backstage: unchanged"
 			else
-				(cd backstage && yarn install --immutable && yarn tsc && yarn lint:all && CI=true yarn test:all)
+				(cd backstage && yarn install --immutable && yarn tsc && yarn lint:all && yarn prettier:check && CI=true yarn test:all)
 			fi ;;
 		env-config) scripts/check-env-config ;;
 		secret-stores) scripts/check-secret-stores ;;

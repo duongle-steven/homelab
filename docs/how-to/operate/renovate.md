@@ -127,7 +127,7 @@ workloads' fixes), `charts` (the rest of `system/` and `platform/`) and `all-min
 rest), so a failure holds back only its area. The sandbox's k3s and the nodes' lock get their own pull request, and so
 does each major, except three groups of majors one proof covers: `ci-majors` (GitHub Actions' actions and runners),
 `backstage-tooling-majors` (its build and test tools; not `typescript`) and `backstage-runtime-majors` (what Backstage
-pins: its packages, React, MUI, React Router and Node, ticked once a Backstage release supports them). Every other
+pins: its packages, React, MUI, React Router, the tests' jsdom and Node, ticked once a Backstage release supports them). Every other
 major stays alone, the safe default for a data migration or a rewrite (`TestRenovateGroupsMajors`); a major
 opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
 automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog

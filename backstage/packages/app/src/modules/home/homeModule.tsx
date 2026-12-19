@@ -21,7 +21,7 @@ const gettingStartedWidget = HomePageWidgetBlueprint.make({
   params: {
     name: 'HomelabIntro',
     title: 'Homelab',
-    description: "What is here and where it comes from",
+    description: 'What is here and where it comes from',
     components: async () => ({
       Content: () => <MarkdownContent content={content} />,
     }),
