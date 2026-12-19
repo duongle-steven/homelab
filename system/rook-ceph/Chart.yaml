@@ -10,7 +10,7 @@ dependencies:
     repository: https://charts.rook.io/release
   # The CSI drivers (RBD, CephFS) for rook-ceph's ceph-csi-operator, the same release as its subchart
   - name: ceph-csi-drivers
-    version: 1.1.1
+    version: 1.1.2
     repository: https://ceph.github.io/ceph-csi-operator
   # TODO switch to official chart when there is one
   # https://github.com/kubernetes-csi/external-snapshotter/issues/812
