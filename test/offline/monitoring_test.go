@@ -94,3 +94,18 @@ func TestAlertmanagerQuietHours(t *testing.T) {
 	}
 	assert.Equal(t, prod, strip(dev), "values-local.yaml's night differs from values.yaml's beyond its date")
 }
+
+// node-exporter refuses a flag given twice (`flag ... cannot be repeated`) and crash-loops; since the chart's 96 it sets
+// the filesystem excludes itself, so extraArgs must not restate them (the sandbox, 2026-12-19)
+func TestNodeExporterFlagsOnce(t *testing.T) {
+	for _, env := range []string{"", "dev"} {
+		args := renderVelero(t, "system/monitoring-system", env, `select(.kind == "DaemonSet" and .metadata.name == "monitoring-system-prometheus-node-exporter") | .spec.template.spec.containers[0].args[]`)
+		seen := map[string]bool{}
+		for _, arg := range strings.Split(args, "\n") {
+			flag := strings.SplitN(arg, "=", 2)[0]
+			assert.False(t, seen[flag], "env %q: node-exporter gets %s twice", env, flag)
+			seen[flag] = true
+		}
+		assert.Contains(t, args, "--collector.textfile.directory=/host/root/var/lib/node-exporter", "env %q: the nodes' metric files (G11)", env)
+	}
+}
