@@ -24,6 +24,12 @@ kyverno:
     replicas: 1
     podDisruptionBudget:
       enabled: false
+    # The chart's surge (maxSurge 1, maxUnavailable 40%, which rounds to 0 of 1) never schedules beside the one replica its
+    # required anti-affinity keeps alone on the node: an upgrade in place hung until the old pod was deleted (2026-12-19)
+    updateStrategy:
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
     container:
       extraEnvVars:
         - name: SSL_CERT_DIR
