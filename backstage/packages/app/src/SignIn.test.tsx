@@ -24,7 +24,9 @@ describe('sign-in page', () => {
 
     render(App.createRoot());
 
-    expect(await screen.findByText('Kanidm', {}, { timeout: 10000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Kanidm', {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Guest')).not.toBeInTheDocument();
   }, 30000);
 });

@@ -507,6 +507,7 @@ func TestRenovateGroupsMajors(t *testing.T) {
 		{update{"backstage/package.json", "npm", "prettier", "major"}, "backstage-tooling-majors"},
 		{update{"backstage/packages/app/package.json", "npm", "@testing-library/react", "major"}, "backstage-tooling-majors"},
 		{update{"backstage/package.json", "npm", "typescript", "major"}, ""},
+		{update{"backstage/package.json", "npm", "jsdom", "major"}, "backstage-runtime-majors"},
 		{update{"backstage/packages/app/package.json", "npm", "react", "major"}, "backstage-runtime-majors"},
 		{update{"backstage/packages/app/package.json", "npm", "@mui/material", "major"}, "backstage-runtime-majors"},
 		{update{"backstage/packages/backend/package.json", "npm", "@backstage/plugin-catalog-node", "major"}, "backstage-runtime-majors"},
