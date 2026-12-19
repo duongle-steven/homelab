@@ -77,12 +77,11 @@ var _ = Describe("SecurityLogsOpenBao", Label("sandbox", "testbed", "security-lo
 	}, SpecTimeout(15*time.Minute))
 })
 
-// activeAlerts reads Alertmanager's active alerts from inside its pod
+// activeAlerts reads Alertmanager's active alerts through its Service (its distroless image has no HTTP client to exec;
+// the replicas gossip, so any one answers)
 func activeAlerts(ctx context.Context) []map[string]string {
 	GinkgoHelper()
-	out, err := kube.Kubectl(ctx, "monitoring-system", "exec",
-		"alertmanager-monitoring-system-kube-pro-alertmanager-0", "-c", "alertmanager", "--",
-		"wget", "-qO-", "http://localhost:9093/api/v2/alerts?active=true")
+	out, err := kube.ServiceGet(ctx, "monitoring-system", "monitoring-system-kube-pro-alertmanager", 9093, "/api/v2/alerts?active=true")
 	Expect(err).NotTo(HaveOccurred(), out)
 	var alerts []struct {
 		Labels map[string]string `json:"labels"`

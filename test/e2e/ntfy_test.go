@@ -84,14 +84,12 @@ var _ = Describe("NtfyUsers", Label("sandbox", "testbed", "ntfy"), func() {
 	}, SpecTimeout(45*time.Minute))
 })
 
-// postAlert posts one alert to Alertmanager's API from inside its pod. Its namespace label is its name: a group of its
+// postAlert posts one alert to Alertmanager's API through its Service (posting it twice changes nothing). Its namespace label is its name: a group of its
 // own (group_by namespace), so it is sent after group_wait, not after an earlier test alert's group_interval
 func postAlert(ctx context.Context, name, severity string) {
 	alert := fmt.Sprintf(`[{"labels":{"alertname":%q,"namespace":%q,"severity":%q}}]`, name, strings.ToLower(name), severity)
-	out, err := kube.Kubectl(ctx, "monitoring-system", "exec",
-		"alertmanager-monitoring-system-kube-pro-alertmanager-0", "-c", "alertmanager", "--",
-		"wget", "-qO-", "--header=Content-Type: application/json", "--post-data="+alert,
-		"http://localhost:9093/api/v2/alerts")
+	out, err := kube.ServicePost(ctx, "monitoring-system", "monitoring-system-kube-pro-alertmanager", 9093,
+		"/api/v2/alerts", "application/json", alert)
 	Expect(err).NotTo(HaveOccurred(), out)
 }
 
