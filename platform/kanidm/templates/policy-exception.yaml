@@ -7,10 +7,9 @@ metadata:
   annotations:
     # Before its workloads: admitted first, they would keep a false fail until the next background scan
     argocd.argoproj.io/sync-wave: "-1"
-    homelab/reason: "kaniop creates Kanidm's StatefulSet and takes only the pod's securityContext (seccomp is set), not the container's; Kanidm's image runs as root (no USER)"
+    homelab/reason: "Kanidm's image runs as root (no USER); its container drops every capability and privilege escalation (templates/kanidm.yaml)"
 spec:
   policyRefs:
-    - {name: disallow-privilege-escalation, kind: ValidatingPolicy}
     - {name: require-run-as-nonroot, kind: ValidatingPolicy}
   matchConditions:
     - name: kanidm

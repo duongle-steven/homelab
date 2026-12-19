@@ -6,10 +6,18 @@ metadata:
 spec:
   domain: {{ .Values.kanidm.host }}.{{ .Values.global.baseDomain }}
   image: {{ .Values.kanidm.image }}
-  # Pod Security restricted (system/kyverno): kaniop takes only the pod's securityContext (templates/policy-exception.yaml)
+  # Pod Security restricted (system/kyverno): the pod's securityContext here, the container's through containers (a
+  # strategic merge patch on kaniop's own container kanidm, which kaniop documents as unsupported: proven by the
+  # sandbox at each kaniop bump); only root stays excused (templates/policy-exception.yaml)
   securityContext:
     seccompProfile:
       type: RuntimeDefault
+  containers:
+    - name: kanidm
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
   replicaGroups:
     - name: default
       replicas: 1

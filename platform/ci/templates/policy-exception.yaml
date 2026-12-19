@@ -1,0 +1,16 @@
+# Pod Security restricted (system/kyverno) does not hold here: the exception says why in homelab/reason
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: ci-build
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # Before its workloads: admitted first, they would keep a false fail until the next background scan
+    argocd.argoproj.io/sync-wave: "-1"
+    homelab/reason: "The golden path's Buildah step (templates/pipeline.yaml) runs as root in its own user namespace (hostUsers: false) and builds with that namespace's capabilities (chroot, setuid, chown), which never reach the node; Pod Security relaxes only runAsNonRoot for user namespaces, so the strict capabilities policy refuses it (Kyverno 3.10's CEL rewrite)"
+spec:
+  policyRefs:
+    - {name: disallow-capabilities-strict, kind: ValidatingPolicy}
+  matchConditions:
+    - name: build-step
+      expression: "object.metadata.namespace == '{{ .Release.Namespace }}' && has(object.metadata.labels) && object.metadata.labels[?'homelab/ci-step'].orValue('') == 'build' && has(object.spec.hostUsers) && object.spec.hostUsers == false"
