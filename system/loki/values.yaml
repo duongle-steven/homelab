@@ -81,7 +81,7 @@ loki:
   backend:
     replicas: 0
   # Built for large clusters: an nginx in front of the components, synthetic log checks, memcached caches (gigabytes of
-  # memory), bundled object storage, a helm test pod
+  # memory), a helm test pod (the chart's bundled MinIO went in its 20)
   gateway:
     enabled: false
   lokiCanary:
@@ -89,8 +89,6 @@ loki:
   chunksCache:
     enabled: false
   resultsCache:
-    enabled: false
-  minio:
     enabled: false
   test:
     enabled: false
