@@ -3,7 +3,7 @@ name: loki
 version: 0.0.0
 dependencies:
   - name: loki
-    version: 18.17.1
+    version: 22.6.0
     repository: https://grafana-community.github.io/helm-charts
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
