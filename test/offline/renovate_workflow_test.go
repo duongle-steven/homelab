@@ -87,34 +87,38 @@ func TestRenovateWorkflowRunsAtNight(t *testing.T) {
 	assert.Equal(t, []int{23, 2, 5}, hours)
 }
 
-// The gate decides whether a run may start: a run by hand always; a scheduled or dashboard run only once
-// RENOVATE_ON_ACTIONS is true (the changeover: never beside the cluster's CronJob); a dashboard edit only when someone
-// with write access ticked a box. Renovate's own edit of the dashboard (a bot, with the App's token, which triggers
-// workflows) never runs it again
+// The gate decides whether a run may start: by hand and on schedule always; a dashboard edit only when someone with
+// write access ticked a box. Renovate's own edit of the dashboard (a bot, with the App's token, which triggers
+// workflows) never runs it again. No switch: the changeover's RENOVATE_ON_ACTIONS went with the cluster's CronJob
 func TestRenovateGate(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		event, payload, enabled, permission, want string
+		event, payload, permission, want string
 	}{
-		{"workflow_dispatch", "dispatch.json", "", "", "run=true"},
-		{"schedule", "schedule.json", "", "", "run=false"},
-		{"schedule", "schedule.json", "true", "", "run=true"},
-		{"issues", "ticked.json", "true", "write", "run=true"},
-		{"issues", "ticked.json", "true", "admin", "run=true"},
-		{"issues", "ticked.json", "", "admin", "run=false"},
-		{"issues", "ticked.json", "true", "read", "run=false"},
-		{"issues", "unticked.json", "true", "admin", "run=false"},
-		{"issues", "bot.json", "true", "admin", "run=false"},
-		{"issues", "other-issue.json", "true", "admin", "run=false"},
-		{"issues", "title-only.json", "true", "admin", "run=false"},
-		{"pull_request", "dispatch.json", "true", "admin", "run=false"},
+		{"workflow_dispatch", "dispatch.json", "", "run=true"},
+		{"schedule", "schedule.json", "", "run=true"},
+		{"issues", "ticked.json", "write", "run=true"},
+		{"issues", "ticked.json", "admin", "run=true"},
+		{"issues", "ticked.json", "maintain", "run=true"},
+		{"issues", "ticked.json", "read", "run=false"},
+		{"issues", "ticked.json", "none", "run=false"},
+		{"issues", "unticked.json", "admin", "run=false"},
+		{"issues", "bot.json", "admin", "run=false"},
+		{"issues", "other-issue.json", "admin", "run=false"},
+		{"issues", "title-only.json", "admin", "run=false"},
+		{"pull_request", "dispatch.json", "admin", "run=false"},
 	}
 	for _, c := range cases {
 		cmd := exec.Command(filepath.Join(repo.Root(), ".github/scripts/renovate-gate"), c.event, filepath.Join(repo.Root(), "test/offline/testdata/renovate-gate", c.payload))
-		cmd.Env = append(os.Environ(), "RENOVATE_ON_ACTIONS="+c.enabled, "RENOVATE_SENDER_PERMISSION="+c.permission)
+		cmd.Env = append(os.Environ(), "RENOVATE_SENDER_PERMISSION="+c.permission)
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, string(out))
-		assert.Equal(t, c.want, strings.TrimSpace(string(out)), "%s %s enabled=%q permission=%q", c.event, c.payload, c.enabled, c.permission)
+		assert.Equal(t, c.want, strings.TrimSpace(string(out)), "%s %s permission=%q", c.event, c.payload, c.permission)
+	}
+	for _, f := range []string{".github/workflows/renovate.yaml", ".github/scripts/renovate-gate"} {
+		raw, err := os.ReadFile(filepath.Join(repo.Root(), f))
+		require.NoError(t, err)
+		assert.NotContains(t, string(raw), "RENOVATE_ON_ACTIONS", f)
 	}
 	// The gate matches the dashboard by Renovate's default title
 	assert.NotContains(t, renovateJSON5(t), "dependencyDashboardTitle", "renovate-gate's title")

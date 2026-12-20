@@ -36,8 +36,8 @@ func newRenovateWatchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Scheduled runs only, and Renovate's own job: a run by hand or a gated-off run proves nothing about the
-			// schedule (RENOVATE_ON_ACTIONS unset, the final review). Five runs span more than --max-age at three a night
+			// Scheduled runs only, and Renovate's own job: a run by hand, or one whose Renovate job was skipped or failed,
+			// proves nothing about the schedule (the final review). Five runs span more than --max-age at three a night
 			started, found, err := gh.LastJobSuccess(cmd.Context(), repository, workflow, "schedule", job, 5)
 			if err != nil {
 				return err

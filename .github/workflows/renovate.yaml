@@ -1,7 +1,7 @@
 # Renovate (docs/how-to/operate/renovate.md, docs/superpowers/specs/2026-12-18-renovate-actions-design.md): at 23:17,
 # 02:17 and 05:17 in the homelab's time zone (the cron is UTC: TestRenovateWorkflowRunsAtNight), by hand, and when a
-# Dependency Dashboard box is ticked. The gate (.github/scripts/renovate-gate) decides; scheduled and dashboard runs
-# wait for the variable RENOVATE_ON_ACTIONS (the changeover). platform/renovate's CronJob only watches this workflow
+# Dependency Dashboard box is ticked (the gate, .github/scripts/renovate-gate, decides which edits count).
+# platform/renovate's CronJob only watches this workflow
 name: renovate
 
 on:
@@ -40,7 +40,6 @@ jobs:
         run: echo "permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$SENDER/permission" --jq .permission || echo none)" >> "$GITHUB_OUTPUT"
       - id: gate
         env:
-          RENOVATE_ON_ACTIONS: ${{ vars.RENOVATE_ON_ACTIONS }}
           RENOVATE_SENDER_PERMISSION: ${{ steps.permission.outputs.permission }}
         run: .github/scripts/renovate-gate "$GITHUB_EVENT_NAME" "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
