@@ -212,6 +212,11 @@ in
       "--kube-apiserver-arg=service-account-extend-token-expiration=false"
       "--kubelet-arg=pod-max-pids=4096"
       "--kubelet-arg=seccomp-default=true"
+      # Unused images go from 60% of the disk down to 50%: Ceph's monitors share it and warn at 70% (MON_DISK_LOW), and
+      # HEALTH_WARN stops lab cluster upgrade (v0.11.0's deploy); the kubelet's default waits for 85%. Not on k3d: its
+      # disk is the workstation's
+      "--kubelet-arg=image-gc-high-threshold=60"
+      "--kubelet-arg=image-gc-low-threshold=50"
       "--node-ip=${hostConfig.ip}"
       "--tls-san=${k3s.vip}"
       "--cluster-cidr=10.42.0.0/16"

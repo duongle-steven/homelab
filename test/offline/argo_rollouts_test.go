@@ -140,7 +140,7 @@ func TestKargoProjectsAfterTheWebhook(t *testing.T) {
 // static-site-responds: one Job before a blue-green switch, its pod like canary-responds'
 func TestStaticSiteRespondsRender(t *testing.T) {
 	tmpl := `select(.kind == "ClusterAnalysisTemplate" and .metadata.name == "static-site-responds") | `
-	assert.Equal(t, "namespace,port,service,site-origin", renderArgoRollouts(t, "", tmpl+`[.spec.args[].name] | sort | join(",")`))
+	assert.Equal(t, "coming-soon,namespace,port,service,site-origin", renderArgoRollouts(t, "", tmpl+`[.spec.args[].name] | sort | join(",")`))
 	metric := tmpl + `.spec.metrics[] | select(.name == "assets") | `
 	assert.Equal(t, "0 1", renderArgoRollouts(t, "", metric+`(.failureLimit | tostring) + " " + (.count | tostring)`))
 	pod := metric + `.provider.job.spec.template.spec | `

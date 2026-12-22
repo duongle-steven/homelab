@@ -37,7 +37,7 @@ func TestStaticSiteRespondsChecksAssets(t *testing.T) {
 		}))
 		defer srv.Close()
 		cmd := exec.Command("sh", script)
-		cmd.Env = []string{"URL=" + srv.URL + "/", "SITE_ORIGIN=" + siteOrigin, "PATH=" + os.Getenv("PATH")}
+		cmd.Env = []string{"URL=" + srv.URL + "/", "SITE_ORIGIN=" + siteOrigin, "PATH=" + os.Getenv("PATH"), "COMING_SOON=" + os.Getenv("COMING_SOON")}
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -84,6 +84,15 @@ func TestStaticSiteRespondsChecksAssets(t *testing.T) {
 	out, err = run("", http.StatusOK)
 	assert.Error(t, err, "the coming soon page is never switched to")
 	assert.Contains(t, out, "coming soon")
+	// but it is expected while the app still runs the placeholder's own server (COMING_SOON=allowed)
+	t.Setenv("COMING_SOON", "allowed")
+	out, err = run("", http.StatusOK)
+	assert.NoError(t, err, out)
+	assert.Contains(t, out, "coming soon")
+	// and allowing it lets no site through unchecked
+	page = `<!doctype html><html><head><link rel=stylesheet href=/s.css></head><body></body></html>`
+	out, err = run("/s.css", http.StatusOK)
+	assert.Error(t, err, "a missing stylesheet: %s", out)
 }
 
 // srcset's candidates and the url()s a stylesheet names (a font, a background) are assets too; a redirect is no answer

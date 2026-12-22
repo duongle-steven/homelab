@@ -12,6 +12,10 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   instances: 1
+  # One instance's PodDisruptionBudget (minAvailable 1) refuses every eviction, so a node drain never ends (v0.11.0's
+  # deploy). Without it the drain stops PostgreSQL cleanly and it starts on another node with the same Ceph volume: no
+  # data lost, Backstage down for a minute or so
+  enablePDB: false
   imageName: {{ .Values.database.image }}
   bootstrap:
     initdb:

@@ -102,6 +102,9 @@ spec:
       value: "80"
     # The site's public origin (https://www.<domain>): Hugo's baseURL names assets by it
     - name: site-origin
+    # allowed: the preview may be the "coming soon" page (apps/blog.yaml, before the first promotion)
+    - name: coming-soon
+      value: refused
   metrics:
     - name: assets
       count: 1
@@ -129,6 +132,8 @@ spec:
                         value: 'http://{{ "{{args.service}}" }}.{{ "{{args.namespace}}" }}:{{ "{{args.port}}" }}/'
                       - name: SITE_ORIGIN
                         value: '{{ "{{args.site-origin}}" }}'
+                      - name: COMING_SOON
+                        value: '{{ "{{args.coming-soon}}" }}'
                       - name: TMPDIR
                         value: /tmp
                     command: [sh, -c]

@@ -38,6 +38,17 @@ func TestScanHardeningFlags(t *testing.T) {
 	assert.Contains(t, string(k3dModule), ":/var/lib/kubelet/seccomp/homelab/buildah.json@server:*", "main.tf")
 }
 
+// Ceph warns (MON_DISK_LOW) once a monitor's disk is 70% full, and HEALTH_WARN stops lab cluster upgrade: the kubelet
+// drops unused images before that (its default waits for 85%). Not on k3d, whose disk is the workstation's or the
+// runner's: a disk full of anything else would make it drop the caches' images again and again
+func TestNodesDropImagesBeforeCephWarns(t *testing.T) {
+	nodes, err := os.ReadFile(filepath.Join(repo.Root(), "infra", "_modules", "metal", "flake", "profiles", "k3s-server.nix"))
+	require.NoError(t, err)
+	for _, flag := range []string{"--kubelet-arg=image-gc-high-threshold=60", "--kubelet-arg=image-gc-low-threshold=50"} {
+		assert.Contains(t, string(nodes), `"`+flag+`"`, "k3s-server.nix")
+	}
+}
+
 // What kubescape found and step 15d narrowed: no component here holds cluster-admin or reads every Secret for nothing
 func TestScanNarrowedRBAC(t *testing.T) {
 	for _, env := range []string{"", "dev"} {

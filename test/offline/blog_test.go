@@ -24,6 +24,8 @@ func TestBlogOnTheRoad(t *testing.T) {
 		assert.Equal(t, "static-site-responds", render(bg+`.prePromotionAnalysis.templates[0].templateName`), env)
 		// Hugo's baseURL names assets by the public origin: the check fetches those from the preview
 		assert.Regexp(t, `^https://www\.`, render(bg+`.prePromotionAnalysis.args[] | select(.name == "site-origin") | .value`), env)
+		// Before the first promotion a bump of the placeholder's server must release too
+		assert.Equal(t, "allowed", render(bg+`.prePromotionAnalysis.args[] | select(.name == "coming-soon") | .value`), env)
 		assert.Equal(t, "gateway-success-rate", render(bg+`.postPromotionAnalysis.templates[0].templateName`), env)
 		assert.Equal(t, "true", render(`select(.kind == "Rollout") | .spec.progressDeadlineAbort`), env)
 		assert.Equal(t, "false", render(`select(.kind == "Rollout") | .spec.strategy | has("canary")`), env)
@@ -50,10 +52,16 @@ func TestBlogReleaseDropsComingSoon(t *testing.T) {
 	release = regexp.MustCompile(`\$\{\{[^}]*\}\}`).ReplaceAllString(release, "registry.example.com/blog")
 	file := filepath.Join(t.TempDir(), "blog.yaml")
 	require.NoError(t, os.WriteFile(file, []byte(release), 0o644))
-	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart apps/blog.yaml "" -f "$0" | yq -o=json -I=0 'select(.kind == "Deployment") | .spec.template.spec'`, file)
-	cmd.Dir = repo.Root()
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, string(out))
-	assert.NotContains(t, string(out), "coming-soon", "the real site is not shadowed")
-	assert.Contains(t, string(out), `"image":"registry.example.com/blog:0123abc@sha256:`)
+	render := func(expr string) string {
+		cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart apps/blog.yaml "" -f "$0" | yq -o=json -I=0 "$1"`, file, expr)
+		cmd.Dir = repo.Root()
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+		return string(out)
+	}
+	out := render(`select(.kind == "Deployment") | .spec.template.spec`)
+	// A release file that left the page mounted is still refused on its preview
+	assert.Contains(t, render(`select(.kind == "Rollout") | .spec.strategy.blueGreen.prePromotionAnalysis.args[] | select(.name == "coming-soon")`), `"value":"refused"`)
+	assert.NotContains(t, out, "coming-soon", "the real site is not shadowed")
+	assert.Contains(t, out, `"image":"registry.example.com/blog:0123abc@sha256:`)
 }

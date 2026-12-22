@@ -21,8 +21,13 @@ if ! get "$URL" "$page"; then
 	echo "$URL: no 2xx"
 	exit 1
 fi
-# The "coming soon" page (apps/blog.yaml) on a preview: its release file left it mounted over the site
+# The "coming soon" page (apps/blog.yaml) on a preview: expected while the app runs the placeholder's own server
+# (COMING_SOON=allowed: a bump of it), otherwise its release file left it mounted over the site
 if grep -q 'name="homelab-coming-soon"' "$page"; then
+	if [ "${COMING_SOON:-refused}" = allowed ]; then
+		echo "$URL: the coming soon page, before the first promotion"
+		exit 0
+	fi
 	echo "$URL: the coming soon page, not the site"
 	exit 1
 fi
