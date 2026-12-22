@@ -67,3 +67,14 @@ All in OpenBao and the rotation catalog ([Secrets rotation](secrets-rotation.md)
 | the signing key | OpenBao transit `ci-signing` | `ci.signing-key`, manual (Kyverno needs the new public key) |
 
 A signed image of one of our apps reaches production through Kargo and Argo Rollouts: [app delivery](app-delivery.md).
+
+## When the EventSource or Sensor crash-loops
+
+After a deploy that restarts Argo Events, `ci`'s EventSource and Sensor can crash-loop: their pods were made just before
+the EventBus reported its TLS settings, and Argo Events' controller does not watch the EventBus, so it never corrects
+them. Restart the controller, which makes both again:
+
+```sh
+kubectl -n argo-events rollout restart deployment argo-events-controller-manager
+kubectl -n ci get pods   # the EventSource's and the Sensor's: Running, not restarting
+```
