@@ -15,6 +15,8 @@ Cloudflare and published through the Tunnel like every public app.
 
 Until `ci/blog` exists, `www` shows a small "coming soon" page: `apps/blog.yaml` mounts it over its server's root. The
 first promotion's release file (`ops/releases/blog.yaml`) turns that page off, so it never covers the site.
+`static-site-responds` accepts that page only while the app runs the placeholder's own server image, so a bump of it
+releases like any other; on a preview of the site's own image the page is refused.
 
 ## Creating the repository, once
 

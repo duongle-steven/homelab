@@ -35,8 +35,8 @@ controllers:
         env:
           SERVER_PORT: "8080"
           SERVER_ROOT: /public
-# Marked (homelab-coming-soon): static-site-responds refuses it on a preview, so a release file that left it mounted is
-# never switched to
+# Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site's own image, so a release file
+# that left it mounted is never switched to
 configMaps:
   coming-soon:
     forceRename: coming-soon
@@ -164,6 +164,9 @@ rawResources:
                 # The route's host: a Hugo baseURL names assets by it
                 - name: site-origin
                   value: https://www.{{ .Values.global.baseDomain }}
+                # The placeholder's server may show its page (a bump of it releases too); a release's own image never
+                - name: coming-soon
+                  value: '{{ if hasPrefix "docker.io/joseluisq/" .Values.controllers.main.containers.main.image.repository }}allowed{{ else }}refused{{ end }}'
             postPromotionAnalysis:
               templates:
                 - templateName: gateway-success-rate
