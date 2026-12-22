@@ -19,6 +19,14 @@ vulnerabilities:
       OpenCloud's glib serves its thumbnails and nuclei's its browser, and neither container has a D-Bus to read such
       XML from. Bump when their images are rebuilt
     expired_at: 2027-01-31
+  - id: CVE-2026-37236
+    statement: >-
+      grpc-gateway v1.16.0 (the v1 line has no fix) and v2.28.0 (fixed in 2.29.0) in quay.io/argoproj's argocd,
+      argo-events, argocli, workflow-controller and argo-rollouts: a header rewrites a POST's method, which bypasses a
+      proxy or WAF that filters by method. Nothing in front of them does (the Gateways and AuthorizationPolicies go by
+      host, port and identity), and each server checks the caller's rights on the call it ends up with. Bump as each
+      moves to a fixed grpc-gateway
+    expired_at: 2027-01-31
   - id: CVE-2026-116375
     statement: >-
       mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS is

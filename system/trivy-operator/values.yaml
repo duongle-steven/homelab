@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 4edb4f64f537d0b9
+    homelab/trivy-config: 3944871fbcdbb2c8
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -92,6 +92,14 @@ trivy-operator:
             and docker.io/projectdiscovery/nuclei v3.11.1, the latest: the overflow is in parsing D-Bus introspection
             XML; OpenCloud's glib serves its thumbnails and nuclei's its browser, and neither container has a D-Bus to
             read such XML from. Bump when their images are rebuilt
+          expired_at: "2027-01-31T00:00:00Z"
+        - id: CVE-2026-37236
+          statement: >-
+            grpc-gateway v1.16.0 (the v1 line has no fix) and v2.28.0 (fixed in 2.29.0) in quay.io/argoproj's argocd,
+            argo-events, argocli, workflow-controller and argo-rollouts: a header rewrites a POST's method, which
+            bypasses a proxy or WAF that filters by method. Nothing in front of them does (the Gateways and
+            AuthorizationPolicies go by host, port and identity), and each server checks the caller's rights on the
+            call it ends up with. Bump as each moves to a fixed grpc-gateway
           expired_at: "2027-01-31T00:00:00Z"
         - id: CVE-2026-116375
           statement: >-
