@@ -41,6 +41,8 @@ func TestBackstageRender(t *testing.T) {
 
 		db := `select(.kind == "Cluster" and .metadata.name == "backstage-db") | .spec`
 		assert.Equal(t, "1", renderVelero(t, chart, env, db+` | .instances`), "env %q", env)
+		// One instance's PodDisruptionBudget allows no eviction: it blocked the node drains of v0.11.0's deploy
+		assert.Equal(t, "false", renderVelero(t, chart, env, db+` | .enablePDB`), "env %q", env)
 		assert.Equal(t, "none", renderVelero(t, chart, env, db+` | .inheritedMetadata.labels."homelab/backup"`), "env %q", env)
 
 		// A pod killed while migrating left the lock taken and every later start failed (release #151's sandbox): an
