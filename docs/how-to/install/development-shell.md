@@ -29,6 +29,9 @@ $ which kubectl
 /nix/store/...-kubectl-<version>/bin/kubectl
 ```
 
+`k` is `kubectl` (`k get pods -A`), and Tab completes both in bash once
+[bash-completion](https://github.com/scop/bash-completion) is installed (NixOS has it by default).
+
 With [direnv](https://direnv.net), run `direnv allow` once: the shell opens by itself in every new terminal in the
 repository, and a single command runs in it with `direnv exec . <command>` (`direnv exec . scripts/ci-check all`).
 direnv also loads the sandbox's and testbed's state passphrase from `~/.config/homelab/local-state.env`
