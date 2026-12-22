@@ -6,7 +6,7 @@ trivy-operator:
   # volumes): the operator reads them only at start, the chart's own checksum covers only trivy-operator-config.
   # TestTrivyOperatorRender prints the new value when the settings change
   podAnnotations:
-    homelab/trivy-config: 85efb3a3aaa9ca4a
+    homelab/trivy-config: 4edb4f64f537d0b9
   # Aqua's own images on registries system/kyverno allows, not the chart's mirror.gcr.io: the operator's on Docker Hub
   # (ghcr.io had no 0.36.1 on its release day), Trivy and its database on ghcr.io
   image:
@@ -86,6 +86,13 @@ trivy-operator:
             perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test
             hook renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
           expired_at: "2027-03-06T00:00:00Z"
+        - id: CVE-2026-58016
+          statement: >-
+            glib 2.88 (fixed in 2.88.4-r1) in docker.io/opencloudeu/opencloud 9.1.2, the latest of its stable line,
+            and docker.io/projectdiscovery/nuclei v3.11.1, the latest: the overflow is in parsing D-Bus introspection
+            XML; OpenCloud's glib serves its thumbnails and nuclei's its browser, and neither container has a D-Bus to
+            read such XML from. Bump when their images are rebuilt
+          expired_at: "2027-01-31T00:00:00Z"
         - id: CVE-2026-116375
           statement: >-
             mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS

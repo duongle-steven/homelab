@@ -12,6 +12,13 @@ vulnerabilities:
       perl 5.42.2-r0 (fixed in 5.42.3-r0) in docker.io/bats/bats 1.14.0, the latest: only Grafana's chart test hook
       renders it, and Argo CD never runs Helm test hooks. Bump with the Grafana chart
     expired_at: 2027-03-06
+  - id: CVE-2026-58016
+    statement: >-
+      glib 2.88 (fixed in 2.88.4-r1) in docker.io/opencloudeu/opencloud 9.1.2, the latest of its stable line, and
+      docker.io/projectdiscovery/nuclei v3.11.1, the latest: the overflow is in parsing D-Bus introspection XML;
+      OpenCloud's glib serves its thumbnails and nuclei's its browser, and neither container has a D-Bus to read such
+      XML from. Bump when their images are rebuilt
+    expired_at: 2027-01-31
   - id: CVE-2026-116375
     statement: >-
       mbedtls3 3.6.7 (fixed in 3.6.8) in docker.io/projectdiscovery/nuclei v3.11.1, the latest: nuclei's own TLS is
