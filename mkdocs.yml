@@ -145,6 +145,7 @@ nav:
     - Install:
       - how-to/install/requirements.md
       - how-to/install/development-shell.md
+      - how-to/install/machines-with-nix.md
       - how-to/install/sandbox.md
       - how-to/install/testbed.md
       - how-to/install/staging.md
@@ -203,6 +204,7 @@ nav:
     - explanation/storage-and-backups.md
     - explanation/ci-and-delivery.md
     - explanation/nodes-and-power.md
+    - explanation/nix.md
     - explanation/testing.md
   - Reference:
     - Architecture:

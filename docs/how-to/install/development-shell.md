@@ -36,3 +36,15 @@ With [direnv](https://direnv.net), run `direnv allow` once: the shell opens by i
 repository, and a single command runs in it with `direnv exec . <command>` (`direnv exec . scripts/ci-check all`).
 direnv also loads the sandbox's and testbed's state passphrase from `~/.config/homelab/local-state.env`
 ([State passphrase](production/external-resources.md#state-passphrase)).
+
+## Add or bump a tool
+
+1. Find it at [search.nixos.org](https://search.nixos.org/packages) and add its name to `packages` in `flake.nix`: plain for
+   the pinned stable release, `unstable.<name>` when that one is too old, with a comment saying why.
+2. When neither has the version, pin the upstream release in `nix/<name>.nix`, as `nix/just.nix` does.
+3. Open a new shell and check it (`<tool> --version`), then run `scripts/ci-check all`.
+
+`nix flake update nixpkgs-unstable` bumps everything taken from unstable at once, `nix flake update nixpkgs` the rest.
+To try a tool without adding it: `nix shell nixpkgs#<name>`. The ideas behind all this: [Nix](../../explanation/nix.md).
+
+To manage your own machines with Nix too: [Your machines with Nix](machines-with-nix.md).

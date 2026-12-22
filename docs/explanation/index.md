@@ -14,4 +14,5 @@ the decision behind it, in the [decision records](../reference/decisions/index.m
 | [Storage and backups](storage-and-backups.md) | Ceph's volumes, what a backup holds, the three layers, the locked mirror |
 | [CI and delivery](ci-and-delivery.md) | this repository's CI, the in-cluster CI, the two roads to production, the portal, dependency updates |
 | [Nodes and power](nodes-and-power.md) | NixOS, k3s and kube-vip, installing over PXE, patches, power without a UPS |
+| [Nix](nix.md) | the store, flakes, generations, reading a Nix file, where the homelab uses them |
 | [Testing](testing.md) | the three environments, offline tests and cluster specs, selection by what changed, the sandbox's groups |
