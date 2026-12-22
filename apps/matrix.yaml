@@ -65,7 +65,7 @@ controllers:
       main:
         image:
           repository: ghcr.io/krille-chan/fluffychat
-          tag: v2.11.6
+          tag: v2.12.0
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
