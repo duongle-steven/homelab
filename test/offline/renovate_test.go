@@ -205,6 +205,34 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 	assert.False(t, regexp.MustCompile(`^registry\.\{\{`).MatchString("ghcr.io/renovatebot/renovate"))
 }
 
+// The Nix example in the docs moves by hand: its nixpkgs and home-manager releases go in pairs, and the Intel Macs' stay
+// at 26.05, the last release that supports them (docs/how-to/install/machines-with-nix.md)
+func TestRenovateLeavesNixExample(t *testing.T) {
+	script := `const path = require("path"), fs = require("fs");
+const pkg = path.join(path.dirname(fs.realpathSync(process.argv[1])), "..", "lib", "node_modules", "renovate");
+const json5 = require(require.resolve("json5", {paths: [pkg]}));
+console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")).packageRules || []));`
+	bin, err := exec.LookPath("renovate")
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", script, bin)
+	cmd.Dir = repo.Root()
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+	var rules []struct {
+		MatchFileNames []string `json:"matchFileNames"`
+		Enabled        *bool    `json:"enabled"`
+	}
+	require.NoError(t, json.Unmarshal(out, &rules))
+	off := false
+	for _, r := range rules {
+		if len(r.MatchFileNames) == 1 && r.MatchFileNames[0] == "docs/how-to/install/nix-example/**" {
+			off = r.Enabled != nil && !*r.Enabled
+		}
+	}
+	assert.True(t, off, "no rule turns Renovate off for the example")
+	assert.DirExists(t, repo.Root()+"/docs/how-to/install/nix-example", "the rule's directory")
+}
+
 // The nodes' flake lock is bumped in a pull request of its own (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md):
 // a node bump that breaks holds no other lock file back, and it takes no sandbox label, since the sandbox runs no node
 func TestRenovateNodeLockApart(t *testing.T) {

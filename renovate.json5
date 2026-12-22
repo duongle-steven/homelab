@@ -100,6 +100,12 @@
       matchPackageNames: ['/^registry\\.\\{\\{/'],
       enabled: false,
     },
+    // The docs' Nix example moves by hand: its releases go in pairs, the Intel Macs' staying at their last one
+    // (docs/how-to/install/machines-with-nix.md)
+    {
+      matchFileNames: ['docs/how-to/install/nix-example/**'],
+      enabled: false,
+    },
     // The nodes' flake lock in a pull request of its own (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md):
     // a node bump that breaks holds no other lock file back, and the others hold no patch back. No sandbox label: the
     // sandbox runs no node. Merging it means a release, whose lab cluster upgrade rolls the nodes one at a time
