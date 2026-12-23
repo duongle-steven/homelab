@@ -2,7 +2,7 @@
 # checks, every four hours, that its workflow is enabled and succeeded within a day (lab renovate watch), and alerts
 # RenovateStale otherwise. GitHub disables a fork's scheduled workflows without a word
 # lab's image, the one platform/secrets-rotation runs (TestRenovateWatchRender keeps them equal). Empty suspends it
-image: ghcr.io/duongle-steven/homelab-lab@sha256:6c61f9f831f8b27a32bbcdcd680e7db9f20fec267fd7e33fa0017eefbf27ccfd
+image: ghcr.io/duongle-steven/homelab-lab@sha256:f81aea02b79374a56d8f12fc633a47b64d9b77a06ceb07ef88eca0a64d288c7a
 schedule: "0 */4 * * *"
 # Three nightly runs: a day without a success means at least three failed or never started
 maxAge: 26h
