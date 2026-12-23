@@ -31,7 +31,7 @@
             go
             jq
             k9s
-            kanidm_1_11
+            kanidm_1_12
             kubectl
             (callPackage ./nix/k.nix { }) # k: kubectl, with completion
             (callPackage ./nix/helm.nix { }) # Helm 4, as Argo CD renders (nixpkgs has only Helm 3)
