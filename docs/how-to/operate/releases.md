@@ -92,6 +92,9 @@ push `v*` tags.
 The alerts that rolling the nodes causes are silenced until the cluster has settled
 ([Alerts](alerts.md#during-an-upgrade)).
 
+`--break-glass <reason>` (GitHub down) takes a tag already fetched: the local tag at HEAD, the order against Forgejo,
+no GitHub check.
+
 ### What can stop the nodes' upgrade
 
 The deploy drains and upgrades the nodes **before** Argo CD syncs the release, so the drain meets what runs now:
@@ -104,9 +107,6 @@ The deploy drains and upgrades the nodes **before** Argo CD syncs the release, s
   commit, and say so in its `Upgrade:` footer.
 
 Fix the cause and run the same command again: a node already upgraded is skipped.
-
-`--break-glass <reason>` (GitHub down) takes a tag already fetched: the local tag at HEAD, the order against Forgejo,
-no GitHub check.
 
 ## The release App
 
