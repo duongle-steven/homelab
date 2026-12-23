@@ -1,11 +1,13 @@
 package e2e
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/kube"
+	"github.com/duongle-steven/homelab/test/internal/registry"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -183,3 +185,12 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 		})
 	}, SpecTimeout(60*time.Minute))
 })
+
+// officialImage is a Docker Hub official image on a registry that serves this address now: Docker Hub, mirror.gcr.io and
+// Amazon's copy each refused GitHub's shared addresses once (14i, #311)
+func officialImage(ctx context.Context, image string) string {
+	GinkgoHelper()
+	reference, err := registry.Official(ctx, image)
+	Expect(err).NotTo(HaveOccurred())
+	return reference
+}

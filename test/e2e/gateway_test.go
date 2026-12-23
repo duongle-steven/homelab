@@ -2,11 +2,8 @@ package e2e
 
 import (
 	"bufio"
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"fmt"
-	"io"
 	"math/rand"
 	"net"
 	"net/http"
@@ -117,34 +114,9 @@ var _ = Describe("GatewayZotLargePush", Label("sandbox", "testbed", "gateway", "
 		// Same content every run, so zot stores a single copy
 		blob := make([]byte, 200<<20)
 		rand.New(rand.NewSource(1)).Read(blob)
-		digest := fmt.Sprintf("sha256:%x", sha256.Sum256(blob))
 
-		client := *insecureClient
-		client.Timeout = 5 * time.Minute
-
-		req, err := http.NewRequestWithContext(ctx, "POST", base+"/v2/gateway-test/blobs/uploads/", nil)
-		Expect(err).NotTo(HaveOccurred())
-		req.SetBasicAuth("ci", password)
-		resp, err := client.Do(req)
-		Expect(err).NotTo(HaveOccurred())
-		resp.Body.Close()
-		Expect(resp.StatusCode).To(Equal(http.StatusAccepted))
-		location, err := resp.Location()
-		Expect(err).NotTo(HaveOccurred())
-		query := location.Query()
-		query.Set("digest", digest)
-		location.RawQuery = query.Encode()
-
-		req, err = http.NewRequestWithContext(ctx, "PUT", location.String(), bytes.NewReader(blob))
-		Expect(err).NotTo(HaveOccurred())
-		req.SetBasicAuth("ci", password)
-		req.Header.Set("Content-Type", "application/octet-stream")
 		start := time.Now()
-		resp, err = client.Do(req)
-		Expect(err).NotTo(HaveOccurred())
-		body, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		Expect(resp.StatusCode).To(Equal(http.StatusCreated), "%s", body)
+		pushBlob(ctx, "gateway-test", password, blob)
 		GinkgoWriter.Printf("pushed 200 MiB through the Gateway in %s\n", time.Since(start).Round(time.Millisecond))
 	}, SpecTimeout(55*time.Minute))
 })
