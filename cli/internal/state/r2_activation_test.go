@@ -9,12 +9,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	cloudflare "github.com/cloudflare/cloudflare-go"
 )
 
 type r2ActivationFixture struct {
-	api           *cloudflare.API
+	api           *Cloudflare
 	client        *http.Client
 	probes        atomic.Int32
 	minted        atomic.Int32
