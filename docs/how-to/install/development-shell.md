@@ -44,6 +44,10 @@ direnv also loads the sandbox's and testbed's state passphrase from `~/.config/h
 2. When neither has the version, pin the upstream release in `nix/<name>.nix`, as `nix/just.nix` does.
 3. Open a new shell and check it (`<tool> --version`), then run `scripts/ci-check all`.
 
+Go never downloads a newer toolchain of its own here (`GOTOOLCHAIN=local`). When a module update raises the `go` line of
+`cli/go.mod` or `test/go.mod` past the shell's version, every Go command stops with `go.mod requires go >= <version>`:
+update the lock file (`nix flake update nixpkgs-unstable`) in the same pull request, or hold the module back.
+
 `nix flake update nixpkgs-unstable` bumps everything taken from unstable at once, `nix flake update nixpkgs` the rest.
 To try a tool without adding it: `nix shell nixpkgs#<name>`. The ideas behind all this: [Nix](../../explanation/nix.md).
 

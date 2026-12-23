@@ -19,6 +19,8 @@
       with pkgs;
       {
         devShells.default = mkShell {
+          # A go.mod that asks for a newer Go fails here instead of downloading a toolchain from outside Nix
+          GOTOOLCHAIN = "local";
           packages = [
             actionlint
             chromium
@@ -28,7 +30,7 @@
             git
             gitleaks # scripts/check-leaks
             glibcLocales
-            go
+            unstable.go # cli/go.mod asks for 1.27 (nixos-26.05 ships 1.26)
             jq
             k9s
             kanidm_1_12
@@ -45,9 +47,9 @@
             unstable.opentofu # Drop-in replacement for Terraform (nixos-26.05 ships 1.11)
             unstable.terragrunt
             unstable.kyverno # scripts/check-policy (nixos-26.05 ships 1.18.2)
-            unstable.cosign # TestSupplyChain (3.1.4 is not packaged yet)
+            unstable.cosign # TestSupplyChain (3.1.7 is not packaged yet)
             unstable.zizmor # scripts/check-workflows (nixos-26.05 ships 1.25.2)
-            unstable.trivy # scripts/check-iac and check-images (0.76.1 is not packaged yet)
+            unstable.trivy # scripts/check-iac and check-images
             unstable.gosec # scripts/ci-check code (nixos-26.05 ships 2.26.1)
             unstable.govulncheck # scripts/ci-check code (nixos-26.05 ships 1.3.0)
             unstable.git-cliff # lab release plan's changelog (nixos-26.05 ships 2.13.1)
@@ -61,7 +63,7 @@
             wireguard-tools
             yamllint
             yq-go
-            unstable.prometheus.cli # promtool: test/offline/policy_report_rule_test.go runs the alert rules' unit tests (3.16.0 is not packaged yet)
+            unstable.prometheus.cli # promtool: test/offline/policy_report_rule_test.go runs the alert rules' unit tests (3.17.0 is not packaged yet)
             grafana-loki # lokitool: test/security_logs_test.go lints the alert rules (the same version as Loki, 3.7.8)
 
             (python3.withPackages (p: with p; [
