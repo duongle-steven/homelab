@@ -122,23 +122,39 @@ and yq the dev shell pins (`TestRenovatePostUpgradeTasks` keeps them equal).
 
 ## How many pull requests
 
-Minors, patches and digests come grouped by area, one pull request each: `backstage` (its npm packages and chart),
-`go-modules`, `opentofu` (providers and modules), `kyverno` (its policies judge every workload, so its bump carries the
-workloads' fixes), `charts` (the rest of `system/` and `platform/`) and `all-minor-patch` (apps, workflows, the
-rest), so a failure holds back only its area. The sandbox's k3s and the nodes' lock get their own pull request, and so
-does each major, except three groups of majors one proof covers: `ci-majors` (GitHub Actions' actions and runners),
-`backstage-tooling-majors` (its build and test tools; not `typescript`) and `backstage-runtime-majors` (what Backstage
-pins: its packages, React, MUI, React Router, the tests' jsdom and Node, ticked once a Backstage release supports them). Every other
-major stays alone, the safe default for a data migration or a rewrite (`TestRenovateGroupsMajors`); a major
-opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
-automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog
-and fixing it, run `just dev` and add `sandbox` only for what the local sandbox cannot prove. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
-Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17, when GitHub starts them on time), opens at most one pull request a run
-(`prHourlyLimit: 1`) and keeps at most three open (`prConcurrentLimit: 3`): its sandboxes run at night, and together
-only when a run updates several open branches (a new release of each within three hours, rare). Under the limit the
-nodes' lock goes first, then the groups (`prPriority`); a major
-waits in the Dependency Dashboard until its box is ticked, which opens it past the limit. A bump that breaks the group's sandbox holds the group back: hold that package with a
-`packageRules` entry (or move it to its own pull request) in the same fix.
+Minors, patches and digests come grouped by area, one pull request each, so a failure holds back only its area:
+
+| Group | Holds |
+|---|---|
+| `backstage` | its npm packages and chart |
+| `go-modules` | the Go modules |
+| `opentofu` | providers and modules |
+| `kyverno` | its policies judge every workload, so its bump carries the workloads' fixes |
+| `charts` | the rest of `system/` and `platform/` |
+| `all-minor-patch` | apps, workflows, the rest |
+
+The sandbox's k3s and the nodes' lock each get a pull request of their own. So does each major, the safe default for a
+data migration or a rewrite (`TestRenovateGroupsMajors`), except three groups one proof covers:
+
+- `ci-majors`: GitHub Actions' actions and runners;
+- `backstage-tooling-majors`: Backstage's build and test tools, but not `typescript`;
+- `backstage-runtime-majors`: what Backstage pins (its packages, React, MUI, React Router, the tests' jsdom and Node),
+  ticked once a Backstage release supports them.
+
+A major opens only once its box is ticked in the Dependency Dashboard, past the limit below, because it needs work by
+hand. It is labelled `major` but not `sandbox`: its basic checks list what breaks. Read its changelog, fix it, run
+`just dev`, and add `sandbox` only for what the local sandbox cannot prove.
+
+Each other pull request runs a GitHub Actions sandbox of about an hour, so few are open at once:
+
+- three runs a night, three hours apart (23:17, 02:17 and 05:17, when GitHub starts them on time);
+- at most one new pull request a run (`prHourlyLimit: 1`) and three open (`prConcurrentLimit: 3`);
+- under the limit the nodes' lock goes first, then the groups (`prPriority`).
+
+Two sandboxes run together only when one run updates several open branches, which is rare.
+
+A bump that breaks the group's sandbox holds the group back: hold that package with a `packageRules` entry (or move it
+to its own pull request) in the same fix.
 
 ## When a run opens no pull request
 

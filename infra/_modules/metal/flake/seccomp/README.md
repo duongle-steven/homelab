@@ -6,8 +6,8 @@ the nodes (`profiles/k3s-server.nix`) and in the sandbox's k3d node (`infra/_mod
 
 ## `buildah.json`
 
-Woodpecker's Buildah steps (`quay.io/buildah/stable`, `--isolation chroot`, `vfs`) get it from a
-`MutatingAdmissionPolicy`, and only they may use it (`platform/woodpecker/templates/seccomp-policy.yaml`).
+The in-cluster CI's build pod (`quay.io/buildah/stable`, `--isolation chroot`, `vfs`) gets it from a
+`MutatingAdmissionPolicy`, and only it may use it (`platform/ci/templates/seccomp-policy.yaml`).
 
 Its base is `RuntimeDefault` as k3s v1.37.2+k3s1 to v1.37.4+k3s1 generate it: containerd v2.3.7-k3s1's
 `contrib/seccomp.DefaultProfile` for containerd's default capabilities (no `CAP_SYS_ADMIN`), on amd64, which
@@ -26,7 +26,7 @@ opens none of them). The last entry of `syscalls` adds what Buildah was seen to 
 (`hostUsers: false`), so the kernel still checks every mount against that namespace's capabilities. `setns`, `clone`'s
 namespace flags and `clone3` were not needed, and stay refused.
 
-Measured on 2026-11-11 in the sandbox (WSL's kernel 6.18), with Buildah v1.43.5 (`quay.io/buildah/stable`) and `TestWoodpecker`'s `Containerfile`
+Measured on 2026-11-11 in the sandbox (WSL's kernel 6.18), with Buildah v1.43.5 (`quay.io/buildah/stable`) and the CI spec's `Containerfile`
 (`FROM busybox`, a `RUN`): the base with `defaultAction: SCMP_ACT_LOG`, then the syscalls the kernel logged
 (`type=1326`). The testbed (`TestbedSeccomp`) builds under it on NixOS's kernel.
 

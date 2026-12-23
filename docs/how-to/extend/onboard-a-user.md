@@ -50,7 +50,8 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
     | Matrix | [FluffyChat](https://fluffychat.im) (Android, iOS) | server `matrix.<domain>`, sign in with Kanidm (SSO) |
 
     Everything else is a web page: open it in the phone's browser and use "Add to Home Screen" (Actual Budget, Glance,
-    PairDrop, paperless, OpenCloud). Apps with accounts of their own may have phone clients too: see their guides. Not tried yet: paperless's community apps (Paperless Mobile, Swift
+    PairDrop, paperless, OpenCloud). Apps with accounts of their own may have phone clients too: see their guides. Not
+    tried yet: paperless's community apps (Paperless Mobile, Swift
     Paperless) cannot sign in through Kanidm and would need an API token from paperless's profile page; OpenCloud's own
     apps need a Kanidm client of their own, which is not there yet (until then its web page uploads files).
 
@@ -65,15 +66,18 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
 
 === "For admin"
 
-    Add the person to one of the three role groups (`admins`, `editors` or `users`), and optionally to the access groups `budget`, `documents` and `files`:
+    Add the person to one of the three role groups (`admins`, `editors` or `users`), and optionally to the access groups
+    `budget`, `documents` and `files`:
 
     ```sh
     ENV=production ./scripts/onboard-user johndoe "John Doe" "johndoe@example.com" users budget files
     ```
 
     The script prints the `idm_admin` password for the login prompt and ends with a credential reset link.
-    Let the user scan the QR code or follow the link on their phone or laptop to set up a passkey: every homelab group requires one
-    (no password, no TOTP). Ask them to add a second passkey from the same link or later from Kanidm's profile page, on another device
+    Let the user scan the QR code or follow the link on their phone or laptop to set up a passkey: every homelab group
+    requires one
+    (no password, no TOTP). Ask them to add a second passkey from the same link or later from Kanidm's profile page, on
+    another device
     or a security key, so one lost device does not lock them out.
 
     A person who lost every passkey gets a new link: `ENV=production ./scripts/onboard-user --reset johndoe`.
@@ -85,7 +89,8 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
     Sign in to the apps with your own account and its passkey. `admin` and `idm_admin` (below) manage Kanidm only:
     they are in no homelab group, so no app lets them in.
 
-    The role group decides access to the admin tools: [what each group may do](../../tools/index.md#what-each-group-may-do).
+    The role group decides access to the admin tools: [what each group may
+    do](../../tools/index.md#what-each-group-may-do).
 
     Apps with personal data only admit their access group, whatever the role group:
 
@@ -98,7 +103,8 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
     ## Claim the first-login apps before anyone else
 
     Some apps make the first person who signs in their administrator. That is each app's own design, not this
-    repository's: none of them takes an administrator from the configuration. Sign in to each as an admin right after it is
+    repository's: none of them takes an administrator from the configuration. Sign in to each as an admin right after it
+    is
     first deployed (in production, right after the stage `all`), before telling anyone it exists:
 
     | App | What the first person gets | Who can be first |
@@ -129,4 +135,9 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
 
     To grant access to an existing person later: `kanidm group add-members homelab-budget johndoe --name idm_admin`.
 
-    To offboard someone, remove them from their groups (or delete the person) in Kanidm **and** delete their API keys in the registry: zot keeps the groups from their last login for existing keys. Also disable the user in Forgejo: their access tokens and SSH keys keep working after Kanidm removes the person. OpenCloud keeps the files of removed people; delete their account in OpenCloud's user management.
+    To offboard someone, taking them out of Kanidm is not enough, because what they made earlier keeps working:
+
+    1. Kanidm: remove them from their groups, or delete the person.
+    2. zot: delete their API keys (a key keeps the groups of its owner's last sign-in).
+    3. Forgejo: disable the user (their access tokens and SSH keys keep working).
+    4. OpenCloud: delete their account in its user management once their files are no longer needed.

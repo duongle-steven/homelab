@@ -28,7 +28,9 @@ pull the images from their registries (egress 443). In the sandbox one Job runs 
 The server answers `/healthz` only once its database is in place, and the chart's liveness probe (10 failures 10s apart,
 not configurable) used to kill it mid-download whenever the download took over 100s, so it downloaded again at every
 restart: 19 restarts and about 2GB written to the node's disk during one sandbox suite (2026-11-15), the disk etcd
-uses, until k3s lost its lease. `templates/server-startup-probe.yaml` fixes it without touching the chart: a native
+uses, until k3s lost its lease.
+
+`templates/server-startup-probe.yaml` fixes it without touching the chart: a native
 `MutatingAdmissionPolicy` gives the server's container a startup probe of up to 10 minutes, and liveness only starts
 after it. Set aside: the volume alone (the first kill leaves the database half written, so every restart still downloads it;
 the volume is kept for the other reason above), a StatefulSet of our own for the server (one more thing to keep), and a

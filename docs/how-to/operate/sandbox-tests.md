@@ -32,14 +32,18 @@ specs need; everything else is removed. One file says which: `test/scopes.yaml`'
 - a deployed group `needs` it (`backstage` needs `ci`, which needs `git`).
 
 `just dev` prints them (`groups '...'`; `lab test scope ... --groups` prints the same) and refuses a name that is no
-group. A group left out is removed before the new groups deploy, so the two never share the node's memory: the cluster
+group.
+
+A group left out is removed before the new groups deploy, so the two never share the node's memory: the cluster
 Secret loses its label `homelab/group-<name>` and Argo CD deletes its Applications (`scripts/sandbox-drop-groups` waits
 for them: a namespace deleted while its Application remains is created again), then `just dev` deletes its namespaces,
 volumes included, and the bootstrap deploys the new ones (`scripts/sandbox-remove-namespaces`:
 Argo CD keeps a dropped component's cluster-wide objects, so it first deletes the webhook configurations and
 APIServices calling a service in a namespace that goes or went; a controller that goes with its namespace leaves the
 objects it finalizes, so after three minutes it clears the finalizers left in a namespace still Terminating, and fails
-the run if one still stays). lab's image is built only with
+the run if one still stays).
+
+lab's image is built only with
 `backup` (the scheduled rotation) and Backstage's only with `backstage`. `--full`, `just dev-fresh` and GitHub Actions'
 release, retarget and on-demand sandboxes (`--apps all`) deploy every group, so `master` is still proven on everything
 together.
