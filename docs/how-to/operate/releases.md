@@ -89,6 +89,9 @@ It then prints the upgrade notes from the running release to this one: do what t
 or before it when a note says so. The push sends `master` and the tag to `ops/homelab`, where only user `deploy` may
 push `v*` tags.
 
+The alerts that rolling the nodes causes are silenced until the cluster has settled
+([Alerts](alerts.md#during-an-upgrade)).
+
 `--break-glass <reason>` (GitHub down) takes a tag already fetched: the local tag at HEAD, the order against Forgejo,
 no GitHub check.
 

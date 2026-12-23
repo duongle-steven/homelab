@@ -54,6 +54,20 @@ Critical alerts, the security alerts (audit logs and Falco, whatever their sever
 (`system/monitoring-system/values.yaml`, the route with `mute_time_intervals`). The sandbox and the testbed keep the
 same hours on a date that never comes, since nobody is on call there and the tests post warnings at any hour.
 
+## During an upgrade
+
+`just infra deploy production` drains and reboots the nodes one after another, and each takes its Ceph mon and OSD, its
+etcd member and an Alertmanager with it for a few minutes. The recipe silences the alerts that causes, and only those
+(`cli/internal/silence/silence.go`: each was seen firing in a deploy with nothing wrong), before it applies anything:
+
+- the deploy succeeded: they stay silent 15 minutes more, while Argo CD syncs (`EtcdLeaderChanges`, which counts the
+  last hour, 65 minutes); one still firing then is real, and is sent;
+- it failed or was interrupted: the silences end at once, since a node may be left drained;
+- it was cut off (the terminal closed, WSL gone): they end by themselves, an hour after the start.
+
+Everything else rings as always, a failed Job or a pod in a crash loop too. By hand, around another upgrade:
+`lab cluster silence start --env production`, then `lab cluster silence end --env production`.
+
 ## Telegram, the second path (production)
 
 Every alert also goes to Telegram, so it still arrives while ntfy is down and the cluster is up (a cluster that is
@@ -100,6 +114,17 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
   in `hosts.json`; a run missed while the node was off waits for the next Sunday, never caught up at boot, where the
   three nodes would read at once while Ceph and etcd recover). See `systemctl status nix-store-verify.timer`; run one by hand with
   `systemctl start nix-store-verify`.
+
+## A node that restarted (production)
+
+`NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before (`lab cluster upgrade` does)
+and no `lab cluster shutdown` stopped it. It fires for ten hours, so a restart at night is still sent in the morning.
+
+1. Which nodes? All of them at the same minute is a power cut. One alone is its own power or hardware.
+2. How it ended: `journalctl -b -1 -e` on the node. A log that stops mid-work, with no `systemd-shutdown`, means the power
+   went or the hardware reset; a panic leaves a trace in `/sys/fs/pstore` or `/var/lib/systemd/pstore`.
+3. Swap its adapter, cable and socket with another node's: if the restarts follow the adapter, replace it; if they stay
+   with the node, test its memory (memtest86+), then suspect the board.
 
 ## Renovate
 

@@ -117,9 +117,9 @@ func TestJustInfraDeploy(t *testing.T) {
 	require.NotEmpty(t, key, "production's authorized_keys holds a key")
 	stubs := map[string]string{
 		"ssh-add": `[ -z "$EMPTY_AGENT" ] || { echo "The agent has no identities." >&2; exit 1; }; echo '` + key + `'`,
-		"lab":     `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ]`,
+		"lab":     `echo "lab $*" >> "$FIXTURES/calls"; [ "$3" != verify ] || [ -z "$VERIFY_FAILS" ] || exit 1; [ "$2" != silence ] || [ -z "$SILENCE_FAILS" ]`,
 		// It runs under scripts/with-secrets: a call without its marker would show
-		"terragrunt": `[ "$HOMELAB_SECRETS" = production ] || echo "terragrunt without with-secrets" >> "$FIXTURES/calls"; echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"`,
+		"terragrunt": `[ "$HOMELAB_SECRETS" = production ] || echo "terragrunt without with-secrets" >> "$FIXTURES/calls"; echo "terragrunt $(basename "$PWD") $*${HOMELAB_GITHUB_APP_KEY:+ key=$HOMELAB_GITHUB_APP_KEY}" >> "$FIXTURES/calls"; [ -z "$APPLY_FAILS" ]`,
 		"go":         `exit 0`,
 		// cf's login, read once before Terragrunt so an expired token refreshes once (scripts/cloudflare-credentials)
 		"cf": `echo "cf $*" >> "$FIXTURES/calls"; echo '{"oauth_token":"t"}' > "$FIXTURES/token.json"
@@ -129,6 +129,8 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 	require.NoError(t, err)
 	commit := "--commit " + strings.TrimSpace(string(head))
 	const cf = "cf --quiet auth whoami"
+	// The upgrade's alerts are silent from before the apply until the deploy ends, whatever its outcome
+	const silence, unsilence = "lab cluster silence start --env production", "lab cluster silence end --env production"
 	root, err := filepath.Abs(repo.Root())
 	require.NoError(t, err)
 	for _, c := range []struct {
@@ -140,15 +142,33 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 		{"deploy", nil, nil, []string{
 			cf,
 			"lab infra forgejo verify " + commit,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
 			"lab infra forgejo push " + commit,
 			"terragrunt argocd apply --non-interactive -- -auto-approve",
 			"lab secrets list --due --workstation",
+			unsilence,
 		}},
 		{"--force", []string{"--force"}, nil, []string{
 			cf,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
+			unsilence,
+		}},
+		{"the apply fails", nil, []string{"APPLY_FAILS=1"}, []string{
+			cf,
+			"lab infra forgejo verify " + commit,
+			silence,
+			"terragrunt production run --all apply --non-interactive -- -auto-approve",
+			unsilence + " --now",
+		}},
+		// Alertmanager down (or a first install): the deploy goes on
+		{"no Alertmanager", []string{"--force"}, []string{"SILENCE_FAILS=1"}, []string{
+			cf,
+			silence,
+			"terragrunt production run --all apply --non-interactive -- -auto-approve",
+			unsilence,
 		}},
 		{"guards fail", nil, []string{"VERIFY_FAILS=1"}, []string{cf, "lab infra forgejo verify " + commit}},
 		// The nodes' unit needs the agent: an empty one stops the deploy before anything runs
@@ -158,20 +178,24 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 		{"break-glass", []string{"--break-glass", `GitHub "outage"; true`}, nil, []string{
 			cf,
 			"lab infra forgejo verify " + commit + ` --break-glass=GitHub "outage"; true`,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
 			"lab infra forgejo push " + commit + ` --break-glass=GitHub "outage"; true`,
 			"terragrunt argocd apply --non-interactive -- -auto-approve",
 			"lab secrets list --due --workstation",
+			unsilence,
 		}},
 		{"break-glass reason with a dollar sign", []string{"--break-glass", `$HOME is down`}, nil, []string{
 			cf,
 			"lab infra forgejo verify " + commit + ` --break-glass=$HOME is down`,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve",
 			"lab infra forgejo sync",
 			"lab infra forgejo push " + commit + ` --break-glass=$HOME is down`,
 			"terragrunt argocd apply --non-interactive -- -auto-approve",
 			"lab secrets list --due --workstation",
+			unsilence,
 		}},
 		{"break-glass with --force", []string{"--force", "--break-glass", "outage"}, nil, []string{""}},
 		{"break-glass refused by verify", []string{"--break-glass", "outage"}, []string{"VERIFY_FAILS=1"}, []string{
@@ -181,15 +205,21 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 		// A relative key path names a file where just runs, not in the unit's directory
 		{"relative key path", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=keys/app.pem"}, []string{
 			cf,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=" + root + "/keys/app.pem",
+			unsilence,
 		}},
 		{"quoted ~/ key path", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=~/keys/app.pem", "HOME=/home/someone"}, []string{
 			cf,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=/home/someone/keys/app.pem",
+			unsilence,
 		}},
 		{"key path with a space", []string{"--force"}, []string{"HOMELAB_GITHUB_APP_KEY=my keys/app.pem"}, []string{
 			cf,
+			silence,
 			"terragrunt production run --all apply --non-interactive -- -auto-approve key=" + root + "/my keys/app.pem",
+			unsilence,
 		}},
 		// Production's values come only from the password manager: no references file, nothing runs
 		{"no secrets file", nil, []string{"HOMELAB_SECRETS_FILE=/nonexistent/secrets.env"}, []string{""}},
