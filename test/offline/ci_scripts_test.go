@@ -242,6 +242,24 @@ echo "{\"authSource\":\"OAuth token from $FIXTURES/token.json\",\"accounts\":[{\
 	}
 }
 
+// A signal while Alertmanager is asked, whose failure is only a warning, stops the deploy before it applies anything, and
+// ends the silences at once
+func TestJustInfraDeployInterrupted(t *testing.T) {
+	recipe := readRepoFile(t, "infra/justfile")
+	start := strings.Index(recipe, "        unsilence() {")
+	end := strings.Index(recipe, "        {{ lab }} cluster silence start")
+	require.True(t, start > 0 && end > start, "the recipe's traps")
+	for signal, status := range map[string]int{"INT": 130, "TERM": 143, "HUP": 129} {
+		script := "set -euo pipefail\n" + strings.ReplaceAll(recipe[start:end], "{{ lab }}", "echo lab") +
+			"\nsh -c 'kill -" + signal + " $PPID; exit 1' || echo warning\necho applied\n"
+		out, err := exec.Command("bash", "-c", script).Output()
+		var exit *exec.ExitError
+		require.ErrorAs(t, err, &exit, signal)
+		assert.Equal(t, status, exit.ExitCode(), signal)
+		assert.Equal(t, "lab cluster silence end --env production --now\n", string(out), signal)
+	}
+}
+
 // The wait for a namespace outlasts the API server's restarts and the VIP moving (a first sync on three nodes): a
 // refused connection is retried until its deadline, and only then fails
 func TestWaitNamespaceRetries(t *testing.T) {

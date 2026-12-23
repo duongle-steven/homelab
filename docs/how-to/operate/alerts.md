@@ -62,8 +62,9 @@ etcd member and an Alertmanager with it for a few minutes. The recipe silences t
 
 - the deploy succeeded: they stay silent 15 minutes more, while Argo CD syncs (`EtcdLeaderChanges`, which counts the
   last hour, 65 minutes); one still firing then is real, and is sent;
-- it failed or was interrupted: the silences end at once, since a node may be left drained;
-- it was cut off (the terminal closed, WSL gone): they end by themselves, an hour after the start.
+- it failed or was interrupted (Ctrl-C, the terminal closed): the silences end at once, since a node may be left
+  drained;
+- it was cut off (WSL gone): they end by themselves, an hour after the start.
 
 Everything else rings as always, a failed Job or a pod in a crash loop too. By hand, around another upgrade:
 `lab cluster silence start --env production`, then `lab cluster silence end --env production`.
@@ -118,7 +119,9 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
 ## A node that restarted (production)
 
 `NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before (`lab cluster upgrade` does)
-and no `lab cluster shutdown` stopped it. It fires for ten hours, so a restart at night is still sent in the morning.
+and no `lab cluster shutdown` stopped it within the hour (after a longer one it fires once for every node: expected). It
+fires for ten hours, so a restart at night is still sent in the morning; another restart of the same node in that time
+sends nothing new, so count them with `journalctl --list-boots`.
 
 1. Which nodes? All of them at the same minute is a power cut. One alone is its own power or hardware.
 2. How it ended: `journalctl -b -1 -e` on the node. A log that stops mid-work, with no `systemd-shutdown`, means the power

@@ -2,8 +2,9 @@
 # A node that restarted with nobody asking: in production's first weeks one died several times on its own and
 # no alert said so, each time back before KubeNodeNotReady's 15 minutes. lab cluster upgrade drains a node before it
 # reboots it, so a node cordoned within the hour restarted on purpose; so did every node after lab cluster shutdown,
-# whose marker is there for as long as the startup runs. keep_firing_for outlasts the night's mute (23:45 to 08:45), or
-# a restart at night would be over before the morning and never sent
+# while its marker was seen within the hour (a longer shutdown alerts once when the nodes come back: the startup removes
+# the marker before Prometheus scrapes again). keep_firing_for outlasts the night's mute (23:45 to 08:45), or a restart
+# at night would be over before the morning and never sent
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

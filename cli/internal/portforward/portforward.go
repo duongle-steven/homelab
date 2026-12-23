@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/client-go/kubernetes"
@@ -33,6 +35,8 @@ func To(ctx context.Context, config *rest.Config, kube kubernetes.Interface, nam
 	if len(pods.Items) == 0 {
 		return "", nil, fmt.Errorf("no running pod behind service %s/%s", namespace, service)
 	}
+	// A ready one first: a pod on a node that just died still reads as Running
+	slices.SortStableFunc(pods.Items, func(a, b corev1.Pod) int { return unready(a) - unready(b) })
 	target := port
 	for _, p := range svc.Spec.Ports {
 		if int(p.Port) == port && p.TargetPort.IntValue() != 0 {
@@ -66,4 +70,14 @@ func To(ctx context.Context, config *rest.Config, kube kubernetes.Interface, nam
 		return "", nil, fmt.Errorf("port-forward to %s/%s: no local port", namespace, service)
 	}
 	return fmt.Sprintf("http://127.0.0.1:%d", ports[0].Local), func() { close(stop) }, nil
+}
+
+// unready is 0 for a pod that serves, 1 for one that does not or is going away
+func unready(pod corev1.Pod) int {
+	for _, c := range pod.Status.Conditions {
+		if c.Type == corev1.PodReady && c.Status == corev1.ConditionTrue && pod.DeletionTimestamp == nil {
+			return 0
+		}
+	}
+	return 1
 }
