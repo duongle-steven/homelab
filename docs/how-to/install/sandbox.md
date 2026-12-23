@@ -34,8 +34,7 @@ State stays on your machine (`.state/`).
 
 The node pulls images through pull-through caches, one per registry (docker.io, ghcr.io, quay.io, registry.k8s.io,
 code.forgejo.org). They run outside the cluster, so `just dev-clean` and `just dev-fresh` keep them and a rebuilt
-sandbox
-downloads only what changed. You need to do nothing for them:
+sandbox downloads only what changed. You need to do nothing for them:
 
 - **Before it builds a cluster**, `just dev` fills them one image at a time (`scripts/warm-image-cache`; `--list` prints
   the images). The node pulls dozens at once, and on a slow link a cache's own download then times out after 15 seconds
@@ -45,12 +44,15 @@ downloads only what changed. You need to do nothing for them:
 - **What a cache does not have or cannot fetch**, and any other registry's images, the node pulls directly.
 - **GitHub Actions** runs without them (`HOMELAB_SANDBOX_CACHE=0`): each runner starts empty.
 
-To empty one, delete it with its volume; the next `just dev` makes it again:
+To empty one, delete it with its volume:
 
 ```sh
-k3d registry delete homelab-cache-docker-io
+docker rm -f k3d-homelab-cache-docker-io
 docker volume rm homelab-cache-docker-io
 ```
+
+The next time the cluster is created (`just dev-fresh`) makes it again. A new registry version or config
+(`infra/_modules/k3d/cache.yml`) reaches the caches then too, on the same volumes.
 
 !!! note
 

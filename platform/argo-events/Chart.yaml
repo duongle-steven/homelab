@@ -3,7 +3,7 @@ name: argo-events
 version: 0.0.0
 dependencies:
   - name: argo-events
-    version: 2.5.0
+    version: 2.5.1
     repository: https://argoproj.github.io/argo-helm
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:

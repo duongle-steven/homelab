@@ -1,0 +1,23 @@
+# The image caches' registry config (cache.sh copies it in): the image's own without storage.cache. Its in-memory blob
+# descriptors outlive the files: when a layer two images share expires with the first, the second is still found in
+# memory and answered with 200 and no body, so containerd never falls back to the registry (2026-12-04 and 2026-12-20;
+# since 3.1.5 it is a 404). Without it the cache looks on disk and fetches the layer again.
+# proxy.remoteurl comes from REGISTRY_PROXY_REMOTEURL, which k3d sets
+version: 0.1
+log:
+  fields:
+    service: registry
+storage:
+  delete:
+    enabled: true
+  filesystem:
+    rootdirectory: /var/lib/registry
+  tag:
+    concurrencylimit: 5
+http:
+  addr: :5000
+health:
+  storagedriver:
+    enabled: true
+    interval: 10s
+    threshold: 3

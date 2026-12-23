@@ -157,6 +157,7 @@ func TestRenovateManagers(t *testing.T) {
 	assert.Contains(t, workflow, "actions/create-github-app-token")
 	assert.Contains(t, deps["infra/_modules/k3d/k3d.yaml"], "rancher/k3s", "the sandbox's k3s is not managed")
 	assert.Contains(t, deps["infra/_modules/k3d/main.tf"], "kubernetes-sigs/gateway-api", "the Gateway API CRDs are not managed")
+	assert.Contains(t, deps["infra/_modules/k3d/main.tf"], "docker.io/library/registry", "the image caches' registry is not managed")
 }
 
 // A Renovate pull request labelled sandbox runs it again when Renovate pushes to it (a rebase, a newer version), so

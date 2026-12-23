@@ -38,6 +38,12 @@ rook-ceph-cluster:
   monitoring:
     enabled: true
     createPrometheusRules: true
+    # It draws a line through two days of disk use: a deploy's new images, one step, made it fire for a day or more on
+    # a disk half empty (v0.11.0, v0.12.0). NodeFilesystemSpaceFillingUp (under 15% free and full within a day) and
+    # Ceph's own warning (30% free, CephMonDiskspaceLow) watch the same disks
+    prometheusRuleOverrides:
+      CephNodeDiskspaceWarning:
+        disabled: true
   cephClusterSpec:
     # CephX keys are AES256K only (CVE-2025-30156; Rook's cephx-key-rotation guide): Ceph v20 makes the daemons' keys
     # AES256K, the CSI clients' keys move to it (rotated once on an existing cluster; their kernel needs 7.0 or later:

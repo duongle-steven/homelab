@@ -82,6 +82,21 @@ deploy env $force="" $break_glass="" $skip_proof="" $version="":
     guard=(--commit "$deploy_commit" ${break_glass:+"--break-glass=$break_glass"} ${skip_proof:+"--skip-proof=$skip_proof"} ${version:+"--version=$version"})
     production=$([ "{{ env }}" = production ] && [ -z "$force" ] && echo 1 || true)
     if [ -n "$production" ]; then {{ lab }} infra forgejo verify "${guard[@]}"; fi
+    # The alerts that rolling the nodes causes are silent until the cluster has settled, or until this fails
+    # (docs/how-to/operate/alerts.md); without Alertmanager (a first install) the deploy goes on
+    if [ "{{ env }}" = production ]; then
+        unsilence() {
+            local status=$? now=
+            [ "$status" = 0 ] || now=--now
+            {{ lab }} cluster silence end --env production $now || echo "warning: the upgrade's silences were not ended: they end by themselves within the hour" >&2
+            exit "$status"
+        }
+        trap unsilence EXIT
+        # A signal is a failure (bash's own death by one shows the EXIT trap 0), and stops the deploy even while a
+        # command whose failure is only a warning runs
+        trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+        {{ lab }} cluster silence start --env production || echo "warning: Alertmanager did not answer: the upgrade's alerts will ring" >&2
+    fi
     (cd "infra/{{ env }}" && {{ terragrunt }} run --all apply --non-interactive -- -auto-approve)
     if [ -n "$production" ]; then
         {{ lab }} infra forgejo sync

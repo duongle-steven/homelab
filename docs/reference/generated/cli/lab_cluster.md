@@ -16,6 +16,7 @@ Manage the nodes' k3s cluster: enrollment and access
 * [lab cluster enroll](lab_cluster_enroll.md)	 - Join installed servers to the configured k3s cluster
 * [lab cluster kubeconfig](lab_cluster_kubeconfig.md)	 - Export authenticated kubeconfig for the control-plane VIP
 * [lab cluster shutdown](lab_cluster_shutdown.md)	 - Stop the cluster in order and power its nodes off
+* [lab cluster silence](lab_cluster_silence.md)	 - Silence the alerts an upgrade causes while it runs
 * [lab cluster startup](lab_cluster_startup.md)	 - Undo lab cluster shutdown and wait for it
 * [lab cluster upgrade](lab_cluster_upgrade.md)	 - Rebuild the installed nodes from the node flake, one at a time
 

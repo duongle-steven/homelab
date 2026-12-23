@@ -136,7 +136,7 @@ in
     RequiresMountsFor = "/var/lib/rancher/k3s";
   };
 
-  # The API server's audit policy, shared with the k3d sandbox (step 15c): Alloy sends the log to Loki
+  # The API server's audit policy, shared with the k3d sandbox (step 15c): the OpenTelemetry agent sends the log to Loki
   environment.etc."rancher/k3s/audit-policy.yaml".source = ../audit-policy.yaml;
   # The API server reads it only at start: a new policy restarts k3s at the switch (lab cluster upgrade drains first)
   systemd.services.k3s.restartTriggers = [
