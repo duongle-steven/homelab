@@ -292,6 +292,15 @@
       "Rotation",
       "Smoke"
     ],
+    "cli/internal/portforward/**": [
+      "BackupRestore",
+      "ForgejoArgoCDSyncs",
+      "ForgejoDeploy",
+      "GatewayForgejoSSH",
+      "Rotation",
+      "SSOForgejo",
+      "Smoke"
+    ],
     "system/loki/**": [
       "LogsEvents",
       "LogsGrafanaDataSource",

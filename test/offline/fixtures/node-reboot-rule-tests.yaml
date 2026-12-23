@@ -1,0 +1,69 @@
+# promtool test rules for system/monitoring-system's node-reboot rule (TestNodeRebootRuleUnits); time() counts from 0,
+# so a boot time in seconds is a moment of the test
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # At 60 minutes homelab-1 restarts by itself and homelab-2 after a drain (cordoned from 55 to 62 minutes); homelab-3
+  # has been up for days
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x800'
+      - series: 'node_uname_info{instance="n2:9100", nodename="homelab-2"}'
+        values: '1x800'
+      - series: 'node_uname_info{instance="n3:9100", nodename="homelab-3"}'
+        values: '1x800'
+      - series: 'node_boot_time_seconds{instance="n1:9100"}'
+        values: '-400000x59 3600x740'
+      - series: 'node_boot_time_seconds{instance="n2:9100"}'
+        values: '-400000x59 3600x740'
+      - series: 'node_boot_time_seconds{instance="n3:9100"}'
+        values: '-400000x800'
+      - series: 'kube_node_spec_unschedulable{node="homelab-1"}'
+        values: '0x800'
+      - series: 'kube_node_spec_unschedulable{node="homelab-2"}'
+        values: '0x54 1x7 0x740'
+      - series: 'kube_node_spec_unschedulable{node="homelab-3"}'
+        values: '0x800'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: NodeRebootedUnexpectedly
+      - eval_time: 65m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
+      # Nine hours later: past the night's mute
+      - eval_time: 10h
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
+      - eval_time: 12h
+        alertname: NodeRebootedUnexpectedly
+  # homelab-1 restarts at 60 minutes and again at 71 (2026-12-14's two, eleven minutes apart): an alert each
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x200'
+      - series: 'node_boot_time_seconds{instance="n1:9100"}'
+        values: '-400000x59 3600x10 4260x130'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
+      - eval_time: 75m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts:
+          - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}
+          - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:11"}
+  # Started again after lab cluster shutdown: its marker is still there
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x60'
+      - series: 'node_boot_time_seconds{instance="n1:9100"}'
+        values: '0x60'
+      - series: 'kube_configmap_created{namespace="kube-system", configmap="cluster-shutdown"}'
+        values: '-30000x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: NodeRebootedUnexpectedly
+      - eval_time: 25m
+        alertname: NodeRebootedUnexpectedly
