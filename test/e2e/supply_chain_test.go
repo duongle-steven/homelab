@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/kube"
-	"github.com/duongle-steven/homelab/test/internal/registry"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -32,15 +31,6 @@ func cosign(ctx context.Context, env []string, stdin string, args ...string) str
 	out, err := cmd.CombinedOutput()
 	Expect(err).NotTo(HaveOccurred(), "cosign %s:\n%s", args[0], out)
 	return string(out)
-}
-
-// officialImage is a Docker Hub official image on a registry that serves this address now: Docker Hub, mirror.gcr.io and
-// Amazon's copy each refused GitHub's shared addresses once (14i, #311)
-func officialImage(ctx context.Context, image string) string {
-	GinkgoHelper()
-	reference, err := registry.Official(ctx, image)
-	Expect(err).NotTo(HaveOccurred())
-	return reference
 }
 
 // gatewayProxy is an HTTP CONNECT proxy on a local port for the suite's external tools: it sends the environment's
@@ -84,10 +74,8 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 		cosign(ctx, env, password, "login", registryHost, "-u", "ci", "--password-stdin")
 		repo := registryHost + "/supply-chain-test"
 		signed, unsigned := repo+":signed", repo+":unsigned"
-		// The runner copies it itself, outside the sandbox's caches. One platform; OCI images, the only kind zot takes by default (ghcr.io's
-		// containerd/busybox is Docker's format)
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", officialImage(ctx, "busybox:1.37.0"), signed)
-		cosign(ctx, env, "", "copy", "--force", "--allow-insecure-registry", "--platform", "linux/amd64", officialImage(ctx, "busybox:1.36.1"), unsigned)
+		pushEmptyImage(ctx, password, signed, "signed")
+		pushEmptyImage(ctx, password, unsigned, "unsigned")
 		cosign(ctx, env, "", "generate-key-pair", "--output-key-prefix", filepath.Join(dir, "cosign"))
 		// No transparency log: the policy below ignores it, and a throwaway key's entry in the public Rekor made the spec
 		// depend on sigstore.dev (its 500 failed release 3's sandbox)

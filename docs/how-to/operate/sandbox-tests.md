@@ -125,9 +125,10 @@ The suite's duration with one and three processes, measured on GitHub's runner:
 The shorter windows (`delivery-test`'s canary pauses and Warehouse, Policy's pause, the sandbox's analysis timings in
 `system/argo-rollouts/values-dev.yaml`) saved a few minutes (AppDelivery's abort spec 727 → 480 s, its unsigned spec 187 → 126 s), the processes the rest. Locally the
 default stays 1: three processes on the 12 GB sandbox were not measured over a whole suite (`HOMELAB_E2E_PROCS=3 just
-dev --tests '<filter>'` for a smaller one). Images the runner itself copies (`cosign copy` in SupplyChain and
-AppDelivery) and the specs' old alpine come from `public.ecr.aws`, or from Docker Hub while Amazon refuses the runner
-(`test/internal/registry`): each has refused GitHub's shared addresses (an anonymous limit, a data limit).
+dev --tests '<filter>'` for a smaller one). The images SupplyChain and AppDelivery only
+judge the signature of are made by the specs themselves (`pushEmptyImage`, no layers), and TrivyOperator's old alpine
+comes from `public.ecr.aws`, or from Docker Hub while Amazon refuses the runner (`test/internal/registry`): every outside
+registry has refused GitHub's shared addresses (an anonymous limit, a data limit), once two of them together.
 
 Each spec has its own timeout (`SpecTimeout`, sized from the measured durations), and Ginkgo prints a progress report
 for a spec still running after a minute, every 30 seconds; a filter that selects nothing fails (`--fail-on-empty`).
