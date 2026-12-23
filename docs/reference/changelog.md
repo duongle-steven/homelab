@@ -1,5 +1,9 @@
 # Changelog
 
+Since `v0.8.0` each release has its notes, with what to do by hand, on
+[GitHub](https://github.com/duongle-steven/homelab/releases) ([Releases](../how-to/operate/releases.md)); what
+production's deploys found is in [First deploy](first-deploy.md). Below is upstream's old changelog.
+
 ## v0.0.8
 
 Notable changes:

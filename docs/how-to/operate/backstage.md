@@ -45,7 +45,9 @@ threat model's G7).
 A template's registration lives only in Backstage's database (`backstage-db`, never backed up). After a restore or a
 lost database, the generated catalog comes back by itself but repositories the template made do not: register each
 again (**Create** → **Register Existing Component**, its `catalog-info.yaml` on Forgejo). A lost volume does not heal a
-one-instance CloudNativePG cluster: `kubectl -n backstage delete cluster backstage-db`, and Argo CD recreates it.
+one-instance CloudNativePG cluster: `kubectl -n backstage delete cluster backstage-db`, and Argo CD recreates it. Its
+one instance has no PodDisruptionBudget (`enablePDB: false`), which would block every drain: while its node is upgraded,
+Backstage is down until the database starts on another one.
 
 ### Production's first deploy
 

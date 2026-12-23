@@ -1,6 +1,6 @@
 # First deploy (12b-3b)
 
-The record of production's first deploy: what ran, when, what it found and what fixed it
+The record of production's first deploys, and what later releases found: what ran, when, what it found and what fixed it
 (`docs/superpowers/specs/2026-12-05-first-production-deploy-design.md`). Production is in its test level: no real data,
 wiped and reinstalled freely.
 
@@ -156,6 +156,27 @@ same second; the run again passed with the same token.
 |---|---|---|---|
 | 28 | `ImageExposedSecret` for an app the sandbox never runs | its image carries upstream's self-signed TLS key for a port the app neither serves nor allows | accepted by path in `system/trivy-operator` with the reason (#191) |
 | 29 | A phone on the tailnet reached the router (through DERP) but no LAN page loaded | Tailscale chose legacy iptables, which the nodes' kernel lacks: its router config failed and the subnet routes had no SNAT, so the Gateway's replies left by the node's default route; `TailnetRouter` checked only the login and the routes | live: Application `tailscale`'s auto-sync off and `TS_DEBUG_FIREWALL_MODE=nftables` set on the Deployment; the phone then opened Argo CD and Glance; release 6: the same setting in `apps/tailscale.yaml` (#192), `TailnetRouter` failing on Tailscale's firewall health warning, then auto-sync back on |
+
+## v0.11.0 (2026-12-20)
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 30 | The nodes' upgrade stopped: Ceph was `HEALTH_WARN` (`MON_DISK_LOW`) | the kubelet kept unused images until 85% of the disk, Ceph's monitors warn at 70% | the kubelet's limits are 60% and 50% (#296) |
+| 31 | The drain of a node never ended | CloudNativePG gives a one-instance cluster a PodDisruptionBudget that allows no eviction | `enablePDB: false` on `backstage-db` (#296) |
+| 32 | The blog's rollout aborted (`RolloutAborted`) | `static-site-responds` refused the "coming soon" page, so a bump of its server could never release | it accepts the page while the placeholder's own image runs (#296) |
+| 33 | `RenovateStale`, the `renovate-watch` Jobs failing | the pinned lab image was older than the command the Job runs | the image that has it (#294) |
+| 34 | The CI's EventSource and Sensor in a crash loop | Argo Events made them before the EventBus had its TLS status, and does not look again | restart its controller ([In-cluster CI](../how-to/operate/in-cluster-ci.md)) |
+
+## v0.12.0 (2026-12-22)
+
+19 minutes, no drain blocked; every Application healthy on the release, 14 of 14 production specs passed. The
+database's budget (31) was patched by hand before it, the blog's rollout retried after.
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 35 | About ten alerts rang during the deploy, with nothing wrong | a drained node takes its Ceph daemons, its etcd member and an Alertmanager with it | the deploy silences them (#302) |
+| 36 | `CephNodeDiskspaceWarning` for a day after it | the rule draws a line through two days, and a deploy's images are one step | the rule is off (#302) |
+| 37 | `ImageScanMissing` for Kanidm | one pull from Docker Hub failed, and the Trivy Operator did not try again | the annotation in [Supply chain](../how-to/operate/supply-chain.md) queues the scan |
 
 ## Next (as of 2026-12-12)
 

@@ -82,6 +82,14 @@ interface (Wi-Fi works). Two things differ from a Linux machine on the LAN:
 - Broadcasts sent from WSL without a source address may leave by another interface (Docker's bridges): `nixie` binds its
   own (`--address`, `HOMELAB_PXE_ADDRESS`), and the specs' Wake-on-LAN binds the workstation's LAN address.
 
+## Disks
+
+Each node has one disk, which the images, the logs, etcd and Ceph's monitors share. The kubelet removes unused images
+from 60% of it used down to 50% (`infra/_modules/metal/flake/profiles/k3s-server.nix`), earlier than its default of
+85%: Ceph warns from 70% (`MON_DISK_LOW`), and an upgrade of the nodes waits for a healthy Ceph, so a node full of old
+images stops a deploy. A deploy adds the new release's images before the old ones go: a step of 5 to 20 points is
+normal.
+
 ## Patches
 
 The nodes' packages come from the flake's lock. Renovate opens a pull request bumping it every week, and a release

@@ -3,7 +3,9 @@
 Renovate runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
 GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox. A run starts:
 
-- at 23:17, 02:17 and 05:17 in the homelab's time zone (the cron is UTC, `17 16,19,22 * * *`);
+- at 23:17, 02:17 and 05:17 in the homelab's time zone (the cron is UTC, `17 16,19,22 * * *`), at the
+  earliest: GitHub starts scheduled runs late when it is busy and drops some. In the five nights from 2026-12-18, 8 of
+  15 ran, between 02:50 and 09:30;
 - by hand: `gh workflow run renovate.yaml`;
 - when someone with write access ticks a box in the Dependency Dashboard (an issue): a major to work on, a rate-limited
   group, the nodes' lock early. Renovate's own edits of the dashboard start nothing.
@@ -131,7 +133,7 @@ major stays alone, the safe default for a data migration or a rewrite (`TestReno
 opens only once its box is ticked in the Dependency Dashboard (it needs work by hand, and nothing merges
 automatically), labelled `major` but not `sandbox`: its basic checks list what breaks, and after reading its changelog
 and fixing it, run `just dev` and add `sandbox` only for what the local sandbox cannot prove. Each pull request runs a GitHub Actions sandbox (its `sandbox` label, about an hour), so
-Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17), opens at most one pull request a run
+Renovate runs three times a night, three hours apart (23:17, 02:17 and 05:17, when GitHub starts them on time), opens at most one pull request a run
 (`prHourlyLimit: 1`) and keeps at most three open (`prConcurrentLimit: 3`): its sandboxes run at night, and together
 only when a run updates several open branches (a new release of each within three hours, rare). Under the limit the
 nodes' lock goes first, then the groups (`prPriority`); a major
