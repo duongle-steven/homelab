@@ -77,7 +77,7 @@ TechDocs builds this repository's MkDocs site on first view, inside Backstage's 
 
 ## The image
 
-Backstage's app is `backstage/` (Backstage 1.56, made by `@backstage/create-app`). The sandbox builds it from the
+Backstage's app is `backstage/` (Backstage 1.58, made by `@backstage/create-app`). The sandbox builds it from the
 checkout (`scripts/build-backstage-image`, run by every `just dev`); production runs
 the image `.github/workflows/backstage-image.yaml` builds from `master`, signed keyless with its SBOM attested, which
 Kyverno's `verify-backstage-image` refuses any other. Its digest is pinned in `platform/backstage/values.yaml`: to
