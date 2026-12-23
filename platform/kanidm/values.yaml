@@ -6,6 +6,9 @@ kaniop:
 # The apps' icons for Kanidm's application list (templates/icons.yaml), from icons/ (lab catalog generate)
 icons:
   image: docker.io/joseluisq/static-web-server:2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
+# kaniop starts only once the mesh has this namespace's pods (templates/wait-for-mesh.yaml)
+waitForMesh:
+  image: docker.io/library/busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 kanidm:
   # Host label: Kanidm serves auth.<global.baseDomain>
   host: auth
