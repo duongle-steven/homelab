@@ -115,6 +115,7 @@ nav:
     - apps/actual-budget.md
     - apps/paperless.md
     - apps/opencloud.md
+    - apps/media.md
     - apps/small-tools.md
   - Use the tools:
     - tools/index.md
