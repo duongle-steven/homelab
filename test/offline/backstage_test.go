@@ -54,9 +54,9 @@ func TestBackstageRender(t *testing.T) {
 		// locations already exists" at every start), and never one with a recorded migration
 		assert.Contains(t, renderVelero(t, chart, env, init+` | .args[0]`), "IF NOT recorded AND s <> 'public' THEN EXECUTE format('DROP SCHEMA %I CASCADE', s)", "env %q", env)
 
-		// The kubelet leaves a slow first start its time to migrate; the chart's own probe path stays
+		// No liveness check until the migrations are done: readiness answers 503 until every plugin has started
 		probe := `select(.kind == "Deployment" and .metadata.name == "backstage") | .spec.template.spec.containers[0].startupProbe`
-		assert.Equal(t, "60 /.backstage/health/v1/liveness", renderVelero(t, chart, env, probe+` | (.failureThreshold | tostring) + " " + .httpGet.path`), "env %q", env)
+		assert.Equal(t, "60 /.backstage/health/v1/readiness 7007", renderVelero(t, chart, env, probe+` | (.failureThreshold | tostring) + " " + .httpGet.path + " " + (.httpGet.port | tostring)`), "env %q", env)
 	}
 
 	env := func(e, name string) string {
