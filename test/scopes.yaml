@@ -82,6 +82,9 @@ skip:
   - cli/internal/cli/cloudflare*.go
   # Writes only docs pages: its tests and the basic check docs-generated prove it
   - cli/internal/docsgen/**
+  # Only production's deploy runs it, no spec (its tests hold it against a stub of Alertmanager's API)
+  - cli/internal/silence/**
+  - cli/internal/cli/cluster_silence.go
 # The fixed set: environments (where a spec may run), alone (runs by itself after the others, Serial), and one family per
 # spec (its old test name's prefix) with extras where a group names one spec or a family reaches across (a spec carries
 # them only on its top-level container; `just cli check` fails on a label outside this list or one no spec carries)
@@ -360,6 +363,9 @@ groups:
   # The catalog changes what rotates: Rotation, alone after the suite
   - paths: [cli/internal/rotate/**, cli/internal/cli/secrets*.go]
     tests: rotation
+  # How lab reaches OpenBao (rotation, Forgejo's sync) and the backup's S3 server from the workstation
+  - paths: [cli/internal/portforward/**]
+    tests: backup-restore || rotation || forgejo
   - paths: [system/loki/**]
     tests: logs
   - paths: [system/opentelemetry/**, system/tempo/**, test/e2e/traces_test.go]
