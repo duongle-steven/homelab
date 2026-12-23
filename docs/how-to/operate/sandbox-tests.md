@@ -103,9 +103,19 @@ timeout names its own spec (`--tests 'logs || node-restart'` runs `logs`, then `
 ### Parallel processes
 
 The main run spreads its specs over Ginkgo processes: `just test e2e --procs N` (default 1), which `just dev` takes from
-`HOMELAB_E2E_PROCS` (default 1); GitHub Actions' sandbox sets 3. The setup (the Forgejo sync, Backstage's token, the
-test accounts' passkeys) runs once, on the first process, before any spec. Specs that disturb the others (they cut
-Loki, delete OpenBao's or Alertmanager's pods, make Kyverno's admission unreachable, restart Backstage) are `Serial`:
+`HOMELAB_E2E_PROCS` (default 1); GitHub Actions' sandbox sets 3. The setup runs once, on the first process, before
+any spec:
+
+1. `lab infra forgejo sync`, tried again for up to 15 minutes: while everything starts, Forgejo loses its database for
+   a moment now and then.
+2. A wait until Argo CD and the mesh have settled, then until kaniop has finished every OAuth2 client (at most 10
+   minutes): Argo CD calls the apps Healthy before that, and their first sign-ins would answer "Access Denied".
+3. In a parallel run, the test accounts' passkeys. Then Backstage gets its Forgejo token.
+
+Past a wait's limit the specs run anyway, each failing on its own; only a sync that kept failing stops the suite.
+
+Specs that disturb the others (they cut Loki, delete OpenBao's or Alertmanager's pods, make Kyverno's admission
+unreachable, restart Backstage) are `Serial`:
 Ginkgo runs them after the parallel ones, one at a time; `TestE2EAloneIsSerial` keeps the list
 (`test/offline/e2e_serial_test.go`, each with its reason), and an `alone` spec is always `Serial` too.
 

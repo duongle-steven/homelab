@@ -90,5 +90,7 @@ Uploads are not checked for viruses yet.
 - **OCR** reads Vietnamese first, then English (`PAPERLESS_OCR_LANGUAGE: vie+eng`). The Vietnamese model comes from the
   signed image `homelab-tessdata-vie` ([supply chain](../how-to/operate/supply-chain.md)), copied beside the image's own
   models at every start. For documents added before it, use **Actions → Reprocess**.
+- Papers waiting to be read are queued in the pod's Redis, which keeps nothing on disk: after a restart of paperless,
+  upload again what had not been added yet. Papers already added are safe.
 - Uploading by email is off: the cluster reaches no mail server.
 - Backup class manual: hourly copies for two days, off-site only with `lab backup push`.

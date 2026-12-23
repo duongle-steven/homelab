@@ -141,3 +141,22 @@ How to use each app, for the people who use it: [Using the apps](../../apps/inde
     2. zot: delete their API keys (a key keeps the groups of its owner's last sign-in).
     3. Forgejo: disable the user (their access tokens and SSH keys keep working).
     4. OpenCloud: delete their account in its user management once their files are no longer needed.
+
+## Everyone gets "Access Denied"
+
+One person refused is a missing group. Everyone refused, admins included, is a group or a client that kaniop did not
+finish. This lists them, and prints nothing when all is well (a group's `PosixInitialized` is always false here):
+
+```sh
+kubectl get kanidmgroups,kanidmoauth2clients -A -o json | jq -r '.items[]
+  | [.status.conditions[]? | select(.type != "PosixInitialized") | .status] as $done
+  | select($done == [] or any($done[]; . != "True"))
+  | "\(.kind) \(.metadata.namespace)/\(.metadata.name)"'
+```
+
+On a cluster just built, give it ten minutes. Past that, restart kaniop, which starts over on every resource
+([why it gets stuck](../../explanation/identity.md#one-identity-provider)):
+
+```sh
+kubectl -n kanidm rollout restart deployment/kanidm-kaniop
+```
