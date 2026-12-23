@@ -102,8 +102,8 @@ resource "terraform_data" "cluster" {
       set -eu
       [ -s "${local.manifest}" ] || curl -fsSL -o "${local.manifest}" \
         https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml
-      # The caches outlive the cluster: never deleted here (docker volume rm <name> empties one); a new image or config
-      # replaces the container on the same volume
+      # The caches outlive the cluster: never deleted here (docs/how-to/install/sandbox.md empties one); a new image or
+      # config replaces the container on the same volume
 %{for host, name in local.cache_names~}
       sh "${path.module}/cache.sh" "${name}" "${var.caches[host].remote}" "${var.caches[host].port}" "${local.cache_image}"
 %{endfor~}
