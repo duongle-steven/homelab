@@ -16,7 +16,10 @@ backstage:
       rollingUpdate: null
     # A pod killed while migrating (its database restarting under it, a power cut) leaves knex's migration lock taken,
     # and every later start fails with MigrationLocked. Recreate makes this pod the only one, so a lock it finds is
-    # stale: release it in every plugin's schema before the backend starts
+    # stale: release it in every plugin's schema before the backend starts. knex commits a plugin's first migration
+    # before it records it, so a pod cut between the two leaves tables no record names, and every later start fails with
+    # "relation already exists": a schema with no migration recorded never held data, so it is dropped and made again
+    # It runs only in a new pod: a container restarted in place needs its pod deleted (docs/how-to/operate/backstage.md)
     initContainers:
       - name: release-migration-locks
         # As database.image (TestBackstageRender)
@@ -25,9 +28,11 @@ backstage:
         args:
           - |
             for i in $(seq 60); do
-              psql "$DATABASE_URI" -v ON_ERROR_STOP=1 -qc "DO \$\$ DECLARE s text; BEGIN
+              psql "$DATABASE_URI" -v ON_ERROR_STOP=1 -qc "DO \$\$ DECLARE s text; recorded bool; BEGIN
                 FOR s IN SELECT table_schema FROM information_schema.tables WHERE table_name = 'knex_migrations_lock' LOOP
                   EXECUTE format('UPDATE %I.knex_migrations_lock SET is_locked = 0', s);
+                  EXECUTE format('SELECT EXISTS (SELECT FROM %I.knex_migrations)', s) INTO recorded;
+                  IF NOT recorded AND s <> 'public' THEN EXECUTE format('DROP SCHEMA %I CASCADE', s); END IF;
                 END LOOP; END \$\$;" && exit 0
               sleep 5
             done
@@ -43,6 +48,12 @@ backstage:
         resources:
           requests: {cpu: 10m, memory: 16Mi}
           limits: {memory: 64Mi}
+    # Ready only once every plugin has migrated and started; the chart asks for liveness, which answers before the
+    # migrations, so its liveness probe could kill the pod in the middle of one (above). Ten minutes instead of 30 s
+    startupProbe:
+      failureThreshold: 60
+      httpGet:
+        path: /.backstage/health/v1/readiness
     command: [node, --require, ./instrumentation.js, packages/backend]
     args: [--config, app-config.yaml, --config, app-config.production.yaml]
     podSecurityContext:

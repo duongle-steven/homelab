@@ -208,9 +208,15 @@ func syncForgejo(ctx SpecContext) {
 		if resp, err := insecureClient.Do(req); err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
-				lab(ctx, "infra", "forgejo", "sync", "--env", labEnv)
-				refreshExternalSecrets(ctx)
-				return
+				// A Forgejo that answers can still lose its database for a moment while the node starts everything
+				// (#312's sandbox: one 500 failed the whole suite). sync is safe to run again
+				err := InterceptGomegaFailure(func() { lab(ctx, "infra", "forgejo", "sync", "--env", labEnv) })
+				if err == nil {
+					refreshExternalSecrets(ctx)
+					return
+				}
+				GinkgoWriter.Printf("lab infra forgejo sync failed, trying again: %v\n", err)
+				Expect(time.Now().Before(deadline)).To(BeTrue(), "lab infra forgejo sync kept failing: %v", err)
 			}
 		}
 		if time.Now().After(deadline) {
