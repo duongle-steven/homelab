@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": "22 || 24"
+    "node": "^24.15.0 || ^26.13.0"
   },
   "scripts": {
     "start": "backstage-cli repo start",
@@ -35,9 +35,9 @@
     "plugins/*"
   ],
   "devDependencies": {
-    "@backstage/cli": "^0.36.7",
-    "@backstage/cli-defaults": "^0.1.7",
-    "@backstage/e2e-test-utils": "^0.1.2",
+    "@backstage/cli": "^0.37.0",
+    "@backstage/cli-defaults": "^0.1.9",
+    "@backstage/e2e-test-utils": "^0.1.3",
     "@jest/environment-jsdom-abstract": "^30.5.0",
     "@playwright/test": "^1.32.3",
     "@types/jest": "^30.0.0",
@@ -45,7 +45,7 @@
     "jsdom": "^27.1.0",
     "node-gyp": "^13.0.0",
     "prettier": "^3.0.0",
-    "typescript": "~5.8.0"
+    "typescript": "~5.9.0"
   },
   "resolutions": {
     "@yarnpkg/core": "4.9.1",
