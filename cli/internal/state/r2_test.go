@@ -8,8 +8,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	cloudflare "github.com/cloudflare/cloudflare-go"
 )
 
 type r2Response struct {
@@ -17,7 +15,7 @@ type r2Response struct {
 	status int
 }
 
-func r2TestAPI(t *testing.T, responses ...r2Response) *cloudflare.API {
+func r2TestAPI(t *testing.T, responses ...r2Response) *Cloudflare {
 	t.Helper()
 	var mu sync.Mutex
 	requests := 0
@@ -64,12 +62,7 @@ func r2TestAPI(t *testing.T, responses ...r2Response) *cloudflare.API {
 			t.Errorf("requests = %d, want %d", requests, len(responses))
 		}
 	})
-	api, err := cloudflare.NewWithAPIToken("test-token", cloudflare.HTTPClient(server.Client()), cloudflare.UsingRetryPolicy(0, 0, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	api.BaseURL = server.URL
-	return api
+	return &Cloudflare{Token: "test-token", BaseURL: server.URL, Client: server.Client()}
 }
 
 func checkR2Request(t *testing.T, r *http.Request) {

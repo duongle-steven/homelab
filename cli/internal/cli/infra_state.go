@@ -8,7 +8,6 @@ import (
 	"os"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go"
 	"github.com/duongle-steven/homelab/cli/internal/state"
 	"github.com/spf13/cobra"
 )
@@ -41,11 +40,7 @@ func newInfraStateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			api, err := cloudflare.NewWithAPIToken(token)
-			if err != nil {
-				return err
-			}
-			if err := state.EnsureR2Bucket(ctx, api, accountID, bucket); err != nil {
+			if err := state.EnsureR2Bucket(ctx, state.NewCloudflare(token), accountID, bucket); err != nil {
 				return err
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "State bucket %s is ready.\n", bucket)
@@ -67,11 +62,7 @@ func newInfraStateCmd() *cobra.Command {
 					if err != nil {
 						return state.R2Credentials{}, err
 					}
-					api, err := cloudflare.NewWithAPIToken(token)
-					if err != nil {
-						return state.R2Credentials{}, err
-					}
-					return state.CreateR2Credentials(ctx, api, http.DefaultClient, accountID, bucket)
+					return state.CreateR2Credentials(ctx, state.NewCloudflare(token), http.DefaultClient, accountID, bucket)
 				}
 			}
 			var result state.R2Credentials

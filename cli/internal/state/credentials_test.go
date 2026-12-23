@@ -9,11 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	cloudflare "github.com/cloudflare/cloudflare-go"
 )
 
-func credentialsTestAPI(t *testing.T, handler http.HandlerFunc) *cloudflare.API {
+func credentialsTestAPI(t *testing.T, handler http.HandlerFunc) *Cloudflare {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer oauth-test-token" {
@@ -23,12 +21,7 @@ func credentialsTestAPI(t *testing.T, handler http.HandlerFunc) *cloudflare.API 
 		handler(w, r)
 	}))
 	t.Cleanup(server.Close)
-	api, err := cloudflare.NewWithAPIToken("oauth-test-token", cloudflare.HTTPClient(server.Client()), cloudflare.UsingRetryPolicy(0, 0, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	api.BaseURL = server.URL
-	return api
+	return &Cloudflare{Token: "oauth-test-token", BaseURL: server.URL, Client: server.Client()}
 }
 
 func TestCreateR2Credentials(t *testing.T) {
@@ -42,7 +35,7 @@ func TestCreateR2Credentials(t *testing.T) {
 		case r.Method == http.MethodGet:
 			writeCredentialsResponse(t, w, `{"success":true,"result":[]}`)
 		case r.Method == http.MethodPost:
-			var token cloudflare.APIToken
+			var token apiToken
 			if err := json.NewDecoder(r.Body).Decode(&token); err != nil {
 				t.Fatal(err)
 			}
@@ -78,13 +71,13 @@ func TestCreateR2Credentials(t *testing.T) {
 func TestCredentialsOnlyPruneExpiredTokensForThisBucket(t *testing.T) {
 	expired := time.Now().Add(-time.Hour)
 	active := time.Now().Add(time.Hour)
-	owned := cloudflare.APIToken{
+	owned := apiToken{
 		ID: "expired-owned", Name: "terraform-tfstate-test", ExpiresOn: &expired,
-		Policies: []cloudflare.APITokenPolicies{{Effect: "allow", Resources: map[string]interface{}{"com.cloudflare.edge.r2.bucket.test-account_default_tfstate-test": "*"}, PermissionGroups: []cloudflare.APITokenPermissionGroups{{ID: "object-write"}}}},
+		Policies: []apiTokenPolicy{{Effect: "allow", Resources: map[string]any{"com.cloudflare.edge.r2.bucket.test-account_default_tfstate-test": "*"}, PermissionGroups: []apiPermissionGroup{{ID: "object-write"}}}},
 	}
-	tokens := make([]cloudflare.APIToken, 50)
+	tokens := make([]apiToken, 50)
 	for i := range tokens {
-		tokens[i] = cloudflare.APIToken{ID: fmt.Sprintf("unrelated-%d", i), Name: "some-other-tool", ExpiresOn: &expired}
+		tokens[i] = apiToken{ID: fmt.Sprintf("unrelated-%d", i), Name: "some-other-tool", ExpiresOn: &expired}
 	}
 	tokens[0] = owned
 	tokens[1] = owned
@@ -136,7 +129,7 @@ func TestCredentialsMissingPermissionDoesNotMint(t *testing.T) {
 	}
 }
 
-func checkCredentialGrant(t *testing.T, token cloudflare.APIToken, earliest time.Time) {
+func checkCredentialGrant(t *testing.T, token apiToken, earliest time.Time) {
 	t.Helper()
 	if token.Name != "terraform-tfstate-test" || token.ExpiresOn == nil || token.ExpiresOn.Before(earliest.Add(59*time.Minute)) || token.ExpiresOn.After(time.Now().Add(time.Hour)) {
 		t.Fatalf("unexpected token lifetime or name: %+v", token)

@@ -545,7 +545,7 @@ func TestRenovateGroupsMajors(t *testing.T) {
 		// Alone: a data migration, a chart's own breaking changes, an API rewrite, the nodes' NixOS
 		{update{"platform/cloudnative-pg/values.yaml", "helm-values", "ghcr.io/cloudnative-pg/postgresql", "major"}, ""},
 		{update{"system/loki/Chart.yaml", "helmv3", "loki", "major"}, ""},
-		{update{"cli/go.mod", "gomod", "github.com/cloudflare/cloudflare-go", "major"}, ""},
+		{update{"cli/go.mod", "gomod", "github.com/bmatcuk/doublestar/v4", "major"}, ""},
 		{update{"infra/_modules/metal/flake/flake.nix", "nix", "nixpkgs", "major"}, ""},
 	}
 	var updates []update
