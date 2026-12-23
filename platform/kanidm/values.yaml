@@ -6,6 +6,184 @@ kaniop:
 # The apps' icons for Kanidm's application list (templates/icons.yaml), from icons/ (lab catalog generate)
 icons:
   image: docker.io/joseluisq/static-web-server:2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
+# kaniop starts only once the mesh has this namespace's pods (templates/wait-for-mesh.yaml)
+waitForMesh:
+  image: docker.io/library/busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+           
+Manifests: 
+  Name:        docker.io/library/busybox:1.37.0@sha256:aa0fa572d0630601cc88d8f42cd617c4703cef2448bef4a1dbfdcd7c64c39e8a
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+  Annotations: 
+    org.opencontainers.image.version:         1.37.0-glibc
+    com.docker.official-images.bashbrew.arch: amd64
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        8767d2837db77ae4e6a3444c3e4bf5c7f240b753
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:654ad50454db97ca4b5bba314365ecc6b83a91f27007b8f25080ce13022d7fa7
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: amd64
+    vnd.docker.reference.digest:              sha256:aa0fa572d0630601cc88d8f42cd617c4703cef2448bef4a1dbfdcd7c64c39e8a
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:9ee23d715cf568c384d85b02c0f34103a74a21cb13f6f0c88244b76f191477fb
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm/v5
+  Annotations: 
+    org.opencontainers.image.revision:        759a995e479e7b8bfd0c4155443f91b4deb7ee95
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+    com.docker.official-images.bashbrew.arch: arm32v5
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:aee4f8b4be8533bdb33747f0c7c0568ebdd012655232ad9db2cf73310985400f
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:                attestation-manifest
+    com.docker.official-images.bashbrew.arch: arm32v5
+    vnd.docker.reference.digest:              sha256:9ee23d715cf568c384d85b02c0f34103a74a21cb13f6f0c88244b76f191477fb
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:c7b92c0ca9e836ba1ef35cf627df6a7e098482146b43ce54b4786b17c8f56ca8
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm/v6
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: arm32v6
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        e06d00f2f83eb01ba1b0eee26970243f80889307
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-musl
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:d61849a69f8765969a0ba964166b8f0d9dc3f01e59f67b42b0649a42988150c1
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm/v7
+  Annotations: 
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        7c4f0c66732d8741bbd2a0e3fe68b24eff17867c
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+    com.docker.official-images.bashbrew.arch: arm32v7
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:c6601f81ed650fa70c3a3ab1f38c279873e8e01802c53b41370c9f0f579c3ad9
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: arm32v7
+    vnd.docker.reference.digest:              sha256:d61849a69f8765969a0ba964166b8f0d9dc3f01e59f67b42b0649a42988150c1
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:049bef498eca568213ceea298e0548f7c0fdf95aa5fd4e5e69688b8fc4b723a4
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64/v8
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: arm64v8
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        fe3cdfb17e118bd901c26be42e44f4d59762dcef
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:a538404da3726aa948201eef461a5340e7ecced7c08ba7563f10170e2acb77d4
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: arm64v8
+    vnd.docker.reference.digest:              sha256:049bef498eca568213ceea298e0548f7c0fdf95aa5fd4e5e69688b8fc4b723a4
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:e4676ae60a07288e93ed7a4d2569efe70db6de43eb61931c985d8e298afee651
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/386
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: i386
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        fa5c81a537ad13a664c211511c5cb7629efeec82
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:bf80ce0cebec2864e2ed058b83473e4af5d11d9ec10a3627c32deeac6c7db2bd
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: i386
+    vnd.docker.reference.digest:              sha256:e4676ae60a07288e93ed7a4d2569efe70db6de43eb61931c985d8e298afee651
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:f4b187b51cbcab1ac878fd578dec50b4e740c0a5115e23261ec51a51c3c5a81b
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/ppc64le
+  Annotations: 
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+    com.docker.official-images.bashbrew.arch: ppc64le
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        5cdb6385b1c4510a6d2450b29fce495b6ba1bcd4
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:c34739ad39128d475225bd0096c29ba4fffd1581aed4e786b53c623b6bd4b29e
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: ppc64le
+    vnd.docker.reference.digest:              sha256:f4b187b51cbcab1ac878fd578dec50b4e740c0a5115e23261ec51a51c3c5a81b
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:20e13d74b8d3ac54115dde5f34ce4df01bf15b268c3fa24f60664f0abdc98688
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/riscv64
+  Annotations: 
+    org.opencontainers.image.revision:        6cfd37926f21c6aab62861d803f1523a686a5490
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+    com.docker.official-images.bashbrew.arch: riscv64
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:61e35e80b6abdbb3fb7a13804ecf837ff20cce1b52191c81d1849011498c8448
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: riscv64
+    vnd.docker.reference.digest:              sha256:20e13d74b8d3ac54115dde5f34ce4df01bf15b268c3fa24f60664f0abdc98688
+    vnd.docker.reference.type:                attestation-manifest
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:f22f4c7706f870887cdf33cafe9ee7cd30b80545d59c4a72b69f6d6cb7cc9176
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/s390x
+  Annotations: 
+    com.docker.official-images.bashbrew.arch: s390x
+    org.opencontainers.image.base.name:       scratch
+    org.opencontainers.image.created:         2026-12-09T00:04:10Z
+    org.opencontainers.image.revision:        0748dd93d6f4633713c4ee13c1291efbbdc5b907
+    org.opencontainers.image.source:          https://github.com/docker-library/busybox.git
+    org.opencontainers.image.url:             https://hub.docker.com/_/busybox
+    org.opencontainers.image.version:         1.37.0-glibc
+               
+  Name:        docker.io/library/busybox:1.37.0@sha256:0cbb3a8b69d796607de61181a619efcae72d7fd05c42499492c796e3ee024e82
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:                attestation-manifest
+    com.docker.official-images.bashbrew.arch: s390x
+    vnd.docker.reference.digest:              sha256:f22f4c7706f870887cdf33cafe9ee7cd30b80545d59c4a72b69f6d6cb7cc9176
 kanidm:
   # Host label: Kanidm serves auth.<global.baseDomain>
   host: auth

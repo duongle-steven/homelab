@@ -1,0 +1,54 @@
+{{- /*
+On a fresh cluster this chart once deployed before Istio: istio-cni then took kaniop's running pod into the mesh, the
+answers to the API requests in flight were lost, and kaniop waits for an answer without a timeout (kube-rs sets none).
+Whatever it was reconciling stayed stuck until a restart: the Kanidm itself, or the group homelab-admins, without which
+no client gets its scope map and people are refused ("Access Denied").
+
+So before each sync a pod waits until ztunnel serves it (port 15008 in the pod's own network namespace, opened once the
+pod is in the mesh). Pods created after that are in the mesh from their start. After ten minutes the sync goes on all
+the same: a broken mesh must not keep a fix to Kanidm out.
+*/ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: wait-for-mesh
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: wait-for-mesh
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: wait
+          image: {{ .Values.waitForMesh.image }}
+          command: [sh, -c]
+          args:
+            - |
+              i=0
+              until nc -z -w 2 127.0.0.1 15008; do
+                i=$((i + 1))
+                if [ "$i" -ge 300 ]; then echo "not in the mesh after 10 minutes: going on without it"; exit 0; fi
+                sleep 2
+              done
+              echo "in the mesh"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {memory: 32Mi}
