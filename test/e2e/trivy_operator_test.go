@@ -49,12 +49,11 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			}
 		}
 
-		// alpine 3.14.0: four CRITICAL CVEs with a fix (CVE-2021-36159, CVE-2021-3711). From Amazon's copy of Docker Hub's
-		// official images: the node and the scan both pull it, and Docker Hub's anonymous limit is shared by GitHub's runners
+		// alpine 3.14.0: four CRITICAL CVEs with a fix (CVE-2021-36159, CVE-2021-3711). The node and the scan both pull it
 		namespace := fmt.Sprint("trivy-test-", time.Now().Unix())
 		Expect(kube.CreateNamespace(ctx, namespace)).To(Succeed())
 		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, namespace)).To(Succeed()) }, NodeTimeout(5*time.Minute))
-		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old-alpine", "--image=public.ecr.aws/docker/library/alpine:3.14.0", "--restart=Never"}, restrictedRun("old-alpine")...), "--", "sleep", "3600")...)
+		out, err := kube.Kubectl(ctx, namespace, append(append([]string{"run", "old-alpine", "--image=" + officialImage(ctx, "alpine:3.14.0"), "--restart=Never"}, restrictedRun("old-alpine")...), "--", "sleep", "3600")...)
 		Expect(err).NotTo(HaveOccurred(), out)
 		// The alerts' own expressions, as deployed
 		get := func(args ...string) string {
