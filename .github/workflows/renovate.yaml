@@ -90,7 +90,7 @@ jobs:
       - uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a  # v48.0.4
         with:
           configurationFile: .github/renovate-global.json5
-          renovate-version: 45.49.6
+          renovate-version: 45.49.12
           token: ${{ steps.token.outputs.token }}
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
