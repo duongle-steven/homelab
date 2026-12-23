@@ -86,7 +86,7 @@ locals {
     configs = { (var.registry) = { tls = { insecure_skip_verify = true } } }
   })
   registries_file = "${var.manifest_dir}/registries.yaml"
-  cache_image     = "docker.io/library/registry:3.1.2"
+  cache_image     = "docker.io/library/registry:3.1.5"
   config          = abspath("${path.module}/k3d.yaml")
   manifest        = "${var.manifest_dir}/gateway-api-${var.gateway_api_version}.yaml"
   node            = "k3d-${var.name}-server-0"
@@ -102,10 +102,10 @@ resource "terraform_data" "cluster" {
       set -eu
       [ -s "${local.manifest}" ] || curl -fsSL -o "${local.manifest}" \
         https://github.com/kubernetes-sigs/gateway-api/releases/download/${var.gateway_api_version}/standard-install.yaml
-      # The caches outlive the cluster: created once, never deleted here (k3d registry delete <name> empties one)
+      # The caches outlive the cluster: never deleted here (docs/how-to/install/sandbox.md empties one); a new image or
+      # config replaces the container on the same volume
 %{for host, name in local.cache_names~}
-      k3d registry list ${name} >/dev/null 2>&1 || k3d registry create ${name} --image ${local.cache_image} \
-        --proxy-remote-url ${var.caches[host].remote} --volume ${name}:/var/lib/registry --port 127.0.0.1:${var.caches[host].port} --no-help
+      sh "${path.module}/cache.sh" "${name}" "${var.caches[host].remote}" "${var.caches[host].port}" "${local.cache_image}"
 %{endfor~}
       echo '${base64encode(local.registries)}' | base64 -d > "${local.registries_file}"
       k3d cluster list ${var.name} >/dev/null 2>&1 || k3d cluster create --config "${local.config}" \
