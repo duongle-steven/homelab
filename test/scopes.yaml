@@ -24,6 +24,8 @@ skip:
   - scripts/render-all
   # Run by Renovate on its branches (test/offline/renovate_test.go, trivy_operator_test.go)
   - scripts/renovate-post-upgrade
+  # Run by hand on Renovate's opentofu branch (test/offline/provider_locks_test.go checks what it writes)
+  - scripts/lock-providers
   - scripts/trivy-config-hash
   # just dev's check for a stopped sandbox (test/offline/preflight_test.go)
   - scripts/sandbox-stopped
