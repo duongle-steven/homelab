@@ -3,6 +3,8 @@
 # keyless, its SBOM attested; Kyverno's verify-backstage-image checks both)
 
 # Every dependency, the types, the frontend and the backend's bundle
+# This image has no compiler: a package that brings its own binaries but that Yarn would compile anyway is turned off in
+# package.json's dependenciesMeta (better-sqlite3, for the tests only)
 FROM node:24.22.3-trixie-slim AS build
 WORKDIR /app
 COPY . .

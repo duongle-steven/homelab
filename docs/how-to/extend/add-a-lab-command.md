@@ -14,6 +14,9 @@ point is a `just` recipe, and glue (call a tool, format its output) is a script 
 - **The logic:** its own package, `cli/internal/<name>/`, which knows nothing of cobra: the tests call it directly.
   Reuse what exists: `scope.Root()` finds the repository, `env` reads `config.json`, `workload` and `portforward`
   reach the cluster through client-go.
+- **A call to an outside API:** a small client on Go's standard library when `lab` needs only a few calls, as
+  `cli/internal/state/cloudflare.go` (retries on 429, 5xx and a lost connection, no token in an error). Cloudflare's
+  SDK v7 took longer to build than all of `lab`, and the first state credential after a fresh clone waited for it.
 - **The tests:** beside the code, `<file>_test.go`, plain `testing` (no assertion library in `cli/`). A command that
   talks to a cluster takes a client-go `kubernetes.Interface` so a test passes a fake.
 
