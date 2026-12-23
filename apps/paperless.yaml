@@ -46,8 +46,13 @@ controllers:
         image:
           repository: docker.io/library/redis
           tag: 8.12.2
-        # Runs with no capability (main keeps the defaults under its exception)
+        # No snapshots: the queue is gone with the container anyway, and one that fails makes Redis refuse every write
+        args: ["--save", ""]
+        # The image's user redis, with no capability (main keeps the defaults under its exception)
         securityContext:
+          runAsNonRoot: true
+          runAsUser: 999
+          runAsGroup: 999
           capabilities:
             drop: [ALL]
     # Tesseract's models: the image's own plus the Vietnamese one from the image volume tessdata (below), copied into
