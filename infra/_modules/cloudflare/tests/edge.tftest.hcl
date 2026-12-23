@@ -2,7 +2,7 @@
 mock_provider "cloudflare" {
   override_data {
     target = data.cloudflare_accounts.this
-    values = { result = [{ id = "account", name = "account", type = "standard", created_on = "2026-01-01T00:00:00Z", managed_by = null, settings = null }] }
+    values = { result = [{ id = "account", name = "account", type = "standard", created_on = "2026-01-01T00:00:00Z", legacy_flags = null, managed_by = null, settings = null }] }
   }
   override_data {
     target = data.cloudflare_zone.zone
