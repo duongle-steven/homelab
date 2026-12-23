@@ -101,7 +101,8 @@ Why: [Backstage as the portal](../reference/decisions/backstage-portal.md).
 
 ## Dependency updates
 
-Renovate runs from a GitHub Actions workflow three times a night (23:17, 02:17, 05:17), by hand, and when a box in its
+Renovate runs from a GitHub Actions workflow up to three times a night (set for 23:17, 02:17 and 05:17; GitHub often starts
+them hours late), by hand, and when a box in its
 Dependency Dashboard is ticked, as our own GitHub App, and opens pull requests into `master`; the cluster only watches
 that it runs (`RenovateStale`).
 Minors and patches come grouped by area; majors, the sandbox's k3s and the nodes' packages each get their

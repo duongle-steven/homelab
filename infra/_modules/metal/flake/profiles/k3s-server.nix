@@ -136,7 +136,7 @@ in
     RequiresMountsFor = "/var/lib/rancher/k3s";
   };
 
-  # The API server's audit policy, shared with the k3d sandbox (step 15c): Alloy sends the log to Loki
+  # The API server's audit policy, shared with the k3d sandbox (step 15c): the OpenTelemetry agent sends the log to Loki
   environment.etc."rancher/k3s/audit-policy.yaml".source = ../audit-policy.yaml;
   # The API server reads it only at start: a new policy restarts k3s at the switch (lab cluster upgrade drains first)
   systemd.services.k3s.restartTriggers = [
@@ -154,7 +154,7 @@ in
   };
   systemd.tmpfiles.rules = [
     "d /var/log/kubernetes/audit 0700 root root -"
-    # Woodpecker's Buildah steps' Localhost seccomp profile (step 15h, ../seccomp/README.md), shared with the k3d
+    # The in-cluster CI's build pod's Localhost seccomp profile (step 15h, ../seccomp/README.md), shared with the k3d
     # sandbox; the kubelet reads it at each container start
     "d /var/lib/kubelet/seccomp/homelab 0755 root root -"
     "L+ /var/lib/kubelet/seccomp/homelab/buildah.json - - - - ${../seccomp/buildah.json}"
@@ -208,7 +208,7 @@ in
       "--kube-apiserver-arg=audit-log-truncate-enabled=true"
       "--kube-apiserver-arg=audit-log-truncate-max-event-size=102400"
       # kube-bench's 1.2.30, 4.2.13 and 4.2.14 (docs/how-to/operate/cluster-scan.md): the same on k3d. A pod naming no
-      # seccomp profile gets RuntimeDefault; Woodpecker's Buildah steps get homelab/buildah.json (tmpfiles above)
+      # seccomp profile gets RuntimeDefault; the in-cluster CI's build pod gets homelab/buildah.json (tmpfiles above)
       "--kube-apiserver-arg=service-account-extend-token-expiration=false"
       "--kubelet-arg=pod-max-pids=4096"
       "--kubelet-arg=seccomp-default=true"

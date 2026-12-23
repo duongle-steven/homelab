@@ -21,19 +21,27 @@ Deployment, StatefulSet, DaemonSet, ReplicaSet, Job or CronJob is accepted, and 
 (the controllers are judged before merge by the `policy` check, and in the background reports). This keeps Argo CD's
 syncs and the CronJobs' runs going while Kyverno is down.
 
-Kyverno **fails closed**: while no admission replica answers (a crash, out of memory, a lost node, the network),
-every new pod, and every change to a pod's spec, is refused (a change to its metadata alone, such as a finalizer or a
-label, goes through), except in `kube-system`,
-`kyverno`, `rook-ceph` and `istio-system`, which Kyverno, DNS, Ceph and the mesh need to start without it (Pod
-Security Admission still applies there). Pods that already run keep running, and a node's restart reuses them without
-admission. Production runs three admission replicas, one per node, with a PodDisruptionBudget, so a drain or a lost
-node never stops admission; the sandbox runs one. A Kyverno **stopped gracefully** (scaled to zero) removes its own webhook configurations instead, so admission is open until it starts again and puts them
-back: never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
-(`docs/how-to/operate/security-logs.md`). **Deleting** Kyverno (its Application, or its namespace) is not a graceful
-stop: its webhook configurations, which it made itself and Argo CD does not track, stay behind and refuse every pod
-outside those four namespaces until Kyverno is back (seen on the sandbox, 2026-12-01, which now keeps Kyverno in its
-core). Then, with the admin kubeconfig and only while Kyverno is really gone:
-`kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno`.
+Kyverno **fails closed**: while no admission replica answers (a crash, out of memory, a lost node, the network), every
+new pod and every change to a pod's spec is refused.
+
+- **Still allowed:** a change to a pod's metadata alone (a finalizer, a label), and everything in `kube-system`,
+  `kyverno`, `rook-ceph` and `istio-system`, which Kyverno, DNS, Ceph and the mesh need to start without it (Pod Security
+  Admission still applies there). Pods that already run keep running, and a node's restart reuses them.
+- **Replicas:** production runs three, one per node, with a PodDisruptionBudget, so a drain or a lost node never stops
+  admission; the sandbox runs one.
+
+Two ways of taking Kyverno away do the opposite of each other:
+
+- **Stopped gracefully** (scaled to zero), it removes its own webhook configurations: admission is **open** until it
+  starts again. Never scale it to zero to unblock something, and treat a scale-down nobody announced as a security event
+  (`docs/how-to/operate/security-logs.md`).
+- **Deleted** (its Application or its namespace), it leaves them behind, since it made them itself and Argo CD does not
+  track them: every pod outside those four namespaces is **refused** until Kyverno is back. With the admin kubeconfig,
+  and only while Kyverno is really gone:
+
+    ```sh
+    kubectl delete validatingwebhookconfigurations,mutatingwebhookconfigurations -l webhook.kyverno.io/managed-by=kyverno
+    ```
 
 - **`KyvernoAdmissionUnavailable`** (critical, at night too): no admission replica is available for 2 minutes. Check
   `kubectl -n kyverno get pods`; new pods start by themselves once one is ready.
@@ -113,9 +121,13 @@ kubectl -n <namespace> get policyreports -o yaml  # each result: fail, error or 
 Every `PolicyException` carries `argocd.argoproj.io/sync-wave` below its workloads' (`"-1"` where they sit at the
 default `0`), and `scripts/ci-check policy` refuses one that does not. Argo CD applies the kinds it does not know last
 within a wave, so without the wave a pod was admitted before the exception that excuses it and kept a `fail` until the
-next background scan. Kyverno does not judge again what it has already reported when an exception is created: a new
+next background scan.
+
+Kyverno does not judge again what it has already reported when an exception is created: a new
 exception for a running workload clears its `fail` only at the next background scan (every hour in production, every
-6 hours in the sandbox) or when the pod is recreated. k3s's own pods in `kube-system` (CoreDNS, metrics-server,
+6 hours in the sandbox) or when the pod is recreated.
+
+k3s's own pods in `kube-system` (CoreDNS, metrics-server,
 kube-vip, the sandbox's ServiceLB) have exceptions in `system/kyverno` (`kubeSystemExceptions`), applied after
 Kyverno's own workloads, since Kyverno's exception webhook fails closed and Kyverno must be able to sync itself: on a
 fresh cluster they report until that first scan, so `TestPolicy` leaves `kube-system` out.

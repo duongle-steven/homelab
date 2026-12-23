@@ -95,6 +95,19 @@ The alerts that rolling the nodes causes are silenced until the cluster has sett
 `--break-glass <reason>` (GitHub down) takes a tag already fetched: the local tag at HEAD, the order against Forgejo,
 no GitHub check.
 
+### What can stop the nodes' upgrade
+
+The deploy drains and upgrades the nodes **before** Argo CD syncs the release, so the drain meets what runs now:
+
+- A pod its PodDisruptionBudget does not let go stops the drain after 10 minutes, and the node is uncordoned. A
+  one-instance CloudNativePG cluster has such a budget unless it sets `enablePDB: false` (`backstage-db` does): set it on
+  every new one.
+- Ceph must be `HEALTH_OK` before each node: `kubectl -n rook-ceph get cephcluster` says why it is not.
+- A fix in the release for either is not there yet: patch the running object by hand first, with the same change as the
+  commit, and say so in its `Upgrade:` footer.
+
+Fix the cause and run the same command again: a node already upgraded is skipped.
+
 ## The release App
 
 A GitHub App of its own, `duongle-lab-release`, holds the only right to create `v*` tags (the ruleset

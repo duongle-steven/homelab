@@ -6,15 +6,22 @@ sign in, what your group may do in it, and the usual tasks step by step.
 
 Household members only need [Use the apps](../apps/index.md).
 
-- [Argo CD](argocd.md): what runs, and whether it matches git
-- [Grafana](grafana.md): metrics, logs and traces
-- [Kiali](kiali.md): the mesh's graph and Istio's configuration
-- [Forgejo](forgejo.md): the homelab's git server
-- [zot](zot.md): the container registry
-- [Argo Workflows](argo-workflows.md): the in-cluster CI's runs
-- [Kargo](kargo.md): our apps' versions on their way to production
-- [Backstage](backstage.md): the catalog, the docs and the repository template
-- [OpenBao](openbao.md): the secrets
+## Which tool for what
+
+| I want to… | Tool |
+|---|---|
+| see what runs, and why a change did not arrive | [Argo CD](argocd.md) |
+| read an app's log, see CPU and memory, or what is alerting | [Grafana](grafana.md) |
+| find out why one service cannot reach another | [Kiali](kiali.md) |
+| see the code production runs, or push to one of our own repositories | [Forgejo](forgejo.md) |
+| know why a build failed | [Argo Workflows](argo-workflows.md) |
+| see which version of our own app is live, or go back to an earlier one | [Kargo](kargo.md) |
+| look at an image, or get an API key to pull one | [zot](zot.md) |
+| find what a component is, its pods and its docs, or start a new repository | [Backstage](backstage.md) |
+| read or set a secret | [OpenBao](openbao.md) |
+
+**Something is broken and you do not know where to start?** Argo CD first: is the app **Healthy** and **Synced**? Then
+its log in Grafana. Then **When it breaks** on the tool's page here.
 
 ## Signing in
 
