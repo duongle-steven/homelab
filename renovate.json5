@@ -66,6 +66,13 @@
       datasourceTemplate: 'github-releases',
     },
     {
+      // The sandbox's image caches
+      customType: 'regex',
+      managerFilePatterns: ['/^infra/_modules/k3d/main\\.tf$/'],
+      matchStrings: ['cache_image\\s+= "(?<depName>docker\\.io/library/registry):(?<currentValue>[^"]+)"'],
+      datasourceTemplate: 'docker',
+    },
+    {
       // Renovate's own version, which its workflow runs (the github-actions manager reads the action, not this input)
       customType: 'regex',
       managerFilePatterns: ['/^\\.github/workflows/renovate\\.yaml$/'],
