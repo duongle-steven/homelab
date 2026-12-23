@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/argocd"
+	"github.com/duongle-steven/homelab/test/internal/identity"
 	"github.com/duongle-steven/homelab/test/internal/kube"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -35,10 +36,40 @@ var _ = BeforeEach(func(ctx SpecContext) {
 // replaces the account's credential and rewrites the shared Secret identity-test-credentials)
 var _ = SynchronizedBeforeSuite(func(ctx SpecContext) []byte {
 	settle(ctx)
+	waitForClients(ctx)
 	enrolTestAccounts(ctx)
 	freshBackstage(ctx)
 	return nil
 }, func(SpecContext, []byte) {}, NodeTimeout(45*time.Minute))
+
+// waitForClients waits, at most 10 minutes, until kaniop has finished every OAuth2 client, its scope map included: Argo CD
+// reports the apps Healthy before that, and their first sign-ins would be refused. Past the limit the specs run anyway,
+// each failing on its own
+func waitForClients(ctx SpecContext) {
+	if suiteEnv() != "dev" {
+		return
+	}
+	deadline := time.Now().Add(10 * time.Minute)
+	for {
+		out, err := kube.Kubectl(ctx, "", "get", "kanidmoauth2clients.kaniop.rs", "--all-namespaces", "-o", "json")
+		var pending []string
+		if err == nil {
+			pending, err = identity.PendingClients([]byte(out))
+		}
+		if err == nil && len(pending) == 0 {
+			return
+		}
+		if err != nil {
+			pending = []string{err.Error()}
+		}
+		if time.Now().After(deadline) {
+			GinkgoWriter.Printf("Kanidm's clients are not all ready after 10 minutes, running the specs anyway: %s\n", strings.Join(pending, ", "))
+			return
+		}
+		sleep(ctx, 5*time.Second)
+		Expect(ctx.Err()).NotTo(HaveOccurred())
+	}
+}
 
 // enrolTestAccounts enrols every test account in a parallel sandbox run once Kanidm's smoke client exists (one process
 // needs no head start). A failure here fails no spec: each identity spec enrols its account itself if it is still
