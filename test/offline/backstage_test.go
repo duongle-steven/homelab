@@ -50,6 +50,13 @@ func TestBackstageRender(t *testing.T) {
 		init := `select(.kind == "Deployment" and .metadata.name == "backstage") | .spec.template.spec.initContainers[] | select(.name == "release-migration-locks")`
 		assert.Equal(t, renderVelero(t, chart, env, db+` | .imageName`), renderVelero(t, chart, env, init+` | .image`), "env %q", env)
 		assert.Equal(t, "backstage-db-app", renderVelero(t, chart, env, init+` | .env[] | select(.name == "DATABASE_URI") | .valueFrom.secretKeyRef.name`), "env %q", env)
+		// It also drops a schema whose first migration was cut before knex recorded it (#311's sandbox: "relation
+		// locations already exists" at every start), and never one with a recorded migration
+		assert.Contains(t, renderVelero(t, chart, env, init+` | .args[0]`), "IF NOT recorded AND s <> 'public' THEN EXECUTE format('DROP SCHEMA %I CASCADE', s)", "env %q", env)
+
+		// The kubelet leaves a slow first start its time to migrate; the chart's own probe path stays
+		probe := `select(.kind == "Deployment" and .metadata.name == "backstage") | .spec.template.spec.containers[0].startupProbe`
+		assert.Equal(t, "60 /.backstage/health/v1/liveness", renderVelero(t, chart, env, probe+` | (.failureThreshold | tostring) + " " + .httpGet.path`), "env %q", env)
 	}
 
 	env := func(e, name string) string {

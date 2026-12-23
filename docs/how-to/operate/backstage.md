@@ -49,6 +49,12 @@ one-instance CloudNativePG cluster: `kubectl -n backstage delete cluster backsta
 one instance has no PodDisruptionBudget (`enablePDB: false`), which would block every drain: while its node is upgraded,
 Backstage is down until the database starts on another one.
 
+A pod cut while it migrates its database can leave it broken (`Migration table is already locked`, or
+`relation … already exists` at every start). `kubectl -n backstage delete pod -l app.kubernetes.io/name=backstage`: a new
+pod's init container releases the locks and remakes a schema whose first migration was never recorded. A later
+migration cut the same way is not repaired: delete the cluster `backstage-db` as above, then register the
+repositories again.
+
 ### Production's first deploy
 
 Backstage reads its Forgejo token only at start, and the token exists only once `lab infra forgejo sync` has run. After
