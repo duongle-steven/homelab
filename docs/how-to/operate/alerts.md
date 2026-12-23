@@ -120,8 +120,8 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
 
 `NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before (`lab cluster upgrade` does)
 and no `lab cluster shutdown` stopped it within the hour (after a longer one it fires once for every node: expected). It
-fires for ten hours, so a restart at night is still sent in the morning; another restart of the same node in that time
-sends nothing new, so count them with `journalctl --list-boots`.
+fires for ten hours, so a restart at night is still sent in the morning. Each restart is an alert of its own (its label
+`booted`, the boot's time in UTC): a node that keeps restarting keeps sending.
 
 1. Which nodes? All of them at the same minute is a power cut. One alone is its own power or hardware.
 2. How it ended: `journalctl -b -1 -e` on the node. A log that stops mid-work, with no `systemd-shutdown`, means the power

@@ -30,13 +30,29 @@ tests:
         alertname: NodeRebootedUnexpectedly
       - eval_time: 65m
         alertname: NodeRebootedUnexpectedly
-        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1}}]
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
       # Nine hours later: past the night's mute
       - eval_time: 10h
         alertname: NodeRebootedUnexpectedly
-        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1}}]
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
       - eval_time: 12h
         alertname: NodeRebootedUnexpectedly
+  # homelab-1 restarts at 60 minutes and again at 71 (2026-12-14's two, eleven minutes apart): an alert each
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x200'
+      - series: 'node_boot_time_seconds{instance="n1:9100"}'
+        values: '-400000x59 3600x10 4260x130'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
+      - eval_time: 75m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts:
+          - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}
+          - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:11"}
   # Started again after lab cluster shutdown: its marker is still there
   - interval: 1m
     input_series:

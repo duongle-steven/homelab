@@ -4,7 +4,8 @@
 # reboots it, so a node cordoned within the hour restarted on purpose; so did every node after lab cluster shutdown,
 # while its marker was seen within the hour (a longer shutdown alerts once when the nodes come back: the startup removes
 # the marker before Prometheus scrapes again). keep_firing_for outlasts the night's mute (23:45 to 08:45), or a restart
-# at night would be over before the morning and never sent
+# at night would be over before the morning and never sent. The boot's time (UTC) is a label, so a second restart in
+# those hours is an alert of its own and is sent too
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -17,7 +18,7 @@ spec:
         - alert: NodeRebootedUnexpectedly
           expr: |
             max by (nodename) (
-              (time() - node_boot_time_seconds < 1800) * on (instance) group_left (nodename) node_uname_info
+              round(node_boot_time_seconds > time() - 1800, 60) * on (instance) group_left (nodename) node_uname_info
             )
             unless on (nodename)
             label_replace(max by (node) (max_over_time(kube_node_spec_unschedulable[1h])) == 1, "nodename", "$1", "node", "(.+)")
@@ -26,10 +27,11 @@ spec:
           keep_firing_for: 10h
           labels:
             severity: warning
+            booted: '{{`{{ ($value | toTime).Format "2006-01-02 15:04" }}`}}'
           annotations:
             summary: A node restarted by itself
             description: >-
-              {{`{{ $labels.nodename }}`}} restarted without a drain. Every node at once is a power cut; one alone is its
+              {{`{{ $labels.nodename }}`}} restarted without a drain (up again {{`{{ $labels.booted }}`}} UTC). Every node at once is a power cut; one alone is its
               power (adapter, cable, socket) or its hardware. How it ended: journalctl -b -1 -e on the node
               (docs/how-to/operate/alerts.md).
 {{- end }}
