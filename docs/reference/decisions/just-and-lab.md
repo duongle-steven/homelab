@@ -27,7 +27,7 @@ needs.
 
 ## Consequences
 
-- `just` comes from the dev shell, pinned (`nix/just.nix`).
+- `just` comes from the dev shell, pinned by `flake.lock`.
 - Two places to look for a command's logic: the recipe, then `lab` if the recipe calls it.
 
 ## What would change it

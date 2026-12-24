@@ -3,9 +3,7 @@
 # environment's infra/<env>/cluster/config.json)
 {
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
-    # k3s 1.37, the sandbox's version: nixos-26.05 stops at 1.36
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -16,7 +14,6 @@
   outputs =
     {
       nixpkgs,
-      nixpkgs-unstable,
       disko,
       nixie,
       ...
@@ -25,7 +22,6 @@
       nixosConfigurations = import ./. {
         inherit
           nixpkgs
-          nixpkgs-unstable
           disko
           nixie
           ;

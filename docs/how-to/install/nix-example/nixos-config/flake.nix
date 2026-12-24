@@ -2,14 +2,14 @@
   description = "My NixOS machines";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixos-wsl = {
-      url = "github:nix-community/NixOS-WSL/2605.7.2";
+      url = "github:nix-community/NixOS-WSL/2611.7.3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # The same release as this flake's nixpkgs
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     home-config = {

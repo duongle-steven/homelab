@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  pkgsUnstable,
   hostConfig,
   k3s,
   network,
@@ -49,6 +48,8 @@ in
   };
 
   networking.firewall = {
+    # NixOS 26.11 made "loose" the default: a packet must still come in where its answer would go out
+    checkReversePath = "strict";
     # https://docs.k3s.io/installation/requirements#inbound-rules-for-k3s-nodes
     # Open to the whole LAN: the API (the workstation's kubectl; limited to it with G6) and the Gateway's VIP
     allowedTCPPorts = [
@@ -103,8 +104,8 @@ in
   # nftables mode istio-cni finds the kubelet by the comm of the process hosting it and accepts exactly "k3s", while k3s
   # installed on a host runs as "k3s-server" (its launcher executes <data-dir>/bin/k3s-server), so istio-cni crash-loops
   # on every node. It only reads that process's UID, so a process named k3s owned by root, like k3s, gives it the right
-  # one; this holds only because k3s runs rootful. Remove it once an Istio release matches k3s-server (tracked in
-  # docs/superpowers/deferred-minors.md until the upstream issue's number replaces it here). bash stays the
+  # one; this holds only because k3s runs rootful. Remove it once an Istio release matches k3s-server
+  # (istio/istio#63580, fixed by istio/istio#63581; docs/superpowers/deferred-minors.md). bash stays the
   # parent, waiting on a background sleep: a lone command would be exec'd and renamed, and a loop around a failing sleep
   # would spin; if sleep ends, so does the unit, and systemd starts it again after a pause
   systemd.services.k3s-name-for-istio =
@@ -163,7 +164,7 @@ in
   services.k3s = {
     enable = true;
     role = "server";
-    package = pkgsUnstable.k3s_1_37;
+    package = pkgs.k3s_1_37;
     # k3s's packaged Gateway API CRDs are an older release (disabled below): the latest from upstream instead
     manifests.gateway-api.source = pkgs.fetchurl {
       url = "https://github.com/kubernetes-sigs/gateway-api/releases/download/${gatewayAPI}/standard-install.yaml";

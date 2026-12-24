@@ -1,6 +1,5 @@
 {
   nixpkgs,
-  nixpkgs-unstable,
   disko,
   nixie,
   hosts ? { },
@@ -24,7 +23,6 @@
     system = "x86_64-linux";
     specialArgs = {
       inherit hostConfig;
-      pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
       network = cluster.network;
       # registry.<domain> on the LAN Gateway's VIP (profiles/network.nix)
       registry = {
@@ -38,7 +36,6 @@
       # staggers the weekly store check
       nixpkgsLastModified = {
         nixpkgs = nixpkgs.lastModified;
-        nixpkgs-unstable = nixpkgs-unstable.lastModified;
       };
       nodeIndex = nixpkgs.lib.lists.findFirstIndex (n: n == name) null (builtins.attrNames hosts);
       k3s = {

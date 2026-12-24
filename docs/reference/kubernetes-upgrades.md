@@ -14,8 +14,8 @@ sandbox, v1.37.2+k3s1 on the nodes, containerd v2.3.7-k3s1 in both).
 
 - **Istio supports it.** Istio 1.32 supports Kubernetes 1.33 to 1.37: a new minor needs the Istio release that lists
   it (`system/istio-system`), bumped first.
-- **nixpkgs packages it.** The nodes need `k3s_1_<minor>` on `nixos-unstable` (`nixos-26.05` stops at 1.36): change the
-  attribute in `profiles/k3s-server.nix` together with the image.
+- **nixpkgs packages it.** The nodes need `k3s_1_<minor>` in the release they run (`nixos-26.11` has 1.37), or from a
+  `nixos-unstable` input added to the nodes' flake until the next release has it: change the attribute in `profiles/k3s-server.nix` together with the image.
 - **The components allow it.** Read each one's support matrix at its pinned version: rook-ceph and the Ceph CSI
   drivers, kube-vip, Kyverno, CloudNativePG, Argo CD, cert-manager, External Secrets, Velero, the Trivy Operator.
   A component that does not list the minor is bumped first or holds the upgrade.
