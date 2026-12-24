@@ -58,6 +58,11 @@ var _ = Describe("RenovateWatch", Label("sandbox", "renovate"), func() {
 		logs, err := kube.Kubectl(ctx, "renovate", "logs", "job/"+job, "--tail=-1")
 		Expect(err).NotTo(HaveOccurred())
 		GinkgoWriter.Println(strings.TrimSpace(logs))
+		// The watch asks GitHub anonymously, 60 requests an hour per address, and GitHub's runners share theirs: an answer
+		// that the limit is used up says the pod reached GitHub, and nothing about the watch
+		if strings.Contains(logs, "403 Forbidden") && strings.Contains(logs, "API rate limit exceeded") {
+			Skip("GitHub's anonymous rate limit is used up for this address")
+		}
 		Expect(logs).To(MatchRegexp(`(?m)^workflow checks\.yaml: active, last success \S+`))
 	})
 })
