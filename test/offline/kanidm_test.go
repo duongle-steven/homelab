@@ -34,15 +34,3 @@ func TestKanidmGroupsRequirePasskeys(t *testing.T) {
 	// members replaces the whole membership: production's people are added by scripts/onboard-user
 	assert.Empty(t, renderKanidm(t, "", `select(.kind == "KanidmGroup" and .spec.members != null) | .metadata.name`))
 }
-
-// kaniop never times out a request, so one lost while istio-cni takes its running pod into the mesh leaves an object
-// stuck for good (a fresh sandbox without the group homelab-admins, 2026-12-23): it is created only after a pod of its
-// namespace is served by ztunnel
-func TestKaniopStartsInTheMesh(t *testing.T) {
-	for _, env := range []string{"", "dev"} {
-		hook := renderKanidm(t, env, `select(.kind == "Job" and .metadata.name == "wait-for-mesh") | .metadata.annotations["argocd.argoproj.io/hook"]`)
-		assert.Equal(t, "PreSync", hook, "env %q", env)
-		script := renderKanidm(t, env, `select(.kind == "Job" and .metadata.name == "wait-for-mesh") | .spec.template.spec.containers[0].args[0]`)
-		assert.Contains(t, script, "127.0.0.1 15008", "env %q", env)
-	}
-}

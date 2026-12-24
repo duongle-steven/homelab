@@ -15,11 +15,10 @@ with its own OAuth2 client. The kaniop operator manages Kanidm from git:
 
 Kanidm requires PKCE, so every client sends one.
 
-kaniop starts only once the mesh serves its namespace (`platform/kanidm`'s hook `wait-for-mesh`, before each sync, ten
-minutes at most). It waits for the API server's answers without a timeout, so one lost on the way, as when the mesh
-takes over a running pod, leaves that group or client stuck until kaniop restarts. A cut in the network of a running
-cluster can still do it: [User onboarding](../how-to/extend/onboard-a-user.md#everyone-gets-access-denied) says what to
-do.
+An API server's answer can be lost on the way, as when the mesh takes over a running pod on a fresh cluster. kaniop gives
+up on one after 60 seconds and tries again (since 0.27.1; before, that group or client stayed stuck until kaniop
+restarted). If one stays stuck all the same, [User
+onboarding](../how-to/extend/onboard-a-user.md#everyone-gets-access-denied) says what to do.
 
 People are not in git. An admin creates each one with `scripts/onboard-user`, as Kanidm's `idm_admin`. A production
 group declares no `members`, because a declared list would replace the whole membership at each reconcile.

@@ -25,6 +25,10 @@ trivy-operator:
     metricsVulnIdEnabled: true
     # One Trivy server keeps the vulnerability database; scan Jobs ask it
     builtInTrivyServer: true
+    # Below the number of workload kinds it watches (7), the operator can lose a workload: its controllers share a
+    # buffered channel for results, one takes another's, and that workload is not scanned until it changes
+    # (0.36.1 and 0.37.0; reproduced with its own code, never at the default 10). Rare, and ImageScanMissing tells
+    # after 6 hours; kept low because each scan Job costs memory (docs/how-to/operate/supply-chain.md)
     scanJobsConcurrentLimit: 3
   trivy:
     image:
