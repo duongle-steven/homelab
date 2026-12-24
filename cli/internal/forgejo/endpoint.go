@@ -22,7 +22,7 @@ type Endpoint struct {
 
 // ProductionEndpoint is Forgejo on the LAN Gateway, https://git.<domain>.
 func ProductionEndpoint(domain string) Endpoint {
-	return Endpoint{URL: "https://git." + domain, HTTP: &http.Client{Timeout: 30 * time.Second}}
+	return Endpoint{URL: "https://git." + domain, HTTP: newHTTP(http.DefaultTransport.(*http.Transport).Clone())}
 }
 
 // RepositoryURL is ops/homelab's clone URL.
@@ -60,7 +60,7 @@ func SandboxEndpoint(domain, node string, caPEM []byte) (Endpoint, func(), error
 	}
 	return Endpoint{
 		URL:  "https://" + host,
-		HTTP: &http.Client{Timeout: 30 * time.Second, Transport: transport},
+		HTTP: newHTTP(transport),
 		Git:  []string{"http.curloptResolve=" + host + ":443:" + node, "http.sslCAInfo=" + file.Name()},
 	}, cleanup, nil
 }
