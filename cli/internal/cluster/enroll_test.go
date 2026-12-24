@@ -18,6 +18,7 @@ type testServers struct {
 	starts      map[string]int
 	failStart   string
 	rotated     bool
+	readFails   int // this read of the initializer fails (0: none)
 	reads       int
 }
 
@@ -25,6 +26,9 @@ func (remote *testServers) checkHost(context.Context, host) error { return nil }
 
 func (remote *testServers) source(context.Context, host, netip.Addr) (credentials, error) {
 	remote.reads++
+	if remote.reads == remote.readFails {
+		return credentials{}, errors.New("apiserver not ready")
+	}
 	if remote.rotated && remote.reads > 1 {
 		return credentials{"replacement-secret", "different-cluster"}, nil
 	}
@@ -115,6 +119,18 @@ func TestEnrollmentRejectsChangedInitializer(t *testing.T) {
 	err := enroll(context.Background(), config{joiners: []host{{name: "joiner"}}}, remote, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "changed") || remote.nodes["joiner"].hasToken {
 		t.Fatalf("accepted changed initializer: %v", err)
+	}
+}
+
+// The initializer's API can be away for a moment between two joiners, right after an upgrade rebooted a node: enroll waits
+// for it as it does at the start
+func TestEnrollmentWaitsForTheInitializerBetweenJoins(t *testing.T) {
+	remote := &testServers{credentials: credentials{"secret", "cluster"}, nodes: map[string]snapshot{"joiner": {}}, starts: make(map[string]int), readFails: 2}
+	if err := enroll(t.Context(), config{joiners: []host{{name: "joiner"}}}, remote, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if remote.starts["joiner"] != 1 {
+		t.Fatalf("starts = %v, want the joiner started once", remote.starts)
 	}
 }
 
