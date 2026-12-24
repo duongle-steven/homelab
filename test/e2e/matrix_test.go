@@ -54,15 +54,15 @@ var _ = Describe("Matrix", Label("sandbox", "matrix"), func() {
 		kanidmLogin(browser, account, credentials)
 		var token, location string
 		Eventually(browser, func() string {
-			if chromedp.Run(browser, chromedp.Location(&location)) != nil {
+			var err error
+			if location, err = chromedp.Run(browser, chromedp.Location()); err != nil {
 				return ""
 			}
 			acceptConsent(browser)
 			// tuwunel asks the person to confirm where the login goes (against phishing): click Continue, as they would
 			if u, err := url.Parse(location); err == nil && u.Host == matrixHost && strings.Contains(u.Path, "/sso/callback/") {
-				var found bool
-				_ = chromedp.Run(browser, chromedp.Evaluate(`(() => { const b = [...document.querySelectorAll("button, a, input[type=submit]")]
-					.find(e => (e.innerText || e.value || "").trim() === "Continue"); if (b) { b.click(); return true } return false })()`, &found))
+				_, _ = chromedp.Run(browser, chromedp.Evaluate[bool](`(() => { const b = [...document.querySelectorAll("button, a, input[type=submit]")]
+					.find(e => (e.innerText || e.value || "").trim() === "Continue"); if (b) { b.click(); return true } return false })()`))
 				return ""
 			}
 			if u, err := url.Parse(location); err == nil && u.Host == chatHost {
@@ -70,8 +70,7 @@ var _ = Describe("Matrix", Label("sandbox", "matrix"), func() {
 			}
 			return token
 		}).WithTimeout(60*time.Second).WithPolling(500*time.Millisecond).ShouldNot(BeEmpty(), func() string {
-			var text string
-			_ = chromedp.Run(browser, chromedp.Evaluate(`document.body ? document.body.innerText.slice(0, 600) : ""`, &text))
+			_, text := pageNow(browser)
 			return fmt.Sprintf("no loginToken back on %s; last at %s:\n%s", chatHost, location, text)
 		})
 
