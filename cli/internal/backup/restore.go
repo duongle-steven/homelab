@@ -32,6 +32,9 @@ const (
 	Local Source = "local"
 )
 
+// monitoring is Prometheus's namespace.
+const monitoring = "monitoring-system"
+
 // The other operators' resources a restore drives.
 var (
 	Applications    = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "applications"}
@@ -815,6 +818,14 @@ func (c *Client) refreshReaders(ctx context.Context) error {
 		namespaces = append(namespaces, ns)
 	}
 	sort.Strings(namespaces)
+	// Prometheus alone first: an app Argo Rollouts releases starts a release when it restarts, and its analysis aborts it
+	// (Degraded until someone retries) when Prometheus does not answer
+	if i := slices.Index(namespaces, monitoring); i >= 0 {
+		if err := c.restartAndWait(ctx, []string{monitoring}); err != nil {
+			return err
+		}
+		namespaces = slices.Delete(namespaces, i, i+1)
+	}
 	return c.restartAndWait(ctx, namespaces)
 }
 

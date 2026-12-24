@@ -90,7 +90,8 @@ After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kani
 3. Check what is there: `lab backup list`.
 4. Run `lab backup restore`. It takes the newest scheduled copy that completed before this cluster was created (or
    `--backup <name>`). It restores OpenBao first, from its raft snapshot, then every app with a daily volume, then each
-   manual app from its newest push. Finally it refreshes every ExternalSecret and restarts every reader.
+   manual app from its newest push. Finally it refreshes every ExternalSecret and restarts every reader, the
+   monitoring first: a release Argo Rollouts starts for a restarted app is aborted while Prometheus does not answer.
 5. Run `just infra deploy production` again. The restored Forgejo holds `ops/homelab` as it was at the backup, so Argo CD
    would otherwise run that older commit; this pushes `master` again.
 6. Check the data:
