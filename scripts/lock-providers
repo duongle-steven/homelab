@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Refreshes every OpenTofu unit's provider lock file (infra/<env>/<unit>/.terraform.lock.hcl) to the versions its module
+# pins, without touching any state: Renovate bumps only the module (test/offline/provider_locks_test.go checks both agree)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+work=$(mktemp -d)
+trap 'rm -rf "${work}"' EXIT
+for unit in infra/*/*/terragrunt.hcl; do
+    dir=$(dirname "${unit}")
+    [ -f "${dir}/.terraform.lock.hcl" ] || continue
+    module=$(sed -nE 's#.*find_in_parent_folders\("_modules"\)\}//([a-z0-9-]+)".*#\1#p' "${unit}" | head -1)
+    [ -n "${module}" ] || { echo "${unit}: no module source found" >&2; exit 1; }
+    # The whole modules directory: some call a module beside them
+    rm -rf "${work}/modules"
+    mkdir "${work}/modules"
+    git ls-files -z infra/_modules | grep -zE '\.tf$' | xargs -0 cp --parents -t "${work}/modules"
+    try="${work}/modules/infra/_modules/${module}"
+    cp "${dir}/.terraform.lock.hcl" "${try}/"
+    (cd "${try}" && tofu init -backend=false -input=false -upgrade >/dev/null)
+    cp "${try}/.terraform.lock.hcl" "${dir}/.terraform.lock.hcl"
+done
+git --no-pager diff --stat -- 'infra/*.terraform.lock.hcl'
