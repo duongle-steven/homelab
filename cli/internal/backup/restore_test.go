@@ -455,6 +455,30 @@ func TestRestoreClusterWaitsForRestartedReaders(t *testing.T) {
 	}
 }
 
+// Restarting an app Argo Rollouts releases starts a release, whose analysis asks Prometheus: with Prometheus restarted at
+// the same time, five refused queries aborted it and the Application stayed Degraded (2026-12-24)
+func TestRestoreClusterRestartsPrometheusFirst(t *testing.T) {
+	c, rec, _ := restoreFixture(t, externalSecret("ntfy", "ntfy-users"), externalSecret("monitoring-system", "alertmanager"))
+	ctx := context.Background()
+	replicas := appsv1.StatefulSetSpec{Replicas: ptr.To[int32](1)}
+	if _, err := c.Kube.AppsV1().StatefulSets("monitoring-system").Create(ctx, &appsv1.StatefulSet{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "monitoring-system", Name: "prometheus"}, Spec: replicas,
+	}, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	c.Wait = 100 * time.Millisecond
+	err := c.RestoreCluster(ctx, Plan{Run: daily, Apps: []string{"ntfy"}})
+	if err == nil || !strings.Contains(err.Error(), "monitoring-system/prometheus") {
+		t.Fatalf("err = %v, want a wait for Prometheus", err)
+	}
+	rec.indexAll(t, "patch statefulsets monitoring-system prometheus", "restartedAt")
+	for _, a := range rec.actions {
+		if strings.HasPrefix(a, "patch deployments ntfy ntfy") && strings.Contains(a, "restartedAt") {
+			t.Fatal("ntfy restarted before Prometheus was back")
+		}
+	}
+}
+
 // The same lag after one app's restore: its Application still says Healthy while the app's pod is not ready
 // (Forgejo's 503 right after lab backup restore forgejo)
 func TestRestoreAppWaitsForItsPods(t *testing.T) {
