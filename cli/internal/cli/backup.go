@@ -153,6 +153,9 @@ func newBackupCmd() *cobra.Command {
 				return err
 			}
 			ctx := cmd.Context()
+			if c.Wait, err = cmd.Flags().GetDuration("wait"); err != nil {
+				return err
+			}
 			name, _ := cmd.Flags().GetString("backup")
 			runs, err := c.Runs(ctx)
 			if err != nil {
@@ -223,6 +226,7 @@ func newBackupCmd() *cobra.Command {
 	restore.Flags().String("backup", "", "the off-site run to restore from (lab backup list)")
 	restore.Flags().String("from", "local", "one app: local (the hourly snapshots) or offsite")
 	restore.Flags().String("at", "", "one app, local: the newest snapshot at or before this time (RFC 3339; default now)")
+	restore.Flags().Duration("wait", 30*time.Minute, "how long one step may take, e.g. an app's pods ready")
 	group.AddCommand(restore)
 	group.AddCommand(&cobra.Command{
 		Use:   "disable",
