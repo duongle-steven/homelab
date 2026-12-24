@@ -76,8 +76,13 @@ func enroll(ctx context.Context, cfg config, remote servers, progress io.Writer)
 }
 
 func enrollJoiner(ctx context.Context, cfg config, remote servers, node host, source credentials, progress io.Writer) error {
-	current, err := remote.source(ctx, cfg.seed, cfg.vip)
-	if err != nil {
+	// Right after an upgrade's last reboot the API can be away for a moment
+	var current credentials
+	if err := wait(ctx, "the initializer before "+node.name, func() error {
+		var err error
+		current, err = remote.source(ctx, cfg.seed, cfg.vip)
+		return err
+	}); err != nil {
 		return err
 	}
 	if current != source {

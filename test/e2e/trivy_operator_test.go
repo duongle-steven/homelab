@@ -23,9 +23,11 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 				"-o", "jsonpath={.items[*].report.summary.criticalCount}")
 			return err == nil && strings.TrimSpace(out) != ""
 		}
-		// The operator sometimes drops a workload it lists at start (below): excalidraw touched once after 10
-		// minutes without a report (its ReplicaSets, which the operator scans), so the update event queues the scan (a just
-		// dev-fresh failed here on it, 14g)
+		// The operator sometimes drops a workload for good: its controllers (one per kind) share buffered channels for scan
+		// requests and results (pkg/vulnerabilityreport/controller/workload.go, 0.36.1 and 0.37.0), so one can take
+		// another's "done" instead of its own "over the limit, try again". An update event queues the workload again:
+		// every wait below touches what has had no report for 10 minutes, once. excalidraw: its ReplicaSets, which the
+		// operator scans (a just dev-fresh failed here on it, 14g)
 		firstWait, excalidrawTouched := time.Now(), false
 		Eventually(ctx, func() bool {
 			if reported("excalidraw") {
@@ -67,6 +69,7 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			return get("get", "prometheusrules.monitoring.coreos.com", "trivy-operator", "-o", `jsonpath={.spec.groups[0].rules[?(@.alert=="`+name+`")].expr}`)
 		}
 		fixed, unfixed := alert("ImageCriticalVulnerability"), alert("ImageCriticalVulnerabilityUnfixed")
+		alpineWait, alpineTouched := time.Now(), false
 		Eventually(ctx, func() bool {
 			found, err := prometheusQuery(ctx, fixed)
 			if err != nil {
@@ -75,6 +78,14 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			for _, m := range found {
 				if m["namespace"] == namespace {
 					return true
+				}
+			}
+			if !alpineTouched && time.Since(alpineWait) > 10*time.Minute && !reported(namespace) {
+				alpineTouched = true
+				GinkgoWriter.Printf("old-alpine has had no report for 10 minutes: touching it\n")
+				if out, err := kube.Kubectl(ctx, namespace, "annotate", "pod", "old-alpine",
+					fmt.Sprint("homelab/trivy-rescan=", time.Now().Unix()), "--overwrite"); err != nil {
+					GinkgoWriter.Printf("touching old-alpine failed: %v %s\n", err, out)
 				}
 			}
 			return false
@@ -86,7 +97,7 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 		})
 
 		// Every running workload scanned first: a clean baseline over half the workloads proves nothing.
-		// The operator sometimes drops a workload it lists at start, silently (ImageScanMissing fires for it in 6 hours):
+		// The operator sometimes drops a workload, silently (above; ImageScanMissing fires for it in 6 hours):
 		// one still unscanned after 10 minutes is touched once, and its update event queues its scan. So an operator that
 		// scans a workload only after an update passes here; production's alert still catches it
 		missing := alert("ImageScanMissing")
