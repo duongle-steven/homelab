@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
@@ -314,17 +315,35 @@ func newBrowser(ctx context.Context) (context.Context, func()) {
 	browserCtx, cancelBrowser := chromedp.NewContext(allocCtx)
 	browserCtx, cancelTimeout := context.WithTimeout(browserCtx, 3*time.Minute)
 	// Start the browser on the long-lived context; the first Run owns the browser's lifetime
-	Expect(chromedp.Run(browserCtx, network.Enable())).To(Succeed())
+	Expect(chromedp.Do(browserCtx, chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		_, err := cdp.Call(ctx, t, network.Enable, network.EnableParams{})
+		return err
+	}))).To(Succeed())
 	return browserCtx, func() { cancelTimeout(); cancelBrowser(); cancelAlloc() }
 }
 
+// pageText is the text the page shows, at most limit characters of it (0: all); empty while the page has no body
+func pageText(ctx context.Context, limit int) (string, error) {
+	expression := `document.body ? document.body.innerText : ""`
+	if limit > 0 {
+		expression = fmt.Sprintf(`document.body ? document.body.innerText.slice(0, %d) : ""`, limit)
+	}
+	return chromedp.Run(ctx, chromedp.Evaluate[string](expression))
+}
+
+// pageNow is the page's address and the start of its text, for a failure's message: whatever can be read
+func pageNow(ctx context.Context) (location, text string) {
+	location, _ = chromedp.Run(ctx, chromedp.Location())
+	text, _ = pageText(ctx, 500)
+	return location, text
+}
+
 // browserStep runs actions with a 30 s timeout and reports the page on failure.
-func browserStep(ctx context.Context, name, account string, actions ...chromedp.Action) {
+func browserStep(ctx context.Context, name, account string, actions ...chromedp.Action[chromedp.Void]) {
 	stepCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := chromedp.Run(stepCtx, actions...); err != nil {
-		var location, text string
-		_ = chromedp.Run(ctx, chromedp.Location(&location), chromedp.Evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`, &text))
+	if err := chromedp.Do(stepCtx, actions...); err != nil {
+		location, text := pageNow(ctx)
 		Expect(err).NotTo(HaveOccurred(), "login step %q for %s at %s:\n%s", name, account, location, text)
 	}
 }
@@ -332,10 +351,10 @@ func browserStep(ctx context.Context, name, account string, actions ...chromedp.
 // sendKeys types into the field selector matches, again when Kanidm replaced the field between the query and the
 // typing (chromium's "Could not find node with given id"): a slow runner saw the password field swapped right after
 // the TOTP step. The replaced field had received nothing, so typing again sends the keys once.
-func sendKeys(selector, keys string) chromedp.ActionFunc {
-	return func(ctx context.Context) error {
+func sendKeys(selector, keys string) chromedp.Action[chromedp.Void] {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		for {
-			err := chromedp.SendKeys(selector, keys).Do(ctx)
+			_, err := chromedp.SendKeys(selector, keys)(ctx, t)
 			if err == nil || !strings.Contains(err.Error(), "Could not find node with given id") || ctx.Err() != nil {
 				return err
 			}
@@ -345,7 +364,25 @@ func sendKeys(selector, keys string) chromedp.ActionFunc {
 			case <-time.After(200 * time.Millisecond):
 			}
 		}
-	}
+	})
+}
+
+// addCredential is WebAuthn.addCredential with only the fields the tests set: cdproto's own Credential always sends
+// generateCmtgKeyOnNextOperation, and Chromium refuses it, even false, on an authenticator without CMTG keys ("CMTG is
+// not supported by this authenticator")
+var addCredential = cdp.Command[addCredentialParams, cdp.Empty]{Method: webauthn.CommandAddCredential}
+
+type addCredentialParams struct {
+	AuthenticatorID webauthn.AuthenticatorID `json:"authenticatorId"`
+	Credential      passkeyCredential        `json:"credential"`
+}
+
+type passkeyCredential struct {
+	CredentialID         []byte `json:"credentialId"` // []byte: standard base64, as CDP takes binary fields
+	IsResidentCredential bool   `json:"isResidentCredential"`
+	RpID                 string `json:"rpId"`
+	PrivateKey           []byte `json:"privateKey"`
+	SignCount            uint32 `json:"signCount"`
 }
 
 // kanidmLogin completes Kanidm's login form, which the browser must already show, with the account's passkey: Chrome's
@@ -356,22 +393,21 @@ func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
 	signCounter.Lane = GinkgoParallelProcess() - 1 // read here: Ginkgo knows its process only once the suite runs
 	count := signCounter.Next(c.SignCount)
 	storeSignCount(ctx, account, count)
-	browserStep(ctx, "authenticator", account, chromedp.ActionFunc(func(ctx context.Context) error {
-		if err := webauthn.Enable().Do(ctx); err != nil {
+	browserStep(ctx, "authenticator", account, chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		if _, err := cdp.Call(ctx, t, webauthn.Enable, webauthn.EnableParams{}); err != nil {
 			return err
 		}
-		id, err := webauthn.AddVirtualAuthenticator(&webauthn.VirtualAuthenticatorOptions{
+		added, err := cdp.Call(ctx, t, webauthn.AddVirtualAuthenticator, webauthn.AddVirtualAuthenticatorParams{Options: &webauthn.VirtualAuthenticatorOptions{
 			Protocol:                    webauthn.AuthenticatorProtocolCtap2,
 			Transport:                   webauthn.AuthenticatorTransportInternal,
 			HasResidentKey:              true,
 			HasUserVerification:         true,
 			IsUserVerified:              true,
 			AutomaticPresenceSimulation: true,
-		}).Do(ctx)
+		}})
 		if err != nil {
 			return err
 		}
-		// CDP takes binary fields as standard base64; the stored ones are base64url
 		credentialID, err := base64.RawURLEncoding.DecodeString(c.CredentialID)
 		if err != nil {
 			return fmt.Errorf("credential id: %w", err)
@@ -380,12 +416,13 @@ func kanidmLogin(ctx context.Context, account string, c identity.Credentials) {
 		if err != nil {
 			return fmt.Errorf("private key: %w", err)
 		}
-		return webauthn.AddCredential(id, &webauthn.Credential{
-			CredentialID: base64.StdEncoding.EncodeToString(credentialID),
+		_, err = cdp.Call(ctx, t, addCredential, addCredentialParams{AuthenticatorID: added.AuthenticatorID, Credential: passkeyCredential{
+			CredentialID: credentialID,
 			RpID:         strings.TrimPrefix(kanidmURL, "https://"),
-			PrivateKey:   base64.StdEncoding.EncodeToString(key),
-			SignCount:    int64(count),
-		}).Do(ctx)
+			PrivateKey:   key,
+			SignCount:    count,
+		}})
+		return err
 	}))
 	// For an account with only a passkey, Kanidm 1.11 starts WebAuthn as soon as the username is in: no further field
 	browserStep(ctx, "username", account, sendKeys(`input#username`, account+"\n"))
@@ -399,7 +436,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 	defer cancel()
 
 	codes := make(chan string, 1)
-	chromedp.ListenTarget(ctx, func(ev any) {
+	Expect(chromedp.Listen(ctx, func(ev any) {
 		if e, ok := ev.(*network.EventRequestWillBeSent); ok && strings.HasPrefix(e.Request.URL, smokeRedirect) {
 			if u, err := url.Parse(e.Request.URL); err == nil && u.Query().Get("code") != "" {
 				select {
@@ -408,7 +445,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 				}
 			}
 		}
-	})
+	})).To(Succeed())
 
 	verifier, challenge := identity.PKCEPair()
 	authURL := kanidmURL + "/ui/oauth2?" + url.Values{
@@ -424,23 +461,18 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 	kanidmLogin(ctx, account, c)
 
 	// Stop at the code or at Kanidm's refusal or login failure page instead of always waiting 30 s
-	pageText := func() (string, error) {
-		var text string
-		err := chromedp.Run(ctx, chromedp.Evaluate(`document.body ? document.body.innerText : ""`, &text))
-		return text, err
-	}
 	deadline := time.After(30 * time.Second)
 	for {
 		select {
 		case code := <-codes:
 			return code, "", verifier
 		case <-deadline:
-			text, err := pageText()
+			text, err := pageText(ctx, 0)
 			Expect(err).NotTo(HaveOccurred())
 			return "", text, verifier
 		case <-time.After(250 * time.Millisecond):
 			// Errors while the page is navigating are expected; try again on the next tick
-			if text, err := pageText(); err == nil && (strings.Contains(text, "Access Denied") || strings.Contains(text, "Login Failed")) {
+			if text, err := pageText(ctx, 0); err == nil && (strings.Contains(text, "Access Denied") || strings.Contains(text, "Login Failed")) {
 				return "", text, verifier
 			}
 		}
@@ -453,16 +485,15 @@ func openLogin(ctx context.Context, account, startURL string) {
 	browserStep(ctx, "open", account, chromedp.Navigate(startURL))
 	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if chromedp.Run(waitCtx, chromedp.WaitVisible(`input#username`)) == nil {
+	if chromedp.Do(waitCtx, chromedp.WaitVisible(`input#username`)) == nil {
 		return
 	}
 	// The click navigates without waiting for the load event: a node found before Kanidm's page has loaded
 	// is gone when the document is replaced ("Could not find node with given id"), so wait for the load first
 	browserStep(ctx, "confirm", account, chromedp.Click(`button[type=submit]`))
 	Eventually(ctx, func() bool {
-		var loaded bool
 		// Errors while the page is navigating are expected; try again on the next tick
-		err := chromedp.Run(ctx, chromedp.Evaluate(`location.origin === "`+kanidmURL+`" && document.readyState === "complete"`, &loaded))
+		loaded, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`location.origin === "`+kanidmURL+`" && document.readyState === "complete"`))
 		return err == nil && loaded
 	}).WithTimeout(30*time.Second).WithPolling(100*time.Millisecond).Should(BeTrue(), "%s: Kanidm's login page never loaded", account)
 	browserStep(ctx, "login form", account, chromedp.WaitVisible(`input#username`))
@@ -479,7 +510,8 @@ func appLogin(specCtx context.Context, account string, c identity.Credentials, s
 
 	var location string
 	Eventually(ctx, func() bool {
-		if chromedp.Run(ctx, chromedp.Location(&location)) != nil {
+		var err error
+		if location, err = chromedp.Run(ctx, chromedp.Location()); err != nil {
 			return false
 		}
 		if acceptConsent(ctx) {
@@ -488,19 +520,21 @@ func appLogin(specCtx context.Context, account string, c identity.Credentials, s
 		u, err := url.Parse(location)
 		return err == nil && u.Host == appHost && !strings.Contains(u.Path, "callback") && !strings.Contains(u.Path, "/login")
 	}).WithTimeout(30*time.Second).WithPolling(500*time.Millisecond).Should(BeTrue(), func() string {
-		var text string
-		_ = chromedp.Run(ctx, chromedp.Evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`, &text))
+		_, text := pageNow(ctx)
 		return fmt.Sprintf("did not return to app: %s did not return to %s; last at %s:\n%s", account, appHost, location, text)
 	})
 
 	var cookies []*http.Cookie
-	Expect(chromedp.Run(ctx, chromedp.ActionFunc(func(ctx context.Context) error {
+	Expect(chromedp.Do(ctx, chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		// The start URL too: an app under a path (Kiali's /kiali) scopes its cookies to it
-		got, err := network.GetCookies().WithURLs([]string{"https://" + appHost + "/", startURL}).Do(ctx)
-		for _, c := range got {
+		got, err := cdp.Call(ctx, t, network.GetCookies, network.GetCookiesParams{URLs: []string{"https://" + appHost + "/", startURL}})
+		if err != nil {
+			return err
+		}
+		for _, c := range got.Cookies {
 			cookies = append(cookies, &http.Cookie{Name: c.Name, Value: c.Value})
 		}
-		return err
+		return nil
 	}))).To(Succeed())
 	Expect(cookies).NotTo(BeEmpty(), "no session cookies from %s", appHost)
 	return cookies
@@ -509,13 +543,12 @@ func appLogin(specCtx context.Context, account string, c identity.Credentials, s
 // acceptConsent clicks "Proceed" on Kanidm's consent page, which public clients (zot, OpenCloud) cannot skip,
 // like a user would; it reports whether the page was there.
 func acceptConsent(ctx context.Context) bool {
-	var consented bool
-	_ = chromedp.Run(ctx, chromedp.Evaluate(`(() => {
+	consented, _ := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
 		if (!document.body || !document.body.innerText.includes("Consent to Proceed")) return false;
 		const b = [...document.querySelectorAll("button")].find(b => b.innerText.trim() === "Proceed");
 		if (b) b.click();
 		return !!b;
-	})()`, &consented))
+	})()`))
 	return consented
 }
 
@@ -523,7 +556,8 @@ func acceptConsent(ctx context.Context) bool {
 func waitForPage(ctx context.Context, markers ...string) string {
 	var text string
 	Eventually(ctx, func() bool {
-		if chromedp.Run(ctx, chromedp.Evaluate(`document.body ? document.body.innerText : ""`, &text)) != nil {
+		var err error
+		if text, err = pageText(ctx, 0); err != nil {
 			return false
 		}
 		for _, m := range markers {
@@ -552,7 +586,7 @@ func actualOpenIDLogin(specCtx context.Context, account string, c identity.Crede
 	ctx, cancel := newBrowser(specCtx)
 	defer cancel()
 	tokens := make(chan string, 1)
-	chromedp.ListenTarget(ctx, func(ev any) {
+	Expect(chromedp.Listen(ctx, func(ev any) {
 		if e, ok := ev.(*network.EventRequestWillBeSent); ok && strings.HasPrefix(e.Request.URL, appBase+"/openid-cb") {
 			if u, err := url.Parse(e.Request.URL); err == nil && u.Query().Get("token") != "" {
 				select {
@@ -561,7 +595,7 @@ func actualOpenIDLogin(specCtx context.Context, account string, c identity.Crede
 				}
 			}
 		}
-	})
+	})).To(Succeed())
 	openLogin(ctx, account, idpURL)
 	kanidmLogin(ctx, account, c)
 	deadline := time.After(30 * time.Second)
@@ -572,8 +606,7 @@ func actualOpenIDLogin(specCtx context.Context, account string, c identity.Crede
 		case <-deadline:
 			return "", waitForPage(ctx, "")
 		case <-time.After(250 * time.Millisecond):
-			var text string
-			if chromedp.Run(ctx, chromedp.Evaluate(`document.body ? document.body.innerText : ""`, &text)) == nil && strings.Contains(text, "Access Denied") {
+			if text, err := pageText(ctx, 0); err == nil && strings.Contains(text, "Access Denied") {
 				return "", text
 			}
 		}
@@ -593,7 +626,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 	ctx, cancel := newBrowser(specCtx)
 	defer cancel()
 	tokens := make(chan string, 1)
-	chromedp.ListenTarget(ctx, func(ev any) {
+	Expect(chromedp.Listen(ctx, func(ev any) {
 		e, ok := ev.(*network.EventRequestWillBeSent)
 		if !ok || !strings.HasPrefix(e.Request.URL, apiPrefix) {
 			return
@@ -606,18 +639,17 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 				}
 			}
 		}
-	})
+	})).To(Succeed())
 
 	browserStep(ctx, "open", account, chromedp.Navigate(appBase+"/"))
 	// The web UI either redirects to Kanidm or first shows its own login button
 	Eventually(ctx, func() bool {
-		var ready bool
-		_ = chromedp.Run(ctx, chromedp.Evaluate(`(() => {
+		ready, _ := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
 			if (document.querySelector("input#username")) return true;
 			const b = [...document.querySelectorAll("button, a")].find(b => /^(log ?in|sign in|.*\bsso\b.*)$/i.test(b.innerText.trim()));
 			if (b) b.click();
 			return false;
-		})()`, &ready))
+		})()`))
 		return ready
 	}).WithTimeout(60*time.Second).WithPolling(500*time.Millisecond).Should(BeTrue(), "%s: Kanidm's login form never showed", account)
 	kanidmLogin(ctx, account, c)
@@ -628,8 +660,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 		case token := <-tokens:
 			return token
 		case <-deadline:
-			var location, text string
-			_ = chromedp.Run(ctx, chromedp.Location(&location), chromedp.Evaluate(`document.body ? document.body.innerText.slice(0, 500) : ""`, &text))
+			location, text := pageNow(ctx)
 			Fail(fmt.Sprintf("no %s token: %s: the web UI sent no bearer token to %s; last at %s:\n%s", app, account, apiPrefix, location, text))
 		case <-time.After(500 * time.Millisecond):
 			acceptConsent(ctx)
