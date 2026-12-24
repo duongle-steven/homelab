@@ -8,7 +8,7 @@ backstage:
       repository: duongle-steven/homelab-backstage
       # Built and signed on master by .github/workflows/backstage-image.yaml (verify-backstage-image refuses any other):
       # bump by hand to a newer run's digest (cosign verify, docs/how-to/operate/backstage.md)
-      digest: sha256:312b715c861a7be5bcccbe09dac509786d31ab5e24f16ecc7ee3d47f76212917
+      digest: sha256:cb4492401d7dac970124f2797e75a24180cd0c63091b30afb964c4f556eb5ce0
     # One pod at a time: two starting together race on the database's schemas and migration locks
     strategy:
       type: Recreate
