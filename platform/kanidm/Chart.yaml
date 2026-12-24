@@ -3,7 +3,7 @@ name: kanidm
 version: 0.0.0
 dependencies:
   - name: kaniop
-    version: 0.27.0
+    version: 0.27.1
     repository: oci://ghcr.io/pando85/helm-charts
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
