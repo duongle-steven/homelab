@@ -12,8 +12,8 @@ The in-cluster CI's build pod (`quay.io/buildah/stable`, `--isolation chroot`, `
 Its base is `RuntimeDefault` as k3s v1.37.2+k3s1 to v1.37.4+k3s1 generate it: containerd v2.3.7-k3s1's
 `contrib/seccomp.DefaultProfile` for containerd's default capabilities (no `CAP_SYS_ADMIN`), on amd64, which
 containerd v2.3.8-k3s1 (k3s v1.37.4+k3s1) left unchanged. The sandbox (`rancher/k3s:v1.37.4-k3s1`) and the nodes
-(nixpkgs' `k3s_1_37`, v1.37.2+k3s1 until nixpkgs ships a later one) run that same profile. From v2.3.4 it changed only `socket`: address families above 40 were all allowed, now only 41 to 45 (Buildah
-opens none of them). The last entry of `syscalls` adds what Buildah was seen to need:
+(nixpkgs' `k3s_1_37`, v1.37.3+k3s1 in nixos-26.11) run that same profile. From v2.3.4 it changed only `socket`: address
+families above 40 were all allowed, now only 41 to 45 (Buildah opens none of them). The last entry of `syscalls` adds what Buildah was seen to need:
 
 | Syscall | Why |
 |---|---|

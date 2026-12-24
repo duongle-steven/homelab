@@ -46,7 +46,7 @@ var _ = Describe("NodePatches", Label("testbed", "production", "proof"), Ordered
 			Expect(err).NotTo(HaveOccurred(), string(out))
 			return strings.TrimSpace(string(out))
 		}
-		locked, unstable := lockedOf("nixpkgs"), lockedOf("nixpkgs-unstable")
+		locked := lockedOf("nixpkgs")
 		for _, name := range names {
 			prom, err := testbedSSH(ctx, ips[name], "cat /var/lib/node-exporter/nixpkgs.prom")
 			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, prom)
@@ -54,9 +54,6 @@ var _ = Describe("NodePatches", Label("testbed", "production", "proof"), Ordered
 			prom += "\n"
 			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs"} `+locked+"\n"),
 				"%s runs another nixpkgs than this commit locks", name)
-			// Both inputs against this commit's lock: the unstable one (k3s, the kernel) ages too
-			Expect(prom).To(ContainSubstring(`node_nixpkgs_last_modified_seconds{input="nixpkgs-unstable"} `+unstable+"\n"),
-				"%s runs another nixpkgs-unstable than this commit locks", name)
 			enabled, err := testbedSSH(ctx, ips[name], "systemctl is-enabled nix-store-verify.timer")
 			Expect(err).NotTo(HaveOccurred(), "%s: %s", name, enabled)
 			Expect(enabled).To(Equal("enabled"), name)

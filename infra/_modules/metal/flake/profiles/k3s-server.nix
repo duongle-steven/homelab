@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  pkgsUnstable,
   hostConfig,
   k3s,
   network,
@@ -49,6 +48,8 @@ in
   };
 
   networking.firewall = {
+    # NixOS 26.11 made "loose" the default: a packet must still come in where its answer would go out
+    checkReversePath = "strict";
     # https://docs.k3s.io/installation/requirements#inbound-rules-for-k3s-nodes
     # Open to the whole LAN: the API (the workstation's kubectl; limited to it with G6) and the Gateway's VIP
     allowedTCPPorts = [
@@ -163,7 +164,7 @@ in
   services.k3s = {
     enable = true;
     role = "server";
-    package = pkgsUnstable.k3s_1_37;
+    package = pkgs.k3s_1_37;
     # k3s's packaged Gateway API CRDs are an older release (disabled below): the latest from upstream instead
     manifests.gateway-api.source = pkgs.fetchurl {
       url = "https://github.com/kubernetes-sigs/gateway-api/releases/download/${gatewayAPI}/standard-install.yaml";

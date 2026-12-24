@@ -13,7 +13,7 @@ This page explains the ideas they share, on this repository's own files. To set 
 ## One name, several things
 
 - **Nix** is the package manager, and the language its files are written in. It runs on Linux and macOS.
-- **nixpkgs** is the collection of packages, a git repository. A release (`nixos-26.05`) gets fixes for about seven
+- **nixpkgs** is the collection of packages, a git repository. A release (`nixos-26.11`) gets fixes for about seven
   months; `nixos-unstable` moves all the time.
 - **NixOS** is a Linux distribution whose whole system (kernel, services, users, firewall) is one Nix configuration.
 - **home-manager** does for a user's home what NixOS does for a machine: packages, dotfiles, the shell. It runs on NixOS,

@@ -102,7 +102,7 @@ The nodes' flake lock (`infra/_modules/metal/flake/flake.lock`) gets a pull requ
 `docs/superpowers/specs/2026-11-27-node-patches-design.md`): it brings the nodes' kernel and packages, and a bump that
 breaks holds no other lock back. Merging it means a release: the testbed's proof (the node flake is a gated path), then
 `just infra deploy production`, whose `lab cluster upgrade` rolls the nodes one at a time. `NodePackagesStale` fires when
-a node's nixpkgs is over 14 days old. A NixOS release (`nixos-26.05` to the next) comes as its own major pull request
+a node's nixpkgs is over 14 days old. A NixOS release (`nixos-26.11` to the next) comes as its own major pull request
 on `flake.nix`, never inside the lock's. Renovate's image has no Nix: with `binarySource: install` it installs it at run time; checked once with this image (2026-11-27: Nix 2.31.2, `nix flake update` moved nixpkgs from 2026-10-29 to
 2026-11-22), and `renovate --platform=local` showed the two lock branches apart.
 

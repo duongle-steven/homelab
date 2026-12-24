@@ -35,9 +35,7 @@
   # Ceph's monitors warn past 50 ms of skew (HEALTH_WARN, which holds lab cluster upgrade's health gate). timesyncd
   # stretches its poll to 2048 s by default, and the testbed's VMs drifted past 50 ms between two polls (they follow
   # WSL's clock): poll at least every 256 s, a few packets more
-  services.timesyncd.extraConfig = ''
-    PollIntervalMaxSec=256
-  '';
+  services.timesyncd.settings.Time.PollIntervalMaxSec = 256;
 
   # Debugging on the node (the control plane's metrics endpoints, the testbed tests)
   environment.systemPackages = [ pkgs.curl ];

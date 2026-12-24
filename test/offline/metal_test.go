@@ -86,9 +86,10 @@ type metalNode struct {
 		WantedBy   []string `json:"wantedBy"`
 	} `json:"k3sName"`
 	Firewall struct {
-		TCP   []int  `json:"tcp"`
-		UDP   []int  `json:"udp"`
-		Extra string `json:"extra"`
+		ReversePath any    `json:"reversePath"`
+		TCP         []int  `json:"tcp"`
+		UDP         []int  `json:"udp"`
+		Extra       string `json:"extra"`
 	} `json:"firewall"`
 	SSH           map[string]any `json:"ssh"`
 	Uplink        map[string]any `json:"uplink"`
@@ -140,14 +141,14 @@ func metalEval(t *testing.T) map[string]metalNode {
 			resolvConf = (c.config.environment.etc."k3s-resolv.conf" or { text = ""; }).text;
 			hosts = c.config.networking.hosts;
 			timeZone = c.config.time.timeZone;
-			timesyncd = c.config.services.timesyncd.extraConfig;
+			timesyncd = c.config.environment.etc."systemd/timesyncd.conf".text or (builtins.readFile c.config.environment.etc."systemd/timesyncd.conf".source);
 			k3sName = let s = c.config.systemd.services.k3s-name-for-istio or null; in if s == null then {} else {
 				exec = s.serviceConfig.ExecStart; user = s.serviceConfig.User or ""; caps = s.serviceConfig.CapabilityBoundingSet;
 				network = s.serviceConfig.PrivateNetwork; restart = s.serviceConfig.Restart;
 				restartSec = toString (s.serviceConfig.RestartSec or "");
 				inherit (s) before wantedBy;
 			};
-			firewall = { tcp = c.config.networking.firewall.allowedTCPPorts; udp = c.config.networking.firewall.allowedUDPPorts;
+			firewall = { reversePath = c.config.networking.firewall.checkReversePath; tcp = c.config.networking.firewall.allowedTCPPorts; udp = c.config.networking.firewall.allowedUDPPorts;
 				extra = c.config.networking.firewall.extraCommands; };
 			ssh = { inherit (c.config.services.openssh.settings) PasswordAuthentication KbdInteractiveAuthentication PermitRootLogin; };
 			uplink = c.config.systemd.network.networks."10-uplink".networkConfig;
@@ -663,6 +664,8 @@ func TestMetalClusterPortsFromNodes(t *testing.T) {
 		// 22: OpenSSH opens it itself (openFirewall), by key only (TestMetalSSHKeysOnly)
 		assert.ElementsMatch(t, []int{22, 6443, 80, 443}, n.Firewall.TCP, name)
 		assert.Empty(t, n.Firewall.UDP, name)
+		// NixOS 26.11 loosened its default
+		assert.Equal(t, "strict", n.Firewall.ReversePath, name)
 		for _, ip := range []string{"10.0.0.11", "10.0.0.12", "10.0.0.13"} {
 			assert.Regexp(t, `-s `+regexp.QuoteMeta(ip)+` -p tcp -m multiport --dports [0-9,]*\b2379,2380,10250\b`, n.Firewall.Extra, name)
 			assert.Contains(t, n.Firewall.Extra, "-s "+ip+" -p udp --dport 51820 -j nixos-fw-accept", name)
@@ -807,7 +810,6 @@ func TestMetalNixpkgsAge(t *testing.T) {
 		m := node.NodeMetrics
 		assert.Contains(t, m.Nixpkgs, "# TYPE node_nixpkgs_last_modified_seconds gauge\n", name)
 		assert.Contains(t, m.Nixpkgs, `node_nixpkgs_last_modified_seconds{input="nixpkgs"} `+modified("nixpkgs")+"\n", name)
-		assert.Contains(t, m.Nixpkgs, `node_nixpkgs_last_modified_seconds{input="nixpkgs-unstable"} `+modified("nixpkgs-unstable")+"\n", name)
 		assert.Contains(t, m.NixpkgsCopy, "install -D -m 0644 /etc/node-exporter/nixpkgs.prom /var/lib/node-exporter/nixpkgs.prom", name)
 		assert.Contains(t, m.NixpkgsCopyOn, "etc", "%s: copies after /etc is in place", name)
 	}
