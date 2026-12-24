@@ -149,6 +149,11 @@ func TestRenovateManagers(t *testing.T) {
 		assert.Contains(t, deps[file], "app-template", "%s: the app-template pin is not managed", file)
 	}
 	assert.True(t, managers["nix"], "flake.lock is not managed")
+	assert.Contains(t, deps["cli/go.mod"], "github.com/onsi/ginkgo/v2", "lab's Go modules are not managed")
+	assert.Contains(t, deps["test/go.mod"], "github.com/onsi/ginkgo/v2", "the tests' Go modules are not managed (ignorePaths)")
+	for file := range deps {
+		assert.NotRegexp(t, `^test/.*(fixtures|testdata)/`, file, "a test's fixture is managed")
+	}
 	assert.Contains(t, deps, "infra/_modules/metal/flake/flake.nix", "the nodes' flake is not managed")
 	// Renovate's own version, in the workflow that runs it, and the workflow's actions
 	workflow := deps[".github/workflows/renovate.yaml"]

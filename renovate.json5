@@ -4,6 +4,16 @@
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended'],
   baseBranchPatterns: ['master'],
+  // config:recommended's own list without test/: test/go.mod was never updated (its Ginkgo six minors behind cli/'s,
+  // found 2026-12-24). The tests' fixtures stay out: their versions are part of the test
+  ignorePaths: [
+    '**/node_modules/**',
+    '**/vendor/**',
+    '**/examples/**',
+    'test/**/fixtures/**',
+    'test/**/testdata/**',
+    'test/fixtures/**',
+  ],
   labels: ['sandbox'],
   // Each pull request runs a GitHub Actions sandbox (its label, about an hour), and GitHub disabled this fork's workflows
   // once: three open (the nodes' lock and the areas' groups; a major when its Dependency Dashboard box is ticked), one

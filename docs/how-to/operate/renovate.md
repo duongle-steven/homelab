@@ -127,7 +127,7 @@ Minors, patches and digests come grouped by area, one pull request each, so a fa
 | Group | Holds |
 |---|---|
 | `backstage` | its npm packages and chart |
-| `go-modules` | the Go modules |
+| `go-modules` | the Go modules (`cli/` and `test/`) |
 | `opentofu` | providers and modules; run `scripts/lock-providers` on its branch and commit it: Renovate leaves each unit's `.terraform.lock.hcl` at the old version |
 | `kyverno` | its policies judge every workload, so its bump carries the workloads' fixes |
 | `charts` | the rest of `system/` and `platform/` |

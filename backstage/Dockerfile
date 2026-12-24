@@ -5,14 +5,14 @@
 # Every dependency, the types, the frontend and the backend's bundle
 # This image has no compiler: a package that brings its own binaries but that Yarn would compile anyway is turned off in
 # package.json's dependenciesMeta (better-sqlite3, for the tests only)
-FROM node:24.22.3-trixie-slim AS build
+FROM node:24.24.0-trixie-slim AS build
 WORKDIR /app
 COPY . .
 RUN yarn install --immutable && yarn tsc && yarn build:backend
 
 # The runtime: Node, the backend's production dependencies, and MkDocs with techdocs-core for TechDocs' local
 # builder (this repository's docs use mkdocs-material and pymdownx, which techdocs-core pins)
-FROM node:24.22.3-trixie-slim
+FROM node:24.24.0-trixie-slim
 RUN apt-get update && \
     apt-get install -y --no-install-recommends python3 python3-venv && \
     rm -rf /var/lib/apt/lists/* && \

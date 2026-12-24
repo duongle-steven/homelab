@@ -12,7 +12,7 @@ WORKDIR /src
 COPY . .
 RUN hugo --minify --destination /public
 
-FROM docker.io/joseluisq/static-web-server:2.44.3
+FROM docker.io/joseluisq/static-web-server:2.44.4
 COPY --from=build /public /public
 ENV SERVER_PORT=8080 SERVER_ROOT=/public
 USER 65532
