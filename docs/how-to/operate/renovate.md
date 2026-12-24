@@ -115,6 +115,12 @@ Dependency Dashboard: approve it only once Istio supports that Kubernetes, nixpk
 (changed by hand in `profiles/k3s-server.nix`, in the same pull request) and the components' support matrices allow it
 (`docs/reference/kubernetes-upgrades.md`).
 
+Lab's own image moves by hand ([secrets rotation](secrets-rotation.md)), so Renovate skips it: pinned by digest with no
+tag, it was looked up as `latest`, which does not exist, and the dashboard warned at every run.
+
+The dashboard may offer a NixOS release the nodes' `flake.nix` already names: the old one it shows is nixie's own nixpkgs
+in the same lock file. Leave its box unticked.
+
 A bump under `system/` or `platform/` arrives with its CRDs (`scripts/vendor-crds`) and the Trivy Operator's config hash
 (`scripts/trivy-config-hash`) regenerated: Renovate runs `scripts/renovate-post-upgrade` on its branch and commits what
 it changed (`postUpgradeTasks`; the only command `.github/renovate-global.json5` allows). The script installs the Helm

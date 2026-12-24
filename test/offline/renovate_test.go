@@ -196,18 +196,20 @@ console.log(JSON.stringify(json5.parse(fs.readFileSync("renovate.json5", "utf8")
 		Enabled           *bool    `json:"enabled"`
 	}
 	require.NoError(t, json.Unmarshal(out, &rules))
-	ours := "registry.{{ .Values.global.baseDomain }}/blog"
-	matched := false
-	for _, r := range rules {
-		for _, name := range r.MatchPackageNames {
-			if strings.HasPrefix(name, "/") && strings.HasSuffix(name, "/") &&
-				regexp.MustCompile(strings.Trim(name, "/")).MatchString(ours) && r.Enabled != nil && !*r.Enabled {
-				matched = true
+	// lab's image too: pinned by digest alone and bumped by hand, its lookup of `latest` failed at every run
+	for _, ours := range []string{"registry.{{ .Values.global.baseDomain }}/blog", "ghcr.io/duongle-steven/homelab-lab"} {
+		matched := false
+		for _, r := range rules {
+			for _, name := range r.MatchPackageNames {
+				if strings.HasPrefix(name, "/") && strings.HasSuffix(name, "/") &&
+					regexp.MustCompile(strings.Trim(name, "/")).MatchString(ours) && r.Enabled != nil && !*r.Enabled {
+					matched = true
+				}
+				assert.NotContains(t, name, "hoangduong", "no domain in Renovate's config")
 			}
-			assert.NotContains(t, name, "hoangduong", "no domain in Renovate's config")
 		}
+		assert.True(t, matched, "no rule disables %s", ours)
 	}
-	assert.True(t, matched, "no rule disables %s", ours)
 	assert.False(t, regexp.MustCompile(`^registry\.\{\{`).MatchString("ghcr.io/renovatebot/renovate"))
 }
 
