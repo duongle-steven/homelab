@@ -21,6 +21,7 @@ lab backup restore [<app>] [flags]
       --backup string   the off-site run to restore from (lab backup list)
       --from string     one app: local (the hourly snapshots) or offsite (default "local")
   -h, --help            help for restore
+      --wait duration   how long one step may take, e.g. an app's pods ready (default 30m0s)
 ```
 
 ### Options inherited from parent commands

@@ -181,7 +181,8 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		out, err := labE(ctx, append([]string{"backup", "restore", "--yes"}, env...)...)
 		Expect(err).To(HaveOccurred(), out)
 		Expect(out).To(ContainSubstring("--backup"))
-		lab(ctx, append([]string{"backup", "restore", "--backup", backup, "--yes"}, env...)...)
+		// Below the spec's own timeout, so lab says which app it waited for (the whole restore takes about 9 minutes)
+		lab(ctx, append([]string{"backup", "restore", "--backup", backup, "--wait", "10m", "--yes"}, env...)...)
 		Expect(baoValue(ctx, "smoke/backup-marker", "value")).To(Equal(marker))
 		var got []struct{ SHA string }
 		Expect(forgejoRestored(ctx, "/repos/"+owner+"/"+name+"/commits", &got)).To(Equal(200))
@@ -197,7 +198,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 
 	It("one app from its local snapshot", func(ctx SpecContext) {
 		Expect(forgejoAs(ctx, "", "DELETE", "/repos/"+owner+"/"+name, nil, nil)).To(Equal(204))
-		lab(ctx, append([]string{"backup", "restore", "forgejo", "--at", snapshotted.Format(time.RFC3339), "--yes"}, env...)...)
+		lab(ctx, append([]string{"backup", "restore", "forgejo", "--at", snapshotted.Format(time.RFC3339), "--wait", "10m", "--yes"}, env...)...)
 		var back struct{ Title string }
 		Expect(forgejoRestored(ctx, fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, issue.Number), &back)).To(Equal(200))
 		Expect(back.Title).To(Equal("kept by the backup"))
