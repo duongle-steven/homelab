@@ -1,6 +1,7 @@
 {{- /*
 On a fresh cluster this chart once deployed before Istio: istio-cni then took kaniop's running pod into the mesh, the
-answers to the API requests in flight were lost, and kaniop waits for an answer without a timeout (kube-rs sets none).
+answers to the API requests in flight were lost, and kaniop waits for an answer without a timeout (pando85/kaniop#1326;
+remove this once its fix is released and fresh sandboxes stay green without it).
 Whatever it was reconciling stayed stuck until a restart: the Kanidm itself, or the group homelab-admins, without which
 no client gets its scope map and people are refused ("Access Denied").
 
