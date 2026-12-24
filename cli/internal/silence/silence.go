@@ -17,7 +17,7 @@ import (
 
 const (
 	createdBy = "lab cluster silence"
-	// Longest is how long a silence lasts when nothing ends it: an upgrade of three nodes takes about 20 minutes, and
+	// Longest is how long a silence lasts when nothing ends it: an upgrade of three nodes takes about 30 minutes, and
 	// one still running after this is worth hearing about
 	Longest = time.Hour
 )

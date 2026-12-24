@@ -31,14 +31,14 @@ type upgrader interface {
 	uncordon(context.Context, host) error
 }
 
-// settleFor is how long the cluster must stay healthy and unloaded before the first drain of a run: nodes just woken
-// (the testbed's stopped VMs, k3s activating at a load of 10 to 19) are Ready and healthy long before they can take a
-// drain (the LAN DNS step's testbed runs failed three times)
+// settleFor is how long the cluster must stay healthy and unloaded before each drain: nodes just woken or rebooted (the
+// testbed's stopped VMs, k3s activating at a load of 10 to 19) are Ready and healthy long before they can take a drain
+// (the LAN DNS step's testbed runs failed three times on the first, NixOS 26.11's twice on the one after a reboot)
 const settleFor = 3 * time.Minute
 
 // Upgrade rebuilds the installed nodes in place from the node flake at flakeDir, one at a time (the initializer
-// first): a node already on its system is skipped; for the others the cluster must be healthy first (a degraded
-// cluster is never made worse; before the run's first drain it must also have settled), then the node is drained,
+// first): a node already on its system is skipped; for the others the cluster must have settled first (a
+// degraded cluster is never made worse, and one still busy from the last reboot is left alone), then the node is drained,
 // rebuilt, waited for and uncordoned, and the cluster must be healthy again before the next (a node's Ceph mon and OSD
 // run only on it, so they come back only once it is uncordoned). It stops at the first failure; a failed drain
 // uncordons the node again, and a node that fails later, before its uncordon, stays cordoned.
@@ -59,7 +59,6 @@ func Upgrade(ctx context.Context, environment, flakeDir string, progress io.Writ
 }
 
 func upgrade(ctx context.Context, cfg config, nodes upgrader, progress io.Writer) error {
-	drained := false
 	for i, node := range append([]host{cfg.seed}, cfg.joiners...) {
 		current, err := nodes.isCurrent(ctx, node)
 		if err != nil {
@@ -94,19 +93,11 @@ func upgrade(ctx context.Context, cfg config, nodes upgrader, progress io.Writer
 			return fmt.Errorf("%s: flannel backend changes from %s to %s: k3s needs every node switched at once; reinstall the cluster (docs/how-to/install/production/deployment.md)", node.name, running, wanted)
 		}
 		_, _ = fmt.Fprintf(progress, "%s: upgrading\n", node.name)
-		gate := struct {
-			name string
-			run  func() error
-		}{"wait for a healthy cluster before draining", func() error { return nodes.healthy(ctx) }}
-		if !drained {
-			gate.name, gate.run = "wait for a settled cluster before the first drain", func() error { return nodes.settled(ctx) }
-		}
-		drained = true
 		for _, step := range []struct {
 			name string
 			run  func() error
 		}{
-			gate,
+			{"wait for a settled cluster before draining", func() error { return nodes.settled(ctx) }},
 			{"drain", func() error {
 				err := nodes.drain(ctx, node)
 				if err == nil {
@@ -350,11 +341,17 @@ func (c commands) unloaded(ctx context.Context) error {
 }
 
 func (c commands) uncordon(ctx context.Context, node host) error {
-	_, err := c.kubectl(ctx, "uncordon", node.name)
-	return err
+	// After a failed drain the API is often still away (its address moving to another node): one try left the node cordoned
+	return poll(ctx, 5*time.Minute, func() error {
+		_, err := c.kubectl(ctx, "uncordon", node.name)
+		return err
+	})
 }
 
-// poll retries check every 10 seconds until it succeeds or wait has passed, returning its last error
+// pollInterval is how long poll waits between two checks; a variable so that a test need not wait
+var pollInterval = 10 * time.Second
+
+// poll retries check every pollInterval until it succeeds or wait has passed, returning its last error
 func poll(ctx context.Context, wait time.Duration, check func() error) error {
 	deadline := time.Now().Add(wait)
 	for {
@@ -365,7 +362,7 @@ func poll(ctx context.Context, wait time.Duration, check func() error) error {
 		select {
 		case <-ctx.Done():
 			return err
-		case <-time.After(10 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

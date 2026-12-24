@@ -6,7 +6,7 @@ Rebuild the installed nodes from the node flake, one at a time
 
 ### Synopsis
 
-Rebuild every installed node whose system differs from what the node flake builds: wait for the cluster to be healthy, drain it, nixos-rebuild switch over root SSH (rebooting when the kernel or initrd changed), wait for it to be Ready, uncordon it, then wait for the cluster to be healthy again (its Ceph mons and OSDs running and HEALTH_OK, once Ceph exists) before the next. The initializer goes first. The first failure stops the upgrade.
+Rebuild every installed node whose system differs from what the node flake builds: wait for the cluster to settle (healthy, and no node overloaded, for three minutes), drain it, nixos-rebuild switch over root SSH (rebooting when the kernel or initrd changed), wait for it to be Ready, uncordon it, then wait for the cluster to be healthy again (its Ceph mons and OSDs running and HEALTH_OK, once Ceph exists) before the next. The initializer goes first. The first failure stops the upgrade.
 
 ```
 lab cluster upgrade [flags]
