@@ -103,6 +103,8 @@ The deploy drains and upgrades the nodes **before** Argo CD syncs the release, s
   one-instance CloudNativePG cluster has such a budget unless it sets `enablePDB: false` (`backstage-db` does): set it on
   every new one.
 - Ceph must be `HEALTH_OK` before each node: `kubectl -n rook-ceph get cephcluster` says why it is not.
+- Every node's load must stay at or under twice its CPUs for three minutes before each drain, for up to 30 minutes: a node that
+  has just rebooted is Ready before it can take the next one's pods. The error names the busy node.
 - A fix in the release for either is not there yet: patch the running object by hand first, with the same change as the
   commit, and say so in its `Upgrade:` footer.
 

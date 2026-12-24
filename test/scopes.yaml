@@ -87,6 +87,9 @@ skip:
   # Only production's deploy runs it, no spec (its tests hold it against a stub of Alertmanager's API)
   - cli/internal/silence/**
   - cli/internal/cli/cluster_silence.go
+  # Only the nodes' commands (enroll, upgrade, shutdown), which the testbed and production run: no k3d sandbox has them
+  - cli/internal/cluster/**
+  - cli/internal/cli/cluster_*.go
 # The fixed set: environments (where a spec may run), alone (runs by itself after the others, Serial), and one family per
 # spec (its old test name's prefix) with extras where a group names one spec or a family reaches across (a spec carries
 # them only on its top-level container; `just cli check` fails on a label outside this list or one no spec carries)

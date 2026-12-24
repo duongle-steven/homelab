@@ -5,9 +5,12 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type fakeUpgrader struct {
@@ -88,10 +91,10 @@ func TestUpgradeSkipsCurrentNodes(t *testing.T) {
 	}
 }
 
-// One node at a time, the cluster's initializer first: the cluster settled before the first is drained (VMs or nodes
-// just woken are Ready and healthy long before their load comes down), healthy before each later one, each drained,
-// rebuilt, back Ready and uncordoned, and the cluster healthy again before the next is touched (the node's own Ceph mon
-// and OSD come back only once it is uncordoned)
+// One node at a time, the cluster's initializer first: the cluster settled before each is drained (nodes just
+// woken or rebooted are Ready and healthy long before their load comes down), each drained, rebuilt, back Ready and
+// uncordoned, and the cluster healthy again before the next is touched (the node's own Ceph mon and OSD come back only
+// once it is uncordoned)
 func TestUpgradeOneAtATime(t *testing.T) {
 	f := &fakeUpgrader{current: map[string]bool{"node-b": true}}
 	if err := upgrade(t.Context(), upgradeFixture(), f, io.Discard); err != nil {
@@ -100,7 +103,7 @@ func TestUpgradeOneAtATime(t *testing.T) {
 	want := []string{
 		"current node-a", "settled", "drain node-a", "rebuild node-a", "ready node-a", "uncordon node-a", "healthy",
 		"current node-b",
-		"current node-c", "healthy", "drain node-c", "rebuild node-c", "ready node-c", "uncordon node-c", "healthy",
+		"current node-c", "settled", "drain node-c", "rebuild node-c", "ready node-c", "uncordon node-c", "healthy",
 	}
 	if !slices.Equal(f.calls, want) {
 		t.Fatalf("calls\n got %v\nwant %v", f.calls, want)
@@ -179,14 +182,51 @@ func TestUpgradeUncordonsAFailedDrain(t *testing.T) {
 	}
 }
 
-// The settle gate comes once per run, before the first drain: a later node waits only for the health gate that the
-// previous node's upgrade ended on
-func TestUpgradeSettlesOnce(t *testing.T) {
+// The settle gate comes before every drain: the node upgraded just before has only now rebooted, and draining the next
+// under that load made k3s lose its leases and the API's address move away mid-drain (NixOS 26.11's testbed runs)
+func TestUpgradeSettlesBeforeEveryDrain(t *testing.T) {
 	f := &fakeUpgrader{}
 	if err := upgrade(t.Context(), upgradeFixture(), f, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if n := slices.Index(f.calls, "settled"); n < 0 || slices.Index(f.calls[n+1:], "settled") >= 0 {
-		t.Fatalf("calls = %v, want settled exactly once", f.calls)
+	drains := 0
+	for i, call := range f.calls {
+		if strings.HasPrefix(call, "drain ") {
+			drains++
+			if i == 0 || f.calls[i-1] != "settled" {
+				t.Fatalf("%s without a settled cluster right before it: %v", call, f.calls)
+			}
+		}
+	}
+	if drains != 3 {
+		t.Fatalf("%d drains, want 3: %v", drains, f.calls)
+	}
+}
+
+// The API that failed a drain is often still away when the uncordon after it runs: it is tried again until it answers
+func TestUncordonWaitsForTheAPI(t *testing.T) {
+	dir := t.TempDir()
+	// Fails twice, then works
+	script := `#!/bin/sh
+echo "$@" >> "` + dir + `/calls"
+[ "$(wc -l < "` + dir + `/calls")" -ge 3 ] || { echo "no route to host" >&2; exit 1; }
+`
+	if err := os.WriteFile(filepath.Join(dir, "kubectl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	interval := pollInterval
+	pollInterval = time.Millisecond
+	t.Cleanup(func() { pollInterval = interval })
+	c := commands{kubeconfig: "kubeconfig.yaml", progress: io.Discard}
+	if err := c.uncordon(t.Context(), upgradeFixture().seed); err != nil {
+		t.Fatal(err)
+	}
+	calls, err := os.ReadFile(filepath.Join(dir, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(calls), "uncordon node-a"); n != 3 {
+		t.Fatalf("%d uncordon calls, want 3:\n%s", n, calls)
 	}
 }
