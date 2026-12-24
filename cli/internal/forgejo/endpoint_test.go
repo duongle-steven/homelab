@@ -49,6 +49,9 @@ func TestSandboxEndpoint(t *testing.T) {
 	if !strings.Contains(strings.Join(ep.Git, " "), "http.curloptResolve=git.127-0-0-1.nip.io:443:172.28.0.2") {
 		t.Errorf("git does not resolve Forgejo to the node: %v", ep.Git)
 	}
+	if _, ok := ep.HTTP.Transport.(retryUnavailable); !ok {
+		t.Error("the sandbox's client does not retry")
+	}
 	cleanup()
 	if _, err := os.Stat(caFile); !os.IsNotExist(err) {
 		t.Errorf("the CA file outlived the cleanup: %v", err)
