@@ -45,6 +45,7 @@ func TestRetryUnavailable(t *testing.T) {
 		"a read waits for Forgejo to come back":         {http.MethodGet, []answer{noUpstream, {http.StatusBadGateway, "x"}, {http.StatusGatewayTimeout, "x"}}, 4, 200, "ok"},
 		"a write that never reached Forgejo goes again": {http.MethodPost, []answer{noUpstream, noUpstream}, 3, 200, "ok"},
 		"a write Forgejo may have seen does not":        {http.MethodPost, []answer{{http.StatusServiceUnavailable, "upstream connect error"}}, 1, 503, "upstream connect error"},
+		"nor one the Gateway lost the answer to":        {http.MethodPost, []answer{{http.StatusBadGateway, "no healthy upstream"}}, 1, 502, "no healthy upstream"},
 		"another error is the caller's":                 {http.MethodGet, []answer{{http.StatusInternalServerError, "bug"}}, 1, 500, "bug"},
 	} {
 		t.Run(name, func(t *testing.T) {

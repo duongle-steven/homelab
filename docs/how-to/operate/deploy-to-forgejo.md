@@ -35,8 +35,8 @@ Without the mark `verify` refuses and names the paths; `just infra deploy produc
 Besides what follows, `sync` keeps one protected-tag rule on `ops/homelab`: tags `v*` only user `deploy` pushes or
 deletes (no team, whatever a collaborator's permission); a changed rule is edited back.
 
-While the Gateway answers that Forgejo is away (a restart, missed probes), each of `sync`'s requests waits up to a minute
-for it instead of failing the run.
+While Forgejo is briefly away (a restart, missed probes), each of `sync`'s reads waits up to a minute for it. A write waits
+only when the Gateway had no pod to send it to; otherwise Forgejo may have acted on it, and `sync` stops: run it again.
 
 `sync` (part of `just infra deploy production`) owns orgs `ops` and `ci`, `ci`'s bot and its webhook; nothing
 declares other orgs, teams or repositories. Running it again keeps what is right, fixes what is wrong and creates
