@@ -198,6 +198,19 @@ var _ = Describe("TestbedNodes", Label("testbed", "production", "proof"), func()
 			Expect(metrics).To(Equal("etcd_server_has_leader 1"), name)
 		}
 	}, SpecTimeout(20*time.Minute))
+
+	// A node drained or lost takes one of them (system/istio-system/templates/coredns-replicas.yaml)
+	It("answers the cluster's DNS from two nodes", func(ctx SpecContext) {
+		Eventually(ctx, func() (map[string]bool, error) {
+			out, err := kube.Kubectl(ctx, "kube-system", "get", "endpointslices", "-l", "kubernetes.io/service-name=kube-dns",
+				"-o", `jsonpath={range .items[*].endpoints[?(@.conditions.ready==true)]}{.nodeName}{"\n"}{end}`)
+			nodes := map[string]bool{}
+			for _, node := range strings.Fields(out) {
+				nodes[node] = true
+			}
+			return nodes, err
+		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).Should(HaveLen(2), "ready CoreDNS pods, by node")
+	}, SpecTimeout(6*time.Minute))
 })
 
 // The API's VIP moves: with the node holding it shut down, the API still answers through the VIP from another node.
