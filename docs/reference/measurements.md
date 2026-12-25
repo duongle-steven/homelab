@@ -146,6 +146,20 @@ Three HP EliteDesk Minis (one 800 G4, two 800 G3), one 256 GB NVMe each, on a TP
 - **A power cut** of the three nodes and the Archer together: every node booted by itself and the API answered at its
   VIP 1m11s after it went. Data written before a cut is checked in 12b-2, with Ceph.
 
+### Restoring one app (2026-12-25)
+
+ntfy restored twice on production with `lab backup restore`, each checked by a marker file written on its volume
+before and after the copy it was restored from:
+
+- **From R2** (`--from offsite`, the daily run of 19:00 UTC): 61 s from the command to Argo CD reporting the app Synced
+  and Healthy. The marker written after the run was gone, ntfy's cache passed SQLite's `integrity_check`, and
+  Alertmanager's next heartbeat was accepted with its token.
+- **From the hourly Ceph snapshot**, taken of the claim restored from R2: 31 s. The marker written before the
+  snapshot was there, the one written after it gone.
+- The snapshots of the claim deleted by the first restore stayed `readyToUse`: ceph-csi keeps each snapshot as an RBD
+  image of its own.
+- Neither restore raised an alert.
+
 ### WireGuard between the nodes (2026-11-27)
 
 G12 (`docs/reference/architecture/networking.md`, "What crosses the LAN"): the three nodes reinstalled from VXLAN to
