@@ -123,6 +123,12 @@
       matchFileNames: ['docs/how-to/install/nix-example/**'],
       enabled: false,
     },
+    // lab's image is pinned by digest alone and moves by hand, once cosign checked the new one
+    // (docs/how-to/operate/secrets-rotation.md): with no tag, Renovate looked for `latest`, which it never has
+    {
+      matchPackageNames: ['/^ghcr\\.io/[^/]+/homelab-lab$/'],
+      enabled: false,
+    },
     // The nodes' flake lock in a pull request of its own (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md):
     // a node bump that breaks holds no other lock file back, and the others hold no patch back. No sandbox label: the
     // sandbox runs no node. Merging it means a release, whose lab cluster upgrade rolls the nodes one at a time
