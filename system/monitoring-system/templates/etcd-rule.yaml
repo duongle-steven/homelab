@@ -25,13 +25,15 @@ spec:
               The 99th percentile WAL fsync stayed over 50 ms, five times etcd's 10 ms budget (the target on Grafana's
               etcd dashboard; homelab-1's disk, SK hynix BC901, missed even that in 12b-1): fix it now by CLAUDE.md's
               options (replace the disk, a second M.2 for etcd, keep the leader off it).
-        # Every member counts the same elections: one alert for the cluster, the most any member saw
+        # Every member counts the same elections: one alert for the cluster, the most any member saw. 15 minutes, as long
+        # as a deploy's silence outlasts it (cli/internal/silence), so its reboots are out of the count by then; a node
+        # that restarts moves the leader once, slow disks that cost fewer elections are EtcdSlowDisk's
         - alert: EtcdLeaderChanges
           expr: |
-            max without (instance, pod) (increase(etcd_server_leader_changes_seen_total{job="kube-etcd"}[1h])) > 3
+            max without (instance, pod) (increase(etcd_server_leader_changes_seen_total{job="kube-etcd"}[15m])) > 2.5
           labels:
             severity: warning
           annotations:
-            summary: "etcd changed leader more than three times in an hour"
+            summary: "etcd changed leader at least three times in 15 minutes"
             description: >-
               Frequent elections come from slow disks or a busy network: check EtcdSlowDisk and the nodes' load first.

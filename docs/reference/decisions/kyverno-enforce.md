@@ -21,7 +21,8 @@ must not stop the cluster from healing, and who may grant an exception decides w
   apps delivered through Kargo cannot.
 - Three admission replicas with a PodDisruptionBudget in production; `KyvernoAdmissionUnavailable` alerts.
 - Pod Security Admission `baseline` on every managed namespace as a second layer the API server enforces itself.
-- `PolicyReportFail` and `PolicyViolationEvent` alert on new failures.
+- `PolicyReportFail` and `PolicyViolationEvent` alert on new failures, `ImageSignatureRefused` on an image refused for its
+  signature.
 
 ## Alternatives considered
 

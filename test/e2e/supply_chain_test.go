@@ -160,5 +160,22 @@ var _ = Describe("SupplyChain", Label("sandbox", "testbed", "supply-chain"), fun
 		}).WithTimeout(5*time.Minute).WithPolling(10*time.Second).ShouldNot(BeEmpty(), "no PolicyReport for the signed pod")
 		Consistently(ctx, func() string { return result("signed") }).WithTimeout(30*time.Second).WithPolling(5*time.Second).
 			Should(BeEmpty(), "the signed pod has a result")
+
+		// Refusing: the policy's event names the pod and says "fail (blocked)", which ImageSignatureRefused reads
+		// (system/loki/files/policy-rules.yaml), not the "error (blocked)" of a registry that did not answer
+		out, err := kube.Kubectl(ctx, namespace, "patch", "imagevalidatingpolicies.policies.kyverno.io", namespace,
+			"--type=merge", "-p", `{"spec":{"validationActions":["Deny"]}}`)
+		Expect(err).NotTo(HaveOccurred(), out)
+		Eventually(ctx, func() error {
+			_, err := kube.Kubectl(ctx, namespace, append([]string{"run", "refused", "--image=" + unsigned, "--restart=Never", "--dry-run=server"}, restrictedRun("refused")...)...)
+			return err
+		}).WithTimeout(2 * time.Minute).WithPolling(5 * time.Second).Should(MatchError(ContainSubstring("not signed by the test key")))
+		out, err = kube.Kubectl(ctx, namespace, append([]string{"run", "refused", "--image=" + unsigned, "--restart=Never"}, restrictedRun("refused")...)...)
+		Expect(err).To(HaveOccurred(), out)
+		Eventually(ctx, func() string {
+			out, _ := kube.Kubectl(ctx, "", "get", "events", "-A", "--field-selector", "reason=PolicyViolation,involvedObject.name="+namespace,
+				"-o", `jsonpath={range .items[*]}{.involvedObject.kind} {.message}{"\n"}{end}`)
+			return out
+		}).WithTimeout(3 * time.Minute).WithPolling(5 * time.Second).Should(MatchRegexp(`(?m)^ImageValidatingPolicy Pod ` + namespace + `/refused: .*fail \(blocked\)`))
 	}, SpecTimeout(40*time.Minute))
 })
