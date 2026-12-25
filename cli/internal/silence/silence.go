@@ -29,25 +29,25 @@ type set struct {
 	settle  time.Duration
 }
 
-// The alerts seen firing in the deploys of v0.11.0 and v0.12.0 with nothing wrong. An alert joins only after an upgrade
-// was seen to cause it, and never one whose cause outlives the upgrade (KubeJobFailed, RolloutAborted)
+// The alerts seen firing in the deploys of v0.11.0, v0.12.0 and v0.13.1 with nothing wrong. An alert joins only after an
+// upgrade was seen to cause it, and never one whose cause outlives the upgrade (KubeJobFailed, RolloutAborted)
 var sets = []set{
 	{
-		comment: "Upgrade: a node's Ceph daemons and Alertmanager are down while it is drained and reboots",
+		comment: "Upgrade: each node takes its Ceph daemons, etcd member and Alertmanager down while it is drained and reboots",
 		alerts: []string{
 			"CephMonDown", "CephMonDownQuorumAtRisk", "CephOSDDown", "CephOSDDownHigh", "CephOSDHostDown",
-			"AlertmanagerFailedToSendAlerts", "AlertmanagerClusterFailedToSendAlerts", "PrometheusOperatorResourceError",
+			"AlertmanagerFailedToSendAlerts", "AlertmanagerClusterFailedToSendAlerts", "AlertmanagerClusterFailedPeers",
+			"PrometheusOperatorResourceError",
+			// WireGuard counts what it sends to a node that is rebooting as errors
+			"CephNodeNetworkPacketErrors",
 			// Its metrics restart with the Trivy Operator
 			"ImageScanMissing",
+			// Each etcd member that restarts can move the leader
+			"EtcdLeaderChanges",
 		},
-		// v0.12.0's last one resolved seven minutes after the deploy; one still firing then is real, and is sent
+		// v0.12.0's last one resolved seven minutes after the deploy, and EtcdLeaderChanges counts 15 minutes; one still
+		// firing then is real, and is sent
 		settle: 15 * time.Minute,
-	},
-	{
-		comment: "Upgrade: each etcd member that restarts can move the leader",
-		alerts:  []string{"EtcdLeaderChanges"},
-		// It counts the last hour
-		settle: 65 * time.Minute,
 	},
 }
 

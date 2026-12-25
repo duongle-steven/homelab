@@ -36,7 +36,7 @@ func TestPolicyViolationRule(t *testing.T) {
 	}
 	require.NoError(t, yaml.Unmarshal([]byte(rules), &parsed))
 	require.Len(t, parsed.Groups, 1)
-	require.Len(t, parsed.Groups[0].Rules, 1)
+	require.Len(t, parsed.Groups[0].Rules, 2)
 	r := parsed.Groups[0].Rules[0]
 	assert.Equal(t, "PolicyViolationEvent", r.Alert)
 	assert.Equal(t, map[string]string{"severity": "warning", "source": "kyverno"}, r.Labels)
@@ -44,9 +44,16 @@ func TestPolicyViolationRule(t *testing.T) {
 	assert.Contains(t, r.Expr, `{service_name="kubernetes-events"}`)
 	assert.Contains(t, r.Expr, `reason="PolicyViolation"`)
 	assert.Contains(t, r.Expr, `component="kyverno-admission"`)
-	assert.Contains(t, r.Expr, `kind!="ValidatingPolicy"`)
+	assert.Contains(t, r.Expr, `kind!~"(Image)?ValidatingPolicy"`)
 	assert.Contains(t, r.Annotations["description"], "PolicyException")
 	assert.Contains(t, r.Annotations["description"], "docs/how-to/operate/policy.md")
+
+	// A refused image alerts from the policy's own event; one the registry could not answer for does not
+	refused := parsed.Groups[0].Rules[1]
+	assert.Equal(t, "ImageSignatureRefused", refused.Alert)
+	assert.Equal(t, map[string]string{"severity": "warning", "source": "kyverno"}, refused.Labels)
+	assert.Contains(t, refused.Expr, `|= "(blocked)" != "error (blocked)"`)
+	assert.Contains(t, refused.Expr, `kind="ImageValidatingPolicy"`)
 }
 
 // A known failure the reports already alert on (PolicyReportFail, silenced or not) keeps its admission events quiet:

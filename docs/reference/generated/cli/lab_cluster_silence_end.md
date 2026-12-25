@@ -6,7 +6,7 @@ End the silences once the cluster has settled, or at once
 
 ### Synopsis
 
-Keep the silences only as long as the alerts take to resolve after an upgrade (15 minutes; EtcdLeaderChanges, which counts the last hour, 65), then Alertmanager sends what still fires. With --now they end at once: the upgrade failed.
+Keep the silences only as long as the alerts take to resolve after an upgrade (15 minutes), then Alertmanager sends what still fires. With --now they end at once: the upgrade failed.
 
 ```
 lab cluster silence end [flags]

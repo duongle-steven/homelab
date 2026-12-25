@@ -60,8 +60,7 @@ same hours on a date that never comes, since nobody is on call there and the tes
 etcd member and an Alertmanager with it for a few minutes. The recipe silences the alerts that causes, and only those
 (`cli/internal/silence/silence.go`: each was seen firing in a deploy with nothing wrong), before it applies anything:
 
-- the deploy succeeded: they stay silent 15 minutes more, while Argo CD syncs (`EtcdLeaderChanges`, which counts the
-  last hour, 65 minutes); one still firing then is real, and is sent;
+- the deploy succeeded: they stay silent 15 minutes more, while Argo CD syncs; one still firing then is real, and is sent;
 - it failed or was interrupted (Ctrl-C, the terminal closed): the silences end at once, since a node may be left
   drained;
 - it was cut off (WSL gone): they end by themselves, an hour after the start.
@@ -118,8 +117,8 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
 
 ## A node that restarted (production)
 
-`NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before (`lab cluster upgrade` does)
-and no `lab cluster shutdown` stopped it within the hour (after a longer one it fires once for every node: expected). It
+`NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before, `lab cluster upgrade` did not
+ask for the reboot (it writes ConfigMap `kube-system/node-reboot-<node>` right before) and no `lab cluster shutdown` stopped it within the hour (after a longer one it fires once for every node: expected). It
 fires for ten hours, so a restart at night is still sent in the morning. Each restart is an alert of its own (its label
 `booted`, the boot's time in UTC): a node that keeps restarting keeps sending.
 

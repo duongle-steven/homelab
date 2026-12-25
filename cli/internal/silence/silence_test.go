@@ -76,8 +76,8 @@ func TestSilenceAroundAnUpgrade(t *testing.T) {
 	client, held := alertmanager(t, &now, other)
 
 	check(t, client.Start(ctx, io.Discard))
-	if len(held()) != 3 {
-		t.Fatalf("held %d silences, want a person's and two of ours", len(held()))
+	if len(held()) != 2 {
+		t.Fatalf("held %d silences, want a person's and ours", len(held()))
 	}
 	first := held()[1]
 	same(t, "end", first.EndsAt, now.Add(Longest))
@@ -86,14 +86,13 @@ func TestSilenceAroundAnUpgrade(t *testing.T) {
 	// A deploy run again after a cut renews them
 	now = now.Add(10 * time.Minute)
 	check(t, client.Start(ctx, io.Discard))
-	same(t, "silences after a second start", len(held()), 3)
+	same(t, "silences after a second start", len(held()), 2)
 	same(t, "renewed end", held()[1].EndsAt, now.Add(Longest))
 	same(t, "start kept", held()[1].StartsAt, first.StartsAt)
 
 	now = now.Add(9 * time.Minute)
 	check(t, client.End(ctx, false, io.Discard))
 	same(t, "end after the upgrade", held()[1].EndsAt, now.Add(15*time.Minute))
-	same(t, "EtcdLeaderChanges counts the last hour", held()[2].EndsAt, now.Add(65*time.Minute))
 	same(t, "a person's silence", held()[0], other)
 }
 
@@ -107,7 +106,7 @@ func TestSilenceEndsAtOnceAfterAFailure(t *testing.T) {
 	}
 	check(t, client.End(ctx, true, io.Discard)) // nothing left to end
 	check(t, client.Start(ctx, io.Discard))
-	same(t, "an expired silence is not renewed", len(held()), 4)
+	same(t, "an expired silence is not renewed", len(held()), 2)
 }
 
 func TestSilenceNamesAlertmanagersError(t *testing.T) {
