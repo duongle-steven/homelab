@@ -1,7 +1,10 @@
 {{- if .Values.nodeAlerts }}
 # A node that restarted with nobody asking: in production's first weeks one died several times on its own and
 # no alert said so, each time back before KubeNodeNotReady's 15 minutes. lab cluster upgrade drains a node before it
-# reboots it, so a node cordoned within the hour restarted on purpose; so did every node after lab cluster shutdown,
+# reboots it, so a node cordoned within the hour restarted on purpose. It also writes ConfigMap node-reboot-<node> right
+# before the reboot: a Prometheus replica on the drained node is moving then, never sees the cordon and once called
+# v0.13.1's reboot of homelab-3 its own (2 minutes of "for": a replica just started may scrape the node before
+# kube-state-metrics). So did every node after lab cluster shutdown,
 # while its marker was seen within the hour (a longer shutdown alerts once when the nodes come back: the startup removes
 # the marker before Prometheus scrapes again). keep_firing_for outlasts the night's mute (23:45 to 08:45), or a restart
 # at night would be over before the morning and never sent. The boot's time (UTC) is a label, so a second restart in
@@ -22,8 +25,11 @@ spec:
             )
             unless on (nodename)
             label_replace(max by (node) (max_over_time(kube_node_spec_unschedulable[1h])) == 1, "nodename", "$1", "node", "(.+)")
+            unless on (nodename)
+            label_replace(max by (configmap) (kube_configmap_created{namespace="kube-system",configmap=~"node-reboot-.+"}) > time() - 3600, "nodename", "$1", "configmap", "node-reboot-(.+)")
             unless on ()
             max_over_time(kube_configmap_created{namespace="kube-system",configmap="cluster-shutdown"}[1h])
+          for: 2m
           keep_firing_for: 10h
           labels:
             severity: warning

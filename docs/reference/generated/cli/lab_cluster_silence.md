@@ -6,7 +6,7 @@ Silence the alerts an upgrade causes while it runs
 
 ### Synopsis
 
-Silence in Alertmanager the alerts that draining and rebooting the nodes one by one causes with nothing wrong (Ceph's mon and OSD down, Alertmanager's failed notifications, etcd's leader changes). Every other alert still rings. just infra deploy production starts and ends it.
+Silence in Alertmanager the alerts that draining and rebooting the nodes one by one causes with nothing wrong (Ceph's mon and OSD down, Alertmanager's failed notifications and peers, etcd's leader changes). Every other alert still rings. just infra deploy production starts and ends it.
 
 ### Options
 

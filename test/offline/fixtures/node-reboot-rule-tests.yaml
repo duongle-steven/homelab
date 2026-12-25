@@ -53,6 +53,32 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}
           - exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:11"}
+  # This replica was moving off homelab-3 while lab cluster upgrade drained it: it never saw the cordon, only the
+  # ConfigMap written before the reboot, and that a minute after the node's new boot. homelab-1's marker is of an upgrade
+  # days ago: its restart is its own
+  - interval: 1m
+    input_series:
+      - series: 'node_uname_info{instance="n3:9100", nodename="homelab-3"}'
+        values: '1x49 _x10 1x100'
+      - series: 'node_boot_time_seconds{instance="n3:9100"}'
+        values: '-400000x49 _x10 3500x100'
+      - series: 'kube_node_spec_unschedulable{node="homelab-3"}'
+        values: '0x49 _x11 0x99'
+      - series: 'kube_configmap_created{namespace="kube-system", configmap="node-reboot-homelab-3"}'
+        values: '_x61 3400x99'
+      - series: 'node_uname_info{instance="n1:9100", nodename="homelab-1"}'
+        values: '1x160'
+      - series: 'node_boot_time_seconds{instance="n1:9100"}'
+        values: '-400000x59 3600x100'
+      - series: 'kube_configmap_created{namespace="kube-system", configmap="node-reboot-homelab-1"}'
+        values: '-300000x160'
+    alert_rule_test:
+      - eval_time: 65m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
+      - eval_time: 90m
+        alertname: NodeRebootedUnexpectedly
+        exp_alerts: [{exp_labels: {severity: warning, nodename: homelab-1, booted: "1970-01-01 01:00"}}]
   # Started again after lab cluster shutdown: its marker is still there
   - interval: 1m
     input_series:

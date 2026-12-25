@@ -224,6 +224,7 @@ func (c commands) rebuild(ctx context.Context, node host) error {
 	if err != nil {
 		return err
 	}
+	c.markReboot(ctx, node)
 	_, _ = c.ssh(ctx, node, "systemctl reboot")
 	var now string
 	if err := poll(ctx, 10*time.Minute, func() error {
@@ -244,6 +245,19 @@ func (c commands) rebuild(ctx context.Context, node host) error {
 		}
 		return nil
 	})
+}
+
+// markReboot writes the ConfigMap whose creation time tells NodeRebootedUnexpectedly that this reboot was asked for
+// (system/monitoring-system/templates/node-reboot-rule.yaml). Without it the reboot goes on: at worst a false alarm
+func (c commands) markReboot(ctx context.Context, node host) {
+	name := "node-reboot-" + node.name
+	_, err := c.kubectl(ctx, "-n", markerNamespace, "delete", "configmap", name, "--ignore-not-found")
+	if err == nil {
+		_, err = c.kubectl(ctx, "-n", markerNamespace, "create", "configmap", name)
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(c.progress, "%s: warning: NodeRebootedUnexpectedly may alert on this reboot: %v\n", node.name, err)
+	}
 }
 
 func (c commands) ready(ctx context.Context, node host) error {

@@ -16,7 +16,7 @@ func newClusterSilenceCmd() *cobra.Command {
 	group := &cobra.Command{
 		Use:   "silence",
 		Short: "Silence the alerts an upgrade causes while it runs",
-		Long:  "Silence in Alertmanager the alerts that draining and rebooting the nodes one by one causes with nothing wrong (Ceph's mon and OSD down, Alertmanager's failed notifications, etcd's leader changes). Every other alert still rings. just infra deploy production starts and ends it.",
+		Long:  "Silence in Alertmanager the alerts that draining and rebooting the nodes one by one causes with nothing wrong (Ceph's mon and OSD down, Alertmanager's failed notifications and peers, etcd's leader changes). Every other alert still rings. just infra deploy production starts and ends it.",
 	}
 	group.PersistentFlags().String("env", "", "Environment: production or sandbox (required)")
 	if err := group.MarkPersistentFlagRequired("env"); err != nil {
@@ -35,7 +35,7 @@ func newClusterSilenceCmd() *cobra.Command {
 	end := &cobra.Command{
 		Use:     "end",
 		Short:   "End the silences once the cluster has settled, or at once",
-		Long:    "Keep the silences only as long as the alerts take to resolve after an upgrade (15 minutes; EtcdLeaderChanges, which counts the last hour, 65), then Alertmanager sends what still fires. With --now they end at once: the upgrade failed.",
+		Long:    "Keep the silences only as long as the alerts take to resolve after an upgrade (15 minutes), then Alertmanager sends what still fires. With --now they end at once: the upgrade failed.",
 		Example: "  lab cluster silence end --env production\n  lab cluster silence end --env production --now",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -134,7 +134,7 @@ fresh cluster they report until that first scan, so `TestPolicy` leaves `kube-sy
 
 ## When it alerts
 
-Two alerts reach ntfy and Telegram, at night too (`source: kyverno`, routed like Falco's: a short-lived pod's alert resolves within minutes, so a muted one would never be sent), so a failure does not wait for someone reading the reports (the threat model's G1, `docs/superpowers/specs/2026-11-27-policy-report-alert-design.md`):
+Three alerts reach ntfy and Telegram, at night too (`source: kyverno`, routed like Falco's: a short-lived pod's alert resolves within minutes, so a muted one would never be sent), so a failure does not wait for someone reading the reports (the threat model's G1, `docs/superpowers/specs/2026-11-27-policy-report-alert-design.md`):
 
 - **`PolicyReportFail`** (Prometheus, `system/kyverno/templates/prometheus-rule.yaml`): a report holds a `fail` or
   `error`. kube-state-metrics exports each result, and the rule names the workload at the top of the pod's owners
@@ -148,6 +148,9 @@ Two alerts reach ntfy and Telegram, at night too (`source: kyverno`, routed like
   step). While `PolicyReportFail` fires (silenced or not) for the same namespace and policy, Alertmanager holds it back
   (`inhibit_rules`), so a known failure's next pods do not notify again; two workloads of one namespace breaking the
   same policy share it.
+- **`ImageSignatureRefused`** (the same file): Kyverno blocked a pod because its image does not carry our signature
+  (`verify-*-image`), per namespace and policy. When the registry or DNS did not answer, the pod is blocked too but this
+  stays quiet: the pod is tried again, and one that never starts alerts as `KubeDeploymentReplicasMismatch`.
 
 What to do:
 
@@ -158,5 +161,5 @@ What to do:
 3. Until then, silence it in Alertmanager by its labels (`alertname`, `namespace`, `owner_kind`, `owner_name`,
    `policy`): the labels stay the same across pods and runs, and a silence expires by itself.
 
-A failure nobody expected (a pod no chart renders, in a namespace that should hold none) is a security event, not a
+`ImageSignatureRefused`, or a failure nobody expected (a pod no chart renders, in a namespace that should hold none) is a security event, not a
 fix to make: find who created it first (`docs/how-to/operate/security-logs.md`).

@@ -230,3 +230,36 @@ echo "$@" >> "` + dir + `/calls"
 		t.Fatalf("%d uncordon calls, want 3:\n%s", n, calls)
 	}
 }
+
+// The marker is made anew before each reboot (its creation time is what the alert reads), and a cluster that refuses it
+// does not stop the upgrade
+func TestMarkReboot(t *testing.T) {
+	dir := t.TempDir()
+	script := `#!/bin/sh
+echo "$@" >> "` + dir + `/calls"
+[ ! -e "` + dir + `/fail" ] || { echo "no route to host" >&2; exit 1; }
+`
+	if err := os.WriteFile(filepath.Join(dir, "kubectl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	var progress strings.Builder
+	c := commands{kubeconfig: "k", progress: &progress}
+	c.markReboot(t.Context(), upgradeFixture().seed)
+	calls, err := os.ReadFile(filepath.Join(dir, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "--kubeconfig k -n kube-system delete configmap node-reboot-node-a --ignore-not-found\n" +
+		"--kubeconfig k -n kube-system create configmap node-reboot-node-a\n"
+	if string(calls) != want || progress.String() != "" {
+		t.Fatalf("calls:\n%sprogress: %s\nwant:\n%s", calls, progress.String(), want)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fail"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.markReboot(t.Context(), upgradeFixture().seed)
+	if !strings.Contains(progress.String(), "warning") || !strings.Contains(progress.String(), "no route to host") {
+		t.Fatalf("progress %q, want a warning with kubectl's error", progress.String())
+	}
+}
