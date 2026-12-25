@@ -41,7 +41,8 @@ and app files.
 DNS: Blocky (`system/blocky`) holds its own kube-vip address (`service_vips.dns`, `192.168.0.4`) and answers the LAN
 apps' names with the LAN Gateway's; external-dns publishes only Gateway `public`'s routes. The nodes resolve over DNS
 over TLS themselves and never ask Blocky; pods ask CoreDNS, which forwards the domain to Blocky and everything else to
-the node's resolver on the node's own address (UDP/TCP 53 open to the pods only). Who asks whom:
+the node's resolver on the node's own address (UDP/TCP 53 open to the pods only). Two CoreDNS replicas run on
+different nodes, so a drain or a lost node keeps the cluster's DNS (`corednsReplicas` in `system/istio-system`). Who asks whom:
 `docs/how-to/operate/lan-dns.md`.
 
 Both terminate TLS with one wildcard certificate. Apps attach an `HTTPRoute` to one of them; there are no `Ingress`

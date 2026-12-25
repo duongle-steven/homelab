@@ -1,0 +1,30 @@
+{{- if gt (int .Values.corednsReplicas) 1 }}
+# k3s's CoreDNS runs one replica, so each drain (lab cluster upgrade) left the cluster without DNS until it started on
+# another node, and v0.13.1's deploy saw pods refused meanwhile (Kyverno could not look ghcr.io up). k3s's manifest names
+# no replicas on purpose (an autoscaler may set them) and spreads them over the nodes itself. Hence an HPA with one fixed
+# number: it holds the Deployment there without owning it, and k3s's own updates never put it back
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: coredns
+  minReplicas: {{ .Values.corednsReplicas }}
+  maxReplicas: {{ .Values.corednsReplicas }}
+---
+# A drain takes one replica at a time: the other keeps answering
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      k8s-app: kube-dns
+{{- end }}

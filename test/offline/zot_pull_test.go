@@ -99,3 +99,11 @@ func TestRegistryResolvesInPods(t *testing.T) {
 	assert.Contains(t, sandbox, `rewrite name regex (.*)\.127-0-0-1\.nip\.io`)
 	assert.NotContains(t, sandbox, "forward")
 }
+
+// Two CoreDNS on different nodes, held there without owning k3s's Deployment: a drain keeps the cluster's DNS
+func TestCoreDNSReplicas(t *testing.T) {
+	for env, want := range map[string]string{"prod": "1 kube-dns 2 2 coredns", "testbed": "1 kube-dns 2 2 coredns", "dev": ""} {
+		out := runIn(t, `scripts/render-chart system/istio-system `+env+` | yq -N 'select(.metadata.name == "coredns" and .metadata.namespace == "kube-system") | select(.kind == "HorizontalPodAutoscaler" or .kind == "PodDisruptionBudget") | [.spec.minReplicas, .spec.maxReplicas, .spec.scaleTargetRef.name, .spec.maxUnavailable, .spec.selector.matchLabels["k8s-app"]] | map(select(. != null)) | join(" ")'`)
+		assert.Equal(t, want, strings.Join(strings.Fields(out), " "), env)
+	}
+}
