@@ -160,6 +160,13 @@ before and after the copy it was restored from:
   image of its own.
 - Neither restore raised an alert.
 
+### Recovering from the B2 mirror (2026-12-26)
+
+The mirror bucket rebuilt as it was at 2026-12-25 23:00 UTC (`rclone copy` with `version_at`, after that night's
+mirror run) onto the workstation: 2,299 objects, 1.95 GiB, in about 3 minutes. Every namespace's Kopia repository in
+it (forgejo, kanidm, matrix, ntfy, openbao) verified with `--verify-files-percent=100` in 36 s, with no error, the newest
+snapshot of each from the daily run of 19:00 UTC (forgejo: 64 snapshots, 10.3 GB read).
+
 ### WireGuard between the nodes (2026-11-27)
 
 G12 (`docs/reference/architecture/networking.md`, "What crosses the LAN"): the three nodes reinstalled from VXLAN to
