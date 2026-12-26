@@ -34,3 +34,33 @@ A request can carry its own trace id (W3C `traceparent`), to find it later:
 ```sh
 curl -H "traceparent: 00-$(openssl rand -hex 16)-$(openssl rand -hex 8)-01" https://grafana.<domain>/api/health
 ```
+
+## When Tempo stops deleting (`TempoBlocklistPollFailing`)
+
+Tempo keeps its blocks on its volume (the local backend) and finds them by a poll every 5 minutes that reads each
+block's `meta.json`. A node that loses power while Tempo writes a block can leave that block's files empty: the local
+backend does not fsync. One empty `meta.json` fails the whole poll (`failed reading unknown blocks: unexpected end of
+JSON input` in its log), and then retention and compaction see no block, so nothing is deleted and the volume fills
+until `KubePersistentVolumeFillingUp`. `TempoBlocklistPollFailing` fires after half an hour of failed polls.
+
+The image has no shell, so look through a debug container that runs as Tempo's user (uid 10001) and reaches its files
+through `/proc/1/root`:
+
+```sh
+echo '{"securityContext":{"runAsUser":10001,"runAsGroup":10001,"runAsNonRoot":true,"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}}' > debug.json
+kubectl -n tempo debug tempo-0 --image=docker.io/library/busybox:1.38.0 --target=tempo --profile=restricted \
+  --custom=debug.json --container=inspect -- sleep 1800
+kubectl -n tempo exec tempo-0 -c inspect -- sh -c \
+  'cd /proc/1/root/var/tempo/traces/single-tenant && find . -name meta.json -size 0'
+```
+
+Move each block whose files are empty out of the tenant's directory (its data was never written, so nothing is lost):
+
+```sh
+kubectl -n tempo exec tempo-0 -c inspect -- sh -c \
+  'cd /proc/1/root/var/tempo && mkdir -p corrupt-blocks && mv traces/single-tenant/<block> corrupt-blocks/'
+```
+
+The next poll logs `writing tenant index` with the number of blocks it found, and retention starts deleting the
+blocks older than 7 days. Delete `corrupt-blocks` once the poll is back. The debug container stops after its
+`sleep`; it stays listed on the pod until the pod is replaced.

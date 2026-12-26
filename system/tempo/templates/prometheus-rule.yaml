@@ -1,0 +1,26 @@
+# Tempo deletes nothing while its blocklist poll fails: the poll reads every block's meta.json, and one empty file (a
+# block a node's sudden power loss cut while it was written: the local backend does not fsync) failed the whole
+# tenant, so retention and compaction found no block and the volume filled for two weeks before
+# KubePersistentVolumeFillingUp noticed (2026-12-26, docs/how-to/operate/traces.md). The poll runs every 5 minutes
+# and counts its failures in tempodb_blocklist_tenant_index_errors_total; half an hour of failures alerts.
+# test/offline/fixtures/tempo-rule-tests.yaml runs it with promtool
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tempo
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: tempo
+      rules:
+        - alert: TempoBlocklistPollFailing
+          expr: increase(tempodb_blocklist_tenant_index_errors_total[15m]) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: Tempo cannot read its blocklist, so it deletes and compacts nothing
+            description: >-
+              Tempo's blocklist poll failed for {{`{{ $labels.tenant | default "its tenant" }}`}} for half an hour:
+              retention and compaction stop and its volume fills. An empty meta.json after a node's power loss is the
+              known cause: find it and move the block aside (docs/how-to/operate/traces.md).

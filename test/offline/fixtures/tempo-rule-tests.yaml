@@ -1,0 +1,20 @@
+# promtool test rules for system/tempo's rule (TestTempoRuleUnits)
+rule_files: [rules.yaml]
+evaluation_interval: 1m
+tests:
+  # The poll runs every 5 minutes, two errors a failed poll (2026-12-26's counter). One failed poll at 20 minutes does
+  # not alert; failures from 60 minutes on do, half an hour later, and stop alerting once the polls succeed again
+  - interval: 1m
+    input_series:
+      - series: 'tempodb_blocklist_tenant_index_errors_total{namespace="tempo", pod="tempo-0"}'
+        values: '0x19 2x39 2+0.4x75 32x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: TempoBlocklistPollFailing
+      - eval_time: 85m
+        alertname: TempoBlocklistPollFailing
+      - eval_time: 115m
+        alertname: TempoBlocklistPollFailing
+        exp_alerts: [{exp_labels: {severity: warning, namespace: tempo, pod: tempo-0}}]
+      - eval_time: 200m
+        alertname: TempoBlocklistPollFailing
