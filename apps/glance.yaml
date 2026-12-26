@@ -22,7 +22,7 @@ controllers:
       main:
         image:
           repository: docker.io/glanceapp/glance
-          tag: v0.8.8
+          tag: v0.8.9
         env:
           # The sandbox CA (global.devCA) beside the image's own, for the monitor's calls to the apps; unset in production
           SSL_CERT_DIR: '{{ if .Values.global.devCA }}/etc/ssl/certs:/etc/homelab-dev-ca{{ end }}'
