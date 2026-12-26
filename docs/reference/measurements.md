@@ -160,6 +160,14 @@ before and after the copy it was restored from:
   image of its own.
 - Neither restore raised an alert.
 
+Forgejo then (2026-12-26), from R2 (`--from offsite`, the daily run of 19:00 UTC): `forgejo-data` and the three
+CloudNativePG instances' claims replaced in 3m22s, from the command to Argo CD reporting the app Synced and Healthy. A
+marker file on `forgejo-data` and a marker row in the database, both written after the run, were gone; the
+CloudNativePG cluster came back healthy with its primary and two replicas, `ops/homelab` on the commit it held, and
+Argo CD read it with its token again once Forgejo answered. `forgejo doctor check --all --fix` found nothing to repair
+beyond its LFS check, which fails while Forgejo's LFS server is off. Only `pending` alerts for Forgejo's pods while
+they started, none firing.
+
 ### Recovering from the B2 mirror (2026-12-26)
 
 The mirror bucket rebuilt as it was at 2026-12-25 23:00 UTC (`rclone copy` with `version_at`, after that night's
