@@ -125,8 +125,11 @@ if the last run failed. Set the account and its management key up as
 ### Recover from the mirror
 
 Use this when R2's backups were deleted or corrupted (an attack, a mistake). Configure an rclone `b2` remote with a key
-that can list and read the mirror bucket (the restricted mirror key, or the management key in 1Password's `b2-management`), and pick a
-time `T` just before the loss.
+that can list and read the mirror bucket, and pick a time `T` just before the loss. The restricted mirror key can: it
+is the `[b2]` section of `backup-mirror/rclone` in the output `secrets` of `infra/production/backup`
+(`scripts/with-secrets terragrunt output -json secrets` there), beside Kopia's password (`velero/encryption`). The
+management key in 1Password's `b2-management` cannot: it lists the buckets, and reading their files is refused (401).
+Keep both values in files only you can read, and delete them afterwards.
 
 1. Reconstruct the bucket as it was at `T` into a scratch location (an empty bucket or local disk), reading every
    version present then — the hidden/deleted markers an attacker left are seen through:
@@ -138,6 +141,20 @@ time `T` just before the loss.
 2. Put `./restored` where Velero reads (upload it to the R2 backup bucket, or point a read-only Velero
    `BackupStorageLocation` at it), then run `lab backup restore` as in the whole-cluster restore above. The spike proved
    a `version_at` copy verifies 100% (`kopia snapshot verify`) and restores identically.
+
+To check the copy before restoring it, verify each namespace's Kopia repository under `./restored/kopia/<namespace>`
+on the workstation (rclone and kopia from nixpkgs). Kopia's `filesystem` backend does not read an object store's flat
+layout as is (it reports "repository not initialized"): give it hard links with the `.f` suffix and a `.shards` file
+that turns sharding off, then connect read-only:
+
+```sh
+mkdir -p fs/forgejo
+for f in restored/kopia/forgejo/*; do ln "$f" "fs/forgejo/$(basename "$f").f"; done
+echo '{"default":[]}' > fs/forgejo/.shards
+kopia repository connect filesystem --path "$PWD/fs/forgejo" --readonly   # asks for Kopia's password
+kopia snapshot list --all
+kopia snapshot verify --verify-files-percent=100
+```
 
 ## The sandbox
 
