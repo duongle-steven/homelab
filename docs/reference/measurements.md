@@ -168,6 +168,14 @@ Argo CD read it with its token again once Forgejo answered. `forgejo doctor chec
 beyond its LFS check, which fails while Forgejo's LFS server is off. Only `pending` alerts for Forgejo's pods while
 they started, none firing.
 
+Kanidm then (2026-12-26), from its newest hourly Ceph snapshot: 3m33s from the command to Argo CD reporting the app
+Synced and Healthy. A marker group created after the snapshot was gone; the people, their group memberships, the 39
+groups and the 12 OAuth2 clients matched what was there before. `lab` deleted the Secrets kaniop writes only once, and
+kaniop wrote them again from the restored data: `kanidm-admin-passwords` (with a new `idm_admin` password) and the nine
+`*-kanidm-oauth2-credentials`, whose readers restarted and became Ready. Forgejo kept its Kanidm login source, OIDC
+discovery answered, and a person signed in with a passkey to Argo CD, then to Grafana and Backstage on the same Kanidm
+session. No alert but `AuditSecretReadByPerson` for the admin password read before the restore.
+
 ### Recovering from the B2 mirror (2026-12-26)
 
 The mirror bucket rebuilt as it was at 2026-12-25 23:00 UTC (`rclone copy` with `version_at`, after that night's
