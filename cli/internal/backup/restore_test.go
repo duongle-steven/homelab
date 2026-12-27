@@ -658,3 +658,65 @@ func TestRestoreWaitsForOpenBaosNewPod(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Production, 2026-12-27: OpenBao's raft restore failed, and the second run left its snapshot CronJob suspended and its
+// sync off. The first run saved both; something deleted meanwhile must not fail the second
+func TestRestoreOpenBaoAgainResumesItsCronJob(t *testing.T) {
+	c, _, dyn := restoreFixture(t)
+	ctx := context.Background()
+	kube := c.Kube.(*fake.Clientset)
+	if err := kube.Tracker().Add(&batchv1.CronJob{ObjectMeta: metav1.ObjectMeta{Namespace: "openbao", Name: "renamed-since"}}); err != nil {
+		t.Fatal(err)
+	}
+	fail := true
+	kube.PrependReactor("create", "jobs", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		if !fail {
+			return false, nil, nil
+		}
+		// The Job fails: the fixture's own reaction, which completes it, does not run
+		job := a.(k8stesting.CreateAction).GetObject().(*batchv1.Job)
+		job.Status.Failed = 1
+		return true, job, kube.Tracker().Add(job)
+	})
+	if err := c.RestoreApp(ctx, "openbao", Offsite, time.Time{}, daily); err == nil {
+		t.Fatal("the first run should fail")
+	}
+	if cj, _ := c.Kube.BatchV1().CronJobs("openbao").Get(ctx, "openbao-snapshot", metav1.GetOptions{}); !ptr.Deref(cj.Spec.Suspend, false) {
+		t.Fatal("the first run should leave the CronJob suspended")
+	}
+	if err := c.Kube.BatchV1().CronJobs("openbao").Delete(ctx, "renamed-since", metav1.DeleteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	fail = false
+	// Names carry the second
+	c.Now = func() time.Time { return time.Now().Add(time.Minute) }
+	if err := c.RestoreApp(ctx, "openbao", Offsite, time.Time{}, daily); err != nil {
+		t.Fatal(err)
+	}
+	if cj, _ := c.Kube.BatchV1().CronJobs("openbao").Get(ctx, "openbao-snapshot", metav1.GetOptions{}); ptr.Deref(cj.Spec.Suspend, false) {
+		t.Fatal("the second run left the CronJob suspended")
+	}
+	a, _ := dyn.Resource(Applications).Namespace("argocd").Get(ctx, "openbao", metav1.GetOptions{})
+	if automated, _, _ := unstructured.NestedMap(a.Object, "spec", "syncPolicy", "automated"); automated["selfHeal"] != true {
+		t.Fatalf("automated = %v, want the original back", automated)
+	}
+}
+
+// The state an unfinished restore left names a manual volume; a scheduled run holds only daily ones, so replacing it
+// would delete the volume and then find nothing to put back
+func TestRestoreRefusesASavedClaimTheBackupCannotHold(t *testing.T) {
+	c, rec, _ := restoreFixture(t)
+	manual := corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Namespace: "ntfy", Name: "manual", Labels: map[string]string{"homelab/backup": "manual"}}}
+	if err := c.save(context.Background(), "ntfy", &savedApp{Claims: []corev1.PersistentVolumeClaim{manual}}); err != nil {
+		t.Fatal(err)
+	}
+	err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily)
+	if err == nil || !strings.Contains(err.Error(), restoreState("ntfy")) {
+		t.Fatalf("err = %v, want one naming the unfinished restore's ConfigMap", err)
+	}
+	for _, a := range rec.actions {
+		if strings.HasPrefix(a, "delete") || strings.HasPrefix(a, "patch") {
+			t.Fatalf("the refused restore did %q", a)
+		}
+	}
+}

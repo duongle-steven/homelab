@@ -176,6 +176,9 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 	// A failed run may have deleted claims already: they are in the saved state
 	claims := list.Items
 	for _, p := range saved.Claims {
+		if g := p.Labels["homelab/backup"]; !slices.Contains(groups, g) {
+			return fmt.Errorf("an unfinished restore of %s (ConfigMap argocd/%s) replaces %s (group %s), which this backup does not hold: run that restore again, or delete the ConfigMap if the app was put back by hand", app, restoreState(app), p.Name, g)
+		}
 		if !slices.ContainsFunc(claims, func(q corev1.PersistentVolumeClaim) bool { return q.Name == p.Name }) {
 			claims = append(claims, p)
 		}
@@ -198,10 +201,10 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 			sources[p.Name] = name
 		}
 	}
-	if err := c.pause(ctx, app, saved); err != nil {
-		return err
-	}
 	stopped := paused(app)
+	if err := c.pause(ctx, app, saved); err != nil {
+		return stopped(err)
+	}
 	if err := c.stop(ctx, app, claims, saved); err != nil {
 		return stopped(err)
 	}
@@ -441,7 +444,7 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 			m["replicas"] = int64(0)
 			zero = append(zero, m)
 		}
-		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": zero}}); err != nil {
+		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": zero}}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -471,7 +474,7 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 	for _, p := range claims {
 		names[p.Name] = true
 	}
-	return c.until(ctx, "no pod of "+app+" mounting its claims", func() (bool, error) {
+	return c.until(ctx, "no pod of "+app+" on its claims or of its StatefulSets", func() (bool, error) {
 		pods, err := c.Kube.CoreV1().Pods(app).List(ctx, metav1.ListOptions{})
 		if err != nil {
 			return false, err
@@ -504,7 +507,8 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 	})
 }
 
-// start puts back what stop changed but the CronJobs (startCronJobs), the clusters' reconciliation first
+// start puts back what stop changed but the CronJobs (startCronJobs), the clusters' reconciliation first. What is gone
+// since a failed run saved it is skipped: Argo CD creates what git still has
 func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 	for _, name := range s.clusters {
 		if err := c.patch(ctx, CNPGClusters, app, name, map[string]any{"metadata": map[string]any{"annotations": map[string]any{"cnpg.io/hibernation": nil}}}); err != nil {
@@ -512,18 +516,18 @@ func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 		}
 	}
 	for name, groups := range s.Kanidms {
-		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": groups}}); err != nil {
+		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": groups}}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
 	apps := c.Kube.AppsV1()
 	for name, r := range s.StatefulSets {
-		if _, err := apps.StatefulSets(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil {
+		if _, err := apps.StatefulSets(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
 	for name, r := range s.Deployments {
-		if _, err := apps.Deployments(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil {
+		if _, err := apps.Deployments(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -533,7 +537,7 @@ func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 // startCronJobs undoes stop's suspension, once the app's own restore steps are done
 func (c *Client) startCronJobs(ctx context.Context, app string, s *savedApp) error {
 	for _, name := range s.CronJobs {
-		if _, err := c.Kube.BatchV1().CronJobs(app).Patch(ctx, name, types.MergePatchType, []byte(`{"spec":{"suspend":false}}`), metav1.PatchOptions{}); err != nil {
+		if _, err := c.Kube.BatchV1().CronJobs(app).Patch(ctx, name, types.MergePatchType, []byte(`{"spec":{"suspend":false}}`), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}

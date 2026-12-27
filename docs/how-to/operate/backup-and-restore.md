@@ -67,8 +67,8 @@ lab backup restore forgejo --from offsite                    # the newest off-si
 `lab` does the following:
 
 1. Pauses Argo CD's automated sync of the app.
-2. Stops its workloads and waits for their pods to go. CloudNativePG clusters are hibernated with their reconciliation
-   paused, and kaniop's Kanidm is stopped through its replicas.
+2. Stops its workloads and waits for the pods on its claims and its StatefulSets' pods to go. CloudNativePG clusters are
+   hibernated with their reconciliation paused, and kaniop's Kanidm is stopped through its replicas.
 3. Replaces the claims, giving back the owner references Velero drops.
 4. Starts the app again.
 5. Resumes the sync, then waits for Argo CD to report the app Synced and Healthy.
