@@ -7,8 +7,8 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.51.2
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.3
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.3
-	github.com/bmatcuk/doublestar/v4 v4.10.7
-	github.com/onsi/ginkgo/v2 v2.40.2
+	github.com/bmatcuk/doublestar/v4 v4.10.9
+	github.com/onsi/ginkgo/v2 v2.40.5
 	github.com/openbao/openbao/api/v2 v2.7.1
 	github.com/pkg/sftp v1.13.13
 	github.com/spf13/cobra v1.10.2
