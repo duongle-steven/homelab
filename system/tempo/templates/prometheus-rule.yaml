@@ -21,6 +21,6 @@ spec:
           annotations:
             summary: Tempo cannot read its blocklist, so it deletes and compacts nothing
             description: >-
-              Tempo's blocklist poll failed for {{`{{ $labels.tenant | default "its tenant" }}`}} for half an hour:
-              retention and compaction stop and its volume fills. An empty meta.json after a node's power loss is the
-              known cause: find it and move the block aside (docs/how-to/operate/traces.md).
+              Tempo's blocklist poll failed for half an hour: retention and compaction stop and its volume fills. An
+              empty meta.json after a node's power loss is the known cause: find it and move the block aside
+              (docs/how-to/operate/traces.md).
