@@ -6,7 +6,11 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
     # The nodes' installer (PXE, then nixos-anywhere): just testbed, just infra deploy
-    nixie.url = "github:khuedoan/nixie";
+    nixie = {
+      url = "github:khuedoan/nixie";
+      # Its own pin is an older release, which Renovate took for ours (both are named nixpkgs in the lock file)
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, nixpkgs-unstable, flake-utils, nixie }:

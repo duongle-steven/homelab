@@ -8,7 +8,11 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nixie.url = "github:khuedoan/nixie";
+    nixie = {
+      url = "github:khuedoan/nixie";
+      # Its own pin is an older release, which Renovate took for ours (both are named nixpkgs in the lock file)
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
