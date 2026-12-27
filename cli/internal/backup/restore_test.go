@@ -11,6 +11,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -371,6 +372,12 @@ func TestRestoreAgainAfterAFailure(t *testing.T) {
 	if err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily); err == nil {
 		t.Fatal("the first run should fail")
 	}
+	// Its ApplicationSet drops what is not in its template from the Application's metadata, between the two runs too
+	left, _ := dyn.Resource(Applications).Namespace("argocd").Get(context.Background(), "ntfy", metav1.GetOptions{})
+	left.SetAnnotations(nil)
+	if _, err := dyn.Resource(Applications).Namespace("argocd").Update(context.Background(), left, metav1.UpdateOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	// The first run deleted the claim: it is in the backup, so Velero brings it back on the second
 	fail = false
 	if err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily); err != nil {
@@ -382,8 +389,8 @@ func TestRestoreAgainAfterAFailure(t *testing.T) {
 	if automated["prune"] != true || automated["selfHeal"] != true {
 		t.Fatalf("automated = %v, want the original back", automated)
 	}
-	if _, ok := a.GetAnnotations()[restoreState]; ok {
-		t.Fatal("the saved state stayed on the Application")
+	if _, err := c.Kube.CoreV1().ConfigMaps("argocd").Get(context.Background(), restoreState("ntfy"), metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("the saved state stayed after a restore that worked (err = %v)", err)
 	}
 }
 
@@ -581,5 +588,73 @@ func TestRestoreStopsKanidmWithoutItsOperator(t *testing.T) {
 		if strings.HasPrefix(a, "patch statefulsets ntfy kanidm-default") && !strings.Contains(a, `"replicas":0`) {
 			t.Fatalf("the restore scaled kaniop's StatefulSet up: %s", a)
 		}
+	}
+}
+
+// OpenBao's pod mounts only its raft volume, which is not replaced, so nothing waited for it to stop: the raft restore
+// then ran against the old pod shutting down, on a status that still said ready, and its login failed (production,
+// 2026-12-27)
+func TestRestoreWaitsForOpenBaosNewPod(t *testing.T) {
+	c, _, _ := restoreFixture(t)
+	ctx := context.Background()
+	kube := c.Kube.(*fake.Clientset)
+	set := func(generation, observed int64, ready int32) *appsv1.StatefulSet {
+		return &appsv1.StatefulSet{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "openbao", Name: "openbao", Generation: generation},
+			Spec:       appsv1.StatefulSetSpec{Replicas: ptr.To[int32](1)},
+			Status:     appsv1.StatefulSetStatus{ObservedGeneration: observed, ReadyReplicas: ready},
+		}
+	}
+	if err := kube.Tracker().Add(set(1, 1, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := kube.Tracker().Add(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "openbao", Name: "openbao-0", OwnerReferences: []metav1.OwnerReference{{Kind: "StatefulSet", Name: "openbao", Controller: ptr.To(true)}}},
+		Status:     corev1.PodStatus{Phase: corev1.PodRunning},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The old pod takes a few polls to go
+	podLists, oldPodGone := 0, false
+	kube.PrependReactor("list", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		if podLists++; a.GetNamespace() == "openbao" && podLists == 5 {
+			_ = kube.Tracker().Delete(corev1.SchemeGroupVersion.WithResource("pods"), "openbao", "openbao-0")
+			oldPodGone = true
+		}
+		return false, nil, nil
+	})
+	kube.PrependReactor("delete", "persistentvolumeclaims", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if !oldPodGone {
+			t.Error("the claims were replaced with OpenBao's old pod still there")
+		}
+		return false, nil, nil
+	})
+	// Scaled up again, the status is the old one, then not ready, then ready
+	started, reads, ready := false, 0, false
+	kube.PrependReactor("patch", "statefulsets", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		started = string(a.(k8stesting.PatchAction).GetPatch()) == `{"spec":{"replicas":1}}`
+		return false, nil, nil
+	})
+	kube.PrependReactor("get", "statefulsets", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if !started {
+			return false, nil, nil
+		}
+		switch reads++; {
+		case reads < 3:
+			return true, set(3, 1, 1), nil
+		case reads < 5:
+			return true, set(3, 3, 0), nil
+		}
+		ready = true
+		return true, set(3, 3, 1), nil
+	})
+	kube.PrependReactor("create", "jobs", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if !ready {
+			t.Error("the raft restore ran before OpenBao's new pod was ready")
+		}
+		return false, nil, nil
+	})
+	if err := c.RestoreApp(ctx, "openbao", Offsite, time.Time{}, daily); err != nil {
+		t.Fatal(err)
 	}
 }
