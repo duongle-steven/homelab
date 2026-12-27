@@ -67,13 +67,15 @@ lab backup restore forgejo --from offsite                    # the newest off-si
 `lab` does the following:
 
 1. Pauses Argo CD's automated sync of the app.
-2. Stops its workloads. CloudNativePG clusters are hibernated with their reconciliation paused, and kaniop's Kanidm is
-   stopped through its replicas.
+2. Stops its workloads and waits for the pods on its claims and its StatefulSets' pods to go. CloudNativePG clusters are
+   hibernated with their reconciliation paused, and kaniop's Kanidm is stopped through its replicas.
 3. Replaces the claims, giving back the owner references Velero drops.
 4. Starts the app again.
 5. Resumes the sync, then waits for Argo CD to report the app Synced and Healthy.
 
 If a step fails, the app stays paused and stopped, and the error says so. Fix the cause and run the same command again.
+What the restore stopped is kept in ConfigMap `argocd/homelab-restore-<app>`, so the next run puts everything back. If you
+put the app back by hand instead, delete that ConfigMap, or a later restore reads it.
 
 After restoring Forgejo, run `kubectl -n forgejo exec deploy/forgejo -- forgejo doctor check --all --fix`: its two
 volumes' snapshots may be a few seconds apart.

@@ -176,6 +176,9 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 	// A failed run may have deleted claims already: they are in the saved state
 	claims := list.Items
 	for _, p := range saved.Claims {
+		if g := p.Labels["homelab/backup"]; !slices.Contains(groups, g) {
+			return fmt.Errorf("an unfinished restore of %s (ConfigMap argocd/%s) replaces %s (group %s), which this backup does not hold: run that restore again, or delete the ConfigMap if the app was put back by hand", app, restoreState(app), p.Name, g)
+		}
 		if !slices.ContainsFunc(claims, func(q corev1.PersistentVolumeClaim) bool { return q.Name == p.Name }) {
 			claims = append(claims, p)
 		}
@@ -198,10 +201,10 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 			sources[p.Name] = name
 		}
 	}
-	if err := c.pause(ctx, app, saved); err != nil {
-		return err
-	}
 	stopped := paused(app)
+	if err := c.pause(ctx, app, saved); err != nil {
+		return stopped(err)
+	}
 	if err := c.stop(ctx, app, claims, saved); err != nil {
 		return stopped(err)
 	}
@@ -234,7 +237,7 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 
 func paused(app string) func(error) error {
 	return func(err error) error {
-		return fmt.Errorf("%w\nApplication %s stays paused and its workloads may be stopped: fix the cause, then run the restore again (or resume its sync in Argo CD)", err, app)
+		return fmt.Errorf("%w\nApplication %s stays paused and its workloads may be stopped: fix the cause, then run the restore again (ConfigMap argocd/%s holds what it stopped; delete it if you put the app back by hand)", err, app, restoreState(app))
 	}
 }
 
@@ -249,10 +252,11 @@ func (c *Client) patch(ctx context.Context, gvr schema.GroupVersionResource, nam
 	return nil
 }
 
-// restoreState is the Application annotation holding what a restore changed (its automated sync, the replicas it
-// stopped), written before anything changes: a restore run again after a failure finds the app already stopped and
-// puts back these, not what it finds
-const restoreState = "homelab/restore-state"
+// restoreState is the ConfigMap in namespace argocd holding what a restore changed (the Application's automated sync,
+// the replicas and CronJobs it stopped), written before anything changes: a restore run again after a failure finds the
+// app already stopped and puts back these, not what it finds. Not an annotation on the Application: its ApplicationSet
+// drops those within a second (production, 2026-12-27)
+func restoreState(app string) string { return "homelab-restore-" + app }
 
 // savedApp is what pause and stop changed, for start and resume to put back
 type savedApp struct {
@@ -273,21 +277,34 @@ func (c *Client) save(ctx context.Context, app string, saved *savedApp) error {
 	if err != nil {
 		return err
 	}
-	return c.patch(ctx, Applications, "argocd", app, map[string]any{"metadata": map[string]any{"annotations": map[string]any{restoreState: string(data)}}})
+	configMaps := c.Kube.CoreV1().ConfigMaps("argocd")
+	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: "argocd", Name: restoreState(app)}, Data: map[string]string{"state": string(data)}}
+	_, err = configMaps.Update(ctx, cm, metav1.UpdateOptions{})
+	if apierrors.IsNotFound(err) {
+		_, err = configMaps.Create(ctx, cm, metav1.CreateOptions{})
+	}
+	if err != nil {
+		return fmt.Errorf("ConfigMap argocd/%s: %w", cm.Name, err)
+	}
+	return nil
 }
 
 // loadSaved is the state a failed restore of app left in restoreState, or the Application's automated sync as it is
 func (c *Client) loadSaved(ctx context.Context, app string) (*savedApp, error) {
+	saved := &savedApp{}
+	cm, err := c.Kube.CoreV1().ConfigMaps("argocd").Get(ctx, restoreState(app), metav1.GetOptions{})
+	if err == nil {
+		if err := json.Unmarshal([]byte(cm.Data["state"]), saved); err != nil {
+			return nil, fmt.Errorf("ConfigMap argocd/%s: %w", cm.Name, err)
+		}
+		return saved, nil
+	}
+	if !apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("ConfigMap argocd/%s: %w", restoreState(app), err)
+	}
 	a, err := c.Dyn.Resource(Applications).Namespace("argocd").Get(ctx, app, metav1.GetOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("Application %s: %w", app, err)
-	}
-	saved := &savedApp{}
-	if state, ok := a.GetAnnotations()[restoreState]; ok {
-		if err := json.Unmarshal([]byte(state), saved); err != nil {
-			return nil, fmt.Errorf("Application %s: annotation %s: %w", app, restoreState, err)
-		}
-		return saved, nil
 	}
 	saved.Automated, _, _ = unstructured.NestedMap(a.Object, "spec", "syncPolicy", "automated")
 	return saved, nil
@@ -304,14 +321,10 @@ func savedClaim(p corev1.PersistentVolumeClaim) corev1.PersistentVolumeClaim {
 // pause removes the Application's automated sync (the ApplicationSets ignore that field) after saving it in
 // restoreState, then waits for a sync already running to end: it would recreate the claims being replaced
 func (c *Client) pause(ctx context.Context, app string, saved *savedApp) error {
-	data, err := json.Marshal(saved)
-	if err != nil {
+	if err := c.save(ctx, app, saved); err != nil {
 		return err
 	}
-	if err := c.patch(ctx, Applications, "argocd", app, map[string]any{
-		"metadata": map[string]any{"annotations": map[string]any{restoreState: string(data)}},
-		"spec":     map[string]any{"syncPolicy": map[string]any{"automated": nil}},
-	}); err != nil {
+	if err := c.patch(ctx, Applications, "argocd", app, map[string]any{"spec": map[string]any{"syncPolicy": map[string]any{"automated": nil}}}); err != nil {
 		return err
 	}
 	return c.until(ctx, "Argo CD's running sync of "+app+" to end (argocd app terminate-op "+app+")", func() (bool, error) {
@@ -326,11 +339,15 @@ func (c *Client) pause(ctx context.Context, app string, saved *savedApp) error {
 
 // resume puts back the automated sync and drops restoreState
 func (c *Client) resume(ctx context.Context, app string, saved *savedApp) error {
-	spec := map[string]any{}
 	if saved.Automated != nil {
-		spec["syncPolicy"] = map[string]any{"automated": saved.Automated}
+		if err := c.patch(ctx, Applications, "argocd", app, map[string]any{"spec": map[string]any{"syncPolicy": map[string]any{"automated": saved.Automated}}}); err != nil {
+			return err
+		}
 	}
-	return c.patch(ctx, Applications, "argocd", app, map[string]any{"metadata": map[string]any{"annotations": map[string]any{restoreState: nil}}, "spec": spec})
+	if err := c.Kube.CoreV1().ConfigMaps("argocd").Delete(ctx, restoreState(app), metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("ConfigMap argocd/%s: %w", restoreState(app), err)
+	}
+	return nil
 }
 
 func scale(replicas int32) []byte {
@@ -339,7 +356,8 @@ func scale(replicas int32) []byte {
 
 // stop takes the app off its volumes: Deployments and StatefulSets to 0, kaniop's Kanidm through its replicas (and
 // its StatefulSets: kaniop stops with the Deployments), CloudNativePG clusters hibernated, CronJobs suspended; then it
-// waits for no pod to mount the claims, deleting the finished ones (a finished pod still holds its claim). What it
+// waits for no pod to mount the claims, deleting the finished ones (a finished pod still holds its claim), and for the
+// StatefulSets' pods to go, whatever they mount (OpenBao's keeps its raft volume, which is not replaced). What it
 // changes is saved first (a workload a failed run already stopped keeps the replicas saved then).
 func (c *Client) stop(ctx context.Context, app string, claims []corev1.PersistentVolumeClaim, s *savedApp) error {
 	if s.Deployments == nil {
@@ -426,7 +444,7 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 			m["replicas"] = int64(0)
 			zero = append(zero, m)
 		}
-		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": zero}}); err != nil {
+		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": zero}}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -456,12 +474,17 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 	for _, p := range claims {
 		names[p.Name] = true
 	}
-	return c.until(ctx, "no pod of "+app+" mounting its claims", func() (bool, error) {
+	return c.until(ctx, "no pod of "+app+" on its claims or of its StatefulSets", func() (bool, error) {
 		pods, err := c.Kube.CoreV1().Pods(app).List(ctx, metav1.ListOptions{})
 		if err != nil {
 			return false, err
 		}
 		for _, p := range pods.Items {
+			if o := metav1.GetControllerOf(&p); o != nil && o.Kind == "StatefulSet" {
+				if _, ok := s.StatefulSets[o.Name]; ok {
+					return false, nil
+				}
+			}
 			mounts := false
 			for _, v := range p.Spec.Volumes {
 				if v.PersistentVolumeClaim != nil && names[v.PersistentVolumeClaim.ClaimName] {
@@ -484,7 +507,8 @@ func (c *Client) stop(ctx context.Context, app string, claims []corev1.Persisten
 	})
 }
 
-// start puts back what stop changed but the CronJobs (startCronJobs), the clusters' reconciliation first
+// start puts back what stop changed but the CronJobs (startCronJobs), the clusters' reconciliation first. What is gone
+// since a failed run saved it is skipped: Argo CD creates what git still has
 func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 	for _, name := range s.clusters {
 		if err := c.patch(ctx, CNPGClusters, app, name, map[string]any{"metadata": map[string]any{"annotations": map[string]any{"cnpg.io/hibernation": nil}}}); err != nil {
@@ -492,18 +516,18 @@ func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 		}
 	}
 	for name, groups := range s.Kanidms {
-		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": groups}}); err != nil {
+		if err := c.patch(ctx, Kanidms, app, name, map[string]any{"spec": map[string]any{"replicaGroups": groups}}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
 	apps := c.Kube.AppsV1()
 	for name, r := range s.StatefulSets {
-		if _, err := apps.StatefulSets(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil {
+		if _, err := apps.StatefulSets(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
 	for name, r := range s.Deployments {
-		if _, err := apps.Deployments(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil {
+		if _, err := apps.Deployments(app).Patch(ctx, name, types.MergePatchType, scale(r), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -513,7 +537,7 @@ func (c *Client) start(ctx context.Context, app string, s *savedApp) error {
 // startCronJobs undoes stop's suspension, once the app's own restore steps are done
 func (c *Client) startCronJobs(ctx context.Context, app string, s *savedApp) error {
 	for _, name := range s.CronJobs {
-		if _, err := c.Kube.BatchV1().CronJobs(app).Patch(ctx, name, types.MergePatchType, []byte(`{"spec":{"suspend":false}}`), metav1.PatchOptions{}); err != nil {
+		if _, err := c.Kube.BatchV1().CronJobs(app).Patch(ctx, name, types.MergePatchType, []byte(`{"spec":{"suspend":false}}`), metav1.PatchOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -700,7 +724,8 @@ func (c *Client) restoreOpenBao(ctx context.Context) error {
 		if apierrors.IsNotFound(err) {
 			return true, nil
 		}
-		return err == nil && st.Status.ReadyReplicas >= ptr.Deref(st.Spec.Replicas, 1), err
+		// Just scaled up again: until its controller has seen that, the status still counts the pod stop took away
+		return err == nil && st.Status.ObservedGeneration >= st.Generation && st.Status.ReadyReplicas >= ptr.Deref(st.Spec.Replicas, 1), err
 	}); err != nil {
 		return err
 	}
@@ -719,7 +744,8 @@ func (c *Client) restoreOpenBao(ctx context.Context) error {
 					Name:    "restore",
 					Image:   image,
 					Command: []string{"sh", "-ec"},
-					Args: []string{`export BAO_TOKEN="$(bao write -field=token auth/kubernetes/login role=admin jwt=@/var/run/secrets/openbao/token)"; ` +
+					// Assigned, then exported: export's own success would hide a failed login from sh -e
+					Args: []string{`BAO_TOKEN="$(bao write -field=token auth/kubernetes/login role=admin jwt=@/var/run/secrets/openbao/token)"; export BAO_TOKEN; ` +
 						`bao operator raft snapshot restore -force /snapshots/raft.snap`},
 					Env:          []corev1.EnvVar{{Name: "BAO_ADDR", Value: "http://openbao.openbao:8200"}},
 					VolumeMounts: []corev1.VolumeMount{{Name: "snapshots", MountPath: "/snapshots", ReadOnly: true}, {Name: "token", MountPath: "/var/run/secrets/openbao", ReadOnly: true}},
