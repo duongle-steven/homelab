@@ -36,19 +36,23 @@ turned off later, and without it the server can read the messages.
 
 ## On a phone
 
-1. Install **FluffyChat** from the App Store, Google Play or F-Droid.
+1. Install **FluffyChat** from the App Store or Google Play. F-Droid's version has no Google services, so it gets no
+   notifications here.
 2. Press **Sign in**, type `matrix.<domain>` in the search box at the top and choose it. The list shows public servers
    you do not want.
 3. Choose **Homelab** and sign in with your passkey.
 4. Enter your passphrase or recovery key when it asks, to read your older messages.
+5. Allow notifications when it asks.
 
-Away from home, Tailscale must be on, or messages wait until it is.
+Away from home, Tailscale must be on, or messages wait until it is: without it a notification says only that there is a
+new message, not who wrote or what.
 
 ## If something goes wrong
 
 | What you see | What to do |
 |---|---|
 | "No user could be found" | Type the whole ID, with `:matrix.<domain>`, and check they have signed in once |
+| No notification on the phone | Allow FluffyChat's notifications in the phone's settings, then open the app once |
 | Old messages cannot be read on a new device | Enter your passphrase or recovery key in the app's settings, under chat backup |
 | You lost both the passphrase and the recovery key | Read or save what you need on a device that still shows the messages, then set up a new backup there |
 
@@ -60,4 +64,7 @@ Files sent in a chat are not checked for viruses: open them with the usual care.
   ([user onboarding](../how-to/extend/onboard-a-user.md)).
 - The server is tuwunel. Federation is off, so nobody outside the homelab can be reached, and there is no bridge to other
   messengers.
+- Notifications go through FluffyChat's push server (`push.fluffychat.im`), then Google's or Apple's: the reason the
+  namespace may call the internet (`system/egress/values.yaml`). They see the device's token, the room's and the message's
+  ids, the unread count and when, never the text or the sender: the phone fetches the message itself from here.
 - Backup class daily: messages and media are copied off-site every night. Encrypted chats stay encrypted there.

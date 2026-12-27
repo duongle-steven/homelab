@@ -176,7 +176,7 @@ kaniop wrote them again from the restored data: `kanidm-admin-passwords` (with a
 discovery answered, and a person signed in with a passkey to Argo CD, then to Grafana and Backstage on the same Kanidm
 session. No alert but `AuditSecretReadByPerson` for the admin password read before the restore.
 
-OpenBao last (2026-12-27), its raft snapshot from the newest hourly Ceph snapshot: 43 s from the command to Argo CD
+OpenBao then (2026-12-27), its raft snapshot from the newest hourly Ceph snapshot: 43 s from the command to Argo CD
 reporting the app Synced and Healthy, on the second run. The first run failed before it loaded anything, and OpenBao came
 back with its data as it was: `lab` ran the raft restore while OpenBao's old pod was still stopping, since it waited only for
 the pods on the claims it replaces, and OpenBao's raft volume is not one. The second run then left the snapshot CronJob
@@ -186,6 +186,11 @@ secret written before the snapshot was there and one written after it was gone; 
 roles and the CI's signing key matched; the 30 ExternalSecrets and 24 PushSecrets stayed Ready, the Secrets they write
 unchanged (ntfy's holds bcrypt hashes, new at every refresh), and a new raft snapshot succeeded. No alert but the audit ones
 for the test itself: `AuditExecByPerson`, `AuditSecretReadByPerson` and `OpenBaoConfigChanged`.
+
+Matrix (2026-12-27), from its newest hourly Ceph snapshot: 31 s from the command to Argo CD reporting the app Synced and
+Healthy. A group renamed after the snapshot had its earlier name back and the message sent after it was gone, read in a new
+browser session; tuwunel opened its database without an error, and a person signed out and in again on their devices. No
+alert fired.
 
 ### Recovering from the B2 mirror (2026-12-26)
 
