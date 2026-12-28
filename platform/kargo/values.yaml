@@ -79,6 +79,9 @@ kargo:
       enabled: true
   # The API server calls these: outside the mesh, as every webhook pod
   webhooksServer:
+    # templates/webhook-certificate.yaml makes them instead, in two sync waves
+    tls:
+      selfSignedCert: false
     podLabels:
       istio.io/dataplane-mode: none
   # No webhook receivers: promotions start from the Warehouses' own polling

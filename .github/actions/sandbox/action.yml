@@ -85,8 +85,9 @@ runs:
           kubectl get pods -A -o wide > sandbox-state/pods.txt 2>&1
           kubectl get events -A --sort-by=.lastTimestamp > sandbox-state/events.txt 2>&1
           kubectl -n argocd get applications -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,REVISIONS:.status.sync.revisions > sandbox-state/applications.txt 2>&1
-          # Why an Application is not Synced and Healthy: its conditions, last operation and resources that are not
-          kubectl -n argocd get applications -o yaml | yq ".items[] | select(.status.sync.status != \"Synced\" or .status.health.status != \"Healthy\") | {\"name\": .metadata.name, \"conditions\": .status.conditions, \"operation\": .status.operationState.message, \"resources\": ((.status.resources // []) | map(select(.status != \"Synced\" or (.health.status // \"Healthy\") != \"Healthy\")))}" > sandbox-state/applications-unhealthy.yaml 2>&1
+          # Why an Application is not Synced and Healthy: its conditions, last operation, what that operation could not
+          # apply and why (a sync still waiting says only what it waits for), and resources that are not
+          kubectl -n argocd get applications -o yaml | yq ".items[] | select(.status.sync.status != \"Synced\" or .status.health.status != \"Healthy\") | {\"name\": .metadata.name, \"conditions\": .status.conditions, \"operation\": .status.operationState.message, \"refused\": ((.status.operationState.syncResult.resources // []) | map(select(.status == \"SyncFailed\"))), \"resources\": ((.status.resources // []) | map(select(.status != \"Synced\" or (.health.status // \"Healthy\") != \"Healthy\")))}" > sandbox-state/applications-unhealthy.yaml 2>&1
           # kaniop never wrote its management writer on the Kanidm resource (kaniop.rs/management-writer) in three runs on
           # 2026-12-18, so every Kanidm client waited and the suite setup timed out: the Kanidm resource (no secret in
           # it) and the operator warnings, errors and Kanidm reconciles, without colours

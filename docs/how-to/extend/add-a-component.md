@@ -17,7 +17,10 @@ Run `scripts/ci-check all` before every commit.
 4. **The mesh.** Its namespace joins the ambient mesh: add an `AuthorizationPolicy` `allow` naming who may call it
    (its Gateway, Prometheus, named callers). A pod the API server calls (a webhook) carries
    `istio.io/dataplane-mode: none` and a NetworkPolicy opening only its ports; a chart's own NetworkPolicies let TCP
-   15008 in (check `mesh`, [Network and mesh](../../explanation/network-and-mesh.md)).
+   15008 in (check `mesh`, [Network and mesh](../../explanation/network-and-mesh.md)). A chart that makes its webhook's
+   certificate with its own cert-manager `Issuer` puts that `Issuer` a sync wave before the `Certificate`
+   (`argocd.argoproj.io/sync-wave: "-1"`): in one wave, an `Issuer` refused while cert-manager starts leaves the sync
+   waiting for the `Certificate` forever (`TestIssuersBeforeTheirCertificates`).
 5. **Egress.** Add the namespace and its ports to `system/egress/values.yaml` if it calls the internet
    ([Networking: egress](../../reference/architecture/networking.md#egress); check `env-config`).
 6. **Secrets.** `ExternalSecret`s read the `SecretStore` `openbao` under the component's own namespace; generated ones
