@@ -12,6 +12,24 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// A workload with no report is touched first after rescanAfter, then every rescanEvery
+const (
+	rescanAfter = 10 * time.Minute
+	rescanEvery = 5 * time.Minute
+)
+
+// rescanTimer says when to touch a workload the operator has not reported
+type rescanTimer struct{ next time.Time }
+
+// due is true at most once per rescanEvery, from next on
+func (r *rescanTimer) due(now time.Time) bool {
+	if now.Before(r.next) {
+		return false
+	}
+	r.next = now.Add(rescanEvery)
+	return true
+}
+
 // In the sandbox: the operator reports running images, an image with a known fixable CRITICAL CVE raises
 // ImageCriticalVulnerability's expression, and no other workload has an unaccepted CRITICAL finding
 var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"), func() {
@@ -26,16 +44,17 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 		// The operator sometimes drops a workload for good: its controllers (one per kind) share buffered channels for scan
 		// requests and results (pkg/vulnerabilityreport/controller/workload.go, 0.36.1 and 0.37.0), so one can take
 		// another's "done" instead of its own "over the limit, try again". An update event queues the workload again:
-		// every wait below touches what has had no report for 10 minutes, once. excalidraw: its ReplicaSets, which the
-		// operator scans (a just dev-fresh failed here on it, 14g)
-		firstWait, excalidrawTouched := time.Now(), false
+		// every wait below touches what has had no report for 10 minutes, and again every 5 minutes until it has
+		// one: the operator also gives up on a workload whose scan a registry refused, and one touch alone fell inside
+		// eight minutes of refusals (v0.14.0-rc.2, 2026-12-28). excalidraw: its ReplicaSets, which the operator scans (a
+		// just dev-fresh failed here on it, 14g)
+		excalidraw := rescanTimer{next: time.Now().Add(rescanAfter)}
 		Eventually(ctx, func() bool {
 			if reported("excalidraw") {
 				return true
 			}
-			if !excalidrawTouched && time.Since(firstWait) > 10*time.Minute {
-				excalidrawTouched = true
-				GinkgoWriter.Printf("excalidraw has had no report for 10 minutes: touching its ReplicaSets\n")
+			if excalidraw.due(time.Now()) {
+				GinkgoWriter.Printf("excalidraw still has no report: touching its ReplicaSets\n")
 				if out, err := kube.Kubectl(ctx, "excalidraw", "annotate", "replicaset", "--all",
 					fmt.Sprint("homelab/trivy-rescan=", time.Now().Unix()), "--overwrite"); err != nil {
 					GinkgoWriter.Printf("touching excalidraw failed: %v %s\n", err, out)
@@ -69,7 +88,7 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			return get("get", "prometheusrules.monitoring.coreos.com", "trivy-operator", "-o", `jsonpath={.spec.groups[0].rules[?(@.alert=="`+name+`")].expr}`)
 		}
 		fixed, unfixed := alert("ImageCriticalVulnerability"), alert("ImageCriticalVulnerabilityUnfixed")
-		alpineWait, alpineTouched := time.Now(), false
+		oldAlpine := rescanTimer{next: time.Now().Add(rescanAfter)}
 		Eventually(ctx, func() bool {
 			found, err := prometheusQuery(ctx, fixed)
 			if err != nil {
@@ -80,9 +99,8 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 					return true
 				}
 			}
-			if !alpineTouched && time.Since(alpineWait) > 10*time.Minute && !reported(namespace) {
-				alpineTouched = true
-				GinkgoWriter.Printf("old-alpine has had no report for 10 minutes: touching it\n")
+			if !reported(namespace) && oldAlpine.due(time.Now()) {
+				GinkgoWriter.Printf("old-alpine still has no report: touching it\n")
 				if out, err := kube.Kubectl(ctx, namespace, "annotate", "pod", "old-alpine",
 					fmt.Sprint("homelab/trivy-rescan=", time.Now().Unix()), "--overwrite"); err != nil {
 					GinkgoWriter.Printf("touching old-alpine failed: %v %s\n", err, out)
@@ -98,12 +116,11 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 
 		// Every running workload scanned first: a clean baseline over half the workloads proves nothing.
 		// The operator sometimes drops a workload, silently (above; ImageScanMissing fires for it in 6 hours):
-		// one still unscanned after 10 minutes is touched once, and its update event queues its scan. So an operator that
+		// one still unscanned after 10 minutes is touched, and its update event queues its scan. So an operator that
 		// scans a workload only after an update passes here; production's alert still catches it
 		missing := alert("ImageScanMissing")
 		var unscanned []string
-		since := map[string]time.Time{}
-		touched := map[string]bool{}
+		timers := map[string]*rescanTimer{}
 		Eventually(ctx, func() bool {
 			found, err := prometheusQuery(ctx, missing)
 			if err != nil {
@@ -113,16 +130,15 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 			for _, m := range found {
 				workload := m["namespace"] + "/" + m["resource_name"]
 				unscanned = append(unscanned, workload)
-				if since[workload].IsZero() {
-					since[workload] = time.Now()
+				if timers[workload] == nil {
+					timers[workload] = &rescanTimer{next: time.Now().Add(rescanAfter)}
 				}
-				if touched[workload] || time.Since(since[workload]) < 10*time.Minute {
+				if !timers[workload].due(time.Now()) {
 					continue
 				}
-				touched[workload] = true
 				for _, kind := range []string{"replicaset", "statefulset", "daemonset"} {
 					if m[kind] != "" {
-						GinkgoWriter.Printf("%s has had no report for 10 minutes: touching its %s\n", workload, kind)
+						GinkgoWriter.Printf("%s still has no report: touching its %s\n", workload, kind)
 						if out, err := kube.Kubectl(ctx, m["namespace"], "annotate", kind, m[kind],
 							fmt.Sprint("homelab/trivy-rescan=", time.Now().Unix()), "--overwrite"); err != nil {
 							GinkgoWriter.Printf("touching %s failed: %v %s\n", workload, err, out)
@@ -131,7 +147,7 @@ var _ = Describe("TrivyOperator", Label("sandbox", "testbed", "trivy-operator"),
 				}
 			}
 			return len(unscanned) == 0
-		}).WithTimeout(20*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), func() string {
+		}).WithTimeout(30*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), func() string {
 			return fmt.Sprintf("running workloads with no vulnerability report (ImageScanMissing's expression): %v", unscanned)
 		})
 

@@ -114,7 +114,8 @@ runs:
           done
           # A registry or API refusing for its rate limit, in any pod, the events or the tests: an address GitHub runners
           # share hits these, and the failure itself only shows as a pull back-off or a failed spec (release 2:
-          # BackstageTemplate). Matching lines only, cut short, at most 20 per source: the artifact is public
+          # BackstageTemplate). In a pod log only what surrounds the match (a long JSON line names the registry far from its
+          # start), at most 20 per source: the artifact is public
           {
             pattern="rate.?limit|toomanyrequests|too many requests|(status|code)[^0-9]{0,12}429"
             grep -i -E "$pattern" sandbox-state/just-dev.log 2>/dev/null | tail -n 20 | cut -c1-300 | sed "s|^|tests: |"
@@ -122,7 +123,7 @@ runs:
             kubectl get pods -A --no-headers 2>/dev/null | while read -r ns pod rest; do
               for previous in false true; do
                 kubectl -n "$ns" logs "$pod" --all-containers --previous="$previous" --tail=5000 < /dev/null 2>/dev/null \
-                  | grep -i -E "$pattern" | tail -n 20 | cut -c1-300 | sed "s|^|$ns/$pod (previous=$previous): |"
+                  | grep -i -o -E ".{0,300}($pattern).{0,150}" | tail -n 20 | sed "s|^|$ns/$pod (previous=$previous): |"
               done
             done
           } > sandbox-state/rate-limits.txt 2>&1
