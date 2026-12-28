@@ -18,7 +18,6 @@ func TestForgejoDatabaseRule(t *testing.T) {
 	limit := `select(.kind == "Cluster" and .metadata.name == "forgejo-db") | .spec.postgresql.parameters.max_slot_wal_keep_size`
 	rule := `select(.kind == "PrometheusRule" and .metadata.name == "forgejo-db")`
 	assert.Equal(t, "4GB", render.Yq(t, "platform/forgejo", "", limit))
-	assert.Empty(t, render.Yq(t, "platform/forgejo", "dev", rule+` | .metadata.name`), "one instance has no replica")
 	for _, env := range []string{"", "dev"} {
 		assert.Equal(t, "metrics", render.Yq(t, "platform/forgejo", env, `select(.kind == "PodMonitor") | .spec.podMetricsEndpoints[].port`), env)
 	}

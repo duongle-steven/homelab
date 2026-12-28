@@ -233,7 +233,7 @@ deployGroups:
     labels: [backup-restore, rotation, storage]
   # NodePowerCut checks Forgejo's data after the cut; SecretsGeneratedOnlyInOpenBao reads its Secrets
   git:
-    memory: 350Mi
+    memory: 430Mi
     components: [platform/cloudnative-pg, platform/forgejo]
     labels: [forgejo, deploy, node-power-cut, secrets]
   ci:

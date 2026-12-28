@@ -1,8 +1,10 @@
 database:
-  # One instance: PostgreSQL as production, proven by the backup and Forgejo tests
+  # A primary and one replica (production has two): BackupRestore proves that a restored database's replica follows its
+  # primary again
   cnpg:
-    instances: 1
+    instances: 2
     size: 1Gi
+    replicaWal: 256MB
 forgejo:
   persistence:
     size: 1Gi

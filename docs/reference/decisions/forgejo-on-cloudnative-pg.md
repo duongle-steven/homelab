@@ -1,6 +1,6 @@
 # Forgejo on CloudNativePG
 
-The cluster's forge is Forgejo, on a PostgreSQL cluster run by CloudNativePG (three instances in production, one in the
+The cluster's forge is Forgejo, on a PostgreSQL cluster run by CloudNativePG (three instances in production, two in the
 sandbox). Replaces: Gitea, on its bundled database.
 
 ## Context
