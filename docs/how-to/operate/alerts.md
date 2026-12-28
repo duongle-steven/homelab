@@ -115,6 +115,12 @@ node-exporter's textfile collector). Production only: the sandbox's k3d node is 
   three nodes would read at once while Ceph and etcd recover). See `systemctl status nix-store-verify.timer`; run one by hand with
   `systemctl start nix-store-verify`.
 
+## Forgejo's database (production)
+
+`ForgejoDatabaseReplicaNotStreaming` fires when `forgejo-db`'s primary has streamed to fewer than its two replicas for
+half an hour, or reports no metrics. CloudNativePG can still call the cluster healthy. What to do:
+[backup and restore](backup-and-restore.md#a-database-replica-that-does-not-follow-forgejodatabasereplicanotstreaming).
+
 ## A node that restarted (production)
 
 `NodeRebootedUnexpectedly`: a node booted within the last half hour, was not drained before, `lab cluster upgrade` did not

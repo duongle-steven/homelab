@@ -1,6 +1,6 @@
 # Forgejo on CloudNativePG
 
-The cluster's forge is Forgejo, on a PostgreSQL cluster run by CloudNativePG (three instances in production, one in the
+The cluster's forge is Forgejo, on a PostgreSQL cluster run by CloudNativePG (three instances in production, two in the
 sandbox). Replaces: Gitea, on its bundled database.
 
 ## Context
@@ -24,6 +24,8 @@ with a node and be backed up consistently with the repositories.
 ## Consequences
 
 - A primary failover needs no person; CloudNativePG's operator reaches its instances outside the mesh's strict mode.
+- Each instance's volume is backed up, but a restore takes only the primary's and has the replicas copied from it: copies
+  from different moments cannot follow each other, and the operator calls such a replica healthy (2026-12-28).
 - Forgejo needs Kanidm at start (its login source).
 
 ## What would change it

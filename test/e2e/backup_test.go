@@ -140,9 +140,10 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		Expect(err).NotTo(HaveOccurred())
 		Expect(kube.Apply(ctx, "velero", string(manifest))).To(Succeed())
 		waitBackup(ctx, backup)
+		primary := databaseReplicated(ctx)
 		// Snapshots are one per claim and hour (snapshots.sh skips an hour's existing one): this hour's, taken before the
 		// spec's data, would be what the local restore reads
-		for _, claim := range []string{"forgejo-data", "forgejo-db-1"} {
+		for _, claim := range []string{"forgejo-data", primary} {
 			_, _ = kube.Kubectl(ctx, "forgejo", "delete", "volumesnapshots.snapshot.storage.k8s.io",
 				claim+"-"+time.Now().UTC().Format("2006010215"), "--ignore-not-found")
 		}
@@ -151,7 +152,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		// repository back deleted)
 		started := time.Now().Truncate(time.Second)
 		runCronJob(ctx, "velero", "snapshots")
-		for _, claim := range []string{"forgejo-data", "forgejo-db-1"} {
+		for _, claim := range []string{"forgejo-data", primary} {
 			Eventually(ctx, func() bool {
 				out, err := kube.Kubectl(ctx, "forgejo", "get", "volumesnapshots.snapshot.storage.k8s.io",
 					"-l", "homelab/snapshot=hourly,homelab/pvc="+claim, "-o", `jsonpath={range .items[*]}{.metadata.creationTimestamp} {.status.readyToUse}{"\n"}{end}`)
@@ -191,6 +192,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		var back struct{ Title string }
 		Expect(forgejoAs(ctx, "", "GET", fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, issue.Number), nil, &back)).To(Equal(200))
 		Expect(back.Title).To(Equal("kept by the backup"))
+		databaseReplicated(ctx)
 		var bad []string
 		Eventually(ctx, func() bool { bad = allSyncedHealthy(ctx); return len(bad) == 0 }).
 			WithTimeout(20*time.Minute).WithPolling(15*time.Second).Should(BeTrue(), func() string { return fmt.Sprintf("after the restore: %v", bad) })
@@ -202,6 +204,7 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		var back struct{ Title string }
 		Expect(forgejoRestored(ctx, fmt.Sprintf("/repos/%s/%s/issues/%d", owner, name, issue.Number), &back)).To(Equal(200))
 		Expect(back.Title).To(Equal("kept by the backup"))
+		databaseReplicated(ctx)
 	}, SpecTimeout(20*time.Minute))
 
 	It("push asks first", func(ctx SpecContext) {
@@ -214,6 +217,32 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		Expect(out).To(ContainSubstring("completed"))
 	}, SpecTimeout(20*time.Minute))
 })
+
+// databaseReplicated returns forgejo-db's primary once it streams to each of its replicas: CloudNativePG calls a replica
+// healthy that cannot follow, which is what a restore of every instance's own volume left in production (2026-12-28)
+func databaseReplicated(ctx context.Context) string {
+	GinkgoHelper()
+	var primary, state string
+	Eventually(ctx, func() bool {
+		out, err := kube.Kubectl(ctx, "forgejo", "get", "clusters.postgresql.cnpg.io", "forgejo-db", "-o", "jsonpath={.status.currentPrimary} {.spec.instances}")
+		if err != nil {
+			state = err.Error()
+			return false
+		}
+		var instances int
+		if _, err := fmt.Sscan(out, &primary, &instances); err != nil {
+			state = out
+			return false
+		}
+		Expect(instances).To(BeNumerically(">", 1), "a cluster without a replica proves nothing here")
+		state, err = kube.Kubectl(ctx, "forgejo", "exec", primary, "-c", "postgres", "--",
+			"psql", "-XAtc", "select count(*) from pg_stat_replication where state = 'streaming'")
+		return err == nil && strings.TrimSpace(state) == fmt.Sprint(instances-1)
+	}).WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(BeTrue(), func() string {
+		return fmt.Sprintf("forgejo-db's primary %q streams to: %s", primary, state)
+	})
+	return primary
+}
 
 // forgejoRestored reads Forgejo's API as its admin right after a restore: lab returns once the new pod is ready, and the
 // Gateway learns its endpoint a moment later, answering 503 until then; after a whole-cluster restore Forgejo may still

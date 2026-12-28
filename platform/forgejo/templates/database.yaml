@@ -20,6 +20,13 @@ spec:
       owner: forgejo
   storage:
     size: {{ .size }}
+  {{- if gt (int .instances) 1 }}
+  postgresql:
+    parameters:
+      # The WAL kept for a replica that stopped following: without a limit two of them filled the primary's volume in two
+      # days (2026-12-28). Past it that replica must be copied again (ForgejoDatabaseReplicaNotStreaming tells first)
+      max_slot_wal_keep_size: {{ .replicaWal }}
+  {{- end }}
   # Its volumes are backed up off-site daily, from the same run as forgejo-data (docs/how-to/operate/backup-and-restore.md)
   inheritedMetadata:
     labels:

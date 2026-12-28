@@ -69,11 +69,19 @@ lab backup restore forgejo --from offsite                    # the newest off-si
 1. Pauses Argo CD's automated sync of the app.
 2. Stops its workloads and waits for the pods on its claims and its StatefulSets' pods to go. CloudNativePG clusters are
    hibernated with their reconciliation paused, and kaniop's Kanidm is stopped through its replicas.
-3. Replaces the claims, giving back the owner references Velero drops.
+3. Replaces the claims, giving back the owner references Velero drops. Of a CloudNativePG cluster with several
+   instances it restores only the primary's; the replicas' claims are deleted, and CloudNativePG copies the restored
+   primary into new ones. Each volume is backed up at its own moment, so a restored replica could never follow its
+   primary again.
 4. Starts the app again.
-5. Resumes the sync, then waits for Argo CD to report the app Synced and Healthy.
+5. Resumes the sync, waits until the primary streams to every replica, then for Argo CD to report the app Synced and
+   Healthy.
 
-If a step fails, the app stays paused and stopped, and the error says so. Fix the cause and run the same command again.
+If the replicas do not stream (step 5), the app already runs on the restored data: do not restore again, copy the
+replica ([below](#a-database-replica-that-does-not-follow-forgejodatabasereplicanotstreaming)). A `WARNING` that a
+backup took the database from a replica means the data may be older than the backup: check it before going on.
+
+If an earlier step fails, the app stays paused and stopped, and the error says so. Fix the cause and run the same command again.
 What the restore stopped is kept in ConfigMap `argocd/homelab-restore-<app>`, so the next run puts everything back. If you
 put the app back by hand instead, delete that ConfigMap, or a later restore reads it.
 
@@ -82,6 +90,26 @@ volumes' snapshots may be a few seconds apart.
 
 After restoring Kanidm, `lab` deletes the Secrets kaniop writes only once (`kanidm-admin-passwords` and every
 `*-kanidm-oauth2-credentials`), so kaniop writes them again from the restored data, and it restarts their readers.
+
+## A database replica that does not follow (`ForgejoDatabaseReplicaNotStreaming`)
+
+Forgejo's PostgreSQL (`forgejo-db`) has one primary and two replicas. CloudNativePG can report all three healthy while a
+replica stands still: it then holds old data, and the primary keeps the WAL it still needs (at most 4 GB,
+`max_slot_wal_keep_size`). Ask the primary, not the Cluster's status:
+
+```sh
+kubectl -n forgejo get cluster forgejo-db   # PRIMARY
+kubectl -n forgejo exec <primary> -c postgres -- psql -c 'select application_name, state, replay_lsn from pg_stat_replication'
+```
+
+Every replica must be listed as `streaming`. Until then, do not drain or restart the primary's node: a failover could
+choose a replica with old data. If one is missing and does not come back by itself, check that a recent snapshot of the
+primary exists (`kubectl -n forgejo get volumesnapshots`), then delete the replica's claim and pod, never the
+primary's, and wait until it streams before the next one; CloudNativePG copies the primary into a new one (production's took under a minute):
+
+```sh
+kubectl -n forgejo delete pvc/<replica> pod/<replica>
+```
 
 ## Restore the whole cluster (new hardware, every node lost)
 

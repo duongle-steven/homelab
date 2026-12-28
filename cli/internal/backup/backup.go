@@ -43,6 +43,10 @@ type Client struct {
 	PortForward func(ctx context.Context, namespace, service string, port int) (url string, stop func(), err error)
 	// ListBucket sums the sizes of a bucket's objects
 	ListBucket func(ctx context.Context, creds Credentials, bucket string) (int64, error)
+	// StreamingReplicas asks a CloudNativePG primary's pod how many replicas stream from it
+	StreamingReplicas func(ctx context.Context, namespace, primary string) (int, error)
+	// Warn tells the person who restores something that does not stop the restore; nil: nobody
+	Warn func(message string)
 }
 
 // New returns a Client on these clients.
