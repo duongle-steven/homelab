@@ -138,7 +138,9 @@ the logs and descriptions of the pods that are not ready, why each unhealthy App
 (`node-container.json`: restarts, `OOMKilled`, exit code), the runner's memory and kernel OOM kills (`memory.txt`,
 `oom.txt`), k3s's own errors and starts (`k3s-errors.log`; only those lines, since the artifact is public), and every
 rate-limit refusal found in the tests' output, the events and every pod's log (`rate-limits.txt`: matching lines only,
-20 per source): look there first when a pull backs off or a spec fails on a 403 or 429.
+20 per source): look there first when a pull backs off or a spec fails on a 403 or 429. `signin.forgejo.log` and
+`signin.kanidm.log` hold the errors and 5xx answers of Forgejo and Kanidm over the whole run, without the codes and
+tokens of their URLs or the values of a failed query: look there when a sign-in fails although every pod runs.
 
 ```sh
 gh run download <run-id> --name sandbox-state

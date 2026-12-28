@@ -68,6 +68,17 @@ runs:
         # process's own memory from the kernel's charged to it (Falco's on the runner's kernel)
         { sudo dmesg -T 2>&1 | sed -n '/invoked oom-killer/,/Killed process/p' || true; } > sandbox-state/oom.txt
         { docker logs -t k3d-homelab-dev-server-0 2>&1 | grep -E 'level=(error|fatal|panic)|^[^ ]+ E[0-9]{4} |Starting k3s|signal' | tail -n 3000 || true; } > sandbox-state/k3s-errors.log
+        # Why a sign-in failed while every pod ran: Forgejo answered 500 to two Kanidm callbacks in v0.14.0-rc.2 and nothing
+        # kept its log. The errors and 5xx answers of Forgejo and Kanidm, from the files on the node (the rotated ones too:
+        # Kanidm logs every request, and kubectl logs reads only the newest file), without the codes and tokens of a URL
+        # or the values of a failed query
+        for app in forgejo:forgejo kanidm:kanidm-default; do
+          # shellcheck disable=SC2016 # the shell on the node expands $1 and $f
+          docker exec k3d-homelab-dev-server-0 sh -c 'for f in $(ls -tr /var/log/pods/"$1"-*/*/*); do case $f in *.gz) gunzip -c "$f" ;; *) cat "$f" ;; esac; done' sh "${app%%:*}_${app#*:}" 2>&1 \
+            | sed -E 's/\x1b\[[0-9;]*m//g; s/([?&](code|state|token|id_token|access_token)=)[^& "]*/\1REDACTED/g; s/(\[Error SQL Query\].*) \[.*\] - /\1 [REDACTED] - /' \
+            | grep -E '\[[EF]\]|, 5[0-9]{2} [A-Z]| (WARN|ERROR) |status_code: 5[0-9]{2}|No such file' \
+            | cut -c1-600 | tail -n 2000 > "sandbox-state/signin.${app%%:*}.log" || true
+        done
         # shellcheck disable=SC2016 # the inner script expands its own variables
         # One single-quoted script down to done': no apostrophe inside it, not even in a comment (TestCompositeActionStepsParse)
         nix develop --command sh -c '
