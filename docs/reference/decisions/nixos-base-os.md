@@ -12,8 +12,10 @@ was hard to roll back. Talos is smaller and made for Kubernetes, but it is a Kub
 
 - NixOS, from the same flake for the testbed's VMs and production's machines; the nodes' settings come from
   `config.json` ([settings](settings-in-config-json.md)).
-- The latest stable kernel (`linuxPackages_latest`) while Ceph's AES256K keys need Linux 7.0 or later; back to an LTS
-  kernel once one has them.
+- The latest stable kernel while Ceph's AES256K keys need Linux 7.0 or later; back to an LTS kernel once one has them.
+  Its series is named (`linuxPackages_7_3`) and moved by hand once the next one has point releases:
+  `linuxPackages_latest` took 7.4 a week after its first release, while kernel.org still listed 7.3 as stable
+  (2026-12-27).
 
 ## Alternatives considered
 

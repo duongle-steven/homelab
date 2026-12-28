@@ -7,8 +7,11 @@
   ];
 
   # The latest stable kernel, not NixOS's LTS (6.18): Ceph's AES256K CephX keys (CVE-2025-30156) need 7.0 or later in
-  # the CSI clients (system/rook-ceph). A hotfix: back to an LTS once one has AES256K (lab cluster upgrade reboots)
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  # the CSI clients (system/rook-ceph). A hotfix: back to an LTS once one has AES256K (lab cluster upgrade reboots).
+  # The series by name: linuxPackages_latest moves to a new one on its first release, while kernel.org still calls it
+  # mainline (7.4 on 2026-12-27). Move to the next once it has point releases; nixpkgs drops a series at its end of
+  # life, so the build then fails instead of keeping an unpatched kernel
+  boot.kernelPackages = pkgs.linuxPackages_7_3;
   boot.loader.systemd-boot.enable = true;
   # No editing the kernel's command line at the boot menu: init=/bin/sh there is a root shell for anyone at the
   # keyboard, which the BIOS password does not stop (the nodes' passwords are locked, SSH takes keys only)
