@@ -303,12 +303,14 @@ func TestMetalPoweroffDeadlineWaits(t *testing.T) {
 }
 
 // The nodes run the latest stable kernel, 7.0 or later: Ceph's AES256K CephX keys (CVE-2025-30156) need it for the CSI
-// clients (TestRookCephAES256K); NixOS's default LTS (6.18) has no AES256K. Back to an LTS once one has it
+// clients (TestRookCephAES256K); NixOS's default LTS (6.18) has no AES256K. Back to an LTS once one has it.
+// Never a series' first release (7.4, 7.4.0): kernel.org calls it stable only from its first point release
 func TestMetalKernel(t *testing.T) {
 	for name, node := range metalEval(t) {
-		var major int
-		_, err := fmt.Sscanf(node.Kernel, "%d.", &major)
-		assert.NoError(t, err, name)
+		var major, minor, point int
+		_, err := fmt.Sscanf(node.Kernel, "%d.%d.%d", &major, &minor, &point)
+		assert.NoError(t, err, "%s runs Linux %s, which has no point release", name, node.Kernel)
+		assert.GreaterOrEqual(t, point, 1, "%s runs Linux %s", name, node.Kernel)
 		assert.GreaterOrEqual(t, major, 7, "%s runs Linux %s", name, node.Kernel)
 	}
 }
