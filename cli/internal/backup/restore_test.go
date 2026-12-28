@@ -2,7 +2,10 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
@@ -718,5 +722,139 @@ func TestRestoreRefusesASavedClaimTheBackupCannotHold(t *testing.T) {
 		if strings.HasPrefix(a, "delete") || strings.HasPrefix(a, "patch") {
 			t.Fatalf("the refused restore did %q", a)
 		}
+	}
+}
+
+// databaseFixture is restoreFixture with ntfy also holding a CloudNativePG cluster db of three instances, db-2 its primary
+func databaseFixture(t *testing.T, objects ...runtime.Object) (*Client, *recorder, *dynamicfake.FakeDynamicClient) {
+	t.Helper()
+	cluster := &unstructured.Unstructured{Object: map[string]any{
+		"spec":   map[string]any{"instances": int64(3)},
+		"status": map[string]any{"currentPrimary": "db-2", "readyInstances": int64(3)},
+	}}
+	cluster.SetAPIVersion("postgresql.cnpg.io/v1")
+	cluster.SetKind("Cluster")
+	cluster.SetNamespace("ntfy")
+	cluster.SetName("db")
+	c, rec, dyn := restoreFixture(t, append(objects, cluster)...)
+	for _, name := range []string{"db-1", "db-2", "db-3"} {
+		if _, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").Create(context.Background(), &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+			Namespace: "ntfy", Name: name,
+			Labels: map[string]string{"homelab/backup": "daily", "cnpg.io/cluster": "db", "cnpg.io/instanceName": name},
+		}}, metav1.CreateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.StreamingReplicas = func(context.Context, string, string) (int, error) { return 2, nil }
+	return c, rec, dyn
+}
+
+// A replica's own copy, taken at another moment than its primary's, never streams again (production, 2026-12-28): only
+// the primary comes back, and CloudNativePG makes the others
+func TestRestoreLocalLeavesReplicasToCloudNativePG(t *testing.T) {
+	c, _, _ := databaseFixture(t,
+		snapshot("ntfy", "ntfy", "ntfy-1", t0.Add(-time.Hour), true),
+		// No snapshot of a replica: none is needed
+		snapshot("ntfy", "db-2", "db-2-1", t0.Add(-time.Hour), true),
+	)
+	var asked []string
+	c.StreamingReplicas = func(_ context.Context, ns, primary string) (int, error) {
+		asked = append(asked, ns+"/"+primary)
+		return min(len(asked), 2), nil
+	}
+	if err := c.RestoreApp(context.Background(), "ntfy", Local, t0, Run{}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(asked, []string{"ntfy/db-2", "ntfy/db-2"}) {
+		t.Fatalf("asked %v for its replicas, want its primary until both stream", asked)
+	}
+	list, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").List(context.Background(), metav1.ListOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range list.Items {
+		got[p.Name] = p.Spec.DataSource.Name
+	}
+	if want := map[string]string{"ntfy": "ntfy-1", "db-2": "db-2-1"}; !maps.Equal(got, want) {
+		t.Fatalf("restored claims %v, want %v", got, want)
+	}
+}
+
+func TestRestoreOffsiteLeavesReplicasToCloudNativePG(t *testing.T) {
+	c, rec, dyn := databaseFixture(t)
+	dyn.PrependReactor("create", "restores", func(a k8stesting.Action) (bool, runtime.Object, error) {
+		u := a.(k8stesting.CreateAction).GetObject().(*unstructured.Unstructured)
+		_, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").Create(context.Background(), &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+			Namespace: "ntfy", Name: "db-2", Labels: map[string]string{"velero.io/restore-name": u.GetName(), "cnpg.io/instanceRole": "replica"},
+		}}, metav1.CreateOptions{})
+		return false, nil, err
+	})
+	var warned string
+	c.Warn = func(m string) { warned += m }
+	if err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily); err != nil {
+		t.Fatal(err)
+	}
+	// The backup took today's primary while it was a replica: maybe a stale one
+	if !strings.Contains(warned, "db-2 as a replica") {
+		t.Fatalf("warned %q", warned)
+	}
+	for _, name := range []string{"db-1", "db-2", "db-3"} {
+		rec.index(t, "delete persistentvolumeclaims ntfy "+name)
+	}
+	list, err := dyn.Resource(Restores).Namespace(Namespace).List(context.Background(), metav1.ListOptions{})
+	if err != nil || len(list.Items) != 1 {
+		t.Fatalf("restores = %v, %v", list, err)
+	}
+	selectors, _, _ := unstructured.NestedSlice(list.Items[0].Object, "spec", "orLabelSelectors")
+	data, _ := json.Marshal(selectors)
+	if want := `[{"matchExpressions":[{"key":"cnpg.io/cluster","operator":"DoesNotExist"}]},{"matchExpressions":[{"key":"cnpg.io/instanceName","operator":"In","values":["db-2"]}]}]`; string(data) != want {
+		t.Fatalf("orLabelSelectors = %s, want %s", data, want)
+	}
+}
+
+// A failover between a failed run and the next: CloudNativePG starts only the primary its status names now
+func TestRestoreAgainTakesTheLivePrimary(t *testing.T) {
+	c, _, dyn := databaseFixture(t,
+		snapshot("ntfy", "ntfy", "ntfy-1", t0.Add(-time.Hour), true),
+		snapshot("ntfy", "db-2", "db-2-1", t0.Add(-time.Hour), true),
+		snapshot("ntfy", "db-3", "db-3-1", t0.Add(-time.Hour), true),
+	)
+	fail := true
+	kube := c.Kube.(*fake.Clientset)
+	kube.PrependReactor("create", "persistentvolumeclaims", func(k8stesting.Action) (bool, runtime.Object, error) {
+		if fail {
+			return true, nil, fmt.Errorf("no space")
+		}
+		return false, nil, nil
+	})
+	if err := c.RestoreApp(context.Background(), "ntfy", Local, t0, Run{}); err == nil {
+		t.Fatal("the failed create must fail the restore")
+	}
+	fail = false
+	if _, err := dyn.Resource(CNPGClusters).Namespace("ntfy").Patch(context.Background(), "db", types.MergePatchType, []byte(`{"status":{"currentPrimary":"db-3"}}`), metav1.PatchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RestoreApp(context.Background(), "ntfy", Local, t0, Run{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").Get(context.Background(), "db-3", metav1.GetOptions{}); err != nil {
+		t.Fatalf("the primary's claim: %v", err)
+	}
+	if _, err := c.Kube.CoreV1().PersistentVolumeClaims("ntfy").Get(context.Background(), "db-2", metav1.GetOptions{}); !apierrors.IsNotFound(err) {
+		t.Fatalf("db-2 is a replica now, restored all the same: %v", err)
+	}
+}
+
+// Without its replicas a restore is not done, whatever CloudNativePG says
+func TestRestoreFailsWhenReplicasDoNotStream(t *testing.T) {
+	c, _, _ := databaseFixture(t,
+		snapshot("ntfy", "ntfy", "ntfy-1", t0.Add(-time.Hour), true),
+		snapshot("ntfy", "db-2", "db-2-1", t0.Add(-time.Hour), true),
+	)
+	c.Wait = 50 * time.Millisecond
+	c.StreamingReplicas = func(context.Context, string, string) (int, error) { return 1, nil }
+	if err := c.RestoreApp(context.Background(), "ntfy", Local, t0, Run{}); err == nil || !strings.Contains(err.Error(), "streaming") {
+		t.Fatalf("err = %v, want one naming the replicas that do not stream", err)
 	}
 }

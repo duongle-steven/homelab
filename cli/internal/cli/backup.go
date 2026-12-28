@@ -2,15 +2,18 @@ package cli
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/duongle-steven/homelab/cli/internal/backup"
 	"github.com/duongle-steven/homelab/cli/internal/portforward"
+	"github.com/duongle-steven/homelab/cli/internal/workload"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"k8s.io/client-go/dynamic"
@@ -268,6 +271,15 @@ var newBackupClient = func(cmd *cobra.Command) (*backup.Client, error) {
 	c := backup.New(dyn, kube)
 	c.PortForward = func(ctx context.Context, namespace, service string, port int) (string, func(), error) {
 		return portforward.To(ctx, config, kube, namespace, service, port)
+	}
+	c.Warn = func(message string) { fmt.Fprintln(cmd.ErrOrStderr(), "WARNING: "+message) }
+	c.StreamingReplicas = func(ctx context.Context, namespace, primary string) (int, error) {
+		var out bytes.Buffer
+		if err := (workload.Exec{Kube: kube, Config: config}).ExecPod(ctx, namespace, primary, "postgres",
+			[]string{"psql", "-XAtc", "select count(*) from pg_stat_replication where state = 'streaming'"}, nil, &out); err != nil {
+			return 0, err
+		}
+		return strconv.Atoi(strings.TrimSpace(out.String()))
 	}
 	return c, nil
 }

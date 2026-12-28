@@ -7,6 +7,8 @@ database:
     instances: 3
     image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
     size: 10Gi
+    # WAL kept for a replica that does not stream (templates/database.yaml), well under size
+    replicaWal: 4GB
 forgejo:
   # Pod Security restricted (system/kyverno): the rootless image's user 1000
   podSecurityContext:

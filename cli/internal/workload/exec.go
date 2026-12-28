@@ -29,6 +29,11 @@ func (x Exec) Exec(ctx context.Context, namespace string, w Ref, container strin
 	if err != nil {
 		return err
 	}
+	return x.ExecPod(ctx, namespace, pod, container, command, stdin, stdout)
+}
+
+// ExecPod is Exec in the pod of that name.
+func (x Exec) ExecPod(ctx context.Context, namespace, pod, container string, command []string, stdin io.Reader, stdout io.Writer) error {
 	req := x.Kube.CoreV1().RESTClient().Post().Resource("pods").Namespace(namespace).Name(pod).SubResource("exec").
 		VersionedParams(&corev1.PodExecOptions{
 			Container: container, Command: command, Stdin: stdin != nil, Stdout: true, Stderr: true,

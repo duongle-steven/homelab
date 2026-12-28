@@ -191,9 +191,15 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 		saved.Claims = append(saved.Claims, savedClaim(p))
 	}
 	sources := map[string]string{}
+	stopped := paused(app)
+	// A database replica's volume comes back as a new copy of the restored primary, never from its own backup
+	restored, replicas, primaries, err := c.splitDatabases(ctx, app, claims)
+	if err != nil {
+		return err
+	}
 	if src == Local {
 		// Every snapshot is chosen before anything is touched
-		for _, p := range claims {
+		for _, p := range restored {
 			name, err := c.snapshotAt(ctx, app, p.Name, at)
 			if err != nil {
 				return err
@@ -201,14 +207,16 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 			sources[p.Name] = name
 		}
 	}
-	stopped := paused(app)
 	if err := c.pause(ctx, app, saved); err != nil {
 		return stopped(err)
 	}
 	if err := c.stop(ctx, app, claims, saved); err != nil {
 		return stopped(err)
 	}
-	if err := c.replace(ctx, app, src, run, claims, sources); err != nil {
+	if err := c.replace(ctx, app, src, run, restored, replicas, primaries, sources); err != nil {
+		return stopped(err)
+	}
+	if err := c.warnOldReplica(ctx, app, src, at, run, primaries); err != nil {
 		return stopped(err)
 	}
 	if err := c.start(ctx, app, saved); err != nil {
@@ -232,7 +240,118 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 	if err := c.resume(ctx, app, saved); err != nil {
 		return stopped(err)
 	}
+	if err := c.waitStreaming(ctx, app); err != nil {
+		return err
+	}
 	return wait(ctx, app)
+}
+
+// The labels CloudNativePG gives an instance's claim
+const (
+	cnpgCluster  = "cnpg.io/cluster"
+	cnpgInstance = "cnpg.io/instanceName"
+	cnpgRole     = "cnpg.io/instanceRole"
+)
+
+// splitDatabases keeps, of each CloudNativePG cluster's claims, only its primary's among those to restore (primaries,
+// by cluster); the others are replicas. Each volume is copied at its own moment, so a restored replica holds WAL its
+// primary never wrote and cannot stream from it again, while CloudNativePG counts it healthy: the primary then keeps
+// every WAL file for it until its volume is full (production's forgejo-db, 2026-12-28). CloudNativePG clones the
+// missing ones instead. The primary is always the one its status names now, on a second run too: it starts no other
+func (c *Client) splitDatabases(ctx context.Context, app string, claims []corev1.PersistentVolumeClaim) (restored, replicas []corev1.PersistentVolumeClaim, primaries map[string]string, err error) {
+	primaries = map[string]string{}
+	for _, p := range claims {
+		cluster := p.Labels[cnpgCluster]
+		if cluster == "" {
+			restored = append(restored, p)
+			continue
+		}
+		if primaries[cluster] == "" {
+			cl, err := c.Dyn.Resource(CNPGClusters).Namespace(app).Get(ctx, cluster, metav1.GetOptions{})
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("the primary of %s/%s: %w", app, cluster, err)
+			}
+			primary, _, _ := unstructured.NestedString(cl.Object, "status", "currentPrimary")
+			if !slices.ContainsFunc(claims, func(q corev1.PersistentVolumeClaim) bool {
+				return q.Labels[cnpgCluster] == cluster && q.Labels[cnpgInstance] == primary
+			}) {
+				return nil, nil, nil, fmt.Errorf("CloudNativePG cluster %s/%s: its primary is %q, which has no claim: this run changed nothing", app, cluster, primary)
+			}
+			primaries[cluster] = primary
+		}
+		if p.Labels[cnpgInstance] == primaries[cluster] {
+			restored = append(restored, p)
+		} else {
+			replicas = append(replicas, p)
+		}
+	}
+	return restored, replicas, primaries, nil
+}
+
+// warnOldReplica says when a database's restored copy was a replica's when it was taken: complete if that replica
+// followed its primary then, days behind if it did not, and nothing in the copy tells which
+func (c *Client) warnOldReplica(ctx context.Context, app string, src Source, at time.Time, run Run, primaries map[string]string) error {
+	for _, cluster := range slices.Sorted(maps.Keys(primaries)) {
+		instance, from := primaries[cluster], "backup "+run.Name
+		replica := false
+		switch src {
+		case Offsite:
+			// Velero gives the claim its labels back, its role at the backup among them
+			p, err := c.Kube.CoreV1().PersistentVolumeClaims(app).Get(ctx, instance, metav1.GetOptions{})
+			if err != nil {
+				return err
+			}
+			replica = p.Labels[cnpgRole] == "replica"
+		case Local:
+			from = "its snapshot"
+			cl, err := c.Dyn.Resource(CNPGClusters).Namespace(app).Get(ctx, cluster, metav1.GetOptions{})
+			if err != nil {
+				return err
+			}
+			since := timestamp(*cl, "currentPrimaryTimestamp")
+			replica = !at.IsZero() && since.After(at)
+		}
+		if replica && c.Warn != nil {
+			c.Warn(fmt.Sprintf("%s/%s: %s took %s as a replica; if it had stopped following its primary then, the restored database is older than the backup: check its newest rows, and restore another backup if they are missing", app, cluster, from, instance))
+		}
+	}
+	return nil
+}
+
+// waitStreaming waits until each CloudNativePG cluster of the app has all its instances and its primary streams to
+// every replica: CloudNativePG calls a replica that cannot follow healthy
+func (c *Client) waitStreaming(ctx context.Context, app string) error {
+	clusters, err := c.Dyn.Resource(CNPGClusters).Namespace(app).List(ctx, metav1.ListOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil // no CloudNativePG here
+	}
+	if err != nil {
+		return fmt.Errorf("the replicas of %s's databases: %w", app, err)
+	}
+	for _, cl := range clusters.Items {
+		name := cl.GetName()
+		instances, _, _ := unstructured.NestedInt64(cl.Object, "spec", "instances")
+		if instances < 2 {
+			continue
+		}
+		if err := c.until(ctx, fmt.Sprintf("the %d replicas of %s/%s streaming from its primary", instances-1, app, name), func() (bool, error) {
+			now, err := c.Dyn.Resource(CNPGClusters).Namespace(app).Get(ctx, name, metav1.GetOptions{})
+			if err != nil {
+				return false, nil
+			}
+			primary, _, _ := unstructured.NestedString(now.Object, "status", "currentPrimary")
+			ready, _, _ := unstructured.NestedInt64(now.Object, "status", "readyInstances")
+			if primary == "" || ready < instances {
+				return false, nil
+			}
+			// Not ready yet, or restarting: asked again
+			streaming, err := c.StreamingReplicas(ctx, app, primary)
+			return err == nil && int64(streaming) >= instances-1, nil
+		}); err != nil {
+			return fmt.Errorf("%w\n%s runs on the restored data, but its database has too few replicas: do not restore again, copy the replica that does not follow (docs/how-to/operate/backup-and-restore.md)", err, app)
+		}
+	}
+	return nil
 }
 
 func paused(app string) func(error) error {
@@ -545,8 +664,9 @@ func (c *Client) startCronJobs(ctx context.Context, app string, s *savedApp) err
 }
 
 // replace deletes the claims and restores them, keeping CloudNativePG from declaring its cluster lost meanwhile and
-// giving restored claims back the owner references Velero drops
-func (c *Client) replace(ctx context.Context, app string, src Source, run Run, claims []corev1.PersistentVolumeClaim, sources map[string]string) error {
+// giving restored claims back the owner references Velero drops. The replicas' claims are only deleted: CloudNativePG
+// makes them again from the primary
+func (c *Client) replace(ctx context.Context, app string, src Source, run Run, claims, replicas []corev1.PersistentVolumeClaim, primaries, sources map[string]string) error {
 	clusters, _ := c.Dyn.Resource(CNPGClusters).Namespace(app).List(ctx, metav1.ListOptions{})
 	var cnpg []string
 	if clusters != nil {
@@ -557,13 +677,14 @@ func (c *Client) replace(ctx context.Context, app string, src Source, run Run, c
 			}
 		}
 	}
+	gone := slices.Concat(claims, replicas)
 	pvcs := c.Kube.CoreV1().PersistentVolumeClaims(app)
-	for _, p := range claims {
+	for _, p := range gone {
 		if err := pvcs.Delete(ctx, p.Name, metav1.DeleteOptions{}); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
-	for _, p := range claims {
+	for _, p := range gone {
 		name := p.Name
 		if err := c.until(ctx, "claim "+app+"/"+name+" deleted", func() (bool, error) {
 			_, err := pvcs.Get(ctx, name, metav1.GetOptions{})
@@ -577,7 +698,7 @@ func (c *Client) replace(ctx context.Context, app string, src Source, run Run, c
 	}
 	switch src {
 	case Offsite:
-		restore, err := c.veleroRestore(ctx, app, run)
+		restore, err := c.veleroRestore(ctx, app, run, primaries)
 		if err != nil {
 			return err
 		}
@@ -674,7 +795,8 @@ func (c *Client) snapshotAt(ctx context.Context, app, claim string, at time.Time
 	return best, nil
 }
 
-func (c *Client) veleroRestore(ctx context.Context, app string, run Run) (string, error) {
+// veleroRestore restores the app's claims from run: every claim that is no database's, and the primaries'
+func (c *Client) veleroRestore(ctx context.Context, app string, run Run, primaries map[string]string) (string, error) {
 	if run.Name == "" {
 		return "", fmt.Errorf("no backup to restore %s from", app)
 	}
@@ -688,6 +810,16 @@ func (c *Client) veleroRestore(ctx context.Context, app string, run Run) (string
 		"includedNamespaces": []any{app},
 		"includedResources":  []any{"persistentvolumeclaims", "persistentvolumes"},
 	}}}
+	if len(primaries) > 0 {
+		names := make([]any, 0, len(primaries))
+		for _, cluster := range slices.Sorted(maps.Keys(primaries)) {
+			names = append(names, primaries[cluster])
+		}
+		r.Object["spec"].(map[string]any)["orLabelSelectors"] = []any{
+			map[string]any{"matchExpressions": []any{map[string]any{"key": cnpgCluster, "operator": "DoesNotExist"}}},
+			map[string]any{"matchExpressions": []any{map[string]any{"key": cnpgInstance, "operator": "In", "values": names}}},
+		}
+	}
 	r.SetAPIVersion("velero.io/v1")
 	r.SetKind("Restore")
 	r.SetNamespace(Namespace)

@@ -168,6 +168,12 @@ Argo CD read it with its token again once Forgejo answered. `forgejo doctor chec
 beyond its LFS check, which fails while Forgejo's LFS server is off. Only `pending` alerts for Forgejo's pods while
 they started, none firing.
 
+That healthy status was wrong (found 2026-12-28): the three volumes were copied at different moments, and neither
+replica ever streamed from the restored primary. They stood at the backup's data for two days while the primary kept
+all its WAL for them, about 190 MB an hour, until its 10 GB volume was at 99.5% (grown to 20 GB in time). Each replica
+deleted and copied again from the primary took about a minute, and the primary's data went back to 634 MB. `lab backup
+restore` now restores the primary alone, has CloudNativePG copy the replicas and waits until both stream.
+
 Kanidm then (2026-12-26), from its newest hourly Ceph snapshot: 3m33s from the command to Argo CD reporting the app
 Synced and Healthy. A marker group created after the snapshot was gone; the people, their group memberships, the 39
 groups and the 12 OAuth2 clients matched what was there before. `lab` deleted the Secrets kaniop writes only once, and

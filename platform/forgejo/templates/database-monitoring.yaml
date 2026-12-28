@@ -1,0 +1,53 @@
+{{- with .Values.database.cnpg }}
+{{- if .enabled }}
+# PostgreSQL's own metrics, from each instance of forgejo-db
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: forgejo-db
+  namespace: {{ $.Release.Namespace }}
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: forgejo-db
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
+{{- if gt (int .instances) 1 }}
+---
+# CloudNativePG calls a replica healthy that cannot follow its primary: after a restore both stood still for two days,
+# leaving one good copy, while the primary kept every WAL file for them until its volume was full (2026-12-28). Only
+# the primary's own count tells; no primary's count at all alerts too. Half an hour is longer than a node's drain.
+# test/offline/fixtures/forgejo-db-rule-tests.yaml runs it with promtool
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: forgejo-db
+  namespace: {{ $.Release.Namespace }}
+spec:
+  groups:
+    - name: forgejo-db
+      rules:
+        - alert: ForgejoDatabaseReplicaNotStreaming
+          expr: >-
+            max by (namespace) (
+              cnpg_pg_replication_streaming_replicas{namespace="{{ $.Release.Namespace }}"}
+              and on (namespace, pod) cnpg_pg_replication_in_recovery == 0
+            ) < {{ sub (int .instances) 1 }}
+            or absent(
+              cnpg_pg_replication_streaming_replicas{namespace="{{ $.Release.Namespace }}"}
+              and on (namespace, pod) cnpg_pg_replication_in_recovery == 0
+            )
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: A replica of Forgejo's database does not follow its primary
+            description: >-
+              forgejo-db's primary streams to fewer than {{ sub (int .instances) 1 }} replicas (or reports no metrics):
+              what has stopped following holds old data, and the primary keeps WAL for it. Do not restart the primary's
+              node; copy the replica again (docs/how-to/operate/backup-and-restore.md, "A database replica that does not
+              follow").
+{{- end }}
+{{- end }}
+{{- end }}
