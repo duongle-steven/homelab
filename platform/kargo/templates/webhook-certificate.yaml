@@ -1,0 +1,28 @@
+# The chart's own Issuer and Certificate for its webhooks (kargo.webhooksServer.tls.selfSignedCert), with the Issuer a
+# sync wave earlier: the chart takes no annotation for it. In one wave, a first sync whose Issuer cert-manager's webhook
+# refused (not up yet) and whose Certificate it admitted waited for that Certificate forever, never retrying the Issuer:
+# Kargo had no webhooks all through v0.14.0-rc.3's suite. Alone in its wave, a refused Issuer ends the sync, which Argo
+# CD retries (TestIssuersBeforeTheirCertificates)
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: kargo-selfsigned-cert-issuer
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kargo-webhooks-server
+  namespace: {{ .Release.Namespace }}
+spec:
+  dnsNames:
+    - kargo-webhooks-server.{{ .Release.Namespace }}.svc
+  issuerRef:
+    group: cert-manager.io
+    kind: Issuer
+    name: kargo-selfsigned-cert-issuer
+  secretName: {{ .Values.kargo.webhooksServer.tls.secretName }}

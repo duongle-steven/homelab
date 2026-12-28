@@ -23,6 +23,11 @@ opentelemetry-operator:
       failurePolicy: Ignore
     # Its pod webhook sees every pod's creation: with its node powered off, each waits the timeout before Ignore applies
     timeoutSeconds: 3
+    # A sync wave before its Certificate: refused while cert-manager's webhook comes up, it then ends the sync, which
+    # Argo CD retries, instead of leaving it to wait for that Certificate forever (TestIssuersBeforeTheirCertificates)
+    certManager:
+      issuerAnnotations:
+        argocd.argoproj.io/sync-wave: "-1"
   securityContext:
     runAsGroup: 65532
     runAsNonRoot: true
