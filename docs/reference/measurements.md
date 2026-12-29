@@ -188,8 +188,10 @@ mapped, and the kernel then read zeros where the data was
 ([ceph-csi #6839](https://github.com/ceph/ceph-csi/issues/6839)). A SQLite checkpoint on 2026-12-27 at 19:39 (+7) made
 some of them permanent. Kanidm was restored again from the hourly snapshot before that, in 1m37s, moved to another node
 so that the volume was mapped anew, and passed SQLite's `integrity_check`; only login sessions and one OAuth2 client's
-record had changed since. Matrix's volume read wrong for seven hours the same way, without lasting damage. ceph-csi's
-clone depth limits in `system/rook-ceph` now prevent the flatten.
+record had changed since. Matrix's volume read wrong for seven hours the same way, without lasting damage; ntfy's
+database and the file system of OpenBao's snapshot volume, restored the same way, were checked and are clean. Kanidm's
+copies in the off-site backups `daily-20261227190047` and `daily-20261228190048` were taken after the damage: never
+restore Kanidm from them. ceph-csi's clone depth limits in `system/rook-ceph` now prevent the flatten.
 
 OpenBao then (2026-12-27), its raft snapshot from the newest hourly Ceph snapshot: 43 s from the command to Argo CD
 reporting the app Synced and Healthy, on the second run. The first run failed before it loaded anything, and OpenBao came

@@ -396,12 +396,16 @@ var _ = Describe("TestbedCeph", Label("testbed", "production", "proof"), func() 
 		out, err := kube.Kubectl(ctx, ns, "wait", "--for=condition=Ready", "pod/app", "--timeout=5m")
 		Expect(err).NotTo(HaveOccurred(), out)
 		snapshot("after", "restored")
-		// A flatten runs in the background after the snapshot is ready: about 3 seconds for production's 1 GiB, more here
-		sleep(ctx, 90*time.Second)
-		read, err := kube.Kubectl(ctx, ns, "exec", "app", "--", "sha256sum", "/data/probe")
-		Expect(err).NotTo(HaveOccurred(), read)
-		Expect(read).To(Equal(written), "the restored volume reads other data after its next snapshot")
-	}, SpecTimeout(25*time.Minute))
+		// The reads go wrong once the parent is flattened and the deleted volume's image is purged from Ceph's trash, which
+		// the manager retries after 30 s, then 60, 90 and so on up to 300: read past the retry at about 450 s. Direct
+		// reads only: a cached one, taken while the data was still right, would answer every later read
+		sum := strings.Fields(written)[0]
+		for end := time.Now().Add(9 * time.Minute); time.Now().Before(end); sleep(ctx, 20*time.Second) {
+			read, err := kube.Kubectl(ctx, ns, "exec", "app", "--", "sh", "-c", "set -o pipefail; dd if=/data/probe iflag=direct bs=4M 2>/dev/null | sha256sum")
+			Expect(err).NotTo(HaveOccurred(), read)
+			Expect(strings.Fields(read)[0]).To(Equal(sum), "the restored volume reads other data after its next snapshot")
+		}
+	}, SpecTimeout(35*time.Minute))
 })
 
 func waitPodSucceeded(ctx context.Context, namespace, name string) {
