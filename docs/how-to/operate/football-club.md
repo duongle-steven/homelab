@@ -62,7 +62,8 @@ lab backup restore football-club                  # the newest hourly copy (--at
 lab backup restore football-club --from offsite   # last night's
 ```
 
-The site stays up on the restored data and reconnects by itself, without what was entered since the copy. Someone removed as an
+`lab` restarts the site's pods once the data is back: they bring an older copy's tables up to date when they start. What was
+entered since the copy is lost. Someone removed as an
 admin since then is an admin again: check the list.
 
 The database is one instance: a node's drain or death stops the site for about a minute, and loses nothing.

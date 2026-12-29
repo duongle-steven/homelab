@@ -74,7 +74,8 @@ lab backup restore forgejo --from offsite                    # the newest off-si
    primary into new ones. Each volume is backed up at its own moment, so a restored replica could never follow its
    primary again.
 4. Starts the app again.
-5. Resumes the sync, waits until the primary streams to every replica, then for Argo CD to report the app Synced and
+5. Resumes the sync, waits until the primary streams to every replica, restarts the pods of an app Argo Rollouts
+   releases (they were never stopped, and no release starts), then waits for Argo CD to report the app Synced and
    Healthy.
 
 If the replicas do not stream (step 5), the app already runs on the restored data: do not restore again, copy the

@@ -26,6 +26,7 @@ func TestResolveHost(t *testing.T) {
 		"a capital or an underscore": {"Bad_Host", "team", "", true},
 		"more than one label":        {"a.b", "", "", true},
 		"a hyphen at the end":        {"team-", "", "", true},
+		"longer than a label":        {strings.Repeat("a", 64), "", "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, err := exec.Command("sh", repo.Root()+"/infra/_modules/argocd/resolve-host.sh", c.requested, c.current).CombinedOutput()

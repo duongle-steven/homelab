@@ -37,7 +37,7 @@ controllers:
         env:
           SERVER_PORT: "8080"
           SERVER_ROOT: /public
-          # The site's own (docs/deploy.md in ci/football-club); the placeholder's server ignores them
+          # The site's own (README.md in ci/football-club); the placeholder's server ignores them
           DATABASE_URL:
             valueFrom:
               secretKeyRef:
@@ -64,6 +64,16 @@ controllers:
               httpGet: {path: /healthz, port: 8080}
               periodSeconds: 10
               timeoutSeconds: 3
+          # It listens only once its migrations ran, and the second pod waits for the first's: 270 s, inside the
+          # release's own deadline (progressDeadlineSeconds)
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet: {path: /healthz, port: 8080}
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 54
         # One photo is decoded in at most 160 MiB
         resources:
           requests: {cpu: 10m, memory: 64Mi}

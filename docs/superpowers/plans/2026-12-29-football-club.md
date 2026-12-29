@@ -36,7 +36,7 @@
 
 - [ ] Failing tests: `resolve-host.sh "" "x"` → `x`; `"y" "x"` → `y`; `"" ""` → empty; `"Bad_Host" ""` and `"a.b" ""` → exit 1, the value not printed. `cluster-secret.sh` with `FOOTBALL_HOST=x` writes `metadata.annotations.footballHost: x`, without it `""`. Every `global:` block of the ApplicationSets carries `footballHost`.
 - [ ] Run them: FAIL (no such script, no annotation).
-- [ ] Implement; production's unit reads `get_env("HOMELAB_FOOTBALL_HOST", "")`; the current value is read from the cluster as the stage is. The variable is `sensitive` in OpenTofu, so a plan does not print it.
+- [ ] Implement; production's unit reads `get_env("HOMELAB_FOOTBALL_HOST", "")`; the current value is read from the cluster as the stage is. The variable is not `sensitive` in OpenTofu (that would hide the bootstrap's whole log; the log and the state are private).
 - [ ] Tests pass; `just infra check` passes. Commit.
 
 ### Task 2: The app file

@@ -55,6 +55,8 @@ func TestFootballClubOnTheRoad(t *testing.T) {
 			`.env[] | select(.name == "DATABASE_URL") | .valueFrom.secretKeyRef | .name + " " + .key`), env)
 		assert.NotEmpty(t, get(container+`.env[] | select(.name == "TIME_ZONE") | .value`), env)
 		assert.Equal(t, "/healthz /readyz", get(container+`.livenessProbe.httpGet.path + " " + .readinessProbe.httpGet.path`), env)
+		// It listens only once its migrations ran: liveness waits for them, up to the release's own deadline (300 s)
+		assert.Equal(t, "/healthz 54 5", get(container+`.startupProbe | .httpGet.path + " " + (.failureThreshold | tostring) + " " + (.periodSeconds | tostring)`), env)
 		// The placeholder answers the probes too, as plain files (TestBlogOnTheRoad says why subPath)
 		assert.Equal(t, "healthz\nindex.html\nreadyz", get(container+`[.volumeMounts[] | select(.name == "coming-soon") | .subPath] | sort | .[]`), env)
 		assert.Contains(t, get(`select(.kind == "ConfigMap" and .metadata.name == "coming-soon") | .data["index.html"]`), `name="homelab-coming-soon"`, env)

@@ -52,6 +52,22 @@ func footballPod(ctx context.Context, namespace, name, script string, env []map[
 	return phase, logs
 }
 
+// footballPods are the UIDs of the site's running pods, the database's left out
+func footballPods(ctx context.Context) []string {
+	GinkgoHelper()
+	out, err := kube.Kubectl(ctx, footballApp, "get", "pods", "-l", "app.kubernetes.io/instance="+footballApp+",rollouts-pod-template-hash",
+		"-o", `jsonpath={range .items[?(@.status.phase=="Running")]}{.metadata.uid}{" "}{.metadata.deletionTimestamp}{"\n"}{end}`)
+	Expect(err).NotTo(HaveOccurred(), out)
+	var uids []string
+	for _, line := range strings.Split(out, "\n") {
+		// A uid alone: a pod on its way out also names when
+		if fields := strings.Fields(line); len(fields) == 1 {
+			uids = append(uids, fields[0])
+		}
+	}
+	return uids
+}
+
 // The football club's site (docs/superpowers/specs/2026-12-29-football-club-design.md). The sandbox never has its
 // private image, so it runs the placeholder; its database, who reaches it and its backup are production's
 var _ = Describe("FootballClub", Label("sandbox", "football"), Ordered, ContinueOnFailure, func() {
@@ -122,6 +138,8 @@ var _ = Describe("FootballClub", Label("sandbox", "football"), Ordered, Continue
 
 		_, err = footballSQL(ctx, "update restore_probe set v = 'after'")
 		Expect(err).NotTo(HaveOccurred())
+		pods := footballPods(ctx)
+		Expect(pods).To(HaveLen(2))
 		lab(ctx, "backup", "restore", footballApp, "--at", snapshotted.Format(time.RFC3339), "--wait", "10m", "--yes", "--env", labEnv)
 		Eventually(ctx, func() string {
 			out, err := footballSQL(ctx, "select v from restore_probe")
@@ -130,5 +148,11 @@ var _ = Describe("FootballClub", Label("sandbox", "football"), Ordered, Continue
 			}
 			return out
 		}).WithTimeout(5 * time.Minute).WithPolling(5 * time.Second).Should(Equal("before"))
+		// The site's pods are new: they migrate a restored database only when they start
+		after := footballPods(ctx)
+		Expect(after).To(HaveLen(2))
+		for _, uid := range after {
+			Expect(pods).NotTo(ContainElement(uid), "a pod of the site from before the restore still runs")
+		}
 	}, SpecTimeout(25*time.Minute))
 })

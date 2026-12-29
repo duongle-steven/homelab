@@ -50,8 +50,14 @@ Then:
   `system/secret-store`'s `rotationReaders`;
 - its namespace in `platform/ci/values.yaml`'s `publicKeyReaders`.
 
-A running OpenBao does not read its policies from git again: before the deploy, write policy `rotator` with the admin role
-([Secrets](../../explanation/secrets.md)), and say so in the commit's `Upgrade:` footer.
+Two things a running cluster does not take from git: do them before the deploy, with OpenBao's admin role, and say so in
+the commit's `Upgrade:` footer:
+
+- write policy `rotator` again ([Secrets](../../explanation/secrets.md));
+- copy the registry password to the new destination
+  ([Adding a destination](secrets.md#adding-a-destination): from `zot/generated/puller` to `<app>/generated/zot-puller`,
+  field `password`). Otherwise the push invents one zot does not accept, and the first release cannot pull its image.
+  Already deployed: `lab secrets rotate registry.puller` writes one value everywhere.
 
 ## In the sandbox
 

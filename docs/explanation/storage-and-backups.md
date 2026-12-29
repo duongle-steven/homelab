@@ -47,7 +47,7 @@ Every volume claim declares its group with the label `homelab/backup`, and a bas
 
 | Group | Volumes | Off-site |
 |---|---|---|
-| `daily` | OpenBao (its hourly raft snapshot, `openbao-snapshots`), Kanidm, Forgejo (`forgejo-data` and PostgreSQL `forgejo-db`), ntfy, Matrix (tuwunel's database) | every day at 02:00 |
+| `daily` | OpenBao (its hourly raft snapshot, `openbao-snapshots`), Kanidm, Forgejo (`forgejo-data` and PostgreSQL `forgejo-db`), ntfy, Matrix (tuwunel's database), the football club's site (`football-club-db`) | every day at 02:00 |
 | `manual` | Actual Budget, paperless, OpenCloud | only with `lab backup push <app>` |
 | `none` | zot, Loki, everything else | never: rebuilt or downloaded again |
 

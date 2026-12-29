@@ -327,6 +327,11 @@ kubescape:
         - delivery-test/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-admin
         - delivery-test/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-api
         - delivery-test/RoleBinding/kargo-project-secrets-reader@kargo/ServiceAccount/kargo-external-webhooks-server
+        - football-club/RoleBinding/kargo-admin@football-club/ServiceAccount/kargo-admin
+        - football-club/RoleBinding/kargo-controller-read-secrets@kargo/ServiceAccount/kargo-controller
+        - football-club/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-admin
+        - football-club/RoleBinding/kargo-project-admin@kargo/ServiceAccount/kargo-api
+        - football-club/RoleBinding/kargo-project-secrets-reader@kargo/ServiceAccount/kargo-external-webhooks-server
         - kargo/ConfigMap/kargo-api
         - kargo/ConfigMap/kargo-controller
         - kargo/Deployment/kargo-api

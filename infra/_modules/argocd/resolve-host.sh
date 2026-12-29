@@ -12,4 +12,8 @@ case "$requested" in
 	exit 1
 	;;
 esac
+if [ "${#requested}" -gt 63 ]; then
+	echo "resolve-host: HOMELAB_FOOTBALL_HOST is longer than a DNS label's 63 characters" >&2
+	exit 1
+fi
 echo "${requested:-${2:-}}"
