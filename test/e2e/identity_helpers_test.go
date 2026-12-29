@@ -642,8 +642,17 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 	})).To(Succeed())
 
 	browserStep(ctx, "open", account, chromedp.Navigate(appBase+"/"))
-	// The web UI either redirects to Kanidm or first shows its own login button
+	// The web UI either redirects to Kanidm or first shows its own login button. A page that lost one of its first
+	// requests stays on its error (OpenCloud asks for its configuration once), so it is opened again, as a person would
+	opened, page := time.Now(), ""
 	Eventually(ctx, func() bool {
+		if time.Since(opened) > 20*time.Second {
+			location, text := pageNow(ctx)
+			page = fmt.Sprintf("; reopened from %s:\n%s", location, text)
+			GinkgoWriter.Printf("%s: no login form after 20 s, opening %s again%s\n", account, app, page)
+			browserStep(ctx, "open again", account, chromedp.Navigate(appBase+"/"))
+			opened = time.Now()
+		}
 		ready, _ := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
 			if (document.querySelector("input#username")) return true;
 			const b = [...document.querySelectorAll("button, a")].find(b => /^(log ?in|sign in|.*\bsso\b.*)$/i.test(b.innerText.trim()));
@@ -651,7 +660,9 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 			return false;
 		})()`))
 		return ready
-	}).WithTimeout(60*time.Second).WithPolling(500*time.Millisecond).Should(BeTrue(), "%s: Kanidm's login form never showed", account)
+	}).WithTimeout(60*time.Second).WithPolling(500*time.Millisecond).Should(BeTrue(), func() string {
+		return fmt.Sprintf("%s: Kanidm's login form never showed%s", account, page)
+	})
 	kanidmLogin(ctx, account, c)
 
 	deadline := time.After(60 * time.Second)
