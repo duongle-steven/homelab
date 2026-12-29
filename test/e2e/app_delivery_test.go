@@ -182,6 +182,28 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
 	}, SpecTimeout(20*time.Minute))
 
+	// Kyverno reads zot as puller (Secret kyverno/zot-pull): a registry that refuses it gives "error", not "fail"
+	It("is checked by Kyverno's verify-ci-images, which finds only the unsigned image wanting", func(ctx SpecContext) {
+		result := func(pod string) string {
+			out, _ := kube.Kubectl(ctx, deliveryApp, "get", "policyreports.wgpolicyk8s.io",
+				"-o", `jsonpath={range .items[?(@.scope.name=="`+pod+`")]}report {range .results[?(@.policy=="verify-ci-images")]}{.result} {.message}{end}{end}`)
+			return strings.TrimSpace(out)
+		}
+		signed, err := kube.Kubectl(ctx, deliveryApp, "get", "pods", "-l", "app.kubernetes.io/name="+deliveryApp, "--field-selector", "status.phase=Running", "-o", "jsonpath={.items[0].metadata.name}")
+		Expect(err).NotTo(HaveOccurred(), signed)
+		pod := fmt.Sprint("unsigned-", time.Now().Unix())
+		DeferCleanup(func(ctx SpecContext) {
+			_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "pod", pod, "--ignore-not-found", "--wait=false")
+		}, NodeTimeout(time.Minute))
+		// The image the spec above pushed; it holds no program, and the report is about the pod, running or not
+		out, err := kube.Kubectl(ctx, deliveryApp, append([]string{"run", pod, "--image=" + registryHost + "/" + deliveryApp + ":unsigned", "--restart=Never"}, restrictedRun(pod)...)...)
+		Expect(err).NotTo(HaveOccurred(), out)
+		Eventually(ctx, func() string { return result(pod) }).WithTimeout(5*time.Minute).WithPolling(10*time.Second).
+			Should(HavePrefix("report fail"), "no failed check of the unsigned image")
+		// Kyverno keeps no passing result: the signed pod has a report without one
+		Eventually(ctx, func() string { return result(signed) }).WithTimeout(5 * time.Minute).WithPolling(10 * time.Second).Should(Equal("report"))
+	}, SpecTimeout(12*time.Minute))
+
 	It("aborts a version that serves errors and keeps users on the last good one", func(ctx SpecContext) {
 		// Traffic through the Gateway from before the release, so the canary meets it from its first second: its 5xx
 		// are what the analysis reads

@@ -23,7 +23,7 @@ import (
 var kyvernoExcluded = []string{"istio-system", "kube-system", "kyverno", "rook-ceph"}
 
 // The image signature policies: those of the images GitHub Actions signs on master refuse at admission since the
-// first release signed (v0.8.0); verify-ci-images audits until Kyverno reads zot (12b-3c, zot's OIDC tokens)
+// first release signed (v0.8.0); verify-ci-images audits until 12b-3c
 var kyvernoImagePolicies = []string{"verify-backstage-image", "verify-ci-images", "verify-lab-image", "verify-tessdata-image"}
 var kyvernoAuditOnly = []string{"verify-ci-images"}
 

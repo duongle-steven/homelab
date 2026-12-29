@@ -51,7 +51,7 @@ The app road is its own run: `just dev --tests 'delivery'` adds `delivery` and `
 ??? question "Why is an image signed before it is tagged for release?"
 
     Kargo watches the release tags, so it never finds an image before its signature, and its stage `verify` refuses
-    an unsigned one. Kyverno's `verify-ci-images` only records our apps' images for now, until it can read zot; it
+    an unsigned one. Kyverno's `verify-ci-images` only records our apps' images for now (step 12b-3c makes it refuse); it
     refuses unsigned images, in production, only for those GitHub Actions builds. See
     [CI and delivery](../explanation/ci-and-delivery.md#how-a-push-becomes-an-image),
     [Our apps promoted by Kargo and released by Argo Rollouts](../reference/decisions/kargo-and-rollouts.md) and

@@ -41,6 +41,7 @@ func TestCISigningRender(t *testing.T) {
 			return renderVelero(t, "system/kyverno", env, `select(.kind == "ImageValidatingPolicy" and .metadata.name == "verify-ci-images") | `+expr)
 		}
 		assert.Equal(t, "Audit", policy(`.spec.validationActions[0]`), env)
+		assert.Equal(t, "zot-pull", policy(`.spec.credentials.secrets | join(",")`), "%s: zot refuses anonymous pulls", env)
 		assert.Equal(t, "registry."+domain+"/*", policy(`.spec.matchImageReferences[0].glob`), env)
 		assert.Contains(t, policy(`.spec.attestors[0].cosign.key.expression`), `"ci", "ci-signing-public-key"`, env)
 		assert.Equal(t, "true true", policy(`.spec.attestors[0].cosign.ctlog | (.insecureIgnoreTlog | tostring) + " " + (.insecureIgnoreSCT | tostring)`), env)
