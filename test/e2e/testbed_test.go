@@ -341,6 +341,67 @@ var _ = Describe("TestbedCeph", Label("testbed", "production", "proof"), func() 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(logs).To(Equal("testbed-snapshot"))
 	}, SpecTimeout(15*time.Minute))
+
+	// lab backup restore makes an app's volume a clone, and the hourly snapshot after it made ceph-csi flatten the
+	// clone's parent while the kernel had the clone mapped: from then on it read zeros without an error, and the next
+	// writes made them permanent (production's Kanidm, 2026-12-27; ceph/ceph-csi#6839). system/rook-ceph's clone depth
+	// limits prevent the flatten
+	It("keeps a restored volume's data through its next snapshot", func(ctx SpecContext) {
+		ns := fmt.Sprintf("testbed-clone-%d", time.Now().Unix())
+		Expect(kube.CreateNamespace(ctx, ns)).To(Succeed())
+		DeferCleanup(func(ctx SpecContext) { Expect(kube.DeleteNamespace(ctx, ns)).To(Succeed()) }, NodeTimeout(5*time.Minute))
+		run := func(name, claim, command string) {
+			GinkgoHelper()
+			Expect(kube.Apply(ctx, ns, fmt.Sprintf(`{"apiVersion":"v1","kind":"Pod","metadata":{"name":%q},"spec":{"restartPolicy":"Never",
+			"terminationGracePeriodSeconds":1,
+			"securityContext":{"runAsNonRoot":true,"runAsUser":65534,"fsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+			"containers":[{"name":"c","image":"docker.io/library/busybox:1.37.0","command":["sh","-c",%q],"volumeMounts":[{"name":"v","mountPath":"/data"}],
+			"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}],
+			"volumes":[{"name":"v","persistentVolumeClaim":{"claimName":%q}}]}}`, name, command, claim))).To(Succeed())
+		}
+		volume := func(name, source string) {
+			GinkgoHelper()
+			Expect(kube.Apply(ctx, ns, fmt.Sprintf(`{"apiVersion":"v1","kind":"PersistentVolumeClaim","metadata":{"name":%q},
+			"spec":{"accessModes":["ReadWriteOnce"],"storageClassName":"standard-rwo","resources":{"requests":{"storage":"1Gi"}}%s}}`, name, source))).To(Succeed())
+		}
+		snapshot := func(name, claim string) {
+			GinkgoHelper()
+			Expect(kube.Apply(ctx, ns, fmt.Sprintf(`{"apiVersion":"snapshot.storage.k8s.io/v1","kind":"VolumeSnapshot","metadata":{"name":%q},
+			"spec":{"volumeSnapshotClassName":"ceph-block","source":{"persistentVolumeClaimName":%q}}}`, name, claim))).To(Succeed())
+			Eventually(ctx, func() string {
+				ready, _ := kube.Kubectl(ctx, ns, "get", "volumesnapshot", name, "-o", "jsonpath={.status.readyToUse}")
+				return ready
+			}).WithTimeout(5*time.Minute).WithPolling(5*time.Second).Should(Equal("true"), "snapshot %s is not ready", name)
+		}
+		deleted := func(kind, name string) {
+			GinkgoHelper()
+			out, err := kube.Kubectl(ctx, ns, "delete", kind, name, "--wait")
+			Expect(err).NotTo(HaveOccurred(), out)
+		}
+
+		// Random data over many of the image's 4 MiB objects, its checksum kept outside the volume
+		volume("data", "")
+		run("writer", "data", "dd if=/dev/urandom of=/data/probe bs=1M count=200 2>/dev/null && sync && sha256sum /data/probe")
+		waitPodSucceeded(ctx, ns, "writer")
+		written, err := kube.Kubectl(ctx, ns, "logs", "writer")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(written).To(HaveSuffix("/data/probe"))
+		deleted("pod", "writer")
+		snapshot("before", "data")
+		deleted("pvc", "data")
+
+		// The app runs on the restored volume, nothing of the file read yet, when the next snapshot is taken
+		volume("restored", `,"dataSource":{"apiGroup":"snapshot.storage.k8s.io","kind":"VolumeSnapshot","name":"before"}`)
+		run("app", "restored", "sleep 3600")
+		out, err := kube.Kubectl(ctx, ns, "wait", "--for=condition=Ready", "pod/app", "--timeout=5m")
+		Expect(err).NotTo(HaveOccurred(), out)
+		snapshot("after", "restored")
+		// A flatten runs in the background after the snapshot is ready: about 3 seconds for production's 1 GiB, more here
+		sleep(ctx, 90*time.Second)
+		read, err := kube.Kubectl(ctx, ns, "exec", "app", "--", "sha256sum", "/data/probe")
+		Expect(err).NotTo(HaveOccurred(), read)
+		Expect(read).To(Equal(written), "the restored volume reads other data after its next snapshot")
+	}, SpecTimeout(25*time.Minute))
 })
 
 func waitPodSucceeded(ctx context.Context, namespace, name string) {
