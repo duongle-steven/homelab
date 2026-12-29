@@ -26,7 +26,7 @@ move to labels (`test/offline/fixtures/e2e-selection.json`).
 ## Detection (step 15a)
 
 These jobs look for what a change brings that should not reach `master`. Kubernetes manifests (privileged, root, RBAC)
-are Kyverno's (step 15b), not these jobs'. `code` (Go SAST) is a later step, listed here with the other scanners.
+are Kyverno's (step 15b), not these jobs'.
 
 | Job | Fails on | Scans |
 |---|---|---|

@@ -123,8 +123,9 @@ downloaded at a pinned commit with their sha256), built, signed and attested the
 `homelab-tessdata-vie` answers an anonymous pull, as lab's and Backstage's do (a new package can start private: then
 paperless's pod cannot pull it and Kyverno cannot read its signature); if not, make it public in the package's settings.
 
-The blog's image will be signed by the in-cluster CI's golden path (OpenBao's transit key `ci-signing`, checked by
-Kyverno's `verify-ci-images`) when its repository comes ([In-cluster CI](in-cluster-ci.md)).
+Our own apps' images are signed by the in-cluster CI's golden path with OpenBao's transit key `ci-signing`
+([In-cluster CI](in-cluster-ci.md)). Kargo checks that signature before an image reaches production
+([App delivery](app-delivery.md)).
 
 ## Workflows
 

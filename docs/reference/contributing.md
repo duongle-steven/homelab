@@ -1,28 +1,25 @@
 # Contributing
 
-## How to contribute
+## Bug reports and ideas
 
-### Bug report
+Open [an issue](https://github.com/duongle-steven/homelab/issues) on this repository. Say which environment it is
+(sandbox, testbed or your own hardware), what you ran and what it printed. Leave out domains, addresses and secrets of a
+real home.
 
-You can [create a new GitHub issue](https://github.com/khuedoan/homelab/issues/new/choose) with the bug report template.
+A security problem goes in no public issue: describe only that you found one, and wait to be contacted.
 
-### Submitting patches
+## Changes
 
-Because you may have a lot of changes in your fork, you can't create a pull request directly from your `master` branch.
-Instead, create a branch from the upstream repository and commit your changes there:
+1. Fork the repository and branch from `master`.
+2. Make the change, with the docs it touches in the same pull request ([Write the docs](../how-to/extend/write-the-docs.md)).
+3. Run the basic checks in the development shell: `scripts/ci-check all` ([CI](../how-to/operate/ci.md)).
+4. Run what the change can affect in [your own sandbox](../how-to/install/sandbox.md): commit, then `just dev`.
+5. Open the pull request into `master`. It merges once `checks` passed.
 
-```sh
-git remote add upstream https://github.com/khuedoan/homelab
-git fetch upstream
-git checkout upstream/master
-git checkout -b contrib-fix-something
+Commits follow [Conventional Commits](https://www.conventionalcommits.org): the next release's number and its upgrade
+notes come from them ([Releases](../how-to/operate/releases.md)).
 
-# Make your changes here
-#
-# nvim README.md
-# git cherry-pick a1b2c3
-#
-# commit, push, etc. as usual
-```
+## A fix for upstream too
 
-Then you can send the patch using [GitHub pull request](https://github.com/khuedoan/homelab/pulls) or `git send-email` to <mail@khuedoan.com>.
+This is a fork of [Khue Doan's homelab](https://github.com/khuedoan/homelab), and the two have diverged. A change that
+also applies there goes to that repository as its own pull request, from a branch of its `master`.
