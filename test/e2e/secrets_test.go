@@ -209,6 +209,34 @@ var _ = Describe("SecretsAdmin", Label("sandbox", "testbed", "secrets"), func() 
 	}, SpecTimeout(35*time.Minute))
 })
 
+// lab secrets reconcile, part of just infra deploy production: a running OpenBao takes git's policies and roles, and a
+// destination that lost its copy gets the value the others hold, not a new one. delivery-test's copy is read hourly only
+var _ = Describe("SecretsReconcile", Label("sandbox", "secrets", "secrets-reconcile"), func() {
+	It("brings OpenBao back in step with git", func(ctx SpecContext) {
+		waitForUnsealed(ctx)
+		const copied = "delivery-test/generated/zot-puller"
+		value := generatedValue(ctx, "zot/generated/puller", "password")
+		generatedValue(ctx, copied, "password")
+		// A sandbox built before a policy changed in git starts in step too
+		lab(ctx, "secrets", "reconcile", "--env", labEnv)
+		Expect(lab(ctx, "secrets", "reconcile", "--check", "--env", labEnv)).To(ContainSubstring("in step with git"))
+
+		policy := admin(ctx, "policy", "read", "snapshot")
+		DeferCleanup(func(ctx SpecContext) { lab(ctx, "secrets", "reconcile", "--env", labEnv) }, NodeTimeout(5*time.Minute))
+		admin(ctx, "policy", "delete", "snapshot")
+		admin(ctx, "write", "auth/kubernetes/role/snapshot", "token_ttl=4m")
+		admin(ctx, "kv", "metadata", "delete", "secret/"+copied)
+
+		out := lab(ctx, "secrets", "reconcile", "--env", labEnv)
+		Expect(out).To(And(ContainSubstring("policy snapshot differs"), ContainSubstring("token_ttl: 240 → 300"), ContainSubstring(copied)))
+		Expect(out).NotTo(ContainSubstring(value), "a secret's value was printed")
+		Expect(admin(ctx, "policy", "read", "snapshot")).To(Equal(policy))
+		Expect(baoValue(ctx, copied, "password") == value).To(BeTrue(), "the copy is not the registry's password")
+		Expect(admin(ctx, "kv", "metadata", "get", "secret/"+copied)).To(ContainSubstring("external-secrets"))
+		Expect(lab(ctx, "secrets", "reconcile", "--check", "--env", labEnv)).To(ContainSubstring("in step with git"))
+	}, SpecTimeout(45*time.Minute))
+})
+
 // Grafana's admin Secret comes from OpenBao and equals its generated value there
 var _ = Describe("SecretsReachConsumers", Label("sandbox", "testbed", "secrets"), func() {
 	It("gives Grafana the generated password", func(ctx SpecContext) {

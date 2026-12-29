@@ -34,5 +34,5 @@ lab secrets rotate <name>... | --all | --scheduled [flags]
 
 ### SEE ALSO
 
-* [lab secrets](lab_secrets.md)	 - Secrets rotation: the catalog, its check, list, rotate and force-unlock
+* [lab secrets](lab_secrets.md)	 - Secrets: the catalog, its check, list, rotate, force-unlock, and OpenBao in step with git
 

@@ -194,6 +194,83 @@ func (s *Store) SetMetadata(ctx context.Context, path string, set map[string]str
 	return nil
 }
 
+// Policies are the names of OpenBao's ACL policies, its own (default, root) included.
+func (s *Store) Policies(ctx context.Context) ([]string, error) {
+	names, err := s.client.Sys().ListPoliciesWithContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list OpenBao's policies: %w", err)
+	}
+	return names, nil
+}
+
+// Policy is the text of an ACL policy, "" when there is none.
+func (s *Store) Policy(ctx context.Context, name string) (string, error) {
+	text, err := s.client.Sys().GetPolicyWithContext(ctx, name)
+	if err != nil {
+		return "", fmt.Errorf("read OpenBao's policy %s: %w", name, err)
+	}
+	return text, nil
+}
+
+// SetPolicy writes an ACL policy.
+func (s *Store) SetPolicy(ctx context.Context, name, text string) error {
+	if err := s.client.Sys().PutPolicyWithContext(ctx, name, text); err != nil {
+		return fmt.Errorf("write OpenBao's policy %s: %w", name, err)
+	}
+	return nil
+}
+
+// Roles are the names of the Kubernetes login's roles.
+func (s *Store) Roles(ctx context.Context) ([]string, error) {
+	list, err := s.client.Logical().ListWithContext(ctx, "auth/kubernetes/role")
+	if err != nil {
+		return nil, fmt.Errorf("list OpenBao's roles: %w", err)
+	}
+	if list == nil {
+		return nil, nil
+	}
+	keys, _ := list.Data["keys"].([]any)
+	names := make([]string, 0, len(keys))
+	for _, key := range keys {
+		names = append(names, fmt.Sprint(key))
+	}
+	return names, nil
+}
+
+// Role is a role of the Kubernetes login as OpenBao answers it, nil when there is none.
+func (s *Store) Role(ctx context.Context, name string) (map[string]any, error) {
+	role, err := s.client.Logical().ReadWithContext(ctx, "auth/kubernetes/role/"+name)
+	if err != nil {
+		return nil, fmt.Errorf("read OpenBao's role %s: %w", name, err)
+	}
+	if role == nil {
+		return nil, nil
+	}
+	return role.Data, nil
+}
+
+// SetRole writes a role of the Kubernetes login; fields data does not name keep their value.
+func (s *Store) SetRole(ctx context.Context, name string, data map[string]any) error {
+	if _, err := s.client.Logical().WriteWithContext(ctx, "auth/kubernetes/role/"+name, data); err != nil {
+		return fmt.Errorf("write OpenBao's role %s: %w", name, err)
+	}
+	return nil
+}
+
+// KubernetesAccessor is the accessor of the Kubernetes login, which policy apps names.
+func (s *Store) KubernetesAccessor(ctx context.Context) (string, error) {
+	mount, err := s.client.Logical().ReadWithContext(ctx, "sys/auth/kubernetes")
+	if err != nil {
+		return "", fmt.Errorf("read OpenBao's Kubernetes login: %w", err)
+	}
+	if mount != nil {
+		if accessor, _ := mount.Data["accessor"].(string); accessor != "" {
+			return accessor, nil
+		}
+	}
+	return "", errors.New("OpenBao's Kubernetes login has no accessor")
+}
+
 // Close revokes the token and ends the port-forward.
 func (s *Store) Close(ctx context.Context) error {
 	if s.stop != nil {

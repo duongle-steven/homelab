@@ -29,7 +29,8 @@ tokens, the WireGuard key) must reach the cluster too, and some secrets must rot
 ## Consequences
 
 - ESO refreshes Secrets, so a rotation reaches readers (with a restart where the app reads at start).
-- OpenBao configures itself only on its first start: a running one is changed with its admin role.
+- OpenBao configures itself only on its first start: `lab secrets reconcile`, in every production deploy, brings a running
+  one's policies and roles in step with git (not `admin`'s, which stay by hand).
 - OpenBao and its unseal key are the crown jewels: losing the raft data or OpenTofu's state loses every secret, so the
   raft snapshot is taken hourly and copied off-site daily.
 - ESO's controller reads every Secret, so it never gets internet egress.

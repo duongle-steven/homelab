@@ -60,8 +60,9 @@ Why: [OpenBao behind External Secrets](../reference/decisions/openbao-behind-eso
     for `secrets-rotation/secrets-rotation`, `ci-signer` for `ci/ci-signer`, `ci-signing-publisher` for
     `ci/ci-signing-public-key`, and `admin` for `openbao/openbao-admin`. They accept only service account tokens issued for audience `openbao` (the
     `SecretStore`s ask for it), so a token sent to OpenBao never works against the API server.
-- These stanzas run only on an empty storage: editing them later changes nothing on a running OpenBao. Apply the
-  change by hand with the admin role ([emergency access](../how-to/operate/secrets.md#emergency-access)), or, in the sandbox, `just dev-clean`.
+- These stanzas run only on an empty storage: editing them later changes nothing on a running OpenBao by
+  itself. `lab secrets reconcile`, part of `just infra deploy production`, writes the policies and roles that differ
+  ([in step with git](../how-to/operate/secrets.md#in-step-with-git)); in the sandbox run it with `--env sandbox`.
 - No root token and no recovery keys exist.
 - OpenBao's data is backed up as its hourly raft snapshot (CronJob `openbao/openbao-snapshot`, volume
   `openbao-snapshots`), copied off-site daily ([Backup and restore](../how-to/operate/backup-and-restore.md)). The snapshot

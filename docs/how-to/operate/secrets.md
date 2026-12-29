@@ -43,6 +43,31 @@ bao token revoke -self && rm ~/.vault-token
 The OpenBao token stays in `~/.vault-token` in the pod until you revoke it, it expires or the pod restarts.
 Anyone who can create tokens for `openbao-admin` or exec into OpenBao's pod (cluster admins) holds every secret.
 
+## In step with git
+
+OpenBao reads its policies and roles from `platform/openbao/values.yaml` only at its first start. A running one follows
+git through one command, which `just infra deploy production` runs before Argo CD sees the release:
+
+```sh
+cd cli
+go run ./cmd/lab secrets reconcile --check   # what differs, changing nothing
+go run ./cmd/lab secrets reconcile           # production: from a release's tag, or --commit <the checked-out commit>
+```
+
+- It writes the policies and roles that differ, showing each line, and copies a generated secret's value to a
+  destination added in git, under that secret's rotation lock. It never prints a value.
+- **Policy and role `admin` are only reported:** a wrong one would lock everyone out. Write them by hand, as above;
+  until then `--check` fails and the deploy warns.
+- Each policy or role it writes raises the alert `OpenBaoConfigChanged` ([Security logs](security-logs.md)): compare
+  its paths with what the command printed.
+- What git does not declare is named and left. A field removed from a role in git keeps its value in OpenBao.
+- A generated secret whose destinations hold different values is a warning, and stops the run when one is missing too:
+  `lab secrets rotate <name>` gives them one value.
+- A new request under `initialize` that is neither a policy nor a role fails the check until
+  `cli/internal/reconcile` knows what to do with it.
+
+Run it by hand after [restoring OpenBao](backup-and-restore.md) from an older snapshot, which brings that day's policies back.
+
 ## Generated secrets
 
 The list is `platform/generated-secrets/values.yaml`; how a value is made and kept: [Secrets](../../explanation/secrets.md#generated-secrets).
@@ -62,19 +87,12 @@ writes in its namespace.
 
 ### Adding a destination
 
-A destination added to an existing entry would get a new value (the push writes a missing destination with what it
-generates). Copy the existing value there first, inside OpenBao's pod so it never reaches your terminal, and mark the
-copy as External Secrets' (it refuses to write a path without that mark later); then add the destination to
-`values.yaml`: the push finds it and leaves it. For `ntfy.alerts-token` gaining `<namespace>/generated/ntfy`:
+Add it to the entry in `values.yaml`. Left alone, the push would write it a new value (it fills a missing destination with
+what it generates), so `just infra deploy production` first copies the value the other destinations hold, marked as
+External Secrets' own ([above](#in-step-with-git)).
 
-```sh
-kubectl -n openbao create token openbao-admin --audience=openbao --duration=10m |
-  kubectl -n openbao exec -i openbao-0 -c openbao -- \
-    sh -c 'export BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=admin jwt=-) &&
-      bao kv get -field=token secret/ntfy/generated/alerts-token | bao kv put secret/<namespace>/generated/ntfy token=- &&
-      bao kv metadata put -custom-metadata=managed-by=external-secrets secret/<namespace>/generated/ntfy;
-      bao token revoke -self >/dev/null'
-```
+**Moving a secret takes two releases:** add the new destination in one, remove the old one in the next. A destination
+replaced in one change leaves nothing in git that names the old value, so the push generates another.
 
 ### Rotating
 
