@@ -13,3 +13,5 @@ data:
 {{ .Files.Get "files/falco-rules.yaml" | indent 4 }}
   policy-rules.yaml: |
 {{ .Files.Get "files/policy-rules.yaml" | indent 4 }}
+  data-rules.yaml: |
+{{ .Files.Get "files/data-rules.yaml" | indent 4 }}

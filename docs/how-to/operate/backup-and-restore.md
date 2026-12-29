@@ -117,6 +117,45 @@ primary's, and wait until it streams before the next one; CloudNativePG copies t
 kubectl -n forgejo delete pvc/<replica> pod/<replica>
 ```
 
+## A damaged database (`DatabaseCorrupted`)
+
+An app's log says its database reads damaged data (SQLite's, RocksDB's or PostgreSQL's own message). The app may keep
+running until its next restart, and the hourly snapshots now copy the damage: the good ones go after 48 hours. The alert
+resolves an hour after the last message, which does not mean the data is sound again. A pod of `rook-ceph` is Ceph
+itself, not an app: start from `ceph status` there, not from these steps. A database on CloudNativePG (`forgejo-db`):
+[the next section](#a-damaged-postgresql-instance).
+
+1. Keep what there is. Stop the hourly job, which takes the snapshots and deletes the old ones, for every app:
+   `kubectl -n velero patch cronjob snapshots -p '{"spec":{"suspend":true}}'`. Take a `VolumeSnapshot` of the volume as
+   it is (class `ceph-block`). Do not restart the app yet: its memory may still hold what the disk lost.
+2. Find out whether the volume or only its reading is wrong: restore that snapshot into a new claim, mount it in a pod
+   on another node and check it there (SQLite: `pragma integrity_check`; RocksDB: `sst_dump --command=verify`).
+3. If it is sound, the volume has to be mapped anew. The app has gone on writing since that snapshot, so check once
+   more: pause its Argo CD Application's auto-sync, scale the app to 0, take another snapshot and check that one. If it
+   is sound too, `kubectl cordon` the node the app ran on, turn auto-sync on again (the app starts on another node), then
+   `kubectl uncordon`.
+4. If the volume is damaged, check older hourly snapshots the same way, newest first, until one is sound: every claim of
+   the app, from the same hour. Then `lab backup restore <app> --at <time>`, with a time two minutes after the
+   `creationTimestamp` of that hour's snapshots (`kubectl -n <app> get volumesnapshots`; the hour in their names is not
+   enough): `lab` takes each claim's newest snapshot at or before it. If none is sound, `--from offsite` with a
+   `--backup` made before the damage; one made after it holds it too.
+5. Start the hourly job again (`"suspend":false`), and check the app's data.
+
+### A damaged PostgreSQL instance
+
+Do not start with `lab backup restore`: it takes the whole database back in time and copies the replicas anew, while the
+other instances may be sound. Suspend the hourly job as above, then see which instance logs the error (the alert names
+its pod) and which one is the primary (`kubectl -n forgejo get cluster forgejo-db`).
+
+- **A replica:** delete its claim and pod, as in
+  [the section on replicas](#a-database-replica-that-does-not-follow-forgejodatabasereplicanotstreaming); it is copied
+  from the primary.
+- **The primary:** check that a replica is `streaming` and reads all its data:
+  `kubectl -n forgejo exec <replica> -c postgres -- pg_dumpall -f /dev/null`. If it does, make it the primary
+  (`nix shell nixpkgs#kubectl-cnpg -c kubectl-cnpg promote forgejo-db <replica> -n forgejo`), then delete the old
+  primary's claim and pod.
+- **Every instance:** restore, as in step 4 above.
+
 ## Restore the whole cluster (new hardware, every node lost)
 
 1. Keep the state passphrase (1Password's `state-passphrase`). Without it, OpenTofu's state on R2 cannot be read, and
