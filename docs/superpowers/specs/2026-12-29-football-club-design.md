@@ -20,7 +20,7 @@ second copy for another team (that is the app's own Helm chart, later).
   preview runs against the live database: the app's migrations stay compatible with the version before, and its
   `/readyz` answers only after them.
 - **"Coming soon" until the first promotion.** The image is private and the sandbox never has it, so the app file runs the
-  blog's placeholder server, which also answers `/readyz` and `/livez` as plain files. The release file replaces image and
+  blog's placeholder server, which also answers `/readyz` and `/healthz` as plain files. The release file replaces image and
   page. The sandbox therefore proves the wiring, the database, the backup and the restore; the app's own repository proves
   the app.
 - **One CloudNativePG instance**, as Backstage's: `enablePDB: false`, a Ceph volume that follows the pod, about a minute

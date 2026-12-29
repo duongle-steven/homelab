@@ -37,7 +37,7 @@ Then:
 - its Kargo `Project` in `platform/kargo/values.yaml`'s `projects` (a Project has no spec, which an app file cannot
   render);
 - the app in the list of `system/argocd/values.yaml`'s `apps` ApplicationSet (`releases` source and `templatePatch`,
-  both `(list "blog" "delivery-test")`): it reads `ops/releases`, syncs under AppProject `delivered`, Kargo may sync it,
+  both `(list "blog" "delivery-test" "football-club")`): it reads `ops/releases`, syncs under AppProject `delivered`, Kargo may sync it,
   its namespace is a Kargo project's, and Argo CD leaves the Services' selectors alone; a canary (a Rollout with
   `trafficRouting`) also goes in the `templatePatch`'s weight list, `(list "delivery-test")`, so Argo CD leaves its
   route's weights alone too. That list costs the canary its route changes: Argo CD then keeps the route's rules as they
@@ -50,6 +50,9 @@ Then:
   `system/secret-store`'s `rotationReaders`;
 - its namespace in `platform/ci/values.yaml`'s `publicKeyReaders`.
 
+A running OpenBao does not read its policies from git again: before the deploy, write policy `rotator` with the admin role
+([Secrets](../../explanation/secrets.md)), and say so in the commit's `Upgrade:` footer.
+
 ## In the sandbox
 
 Kargo and Argo Rollouts run there; the suite's setup runs `lab infra forgejo sync`, so `ops/releases` exists before
@@ -57,6 +60,7 @@ anything reads it. The spec `AppDelivery` (`just dev --tests delivery`) drives t
 which runs only there: Backstage's template creates `ci/delivery-test`, and the spec checks a promotion, an unsigned
 image stopped at `verify`, an aborted canary, a rollback by Freight, and the hold that follows it until the fix is
 promoted by hand. The spec `Blog` (`just dev --tests blog`) drives the blog's blue-green release the same way.
+`FootballClub` (`just dev --tests football`) checks [an app with a database](football-club.md) on the road, before any release.
 At rest after those runs, Kargo took about 160Mi (four pods) and Argo Rollouts about 140Mi (2026-11-24, `kubectl top`).
 
 A delivered app's namespace carries `kargo.akuity.io/keep-namespace: "true"` (the `apps` ApplicationSet's

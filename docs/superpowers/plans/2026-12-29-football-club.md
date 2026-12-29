@@ -14,7 +14,7 @@
 
 - The real address never appears in this repository: file, commit, pull request, test output. Its default label is `football-club`.
 - App name, namespace, image and Forgejo repository: `football-club`. Port 8080, user 65532, read-only root filesystem.
-- The app's environment: `DATABASE_URL`, `PUBLIC_URL` (`https://<host>`), `TIME_ZONE`, `CLIENT_IP_HEADER`. Probes `/livez`, `/readyz`.
+- The app's environment: `DATABASE_URL`, `PUBLIC_URL` (`https://<host>`), `TIME_ZONE`, `CLIENT_IP_HEADER`. Probes `/healthz`, `/readyz`.
 - One database instance, `enablePDB: false`, label `homelab/backup: daily`, 5Gi.
 - Starts after v0.15.0 is on production, so v0.16.0 carries it alone.
 
@@ -46,7 +46,7 @@
 **Interfaces — Consumes:** `global.footballHost`. **Produces:** Services `football-club-active|preview`, Rollout and Kargo project `football-club`, Cluster `football-club-db` (Secret `football-club-db-app`, key `uri`).
 
 - [ ] Failing tests on the production render: host `football-club.<domain>` without the value, `other.<domain>` with `global.footballHost=other`, `PUBLIC_URL` and the preview check's `site-origin` equal to it; `CLIENT_IP_HEADER` is `CF-Connecting-IP` on `public`, `X-Forwarded-For` otherwise; two replicas, blue-green, both analyses; one instance, `enablePDB: false`; the AuthorizationPolicy admits the Gateway on 8080 only, the CNPG operator on 8000 and Prometheus on 9187 only. The release file the Stage writes sets the image by digest and turns the placeholder off.
-- [ ] Run: FAIL (no file). Write the file from `apps/blog.yaml` and `platform/backstage/templates/database.yaml`; the placeholder's ConfigMap has `index.html`, `readyz`, `livez`.
+- [ ] Run: FAIL (no file). Write the file from `apps/blog.yaml` and `platform/backstage/templates/database.yaml`; the placeholder's ConfigMap has `index.html`, `readyz`, `healthz`.
 - [ ] Tests pass; `scripts/ci-check render policy mesh backup-groups` pass (a claim or port they find missing is fixed here). Commit.
 
 ### Task 3: On the road and on the public map

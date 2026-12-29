@@ -61,7 +61,7 @@ controllers:
             enabled: true
             custom: true
             spec:
-              httpGet: {path: /livez, port: 8080}
+              httpGet: {path: /healthz, port: 8080}
               periodSeconds: 10
               timeoutSeconds: 3
         # One photo is decoded in at most 160 MiB
@@ -83,7 +83,7 @@ configMaps:
         </body>
         </html>
       # The probes' paths
-      livez: ok
+      healthz: ok
       readyz: ok
 persistence:
   # The page before the first promotion, at the server's root; the release file sets enabled: false. Mounted as one
@@ -95,8 +95,8 @@ persistence:
     globalMounts:
       - path: /public/index.html
         subPath: index.html
-      - path: /public/livez
-        subPath: livez
+      - path: /public/healthz
+        subPath: healthz
       - path: /public/readyz
         subPath: readyz
 service:

@@ -54,7 +54,7 @@ sees several. `just infra check` needs no login.
 
 Every value a person gives production is read from 1Password when a production command runs, and never kept in a
 file or exported to the shell ([the design](https://github.com/duongle-steven/homelab/blob/master/docs/superpowers/specs/2026-12-05-workstation-secrets-design.md)). These
-values are the state passphrase, Tailscale's and B2's credentials, Glance's city and
+values are the state passphrase, Tailscale's and B2's credentials, Glance's city, the football club's address and
 Telegram's bot. `~/.config/homelab/secrets.env` holds only their 1Password references. `scripts/with-secrets` reads each
 reference with `op.exe read` (1Password's Windows CLI through the desktop app, unlocked by Windows Hello) and runs the
 command with the values. `just infra deploy production` runs itself through it, and production's Terragrunt units refuse
@@ -73,6 +73,7 @@ to run any other way.
     | `b2-management` | Login | `username`: the keyID · `password`: the applicationKey (no website: save anyway) |
     | `github-app-key` | Document | the App's key file, renamed `private-key.pem` before it is added |
     | `weather` | Password | `password`: the city, as Open-Meteo knows it (`Ho Chi Minh City, Vietnam`) |
+    | `football-host` | Password | `password`: the first label of [the football club's address](../../operate/football-club.md#the-address); without the item, leave its line out below |
     | `telegram` | Password | `username`: the chat id · `password`: the bot token |
 
     Then write the references, readable by you only:
@@ -85,6 +86,7 @@ to run any other way.
     B2_APPLICATION_KEY_ID=op://Homelab/b2-management/username
     B2_APPLICATION_KEY=op://Homelab/b2-management/password
     HOMELAB_WEATHER_LOCATION=op://Homelab/weather/password
+    HOMELAB_FOOTBALL_HOST=op://Homelab/football-host/password
     HOMELAB_TELEGRAM_BOT_TOKEN=op://Homelab/telegram/password
     HOMELAB_TELEGRAM_CHAT_ID=op://Homelab/telegram/username
     ENV

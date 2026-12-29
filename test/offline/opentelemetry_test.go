@@ -170,6 +170,6 @@ func TestRenderCacheKnowsTheRenderEnv(t *testing.T) {
 	cmd.Dir = repo.Root()
 	out, err := cmd.Output()
 	if assert.NoError(t, err) {
-		assert.Equal(t, []string{"BACKUP_S3_URL", "HOMELAB_RENDER_CRDS"}, strings.Fields(string(out)), "add the new ones to render.renderEnv")
+		assert.Equal(t, []string{"BACKUP_S3_URL", "FOOTBALL_HOST", "HOMELAB_RENDER_CRDS"}, strings.Fields(string(out)), "add the new ones to render.renderEnv")
 	}
 }

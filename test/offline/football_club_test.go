@@ -54,9 +54,9 @@ func TestFootballClubOnTheRoad(t *testing.T) {
 		assert.Equal(t, "football-club-db-app uri", get(container+
 			`.env[] | select(.name == "DATABASE_URL") | .valueFrom.secretKeyRef | .name + " " + .key`), env)
 		assert.NotEmpty(t, get(container+`.env[] | select(.name == "TIME_ZONE") | .value`), env)
-		assert.Equal(t, "/livez /readyz", get(container+`.livenessProbe.httpGet.path + " " + .readinessProbe.httpGet.path`), env)
+		assert.Equal(t, "/healthz /readyz", get(container+`.livenessProbe.httpGet.path + " " + .readinessProbe.httpGet.path`), env)
 		// The placeholder answers the probes too, as plain files (TestBlogOnTheRoad says why subPath)
-		assert.Equal(t, "index.html\nlivez\nreadyz", get(container+`[.volumeMounts[] | select(.name == "coming-soon") | .subPath] | sort | .[]`), env)
+		assert.Equal(t, "healthz\nindex.html\nreadyz", get(container+`[.volumeMounts[] | select(.name == "coming-soon") | .subPath] | sort | .[]`), env)
 		assert.Contains(t, get(`select(.kind == "ConfigMap" and .metadata.name == "coming-soon") | .data["index.html"]`), `name="homelab-coming-soon"`, env)
 
 		cluster := `select(.kind == "Cluster") | `
