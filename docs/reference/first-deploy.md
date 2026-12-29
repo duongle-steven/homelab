@@ -178,6 +178,16 @@ database's budget (31) was patched by hand before it, the blog's rollout retried
 | 36 | `CephNodeDiskspaceWarning` for a day after it | the rule draws a line through two days, and a deploy's images are one step | the rule is off (#302) |
 | 37 | `ImageScanMissing` for Kanidm | one pull from Docker Hub failed, and the Trivy Operator did not try again | the annotation in [Supply chain](../how-to/operate/supply-chain.md) queues the scan |
 
+## v0.14.0 (2026-12-29)
+
+The nodes were upgraded, then the deploy stopped for about six hours: Forgejo waits for Kanidm at its start, and Kanidm
+could not open its database. The second run, after the restore, took two minutes.
+
+| # | Seen | Cause | Fix |
+|---|---|---|---|
+| 38 | Kanidm crash-looped after its node's reboot (`database disk image is malformed`), and Forgejo and Argo CD's syncs with it | the restore test of 2026-12-26 had left its volume a clone, and ceph-csi flattened the clone's parent while it was mapped ([measurements](measurements.md)) | restored from the last snapshot before the damage; ceph-csi's clone depth limits are 14 |
+| 39 | `ImageScanMissing` for two of Ceph's pods | their scan was lost while their node rebooted | restart the Trivy Operator |
+
 ## Next (as of 2026-12-12)
 
 Later releases are tags from `v0.8.0` on ([Releases](../how-to/operate/releases.md)); what was planned then:

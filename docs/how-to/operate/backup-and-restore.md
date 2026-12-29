@@ -85,6 +85,12 @@ If an earlier step fails, the app stays paused and stopped, and the error says s
 What the restore stopped is kept in ConfigMap `argocd/homelab-restore-<app>`, so the next run puts everything back. If you
 put the app back by hand instead, delete that ConfigMap, or a later restore reads it.
 
+A volume restored from a local snapshot stays a clone of it in Ceph. Each such restore of the same volume makes the chain
+two images longer, and at the sixth ceph-csi flattens part of it at the next hourly snapshot, which can corrupt a
+running volume ([ceph-csi #6839](https://github.com/ceph/ceph-csi/issues/6839); the limits and their reason are in
+`system/rook-ceph/values.yaml`). `--from offsite` makes a volume that is no clone: use it for a volume already restored
+five times.
+
 After restoring Forgejo, run `kubectl -n forgejo exec deploy/forgejo -- forgejo doctor check --all --fix`: its two
 volumes' snapshots may be a few seconds apart.
 
