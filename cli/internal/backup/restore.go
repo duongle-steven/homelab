@@ -42,6 +42,7 @@ var (
 	Kanidms         = schema.GroupVersionResource{Group: "kaniop.rs", Version: "v1beta1", Resource: "kanidms"}
 	VolumeSnapshots = schema.GroupVersionResource{Group: "snapshot.storage.k8s.io", Version: "v1", Resource: "volumesnapshots"}
 	ExternalSecrets = workload.ExternalSecrets
+	Rollouts        = schema.GroupVersionResource{Group: "argoproj.io", Version: "v1alpha1", Resource: "rollouts"}
 )
 
 // Plan is a whole-cluster restore: the scheduled run for every app with a daily volume (OpenBao first), and each
@@ -243,6 +244,9 @@ func (c *Client) restoreApp(ctx context.Context, app string, src Source, at time
 	if err := c.waitStreaming(ctx, app); err != nil {
 		return err
 	}
+	if err := c.restartRollouts(ctx, app); err != nil {
+		return err
+	}
 	return wait(ctx, app)
 }
 
@@ -349,6 +353,36 @@ func (c *Client) waitStreaming(ctx context.Context, app string) error {
 			return err == nil && int64(streaming) >= instances-1, nil
 		}); err != nil {
 			return fmt.Errorf("%w\n%s runs on the restored data, but its database has too few replicas: do not restore again, copy the replica that does not follow (docs/how-to/operate/backup-and-restore.md)", err, app)
+		}
+	}
+	return nil
+}
+
+// restartRollouts restarts the pods of the app's Rollouts and waits for them: stop never stops them (their Deployment
+// has no pods), so they still run on what they read before the restore, a database schema among it. spec.restartAt, as
+// kubectl argo rollouts restart sets it, starts no release; Argo Rollouts copies it to the status once no older pod is
+// left
+func (c *Client) restartRollouts(ctx context.Context, app string) error {
+	rollouts, err := c.Dyn.Resource(Rollouts).Namespace(app).List(ctx, metav1.ListOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil // no Argo Rollouts here
+	}
+	if err != nil {
+		return fmt.Errorf("the Rollouts of %s: %w", app, err)
+	}
+	for _, r := range rollouts.Items {
+		at := c.Now().UTC().Format(time.RFC3339)
+		if err := c.patch(ctx, Rollouts, app, r.GetName(), map[string]any{"spec": map[string]any{"restartAt": at}}); err != nil {
+			return err
+		}
+		if err := c.until(ctx, fmt.Sprintf("the pods of Rollout %s/%s to restart on the restored data", app, r.GetName()), func() (bool, error) {
+			now, err := c.Dyn.Resource(Rollouts).Namespace(app).Get(ctx, r.GetName(), metav1.GetOptions{})
+			if err != nil {
+				return false, nil
+			}
+			return timestamp(*now, "restartedAt").Format(time.RFC3339) == at, nil
+		}); err != nil {
+			return fmt.Errorf("%w\n%s runs on the restored data, but its pods read it before: delete them, one at a time", err, app)
 		}
 	}
 	return nil

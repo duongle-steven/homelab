@@ -1,0 +1,405 @@
+# An amateur football team's site (matches, ratings, rankings) on the app road (docs/how-to/operate/football-club.md):
+# ci/football-club, private, built, tested and signed by the golden path, verified and promoted by Kargo into
+# ops/releases/football-club.yaml, released blue-green by Argo Rollouts (its assets are named by a hash, so two versions
+# cannot share visitors). Until the first promotion it serves the "coming soon" page below, which the release file turns
+# off: the sandbox, which never has the private image, runs only that.
+# Its address stays out of git: global.footballHost, from the cluster Secret (infra/_modules/argocd/resolve-host.sh)
+defaultPodOptions:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  # Our images in zot, as its read-only user puller (system/secret-store's zotPull)
+  imagePullSecrets:
+    - name: zot-pull
+controllers:
+  main:
+    # The Rollout below runs the pods from this template (workloadRef): the Deployment itself runs none
+    replicas: 0
+    # Not ci-signature (below), which only the signature check uses
+    serviceAccount:
+      name: default
+    defaultContainerOptionsStrategy: merge
+    defaultContainerOptions:
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+    containers:
+      main:
+        # The site's own image replaces it (ops/releases/football-club.yaml); the same server, so the settings below hold
+        image:
+          repository: docker.io/joseluisq/static-web-server
+          tag: 2.44.4@sha256:9816c7236b4ff2b591f0866870943efd56887803bf6fd4e7d7195790933b58d9
+        env:
+          SERVER_PORT: "8080"
+          SERVER_ROOT: /public
+          # The site's own (README.md in ci/football-club); the placeholder's server ignores them
+          DATABASE_URL:
+            valueFrom:
+              secretKeyRef:
+                name: football-club-db-app
+                key: uri
+          PUBLIC_URL: 'https://{{ .Values.global.footballHost | default "football-club" }}.{{ .Values.global.baseDomain }}'
+          TIME_ZONE: '{{ .Values.global.timezone }}'
+          # The visitor's address, for the limit on sign-in attempts: Cloudflare writes it, and only the Tunnel reaches
+          # Gateway public (as ntfy's)
+          CLIENT_IP_HEADER: '{{ if eq .Values.global.publicGateway "public" }}CF-Connecting-IP{{ else }}X-Forwarded-For{{ end }}'
+        probes:
+          # /readyz answers once the migrations ran and the database replies
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet: {path: /readyz, port: 8080}
+              periodSeconds: 5
+              timeoutSeconds: 3
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet: {path: /healthz, port: 8080}
+              periodSeconds: 10
+              timeoutSeconds: 3
+          # It listens only once its migrations ran, and the second pod waits for the first's: 270 s, inside the
+          # release's own deadline (progressDeadlineSeconds)
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              httpGet: {path: /healthz, port: 8080}
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 54
+        # One photo is decoded in at most 160 MiB
+        resources:
+          requests: {cpu: 10m, memory: 64Mi}
+          limits: {memory: 512Mi}
+# Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site's own image, so a release file
+# that left it mounted is never switched to
+configMaps:
+  coming-soon:
+    forceRename: coming-soon
+    data:
+      index.html: |
+        <!doctype html>
+        <html lang="en">
+        <head><meta charset="utf-8"><meta name="homelab-coming-soon"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Coming soon</title></head>
+        <body style="font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 90vh; margin: 0">
+        <p>Coming soon.</p>
+        </body>
+        </html>
+      # The probes' paths
+      healthz: ok
+      readyz: ok
+persistence:
+  # The page before the first promotion, at the server's root; the release file sets enabled: false. Mounted as one
+  # plain file (subPath): a ConfigMap volume's files are symlinks into ..data, which static-web-server refuses (403)
+  coming-soon:
+    enabled: true
+    type: configMap
+    identifier: coming-soon
+    globalMounts:
+      - path: /public/index.html
+        subPath: index.html
+      - path: /public/healthz
+        subPath: healthz
+      - path: /public/readyz
+        subPath: readyz
+service:
+  # Active and preview: the Rollout points each at its own pods
+  active:
+    controller: main
+    forceRename: football-club-active
+    ports:
+      http:
+        port: 8080
+        protocol: HTTP
+  preview:
+    controller: main
+    forceRename: football-club-preview
+    ports:
+      http:
+        port: 8080
+        protocol: HTTP
+route:
+  main:
+    annotations:
+      external-dns.kubernetes.io/cloudflare-proxied: "true"
+    hostnames:
+      - '{{ .Values.global.footballHost | default "football-club" }}.{{ .Values.global.baseDomain }}'
+    parentRefs:
+      - name: '{{ .Values.global.publicGateway }}'
+        namespace: istio-system
+        sectionName: https
+    rules:
+      - backendRefs:
+          - identifier: active
+            port: 8080
+        # The public apps' security headers (test/offline/public_surface_test.go): HSTS is Cloudflare's
+        # (infra/_modules/cloudflare), the CSP the app's own
+        filters:
+          - type: ResponseHeaderModifier
+            responseHeaderModifier:
+              set:
+                - {name: X-Content-Type-Options, value: nosniff}
+                - {name: Referrer-Policy, value: strict-origin-when-cross-origin}
+                - {name: X-Frame-Options, value: SAMEORIGIN}
+# Kargo's signature check (platform/ci's ClusterAnalysisTemplate ci-signature) runs as it
+serviceAccount:
+  ci-signature:
+    forceRename: ci-signature
+rawResources:
+  # Under the mesh-wide deny-all (system/istio-system): who may call into this namespace
+  authorization-policy:
+    forceRename: allow
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      spec:
+        action: ALLOW
+        rules:
+          # Pods in this namespace call each other freely (the site and its database, the preview check's Job)
+          - from:
+              - source:
+                  namespaces: ['{{ .Release.Namespace }}']
+          # the Gateway named by global.publicGateway (public in production, gateway in the sandbox)
+          - from:
+              - source:
+                  principals: ['cluster.local/ns/istio-system/sa/{{ .Values.global.publicGateway }}-istio']
+            to:
+              - operation:
+                  ports: ["8080"]
+  # One instance, as backstage-db: without its PodDisruptionBudget a node's drain can move it (about a minute down)
+  database:
+    forceRename: football-club-db
+    # Before the site, which waits for football-club-db-app (as forgejo-db)
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        instances: 1
+        enablePDB: false
+        # As platform/backstage's
+        imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+        bootstrap:
+          initdb:
+            database: football-club
+            owner: football-club
+        storage:
+          size: 5Gi
+        # Everything the site keeps, photos too (docs/how-to/operate/backup-and-restore.md)
+        inheritedMetadata:
+          labels:
+            homelab/backup: daily
+  # The CloudNativePG operator stays out of the ambient mesh and polls the status port in plaintext, which strict mTLS
+  # and deny-all would refuse (as platform/backstage's)
+  database-status:
+    forceRename: football-club-db-status
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: PeerAuthentication
+      metadata:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        selector:
+          matchLabels:
+            cnpg.io/cluster: football-club-db
+        mtls:
+          mode: STRICT
+        portLevelMtls:
+          "8000":
+            mode: PERMISSIVE
+  database-status-allow:
+    forceRename: allow-cnpg-status
+    manifest:
+      apiVersion: security.istio.io/v1
+      kind: AuthorizationPolicy
+      metadata:
+        annotations:
+          argocd.argoproj.io/sync-wave: "-1"
+      spec:
+        action: ALLOW
+        selector:
+          matchLabels:
+            cnpg.io/cluster: football-club-db
+        rules:
+          - to:
+              - operation:
+                  ports: ["8000"]
+  rollout:
+    forceRename: football-club
+    manifest:
+      apiVersion: argoproj.io/v1alpha1
+      kind: Rollout
+      spec:
+        replicas: 2
+        selector:
+          matchLabels:
+            app.kubernetes.io/name: football-club
+            app.kubernetes.io/instance: football-club
+            app.kubernetes.io/controller: main
+        workloadRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: football-club
+          scaleDown: never
+        # A version that never becomes healthy (an image that exits) is aborted at the deadline
+        progressDeadlineSeconds: 300
+        progressDeadlineAbort: true
+        strategy:
+          blueGreen:
+            activeService: football-club-active
+            previewService: football-club-preview
+            autoPromotionEnabled: true
+            # The previous version stays up this long after the switch, so a failing check sends everyone back at once
+            scaleDownDelaySeconds: 300
+            prePromotionAnalysis:
+              templates:
+                - templateName: static-site-responds
+                  clusterScope: true
+              args:
+                - name: service
+                  value: football-club-preview
+                - name: port
+                  value: "8080"
+                - name: namespace
+                  value: '{{ .Release.Namespace }}'
+                # The route's host
+                - name: site-origin
+                  value: 'https://{{ .Values.global.footballHost | default "football-club" }}.{{ .Values.global.baseDomain }}'
+                # The placeholder's server may show its page (a bump of it releases too); a release's own image never
+                - name: coming-soon
+                  value: '{{ if hasPrefix "docker.io/joseluisq/" .Values.controllers.main.containers.main.image.repository }}allowed{{ else }}refused{{ end }}'
+            postPromotionAnalysis:
+              templates:
+                - templateName: gateway-success-rate
+                  clusterScope: true
+              args:
+                - name: service
+                  value: football-club-active
+                - name: port
+                  value: "8080"
+                - name: namespace
+                  value: '{{ .Release.Namespace }}'
+  kargo-project-config:
+    forceRename: football-club
+    manifest:
+      apiVersion: kargo.akuity.io/v1alpha1
+      kind: ProjectConfig
+      spec:
+        # It promotes itself (docs/superpowers/specs/2026-11-18-app-delivery-design.md)
+        promotionPolicies:
+          - stageSelector: {name: verify}
+            autoPromotionEnabled: true
+          - stageSelector: {name: production}
+            autoPromotionEnabled: true
+  kargo-warehouse:
+    forceRename: football-club
+    manifest:
+      apiVersion: kargo.akuity.io/v1alpha1
+      kind: Warehouse
+      spec:
+        interval: 1m
+        subscriptions:
+          - image:
+              repoURL: registry.{{ .Values.global.baseDomain }}/football-club
+              imageSelectionStrategy: NewestBuild
+              # Only the CI's builds (tagged with their commit): never cosign's .sig/.att tags or a hand-pushed one
+              allowTagsRegexes: ["^[0-9a-f]{40}$"]
+              discoveryLimit: 5
+  # An image reaches production only once verify checked the CI's signature on it
+  kargo-stage-verify:
+    forceRename: verify
+    manifest:
+      apiVersion: kargo.akuity.io/v1alpha1
+      kind: Stage
+      spec:
+        vars:
+          - name: image
+            value: registry.{{ .Values.global.baseDomain }}/football-club
+        requestedFreight:
+          - origin: {kind: Warehouse, name: football-club}
+            sources: {direct: true}
+        promotionTemplate:
+          spec:
+            steps:
+              # Nothing to deploy here: the stage exists for its verification
+              - uses: compose-output
+                config:
+                  image: ${{ "{{" }} vars.image {{ "}}" }}
+        verification:
+          analysisTemplates:
+            - name: ci-signature
+              kind: ClusterAnalysisTemplate
+          args:
+            - name: image
+              value: ${{ "{{" }} vars.image {{ "}}" }}@${{ "{{" }} imageFrom(vars.image).Digest {{ "}}" }}
+  kargo-stage-production:
+    forceRename: production
+    manifest:
+      apiVersion: kargo.akuity.io/v1alpha1
+      kind: Stage
+      spec:
+        vars:
+          - name: image
+            value: registry.{{ .Values.global.baseDomain }}/football-club
+          - name: releases
+            value: http://forgejo-http.forgejo:3000/ops/releases
+        requestedFreight:
+          - origin: {kind: Warehouse, name: football-club}
+            sources:
+              stages: [verify]
+        promotionTemplate:
+          spec:
+            steps:
+              - uses: git-clone
+                config:
+                  repoURL: ${{ "{{" }} vars.releases {{ "}}" }}
+                  checkout:
+                    - branch: main
+                      path: ./out
+              # The whole file (yaml-update only changes keys that exist): the site's image, and the "coming soon"
+              # page off so it never shadows the site
+              - uses: file-write
+                config:
+                  path: ./out/football-club.yaml
+                  overwrite: true
+                  contents: |
+                    controllers:
+                      main:
+                        containers:
+                          main:
+                            image:
+                              repository: ${{ "{{" }} vars.image {{ "}}" }}
+                              tag: ${{ "{{" }} imageFrom(vars.image).Tag {{ "}}" }}@${{ "{{" }} imageFrom(vars.image).Digest {{ "}}" }}
+                    persistence:
+                      coming-soon:
+                        enabled: false
+              - uses: git-commit
+                as: commit
+                config:
+                  path: ./out
+                  message: 'football-club: ${{ "{{" }} imageFrom(vars.image).Tag {{ "}}" }}'
+              - uses: git-push
+                config:
+                  path: ./out
+              - uses: argocd-update
+                config:
+                  apps:
+                    - name: football-club
+                      sources:
+                        - repoURL: ${{ "{{" }} vars.releases {{ "}}" }}
+                          desiredRevision: ${{ "{{" }} outputs.commit.commit {{ "}}" }}
+# Backstage's catalog (lab catalog generate); no route here: the generated files are in git, which does not know the
+# site's address
+homelab:
+  - name: "Football club"
+    description: "An amateur team's matches, ratings and rankings"

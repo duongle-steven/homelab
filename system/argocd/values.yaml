@@ -234,6 +234,8 @@ argocd-apps:
                     imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
+                    # The football-club app's host label, kept out of git; empty: the app file's default
+                    footballHost: '{{ .metadata.annotations.footballHost }}'
                     # Production's R2 endpoint, which holds the account id (never in git); empty elsewhere
                     backupS3Url: '{{ .metadata.annotations.backupS3Url }}'
                     # The repository and revision this Application syncs (the cluster Secret's): what Backstage's catalog reads (not
@@ -342,7 +344,7 @@ argocd-apps:
                 istio.io/dataplane-mode: ambient
                 pod-security.kubernetes.io/enforce: privileged
         {{- end }}
-        {{- if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test") }}
+        {{- if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test" "football-club") }}
         metadata:
           annotations:
             kargo.akuity.io/authorized-stage: {{ .path.filename | trimSuffix ".yaml" }}:production
@@ -432,13 +434,15 @@ argocd-apps:
                     imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
+                    # The football-club app's host label, kept out of git; empty: the app file's default
+                    footballHost: '{{ .metadata.annotations.footballHost }}'
                     addresses: *addresses
             - repoURL: *repoURL
               targetRevision: *revision
               ref: values
             # ops/releases on Forgejo for the apps in the list (the templatePatch's too), this repository for the rest
-            - repoURL: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test") }}http://forgejo-http.forgejo:3000/ops/releases{{ else }}{{ .metadata.annotations.repository }}{{ end }}'
-              targetRevision: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test") }}main{{ else }}{{ .metadata.annotations.revision }}{{ end }}'
+            - repoURL: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test" "football-club") }}http://forgejo-http.forgejo:3000/ops/releases{{ else }}{{ .metadata.annotations.repository }}{{ end }}'
+              targetRevision: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test" "football-club") }}main{{ else }}{{ .metadata.annotations.revision }}{{ end }}'
               ref: releases
             - *egress
             - *secretStore

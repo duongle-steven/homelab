@@ -3,7 +3,8 @@
 # itself. The field manager stays Argo CD's, which managed it before step 10b.
 # Env: KUBECONFIG, CHART (system/argocd), VALUES (file name in CHART, chosen by choose-values.sh: the seed on
 # production's first install), ENVIRONMENT (prod, testbed, dev or seed, for scripts/env-values: the chart gets the same
-# global values Argo CD passes it), REQUESTED_STAGE (optional, resolve-stage.sh), and cluster-secret.sh's REPOSITORY, BRANCH,
+# global values Argo CD passes it), REQUESTED_STAGE (optional, resolve-stage.sh), REQUESTED_FOOTBALL_HOST (optional,
+# resolve-host.sh), and cluster-secret.sh's REPOSITORY, BRANCH,
 # REVISION, BACKUP_S3_URL and SANDBOX_GROUPS:
 # what is not in git or known only now reaches the ApplicationSets through the cluster Secret, not a rewrite of the render
 set -eu
@@ -50,6 +51,10 @@ apply() { kubectl apply --namespace argocd --server-side --field-manager argocd-
 current_stage=$(sh "$(dirname "$0")/current-stage.sh")
 STAGE=$(sh "$(dirname "$0")/resolve-stage.sh" "${REQUESTED_STAGE:-}" "$current_stage")
 export STAGE
+# Assigned on its own: set -e ignores a failing substitution in an argument
+current_host=$(sh "$(dirname "$0")/current-host.sh")
+FOOTBALL_HOST=$(sh "$(dirname "$0")/resolve-host.sh" "${REQUESTED_FOOTBALL_HOST:-}" "$current_host")
+export FOOTBALL_HOST
 cluster_secret=$(sh "$(dirname "$0")/cluster-secret.sh")
 printf '%s\n' "$cluster_secret" | apply
 # The environment's CRDs (system/crds/environments, all of them in the sandbox) before any Application exists, so none

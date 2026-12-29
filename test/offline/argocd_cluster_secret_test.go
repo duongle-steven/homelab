@@ -43,14 +43,15 @@ func TestArgoCDClusterSecret(t *testing.T) {
 	assert.Equal(t, `{"name":"in-cluster","namespace":"argocd"}`, yqOn(t, out, `.metadata | {"name": .name, "namespace": .namespace}`))
 	assert.JSONEq(t, `{"argocd.argoproj.io/secret-type":"cluster","homelab/bootstrap":"true","homelab/stage":"all","homelab/group-ci":"true","homelab/group-metrics":"true"}`,
 		yqOn(t, out, ".metadata.labels"))
-	assert.JSONEq(t, `{"repository":"https://github.com/example/homelab","revision":"sandbox","backupS3Url":""}`,
+	assert.JSONEq(t, `{"repository":"https://github.com/example/homelab","revision":"sandbox","backupS3Url":"","footballHost":""}`,
 		yqOn(t, out, ".metadata.annotations"))
 	assert.JSONEq(t, `{"name":"in-cluster","server":"https://kubernetes.default.svc"}`, yqOn(t, out, ".stringData"))
 
-	out, err = clusterSecret(t, "REPOSITORY=r", "BRANCH=sandbox", "REVISION=abc123", "BACKUP_S3_URL=https://s3.example")
+	out, err = clusterSecret(t, "REPOSITORY=r", "BRANCH=sandbox", "REVISION=abc123", "BACKUP_S3_URL=https://s3.example", "FOOTBALL_HOST=team")
 	require.NoError(t, err)
 	assert.Equal(t, `"abc123"`, yqOn(t, out, ".metadata.annotations.revision"))
 	assert.Equal(t, `"https://s3.example"`, yqOn(t, out, ".metadata.annotations.backupS3Url"))
+	assert.Equal(t, `"team"`, yqOn(t, out, ".metadata.annotations.footballHost"))
 	assert.Equal(t, `[]`, yqOn(t, out, `[.metadata.labels | keys | .[] | select(test("^homelab/(app|group)-"))]`))
 
 	_, err = clusterSecret(t, "BRANCH=sandbox")
@@ -170,6 +171,10 @@ func TestArgoCDReadsClusterSecret(t *testing.T) {
 			if name == "root" {
 				assert.Equal(t, "{{ .metadata.annotations.backupS3Url }}",
 					dig(spec, "template", "spec", "sources", 0, "helm", "valuesObject", "global", "backupS3Url"), "env %q", env)
+			}
+			if name == "root" || name == "apps" {
+				assert.Equal(t, "{{ .metadata.annotations.footballHost }}",
+					dig(spec, "template", "spec", "sources", 0, "helm", "valuesObject", "global", "footballHost"), "env %q %s", env, name)
 			}
 			raw, err := json.Marshal(set)
 			require.NoError(t, err)

@@ -58,7 +58,7 @@ func TestKargoRender(t *testing.T) {
 				assert.Equal(t, want, renderKargo(t, e, `select(.kind == "Deployment" and .metadata.name == "`+d+`") | .spec.template.spec.containers[0].env[] | select(.name == "SSL_CERT_DIR") | .value`), d)
 			}
 			// Projects are cluster-scoped and have no spec: here, not in an app's own chart (app-template renders one)
-			projects := map[string]string{"": "blog", "dev": "blog,delivery-test"}[e]
+			projects := map[string]string{"": "blog,football-club", "dev": "blog,delivery-test,football-club"}[e]
 			assert.Equal(t, projects, strings.Join(strings.Fields(renderKargo(t, e, `select(.kind == "Project") | .metadata.name`)), ","))
 			assert.Empty(t, renderKargo(t, e, `select(.kind == "Project") | .spec // ""`))
 			assert.Equal(t, "KargoPromotionFailed", renderKargo(t, e,

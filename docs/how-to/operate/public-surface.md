@@ -8,6 +8,7 @@ Workflows, zot, Kanidm) stays on the LAN Gateway.
 |---|---|---|
 | `www.` | blog | `blog` |
 | `draw.` | excalidraw | `excalidraw` |
+| `football-club.` (a stand-in: [its own address](football-club.md#the-address) is not in git) | football-club | `football-club` |
 | `ntfy.` | ntfy | `ntfy` |
 
 Matrix (`matrix.` and `chat.`) stays on the LAN: it signs in through Kanidm, which is LAN-only until step 13 (VPN from

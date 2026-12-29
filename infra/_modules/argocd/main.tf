@@ -63,6 +63,12 @@ variable "stage" {
   description = "platform or all for a new cluster's first deploys (production's HOMELAB_PRODUCTION_STAGE); empty keeps the cluster's (resolve-stage.sh)"
 }
 
+variable "football_host" {
+  type        = string
+  default     = ""
+  description = "First label of the football-club app's public host, kept out of git (production's HOMELAB_FOOTBALL_HOST); empty keeps the cluster's (resolve-host.sh)"
+}
+
 variable "revision" {
   type        = string
   default     = ""
@@ -99,23 +105,24 @@ locals {
     [for f in sort(fileset(local.crds, "**")) : filesha1("${local.crds}/${f}")],
   [for f in sort(fileset(path.module, "*.sh")) : filesha1("${path.module}/${f}")])))
   environment = {
-    KUBECONFIG      = var.kubeconfig
-    CHART           = var.chart
-    VALUES          = data.external.values.result.values
-    ENVIRONMENT     = data.external.values.result.environment
-    REVISION        = var.revision
-    BACKUP_S3_URL   = var.backup_s3_url
-    SANDBOX_GROUPS  = join(" ", sort(var.sandbox_groups))
-    REPOSITORY      = data.external.values.result.repository
-    BRANCH          = var.branch
-    REQUESTED_STAGE = var.stage
+    KUBECONFIG              = var.kubeconfig
+    CHART                   = var.chart
+    VALUES                  = data.external.values.result.values
+    ENVIRONMENT             = data.external.values.result.environment
+    REVISION                = var.revision
+    BACKUP_S3_URL           = var.backup_s3_url
+    SANDBOX_GROUPS          = join(" ", sort(var.sandbox_groups))
+    REPOSITORY              = data.external.values.result.repository
+    BRANCH                  = var.branch
+    REQUESTED_STAGE         = var.stage
+    REQUESTED_FOOTBALL_HOST = var.football_host
   }
   command = "sh ${abspath("${path.module}/bootstrap.sh")}"
 }
 
 # It has no destroy-time action: destroying it leaves Argo CD running
 resource "terraform_data" "bootstrap" {
-  triggers_replace = [local.hash, data.external.values.result.values, var.cluster_id, data.external.values.result.repository, var.branch, var.revision, var.backup_s3_url, sort(distinct(var.sandbox_groups)), var.stage]
+  triggers_replace = [local.hash, data.external.values.result.values, var.cluster_id, data.external.values.result.repository, var.branch, var.revision, var.backup_s3_url, sort(distinct(var.sandbox_groups)), var.stage, var.football_host]
 
   lifecycle {
     precondition {

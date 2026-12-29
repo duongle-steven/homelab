@@ -33,4 +33,6 @@ inputs = {
   backup_s3_url   = dependency.backup.outputs.endpoint
   # platform for a new cluster's first deploys (12b-2): unset keeps the cluster's stage (infra/_modules/argocd/resolve-stage.sh)
   stage = get_env("HOMELAB_PRODUCTION_STAGE", "")
+  # Never in git: unset keeps the cluster's (infra/_modules/argocd/resolve-host.sh)
+  football_host = get_env("HOMELAB_FOOTBALL_HOST", "")
 }

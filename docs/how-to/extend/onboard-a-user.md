@@ -18,7 +18,7 @@ Glance (`home.<domain>`) lists that deployment's apps with a link and a monitor 
 | `drive.` | OpenCloud | `homelab-files` |
 | `drop.`, `speedtest.` | PairDrop, Speedtest | everyone on the LAN or tailnet |
 | `grafana.`, `argocd.`, `ci.`, `kargo.`, `kiali.`, `git.`, `registry.` | the admin tools | the role groups (below) |
-| `www.`, `draw.`, `ntfy.` | the blog, Excalidraw, ntfy: public | everyone; ntfy's topic only with the `phone` user ([alerts](../operate/alerts.md)) |
+| `www.`, `draw.`, `football-club.` (a stand-in), `ntfy.` | the blog, Excalidraw, [the football club](../operate/football-club.md), ntfy: public | everyone; ntfy's topic only with the `phone` user ([alerts](../operate/alerts.md)) |
 
 Other apps of the catalog (`apps/`) keep accounts of their own instead of Kanidm's: their guide says how to sign in.
 

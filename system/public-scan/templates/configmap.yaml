@@ -13,5 +13,7 @@ data:
     {{- range $.Values.accepted }}
     {{- if eq .host $target }}{{ $ids = append $ids .template }}{{ end }}
     {{- end }}
-    {{ $target }} {{ if $ids }}{{ join "," $ids }}{{ else }}-{{ end }}
+    {{- $host := $target }}
+    {{- if eq $target "football-club" }}{{ $host = $.Values.global.footballHost | default $target }}{{ end }}
+    {{ $host }} {{ if $ids }}{{ join "," $ids }}{{ else }}-{{ end }}
     {{- end }}

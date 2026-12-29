@@ -120,6 +120,7 @@ func restoreFixture(t *testing.T, objects ...runtime.Object) (*Client, *recorder
 		Kanidms:          "KanidmList",
 		VolumeSnapshots:  "VolumeSnapshotList",
 		ExternalSecrets:  "ExternalSecretList",
+		Rollouts:         "RolloutList",
 	}, objects...)
 	quantity := resource.MustParse("1Gi")
 	kube := fake.NewClientset(
@@ -507,6 +508,51 @@ func TestRestoreAppWaitsForItsPods(t *testing.T) {
 	if err := c.RestoreApp(ctx, "ntfy", Offsite, time.Time{}, daily); err == nil {
 		t.Fatal("the restore returned while ntfy's pod was not ready")
 	}
+}
+
+// An app Argo Rollouts releases (its Deployment at 0) is never stopped, so its pods hold what they read before the
+// restore: football-club migrates its database only when it starts, and a copy from before a migration left it on the
+// old schema. Restarted once the data is back, with spec.restartAt, which starts no release
+func TestRestoreRestartsRollouts(t *testing.T) {
+	rollout := func() *unstructured.Unstructured {
+		u := &unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{"replicas": int64(2)}}}
+		u.SetAPIVersion("argoproj.io/v1alpha1")
+		u.SetKind("Rollout")
+		u.SetNamespace("ntfy")
+		u.SetName("site")
+		return u
+	}
+	t.Run("after the data", func(t *testing.T) {
+		c, rec, dyn := restoreFixture(t, rollout())
+		dyn.PrependReactor("get", "rollouts", func(k8stesting.Action) (bool, runtime.Object, error) {
+			// Argo Rollouts records restartAt once every pod is newer than it
+			obj, err := dyn.Tracker().Get(Rollouts, "ntfy", "site")
+			if err != nil {
+				return true, nil, err
+			}
+			u := obj.(*unstructured.Unstructured).DeepCopy()
+			at, _, _ := unstructured.NestedString(u.Object, "spec", "restartAt")
+			if at == "" {
+				t.Error("the restore waits for a restart it never asked for")
+			}
+			_ = unstructured.SetNestedField(u.Object, at, "status", "restartedAt")
+			return true, u, nil
+		})
+		if err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily); err != nil {
+			t.Fatal(err)
+		}
+		if rec.index(t, "create restores") > rec.indexAll(t, "patch rollouts ntfy site", "restartAt") {
+			t.Fatal("the pods restarted before the data was back")
+		}
+	})
+	t.Run("and waits for them", func(t *testing.T) {
+		c, _, _ := restoreFixture(t, rollout())
+		c.Wait = 100 * time.Millisecond
+		err := c.RestoreApp(context.Background(), "ntfy", Offsite, time.Time{}, daily)
+		if err == nil || !strings.Contains(err.Error(), "ntfy/site") {
+			t.Fatalf("err = %v, want a wait for Rollout ntfy/site", err)
+		}
+	})
 }
 
 // A finished Job's pod still holds its claim (pvc-protection): openbao-snapshot keeps its last pod an hour, and the
