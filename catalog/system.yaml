@@ -98,7 +98,7 @@ metadata:
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cert-manager
     backstage.io/kubernetes-namespace: cert-manager
     backstage.io/techdocs-entity: domain:default/homelab
-    backstage.io/techdocs-entity-path: /reference/architecture/networking/
+    backstage.io/techdocs-entity-path: /explanation/network-and-mesh/
   description: 'Certificates: Let''s Encrypt in production, a local CA in the sandbox'
   name: cert-manager
   title: cert-manager
@@ -188,7 +188,7 @@ metadata:
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=external-dns
     backstage.io/kubernetes-namespace: external-dns
     backstage.io/techdocs-entity: domain:default/homelab
-    backstage.io/techdocs-entity-path: /explanation/network-and-mesh/
+    backstage.io/techdocs-entity-path: /reference/architecture/networking/
   description: The public apps' DNS records on Cloudflare
   name: external-dns
   title: external-dns
@@ -315,7 +315,7 @@ metadata:
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=opentelemetry
     backstage.io/kubernetes-namespace: opentelemetry
     backstage.io/techdocs-entity: domain:default/homelab
-    backstage.io/techdocs-entity-path: /how-to/operate/traces/
+    backstage.io/techdocs-entity-path: /explanation/observability/
   description: 'The Collectors: pod and audit logs to Loki, traces to Tempo'
   name: opentelemetry
   title: OpenTelemetry

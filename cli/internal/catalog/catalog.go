@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,8 +27,8 @@ var (
 const (
 	owner      = "group:default/homelab-admins"
 	glanceFile = "apps/glance.yaml"
-	// Only the Domain homelab has docs, this repository's site: every other Docs tab shows them, a component's opened at
-	// its own page
+	// Only the Domain homelab has docs, this repository's site: a component's TechDocs tab shows them, opened at its own
+	// page
 	docsOf     = "backstage.io/techdocs-entity"
 	docsEntity = "domain:default/homelab"
 )
@@ -68,6 +69,10 @@ func readEntries(root string) ([]entry, error) {
 	}
 	for _, e := range entries {
 		if e.Docs != "" {
+			// The site leaves out docs/superpowers (mkdocs.yml), and an index's address is its directory's
+			if strings.HasPrefix(e.Docs, "superpowers/") || path.Clean("/"+e.Docs) != "/"+e.Docs || path.Base(e.Docs) == "index" {
+				return nil, fmt.Errorf("%s: docs %q is not a page of the site, as how-to/operate/blog is", e.Name, e.Docs)
+			}
 			if _, err := os.Stat(filepath.Join(root, "docs", e.Docs+".md")); err != nil {
 				return nil, fmt.Errorf("%s: no page docs/%s.md for its docs", e.Name, e.Docs)
 			}
@@ -316,7 +321,7 @@ func components(entries []entry) []byte {
 		}
 		annotations[docsOf] = docsEntity
 		if e.Docs != "" {
-			annotations["backstage.io/techdocs-entity-path"] = "/" + strings.TrimSuffix(e.Docs, "index") + "/"
+			annotations["backstage.io/techdocs-entity-path"] = "/" + e.Docs + "/"
 		}
 		if e.Host != "" {
 			// The host's first label: Backstage adds the environment's domain (no domain in git)

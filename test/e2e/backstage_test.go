@@ -110,39 +110,44 @@ var _ = Describe("BackstageTechDocs", Label("sandbox", "backstage"), func() {
 	backstageReady()
 	It("renders the homelab's docs", func(ctx SpecContext) {
 		token, _, _ := backstageIdentity(ctx, "dev-editor")
-		page := func(path string) bool {
+		page := func(path string) string {
 			req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 				"https://"+backstageHost+"/api/techdocs/static/docs/default/domain/homelab"+path+"index.html", nil)
 			if err != nil {
-				return false
+				return ""
 			}
 			req.Header.Set("Authorization", "Bearer "+token)
 			resp, err := insecureClient.Do(req)
 			if err != nil {
-				return false
+				return ""
 			}
 			defer resp.Body.Close()
 			body, err := io.ReadAll(resp.Body)
-			return err == nil && resp.StatusCode == http.StatusOK && strings.Contains(string(body), "<html")
+			if err != nil || resp.StatusCode != http.StatusOK {
+				return ""
+			}
+			return string(body)
 		}
 		Eventually(ctx, func() bool {
 			// The sync builds on first view; the page is served once it is built. Only a trigger: it streams the build
 			// and can outlast the client's 30 s on a busy sandbox, which must not fail the spec
 			_, _ = getJSONE(ctx, http.MethodGet, "https://"+backstageHost+"/api/techdocs/sync/default/domain/homelab", nil, "", "",
 				nil, nil, "Authorization", "Bearer "+token)
-			return page("/")
+			return strings.Contains(page("/"), "<html")
 		}).WithTimeout(15*time.Minute).WithPolling(30*time.Second).Should(BeTrue(), "TechDocs never served the homelab's docs")
 
-		// A component's Docs tab: the same docs, at the component's page
-		var forgejo struct {
-			Metadata struct {
-				Annotations map[string]string `json:"annotations"`
-			} `json:"metadata"`
-		}
-		Expect(backstageAPI(ctx, token, http.MethodGet, "/api/catalog/entities/by-name/component/default/forgejo", nil, &forgejo)).
-			To(Equal(http.StatusOK))
-		Expect(forgejo.Metadata.Annotations).To(HaveKeyWithValue("backstage.io/techdocs-entity", "domain:default/homelab"))
-		Expect(page(forgejo.Metadata.Annotations["backstage.io/techdocs-entity-path"])).To(BeTrue(), "no page for Forgejo's Docs tab")
+		// A component's TechDocs tab: the same docs, at the component's page. A sandbox that ran before may hold an older
+		// catalog until Backstage reads the location again
+		Eventually(ctx, func() string {
+			var forgejo struct {
+				Metadata struct {
+					Annotations map[string]string `json:"annotations"`
+				} `json:"metadata"`
+			}
+			_ = backstageAPI(ctx, token, http.MethodGet, "/api/catalog/entities/by-name/component/default/forgejo", nil, &forgejo)
+			return forgejo.Metadata.Annotations["backstage.io/techdocs-entity"] + forgejo.Metadata.Annotations["backstage.io/techdocs-entity-path"]
+		}).WithTimeout(10 * time.Minute).WithPolling(15 * time.Second).Should(Equal("domain:default/homelab/tools/forgejo/"))
+		Expect(page("/tools/forgejo/")).To(ContainSubstring("<title>Forgejo"), "not Forgejo's page")
 	}, SpecTimeout(25*time.Minute))
 })
 

@@ -6,6 +6,9 @@ metadata:
   description: ${{ values.description }}
   annotations:
     backstage.io/kubernetes-namespace: ${{ values.name }}
+    # The homelab's docs, at the page about this kind of repository
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/blog/
 spec:
   type: website
   lifecycle: experimental

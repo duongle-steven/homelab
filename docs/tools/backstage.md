@@ -31,7 +31,7 @@ rights of every tool side by side: [what each group may do](index.md#what-each-g
 
 ### Read the docs
 
-**Docs** lists the homelab's documentation: this site, built on first view inside Backstage. A component's own **Docs** tab
+**Docs** lists the homelab's documentation: this site, built on first view inside Backstage. A component's own **TechDocs** tab
 (or **View TechDocs** on its page) opens the same site at the page about it.
 
 ### Start a repository from the template (admins)

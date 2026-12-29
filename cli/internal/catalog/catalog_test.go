@@ -335,7 +335,7 @@ func TestGlanceQuotesText(t *testing.T) {
 	}
 }
 
-// Backstage's Docs tab opens the homelab's site at the component's own page, or at its first page
+// A component's TechDocs tab in Backstage opens the homelab's site at the component's own page, or at its first page
 func TestDocsTab(t *testing.T) {
 	root := fixture(t)
 	must(t, os.MkdirAll(filepath.Join(root, "docs/tools"), 0o755))
@@ -354,6 +354,14 @@ func TestDocsTab(t *testing.T) {
 	must(t, os.WriteFile(chart, []byte(identity+"  homelab/docs: tools/gone\n"), 0o644))
 	_, err = Generate(root)
 	errorContains(t, err, "docs/tools/gone.md")
+
+	must(t, os.MkdirAll(filepath.Join(root, "docs/superpowers"), 0o755))
+	for _, page := range []string{"superpowers/spec", "/tools/auth", "tools/index", "index"} {
+		must(t, os.WriteFile(filepath.Join(root, "docs", page+".md"), nil, 0o644))
+		must(t, os.WriteFile(chart, []byte(identity+"  homelab/docs: "+page+"\n"), 0o644))
+		_, err = Generate(root)
+		errorContains(t, err, "is not a page of the site")
+	}
 }
 
 // The repository's root holds the catalog's entry point: its Domain carries the docs (TechDocs reads mkdocs.yml from the

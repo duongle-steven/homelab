@@ -226,25 +226,25 @@ homelab:
   - route: transmission
     name: "Transmission"
     description: "Bittorrent client"
-    docs: apps/media
+    docs: how-to/operate/media-management
     group: Media
     icon: transmission.svg
   - route: prowlarr
     name: "Prowlarr"
     description: "Indexer manager"
-    docs: apps/media
+    docs: how-to/operate/media-management
     group: Media
     icon: prowlarr.svg
   - route: radarr
     name: "Radarr"
     description: "Movie manager"
-    docs: apps/media
+    docs: how-to/operate/media-management
     group: Media
     icon: radarr.svg
   - route: sonarr
     name: "Sonarr"
     description: "TV show manager"
-    docs: apps/media
+    docs: how-to/operate/media-management
     group: Media
     icon: sonarr.svg
   - route: jellyseerr
