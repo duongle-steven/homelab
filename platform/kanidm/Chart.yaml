@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Kanidm"
   homelab/description: "Identity management"
+  homelab/docs: explanation/identity
   homelab/group: Operations
   homelab/icon: "https://auth.{{ .Values.global.baseDomain }}/pkg/img/logo-square.svg"
   homelab/host: auth

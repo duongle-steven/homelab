@@ -20,6 +20,7 @@ homelab:
     description: Media system (movies, music, etc.)
     group: Everyday        # Glance's group: Everyday, Money & papers, Media, Tools (page Home), Operations, Development (page Admin); omit: not on Glance
     icon: jellyfin.svg     # a dashboard-icons name, or a URL
+    docs: apps/media       # its page under docs/, opened by its Docs tab in Backstage (omit: the docs' first page)
 ```
 
 The icon also shows in Kanidm's application list: `lab catalog generate` downloads each Glance entry's icon once, as a

@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Kargo"
   homelab/description: "Promotes our apps' versions"
+  homelab/docs: tools/kargo
   homelab/group: Development
   homelab/icon: "https://raw.githubusercontent.com/akuity/kargo/28457cb2021f0e94ecbf8075a38450700d8a325c/ui/public/kargo-logo-head-only.png"
   homelab/host: kargo

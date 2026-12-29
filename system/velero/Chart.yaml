@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Velero"
   homelab/description: "Volume backups, off-site to R2"
+  homelab/docs: how-to/operate/backup-and-restore

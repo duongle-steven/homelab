@@ -6,3 +6,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Argo CD config"
   homelab/description: "Argo CD's Kanidm client and its Forgejo repository"
+  homelab/docs: tools/argocd

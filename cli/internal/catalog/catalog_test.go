@@ -335,6 +335,27 @@ func TestGlanceQuotesText(t *testing.T) {
 	}
 }
 
+// Backstage's Docs tab opens the homelab's site at the component's own page, or at its first page
+func TestDocsTab(t *testing.T) {
+	root := fixture(t)
+	must(t, os.MkdirAll(filepath.Join(root, "docs/tools"), 0o755))
+	must(t, os.WriteFile(filepath.Join(root, "docs/tools/auth.md"), nil, 0o644))
+	chart := filepath.Join(root, "platform/identity/Chart.yaml")
+	must(t, os.WriteFile(chart, []byte(identity+"  homelab/docs: tools/auth\n"), 0o644))
+	files, err := Generate(root)
+	must(t, err)
+	contains(t, string(files["catalog/platform.yaml"]), "backstage.io/techdocs-entity: domain:default/homelab\n")
+	contains(t, string(files["catalog/platform.yaml"]), "backstage.io/techdocs-entity-path: /tools/auth/\n")
+	contains(t, string(files["catalog/system.yaml"]), "backstage.io/techdocs-entity: domain:default/homelab\n")
+	if strings.Contains(string(files["catalog/system.yaml"]), "techdocs-entity-path") {
+		t.Error("a component without a page opens the docs' first page")
+	}
+
+	must(t, os.WriteFile(chart, []byte(identity+"  homelab/docs: tools/gone\n"), 0o644))
+	_, err = Generate(root)
+	errorContains(t, err, "docs/tools/gone.md")
+}
+
 // The repository's root holds the catalog's entry point: its Domain carries the docs (TechDocs reads mkdocs.yml from the
 // entity's own directory), and its Location the generated files
 func TestRootEntryPoint(t *testing.T) {

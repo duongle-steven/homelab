@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Grafana"
   homelab/description: "Observability dashboards"
+  homelab/docs: tools/grafana
   homelab/group: Operations
   homelab/icon: "grafana.svg"
   homelab/host: grafana

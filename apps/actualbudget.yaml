@@ -147,5 +147,6 @@ homelab:
   - route: main
     name: "Actual Budget"
     description: "Personal budgeting"
+    docs: apps/actual-budget
     group: Money & papers
     icon: actual-budget.svg

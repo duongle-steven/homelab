@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Registry"
   homelab/description: "Container registry"
+  homelab/docs: tools/zot
   homelab/group: Development
   homelab/icon: "zot-registry.svg"
   homelab/host: registry

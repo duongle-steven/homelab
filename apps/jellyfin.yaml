@@ -220,30 +220,36 @@ homelab:
   - route: main
     name: "Jellyfin"
     description: "Media system (movies, music, etc.)"
+    docs: apps/media
     group: Media
     icon: jellyfin.svg
   - route: transmission
     name: "Transmission"
     description: "Bittorrent client"
+    docs: apps/media
     group: Media
     icon: transmission.svg
   - route: prowlarr
     name: "Prowlarr"
     description: "Indexer manager"
+    docs: apps/media
     group: Media
     icon: prowlarr.svg
   - route: radarr
     name: "Radarr"
     description: "Movie manager"
+    docs: apps/media
     group: Media
     icon: radarr.svg
   - route: sonarr
     name: "Sonarr"
     description: "TV show manager"
+    docs: apps/media
     group: Media
     icon: sonarr.svg
   - route: jellyseerr
     name: "Seerr"
     description: "Request media"
+    docs: apps/media
     group: Media
     icon: jellyseerr.svg

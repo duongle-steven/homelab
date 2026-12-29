@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Cloudflare Tunnel"
   homelab/description: "Publishes the public apps without an open port"
+  homelab/docs: how-to/operate/public-surface

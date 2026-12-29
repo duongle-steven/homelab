@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Generated secrets"
   homelab/description: "Random secrets generated into OpenBao"
+  homelab/docs: how-to/operate/secrets

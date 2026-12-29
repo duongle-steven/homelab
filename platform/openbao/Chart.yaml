@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "OpenBao"
   homelab/description: "Secrets"
+  homelab/docs: tools/openbao

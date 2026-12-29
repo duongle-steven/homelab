@@ -140,3 +140,4 @@ rawResources:
 homelab:
   - name: "WireGuard"
     description: "A VPN into the LAN"
+    docs: how-to/install/vpn-setup

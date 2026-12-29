@@ -436,3 +436,4 @@ homelab:
   - route: main
     name: "Glance"
     description: "The family's start page"
+    docs: how-to/operate/glance

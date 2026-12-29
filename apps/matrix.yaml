@@ -266,8 +266,10 @@ homelab:
   - route: client
     name: "Matrix"
     description: "Chat client"
+    docs: apps/matrix
     group: Everyday
     icon: element.svg
   - route: server
     name: "Matrix server"
     description: "The Matrix homeserver (tuwunel)"
+    docs: apps/matrix

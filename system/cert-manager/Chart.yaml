@@ -13,3 +13,4 @@ dependencies:
 annotations:
   homelab/name: "cert-manager"
   homelab/description: "Certificates: Let's Encrypt in production, a local CA in the sandbox"
+  homelab/docs: reference/architecture/networking

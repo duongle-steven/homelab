@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Public scan"
   homelab/description: "A weekly scan of the public apps (nuclei)"
+  homelab/docs: how-to/operate/public-surface

@@ -26,11 +26,15 @@ var (
 const (
 	owner      = "group:default/homelab-admins"
 	glanceFile = "apps/glance.yaml"
+	// Only the Domain homelab has docs, this repository's site: every other Docs tab shows them, a component's opened at
+	// its own page
+	docsOf     = "backstage.io/techdocs-entity"
+	docsEntity = "domain:default/homelab"
 )
 
 // entry is one described thing: an app's route or a component
 type entry struct {
-	Name, Title, Description, Group, Icon, Host, Namespace, App, System, Type string
+	Name, Title, Description, Group, Icon, Host, Docs, Namespace, App, System, Type string
 }
 
 type appItem struct {
@@ -39,6 +43,7 @@ type appItem struct {
 	Description string `yaml:"description"`
 	Group       string `yaml:"group"`
 	Icon        string `yaml:"icon"`
+	Docs        string `yaml:"docs"`
 }
 
 type appFile struct {
@@ -62,6 +67,11 @@ func readEntries(root string) ([]entry, error) {
 		entries = append(entries, components...)
 	}
 	for _, e := range entries {
+		if e.Docs != "" {
+			if _, err := os.Stat(filepath.Join(root, "docs", e.Docs+".md")); err != nil {
+				return nil, fmt.Errorf("%s: no page docs/%s.md for its docs", e.Name, e.Docs)
+			}
+		}
 		if e.Group != "" && !slices.Contains(Groups, e.Group) {
 			return nil, fmt.Errorf("%s: group %q is not one of Glance's (%s)", e.Name, e.Group, strings.Join(Groups, ", "))
 		}
@@ -199,7 +209,7 @@ func readApps(root string) ([]entry, error) {
 				host, _, _ = strings.Cut(route.Hostnames[0], ".")
 			}
 			entries = append(entries, entry{Name: name, Title: item.Name, Description: item.Description, Group: item.Group,
-				Icon: item.Icon, Host: host, Namespace: app, App: app, System: "homelab-apps", Type: "service"})
+				Icon: item.Icon, Host: host, Docs: item.Docs, Namespace: app, App: app, System: "homelab-apps", Type: "service"})
 		}
 	}
 	return entries, nil
@@ -228,7 +238,7 @@ func readCharts(root, layer string) ([]entry, error) {
 		}
 		dir := filepath.Base(filepath.Dir(path))
 		entries = append(entries, entry{Name: dir, Title: a["homelab/name"], Description: a["homelab/description"],
-			Group: a["homelab/group"], Icon: a["homelab/icon"], Host: a["homelab/host"], Namespace: dir, App: dir,
+			Group: a["homelab/group"], Icon: a["homelab/icon"], Host: a["homelab/host"], Docs: a["homelab/docs"], Namespace: dir, App: dir,
 			System: "homelab-" + layer, Type: "platform"})
 	}
 	return entries, nil
@@ -266,7 +276,7 @@ func systems() []byte {
 	} {
 		docs = append(docs, map[string]any{
 			"apiVersion": "backstage.io/v1alpha1", "kind": "System",
-			"metadata": map[string]any{"name": s.name, "description": s.description},
+			"metadata": map[string]any{"name": s.name, "description": s.description, "annotations": map[string]any{docsOf: docsEntity}},
 			"spec":     map[string]any{"owner": owner, "domain": "homelab"},
 		})
 	}
@@ -303,6 +313,10 @@ func components(entries []entry) []byte {
 			"argocd/app-name":                        e.App,
 			"backstage.io/kubernetes-namespace":      e.Namespace,
 			"backstage.io/kubernetes-label-selector": "app.kubernetes.io/instance=" + e.App,
+		}
+		annotations[docsOf] = docsEntity
+		if e.Docs != "" {
+			annotations["backstage.io/techdocs-entity-path"] = "/" + strings.TrimSuffix(e.Docs, "index") + "/"
 		}
 		if e.Host != "" {
 			// The host's first label: Backstage adds the environment's domain (no domain in git)

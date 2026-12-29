@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Backup mirror"
   homelab/description: "A daily mirror of the off-site backups into a locked Backblaze B2 bucket (threat model G9)"
+  homelab/docs: how-to/operate/backup-and-restore

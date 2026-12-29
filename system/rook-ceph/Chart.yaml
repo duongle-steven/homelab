@@ -21,3 +21,4 @@ dependencies:
 annotations:
   homelab/name: "Rook Ceph"
   homelab/description: "Replicated storage on the nodes"
+  homelab/docs: explanation/storage-and-backups
