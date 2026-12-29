@@ -29,12 +29,16 @@ Hidden from git is not secret: anyone who has the link, or guesses the name, ope
 The site has no sign-up. Print an invitation from the running site:
 
 ```sh
-kubectl -n football-club exec svc/football-club-active -- /usr/local/bin/doi-banh admin invite --name <name>
+kubectl -n football-club exec svc/football-club-active -- /usr/local/bin/football-club admin invite --name <name>
 ```
 
 It prints a link that works once, for 24 hours. Open it on the phone that will hold the passkey. That admin invites the
 others from the site's own pages. The command raises the alert for an exec by a person, as any does
 ([Security logs](security-logs.md)).
+
+**More devices**: a passkey kept in iCloud, Google or a password manager signs in wherever it is. For any other device,
+the page "Passkey của tôi" makes a link (and a QR code) that adds one. That page also removes a passkey and signs every
+other device out, which ends every invitation not used yet.
 
 **A lost passkey**: another admin invites the same name again and marks the passkey as lost, or run the command with
 `--replace-passkeys`. The old passkeys and sessions end when the link is used.
