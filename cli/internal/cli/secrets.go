@@ -36,7 +36,7 @@ import (
 func newSecretsCmd() *cobra.Command {
 	group := &cobra.Command{
 		Use:   "secrets",
-		Short: "Secrets rotation: the catalog, its check, list, rotate and force-unlock",
+		Short: "Secrets: the catalog, its check, list, rotate, force-unlock, and OpenBao in step with git",
 		Long: "The catalog (cli/internal/rotate/catalog.yaml) lists every secret and how it is replaced " +
 			"(docs/superpowers/specs/2026-10-24-secrets-rotation-design.md).",
 	}
@@ -240,7 +240,7 @@ func newSecretsCmd() *cobra.Command {
 	}
 	unlock.Flags().String("env", "production", "production, or sandbox")
 	unlock.Flags().Bool("yes", false, "do not ask for confirmation (required without a terminal)")
-	group.AddCommand(unlock)
+	group.AddCommand(unlock, newReconcileCmd())
 	return group
 }
 

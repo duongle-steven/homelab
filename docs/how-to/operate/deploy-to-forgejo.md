@@ -4,7 +4,7 @@ Production's Argo CD syncs `ops/homelab` on Forgejo, which changes only when a r
 [GitOps](../../explanation/gitops.md#from-a-pull-request-to-production)):
 
 ```sh
-just infra deploy production       # the infrastructure, Forgejo's orgs ops and ci, the push, the Argo CD bootstrap
+just infra deploy production       # the infrastructure, OpenBao's policies, Forgejo's orgs ops and ci, the push, the Argo CD bootstrap
 cd cli && go run ./cmd/lab infra forgejo push   # only the push
 ```
 

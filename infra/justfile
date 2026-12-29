@@ -27,7 +27,7 @@ check:
 
 # Every unit of infra/<env>: Argo CD's bootstrap, OpenBao's key, OpenTofu's secrets (the sandbox's run in just dev).
 # Production deploys in the same command: the guards (origin/master, checks, the merged pull request's sandbox), the
-# infrastructure, Forgejo's org ops, the push of this commit to ops/homelab, then the bootstrap again (the switch to
+# infrastructure, OpenBao's policies and roles (lab secrets reconcile), Forgejo's org ops, the push of this commit to ops/homelab, then the bootstrap again (the switch to
 # Forgejo on a first install). --force applies the infrastructure only and deploys nothing (a state migration).
 # --break-glass <reason> deploys while GitHub is down: verify checks a clean checkout that fast-forwards Forgejo instead
 # (docs/how-to/operate/deploy-to-forgejo.md); never with --force or --skip-proof. --skip-proof <reason> releases what release_proof's
@@ -99,6 +99,8 @@ deploy env $force="" $break_glass="" $skip_proof="" $version="":
     fi
     (cd "infra/{{ env }}" && {{ terragrunt }} run --all apply --non-interactive -- -auto-approve)
     if [ -n "$production" ]; then
+        # What a running OpenBao does not take from git, before Argo CD syncs what needs it
+        {{ lab }} secrets reconcile
         {{ lab }} infra forgejo sync
         {{ lab }} infra forgejo push "${guard[@]}"
         (cd infra/production/argocd && {{ terragrunt }} apply --non-interactive -- -auto-approve)

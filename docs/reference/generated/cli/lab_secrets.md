@@ -2,7 +2,7 @@
 
 ## lab secrets
 
-Secrets rotation: the catalog, its check, list, rotate and force-unlock
+Secrets: the catalog, its check, list, rotate, force-unlock, and OpenBao in step with git
 
 ### Synopsis
 
@@ -20,5 +20,6 @@ The catalog (cli/internal/rotate/catalog.yaml) lists every secret and how it is 
 * [lab secrets check](lab_secrets_check.md)	 - Fail when a secret the repository creates has no catalog entry, or the scheduled rotation's access differs
 * [lab secrets force-unlock](lab_secrets_force-unlock.md)	 - Remove the lock a rotation that died left behind (Lease secrets-rotation/rotate-<name>)
 * [lab secrets list](lab_secrets_list.md)	 - List every secret: its method, class, period, last rotation and next due date
+* [lab secrets reconcile](lab_secrets_reconcile.md)	 - Bring a running OpenBao in step with git: its policies and roles, and added destinations of generated secrets
 * [lab secrets rotate](lab_secrets_rotate.md)	 - Replace secrets by their official method, resuming an interrupted rotation
 
