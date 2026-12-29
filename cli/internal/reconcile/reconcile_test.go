@@ -48,7 +48,10 @@ func (f *fakeStore) SetRole(_ context.Context, name string, data map[string]any)
 func (f *fakeStore) KubernetesAccessor(context.Context) (string, error) {
 	return "auth_kubernetes_1", nil
 }
-func (f *fakeStore) Read(_ context.Context, path string) (map[string]string, error) {
+func (f *fakeStore) Read(ctx context.Context, path string) (map[string]string, error) {
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	return maps.Clone(f.data[path]), nil
 }
 func (f *fakeStore) Write(_ context.Context, path string, data map[string]string) error {
@@ -97,10 +100,10 @@ func inStep(t *testing.T) (*fakeStore, *Config, []Generated) {
 	return f, config, generated
 }
 
-func run(f *fakeStore, c *Config, g []Generated, check bool) (string, int, error) {
+func run(f *fakeStore, c *Config, g []Generated, check bool) (string, Result, error) {
 	var out bytes.Buffer
 	n, err := Run(context.Background(), f, c, g, Options{Check: check, Out: &out,
-		Lock: func(context.Context, string) (func(), error) { return func() {}, nil }})
+		Lock: func(ctx context.Context, _ string) (context.Context, func(), error) { return ctx, func() {}, nil }})
 	return out.String(), n, err
 }
 
@@ -131,8 +134,8 @@ func TestLoadConfigReadsThisRepository(t *testing.T) {
 func TestInStepWritesNothing(t *testing.T) {
 	f, c, g := inStep(t)
 	out, n, err := run(f, c, g, false)
-	if err != nil || n != 0 || len(f.writes) != 0 {
-		t.Fatalf("%d differences, writes %v, %v\n%s", n, f.writes, err, out)
+	if err != nil || n != (Result{}) || len(f.writes) != 0 {
+		t.Fatalf("%v differences, writes %v, %v\n%s", n, f.writes, err, out)
 	}
 }
 
@@ -146,8 +149,8 @@ func TestWritesWhatGitChanged(t *testing.T) {
 	before := maps.Clone(f.policies)
 
 	out, n, err := run(f, c, g, true)
-	if err != nil || n != 5 || len(f.writes) != 0 || !maps.Equal(before, f.policies) {
-		t.Fatalf("--check: %d differences, writes %v, %v\n%s", n, f.writes, err, out)
+	if err != nil || n != (Result{Differs: 5}) || len(f.writes) != 0 || !maps.Equal(before, f.policies) {
+		t.Fatalf("--check: %v differences, writes %v, %v\n%s", n, f.writes, err, out)
 	}
 	for _, want := range []string{`+ path "secret/data/blog/`, `- path "secret/data/old/`, "football-club/generated/zot-puller"} {
 		if !strings.Contains(out, want) {
@@ -155,8 +158,8 @@ func TestWritesWhatGitChanged(t *testing.T) {
 		}
 	}
 	out, n, err = run(f, c, g, false)
-	if err != nil || n != 5 || len(f.writes) != 5 {
-		t.Fatalf("%d differences, writes %v, %v\n%s", n, f.writes, err, out)
+	if err != nil || n != (Result{Differs: 5}) || len(f.writes) != 5 {
+		t.Fatalf("%v differences, writes %v, %v\n%s", n, f.writes, err, out)
 	}
 	if got := f.data["football-club/generated/zot-puller"]["password"]; got != "value of registry.puller" {
 		t.Errorf("copied %q", got)
@@ -164,8 +167,8 @@ func TestWritesWhatGitChanged(t *testing.T) {
 	if strings.Contains(out, "value of ") {
 		t.Errorf("a secret's value was printed:\n%s", out)
 	}
-	if _, n, err := run(f, c, g, false); err != nil || n != 0 {
-		t.Errorf("a second run found %d differences, %v", n, err)
+	if _, n, err := run(f, c, g, false); err != nil || n != (Result{}) {
+		t.Errorf("a second run found %v differences, %v", n, err)
 	}
 }
 
@@ -174,8 +177,8 @@ func TestLeavesANewEntryToThePush(t *testing.T) {
 	f, c, g := inStep(t)
 	delete(f.data, "zot/generated/ci")
 	delete(f.data, "ci/generated/registry")
-	if out, n, err := run(f, c, g, false); err != nil || n != 0 || len(f.writes) != 0 {
-		t.Fatalf("%d, %v, %v\n%s", n, f.writes, err, out)
+	if out, n, err := run(f, c, g, false); err != nil || n != (Result{}) || len(f.writes) != 0 {
+		t.Fatalf("%v, %v, %v\n%s", n, f.writes, err, out)
 	}
 }
 
@@ -183,8 +186,8 @@ func TestLeavesANewEntryToThePush(t *testing.T) {
 func TestWarnsOfDestinationsThatDisagree(t *testing.T) {
 	f, c, g := inStep(t)
 	f.data["blog/generated/zot-puller"]["password"] = "other"
-	if out, n, err := run(f, c, g, false); err != nil || n != 0 || len(f.writes) != 0 || !strings.Contains(out, "warning: registry.puller") {
-		t.Fatalf("%d, %v, %v\n%s", n, f.writes, err, out)
+	if out, n, err := run(f, c, g, false); err != nil || n != (Result{ByHand: 1}) || len(f.writes) != 0 || !strings.Contains(out, "warning: registry.puller") {
+		t.Fatalf("%v, %v, %v\n%s", n, f.writes, err, out)
 	}
 }
 
@@ -206,10 +209,48 @@ func TestRefusesToCopyDuringARotation(t *testing.T) {
 	f, c, g := inStep(t)
 	delete(f.data, "football-club/generated/zot-puller")
 	_, err := Run(context.Background(), f, c, g, Options{Out: &bytes.Buffer{},
-		Lock: func(_ context.Context, name string) (func(), error) {
-			return nil, errors.New(name + " is being rotated")
+		Lock: func(_ context.Context, name string) (context.Context, func(), error) {
+			return nil, nil, errors.New(name + " is being rotated")
 		}})
 	if err == nil || !strings.Contains(err.Error(), "registry.puller is being rotated") || len(f.writes) != 0 {
+		t.Fatalf("writes %v, %v", f.writes, err)
+	}
+}
+
+// A rotation that ended just before the lock was taken left a new value: that one is copied, beside what the destination holds
+func TestCopiesTheValueReadUnderTheLock(t *testing.T) {
+	f, c, g := inStep(t)
+	const missing = "football-club/generated/zot-puller"
+	f.data[missing] = map[string]string{"username": "puller"}
+	_, err := Run(context.Background(), f, c, g, Options{Out: &bytes.Buffer{},
+		Lock: func(ctx context.Context, name string) (context.Context, func(), error) {
+			for _, e := range g {
+				if e.Name == name {
+					for _, d := range e.Destinations {
+						if d != missing {
+							f.data[d] = map[string]string{e.Key: "rotated"}
+						}
+					}
+				}
+			}
+			return ctx, func() {}, nil
+		}})
+	if err != nil || f.data[missing]["password"] != "rotated" || f.data[missing]["username"] != "puller" {
+		t.Fatalf("%v, %v", f.data[missing], err)
+	}
+}
+
+// The lock was lost (a workstation asleep past its end): another rotation may be writing
+func TestStopsWhenTheLockIsLost(t *testing.T) {
+	f, c, g := inStep(t)
+	delete(f.data, "football-club/generated/zot-puller")
+	_, err := Run(context.Background(), f, c, g, Options{Out: &bytes.Buffer{},
+		Lock: func(ctx context.Context, _ string) (context.Context, func(), error) {
+			held, lost := context.WithCancel(ctx)
+			lost()
+			return held, func() {}, nil
+		}})
+	if !errors.Is(err, context.Canceled) || len(f.writes) != 0 {
 		t.Fatalf("writes %v, %v", f.writes, err)
 	}
 }
@@ -220,8 +261,8 @@ func TestNeverWritesAdmin(t *testing.T) {
 	f.policies["admin"] = "old"
 	f.roles["admin"]["token_ttl"] = json.Number("60")
 	out, n, err := run(f, c, g, false)
-	if err != nil || n != 0 || len(f.writes) != 0 || strings.Count(out, "by hand") != 2 {
-		t.Fatalf("%d, writes %v, %v\n%s", n, f.writes, err, out)
+	if err != nil || n != (Result{ByHand: 2}) || len(f.writes) != 0 || strings.Count(out, "by hand") != 2 {
+		t.Fatalf("%v, writes %v, %v\n%s", n, f.writes, err, out)
 	}
 }
 
@@ -230,8 +271,8 @@ func TestNamesWhatGitDoesNotKnow(t *testing.T) {
 	f.policies["extra"] = "x"
 	f.roles["old"] = map[string]any{}
 	out, n, err := run(f, c, g, false)
-	if err != nil || n != 0 || !strings.Contains(out, "policy extra is not in git") || !strings.Contains(out, "role old is not in git") {
-		t.Fatalf("%d, %v\n%s", n, err, out)
+	if err != nil || n != (Result{}) || !strings.Contains(out, "policy extra is not in git") || !strings.Contains(out, "role old is not in git") {
+		t.Fatalf("%v, %v\n%s", n, err, out)
 	}
 }
 

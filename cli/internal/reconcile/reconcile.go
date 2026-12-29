@@ -204,31 +204,41 @@ type Options struct {
 	// Check only reports
 	Check bool
 	Out   io.Writer
-	// Lock takes a secret's rotation lock, so no value is copied while it is being replaced
-	Lock func(ctx context.Context, name string) (release func(), err error)
+	// Lock takes a secret's rotation lock, so no value is copied while it is being replaced. The context it returns
+	// ends when the lock is lost
+	Lock func(ctx context.Context, name string) (held context.Context, release func(), err error)
 }
 
-// Run writes what differs and returns how many differences it found. The policies and roles named admin are only
+// Result counts the differences between a running OpenBao and git.
+type Result struct {
+	// Differs are those a Run writes (or, checking, would)
+	Differs int
+	// ByHand are those it only reports: admin's policy and role, destinations that hold different values
+	ByHand int
+}
+
+// Run writes what differs and returns the differences it found. The policies and roles named admin are only
 // reported: a wrong one would lock everyone out, this command included. What git does not know stays and is named.
 // A role's field git no longer declares keeps its value: OpenBao answers defaults and set fields alike.
-func Run(ctx context.Context, store Store, config *Config, generated []Generated, o Options) (int, error) {
-	differences := 0
+func Run(ctx context.Context, store Store, config *Config, generated []Generated, o Options) (Result, error) {
+	var found Result
 	accessor, err := store.KubernetesAccessor(ctx)
 	if err != nil {
-		return 0, err
+		return found, err
 	}
 	policies, err := config.policies(accessor)
 	if err != nil {
-		return 0, err
+		return found, err
 	}
 	// apply reports one difference and writes it, unless checking or admin's
 	apply := func(kind, name, detail string, write func() error) error {
 		fmt.Fprintf(o.Out, "%s %s differs from git\n%s", kind, name, detail)
 		if name == "admin" {
 			fmt.Fprintf(o.Out, "  warning: write it by hand (docs/how-to/operate/secrets.md, Emergency access)\n")
+			found.ByHand++
 			return nil
 		}
-		differences++
+		found.Differs++
 		if o.Check {
 			return nil
 		}
@@ -241,19 +251,19 @@ func Run(ctx context.Context, store Store, config *Config, generated []Generated
 	for _, name := range slices.Sorted(maps.Keys(policies)) {
 		running, err := store.Policy(ctx, name)
 		if err != nil {
-			return differences, err
+			return found, err
 		}
 		if strings.TrimSpace(running) == strings.TrimSpace(policies[name]) {
 			continue
 		}
 		if err := apply("policy", name, lines(running, policies[name]), func() error { return store.SetPolicy(ctx, name, policies[name]) }); err != nil {
-			return differences, err
+			return found, err
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(config.Roles)) {
 		running, err := store.Role(ctx, name)
 		if err != nil {
-			return differences, err
+			return found, err
 		}
 		detail := ""
 		for _, field := range slices.Sorted(maps.Keys(config.Roles[name])) {
@@ -265,20 +275,21 @@ func Run(ctx context.Context, store Store, config *Config, generated []Generated
 			continue
 		}
 		if err := apply("role", name, detail, func() error { return store.SetRole(ctx, name, config.Roles[name]) }); err != nil {
-			return differences, err
+			return found, err
 		}
 	}
 	if err := unknown(ctx, store, policies, config, o.Out); err != nil {
-		return differences, err
+		return found, err
 	}
 	for _, g := range generated {
 		n, err := copyValue(ctx, store, g, o)
-		differences += n
+		found.Differs += n.Differs
+		found.ByHand += n.ByHand
 		if err != nil {
-			return differences, err
+			return found, err
 		}
 	}
-	return differences, nil
+	return found, nil
 }
 
 // unknown names the policies and roles git does not declare
@@ -304,9 +315,9 @@ func unknown(ctx context.Context, store Store, policies map[string]string, confi
 }
 
 // copyValue gives a secret's missing destinations the value its others hold. With none yet, the push generates it.
-func copyValue(ctx context.Context, store Store, g Generated, o Options) (int, error) {
+func copyValue(ctx context.Context, store Store, g Generated, o Options) (Result, error) {
 	if len(g.Destinations) < 2 {
-		return 0, nil
+		return Result{}, nil
 	}
 	disagree := fmt.Sprintf("%s: its destinations hold different values: lab secrets rotate %s gives them one", g.Name, g.Name)
 	read := func() (value string, missing []string, same bool, err error) {
@@ -329,39 +340,39 @@ func copyValue(ctx context.Context, store Store, g Generated, o Options) (int, e
 	value, missing, same, err := read()
 	switch {
 	case err != nil || value == "":
-		return 0, err
+		return Result{}, err
 	case !same && len(missing) > 0:
 		// Which of them is right is a person's call
-		return 0, errors.New(disagree)
+		return Result{}, errors.New(disagree)
 	case !same:
 		fmt.Fprintln(o.Out, "warning:", disagree)
-		return 0, nil
+		return Result{ByHand: 1}, nil
 	case len(missing) == 0:
-		return 0, nil
+		return Result{}, nil
 	}
 	fmt.Fprintf(o.Out, "secret %s is missing at %s\n", g.Name, strings.Join(missing, ", "))
 	if o.Check {
-		return len(missing), nil
+		return Result{Differs: len(missing)}, nil
 	}
-	release, err := o.Lock(ctx, g.Name)
+	ctx, release, err := o.Lock(ctx, g.Name)
 	if err != nil {
-		return 0, err
+		return Result{}, err
 	}
 	defer release()
 	// Again under the lock: a rotation may have ended meanwhile
 	if value, missing, same, err = read(); err != nil {
-		return 0, err
+		return Result{}, err
 	}
 	if !same {
-		return 0, errors.New(disagree)
+		return Result{}, errors.New(disagree)
 	}
 	if value == "" {
-		return 0, errors.New(g.Name + ": its value disappeared while it was being copied")
+		return Result{}, errors.New(g.Name + ": its value disappeared while it was being copied")
 	}
 	for _, d := range missing {
 		data, err := store.Read(ctx, d)
 		if err != nil {
-			return 0, err
+			return Result{}, err
 		}
 		if data == nil {
 			data = map[string]string{}
@@ -369,14 +380,14 @@ func copyValue(ctx context.Context, store Store, g Generated, o Options) (int, e
 		data[g.Key] = value
 		// The mark first: External Secrets refuses a path without it, and a run cut in between starts over
 		if err := store.SetMetadata(ctx, d, map[string]string{"managed-by": "external-secrets"}); err != nil {
-			return 0, err
+			return Result{}, err
 		}
 		if err := store.Write(ctx, d, data); err != nil {
-			return 0, err
+			return Result{}, err
 		}
 	}
 	fmt.Fprintf(o.Out, "  copied from its other destinations\n")
-	return len(missing), nil
+	return Result{Differs: len(missing)}, nil
 }
 
 // lines are the policy lines only one side has: - the running OpenBao's, + git's

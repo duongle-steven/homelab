@@ -4,9 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os/exec"
+	"strings"
 	"time"
 
+	"github.com/duongle-steven/homelab/cli/internal/guard"
 	"github.com/duongle-steven/homelab/cli/internal/reconcile"
+	"github.com/duongle-steven/homelab/cli/internal/release"
 	"github.com/duongle-steven/homelab/cli/internal/rotate"
 	"github.com/duongle-steven/homelab/cli/internal/secrets"
 	"github.com/spf13/cobra"
@@ -25,7 +29,8 @@ func newReconcileCmd() *cobra.Command {
 			"that differ, showing each line, and copies a generated secret's value to its new destinations, never " +
 			"printing one, under that secret's rotation lock. just infra deploy production runs it before Argo CD " +
 			"sees the release. The policy and role admin are only reported, what git does not declare is left and " +
-			"named, and a cluster without OpenBao yet has nothing to do.",
+			"named, and a cluster without OpenBao yet has nothing to do. Production takes them only from a release " +
+			"(HEAD at its tag) or from the commit --commit names, without uncommitted changes.",
 		Example: "  lab secrets reconcile --check\n  lab secrets reconcile",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -34,6 +39,12 @@ func newReconcileCmd() *cobra.Command {
 			e, err := forgejoEnv(cmd)
 			if err != nil {
 				return err
+			}
+			commit, _ := cmd.Flags().GetString("commit")
+			if e.Name == "production" && !check {
+				if err := writesFrom(e.Root, commit); err != nil {
+					return err
+				}
 			}
 			config, err := reconcile.LoadConfig(e.Root)
 			if err != nil {
@@ -60,8 +71,8 @@ func newReconcileCmd() *cobra.Command {
 				return nil
 			}
 			var store *secrets.Store
-			// A deploy has just restarted the nodes: OpenBao may still be starting
-			if err := retryFor(ctx, 5*time.Minute, 15*time.Second, cmd.ErrOrStderr(), func() error {
+			// A first install's OpenBao may still wait for its volume, as sync, next in the deploy, allows for
+			if err := retryFor(ctx, 30*time.Minute, 15*time.Second, cmd.ErrOrStderr(), func() error {
 				store, err = secrets.Open(ctx, rest)
 				return err
 			}); err != nil {
@@ -73,21 +84,24 @@ func newReconcileCmd() *cobra.Command {
 				}
 			}()
 			locker := &rotate.LeaseLocker{Kube: kube, Namespace: "secrets-rotation", Env: e.Name, Out: cmd.ErrOrStderr()}
-			n, err := reconcile.Run(ctx, store, config, generated, reconcile.Options{Check: check, Out: out,
-				Lock: func(ctx context.Context, name string) (func(), error) {
+			found, err := reconcile.Run(ctx, store, config, generated, reconcile.Options{Check: check, Out: out,
+				Lock: func(ctx context.Context, name string) (context.Context, func(), error) {
 					// Without the rotation's namespace nothing rotates: a cluster still growing, a sandbox without its group
 					if _, err := kube.CoreV1().Namespaces().Get(ctx, locker.Namespace, metav1.GetOptions{}); apierrors.IsNotFound(err) {
-						return func() {}, nil
+						return ctx, func() {}, nil
 					}
-					_, release, err := locker.Lock(ctx, rotate.Entry{Name: name}, who(), 5*time.Minute)
-					return release, err
+					return locker.Lock(ctx, rotate.Entry{Name: name}, who(), 5*time.Minute)
 				}})
 			switch {
 			case err != nil:
 				return err
-			case check && n > 0:
-				return fmt.Errorf("%d differences between OpenBao and git: lab secrets reconcile --env %s writes them", n, e.Name)
-			case n == 0:
+			case check && found.Differs > 0:
+				return fmt.Errorf("%d differences between OpenBao and git that lab secrets reconcile --env %s writes, %d left to a person", found.Differs, e.Name, found.ByHand)
+			case check && found.ByHand > 0:
+				return fmt.Errorf("%d differences between OpenBao and git left to a person", found.ByHand)
+			case found.ByHand > 0:
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: %d differences between OpenBao and git are left to a person, named above\n", found.ByHand)
+			case found.Differs == 0:
 				fmt.Fprintln(out, "OpenBao is in step with git")
 			}
 			return nil
@@ -95,7 +109,30 @@ func newReconcileCmd() *cobra.Command {
 	}
 	cmd.Flags().String("env", "production", "production, or sandbox")
 	cmd.Flags().Bool("check", false, "only report, and fail when something differs")
+	cmd.Flags().String("commit", "", "production: write from this commit, which HEAD must be (just infra deploy passes the one it verified); without it, HEAD must be at a release's tag")
 	return cmd
+}
+
+// writesFrom refuses to write production's OpenBao from a tree nobody released: a feature branch, or a checkout that
+// moved while the deploy was applying
+func writesFrom(root, commit string) error {
+	head, err := guard.Clean(root)
+	if err != nil {
+		return err
+	}
+	if commit != "" {
+		return sameCommit(head, commit)
+	}
+	out, err := exec.Command("git", "-C", root, "tag", "--points-at", head, "--list", "v*").Output()
+	if err != nil {
+		return fmt.Errorf("git tag: %w", err)
+	}
+	for tag := range strings.FieldsSeq(string(out)) {
+		if v, err := release.Parse(tag); err == nil && v.RC == 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("HEAD %.12s is no release: check out the tag production runs, or name the commit with --commit", head)
 }
 
 // openBaoInstalled tells a cluster still being built from one whose OpenBao does not answer, which must fail. The API

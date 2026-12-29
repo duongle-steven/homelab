@@ -100,7 +100,7 @@ deploy env $force="" $break_glass="" $skip_proof="" $version="":
     (cd "infra/{{ env }}" && {{ terragrunt }} run --all apply --non-interactive -- -auto-approve)
     if [ -n "$production" ]; then
         # What a running OpenBao does not take from git, before Argo CD syncs what needs it
-        {{ lab }} secrets reconcile
+        {{ lab }} secrets reconcile --commit "$deploy_commit"
         {{ lab }} infra forgejo sync
         {{ lab }} infra forgejo push "${guard[@]}"
         (cd infra/production/argocd && {{ terragrunt }} apply --non-interactive -- -auto-approve)

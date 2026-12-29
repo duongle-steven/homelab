@@ -6,7 +6,7 @@ Bring a running OpenBao in step with git: its policies and roles, and added dest
 
 ### Synopsis
 
-OpenBao reads the policies and roles of platform/openbao/values.yaml only at its first start, and a destination added to a generated secret would get a value of its own. This writes the policies and roles that differ, showing each line, and copies a generated secret's value to its new destinations, never printing one, under that secret's rotation lock. just infra deploy production runs it before Argo CD sees the release. The policy and role admin are only reported, what git does not declare is left and named, and a cluster without OpenBao yet has nothing to do.
+OpenBao reads the policies and roles of platform/openbao/values.yaml only at its first start, and a destination added to a generated secret would get a value of its own. This writes the policies and roles that differ, showing each line, and copies a generated secret's value to its new destinations, never printing one, under that secret's rotation lock. just infra deploy production runs it before Argo CD sees the release. The policy and role admin are only reported, what git does not declare is left and named, and a cluster without OpenBao yet has nothing to do. Production takes them only from a release (HEAD at its tag) or from the commit --commit names, without uncommitted changes.
 
 ```
 lab secrets reconcile [flags]
@@ -22,9 +22,10 @@ lab secrets reconcile [flags]
 ### Options
 
 ```
-      --check        only report, and fail when something differs
-      --env string   production, or sandbox (default "production")
-  -h, --help         help for reconcile
+      --check           only report, and fail when something differs
+      --commit string   production: write from this commit, which HEAD must be (just infra deploy passes the one it verified); without it, HEAD must be at a release's tag
+      --env string      production, or sandbox (default "production")
+  -h, --help            help for reconcile
 ```
 
 ### SEE ALSO

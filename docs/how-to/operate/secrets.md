@@ -51,12 +51,15 @@ git through one command, which `just infra deploy production` runs before Argo C
 ```sh
 cd cli
 go run ./cmd/lab secrets reconcile --check   # what differs, changing nothing
-go run ./cmd/lab secrets reconcile
+go run ./cmd/lab secrets reconcile           # production: from a release's tag, or --commit <the checked-out commit>
 ```
 
 - It writes the policies and roles that differ, showing each line, and copies a generated secret's value to a
   destination added in git, under that secret's rotation lock. It never prints a value.
-- **Policy and role `admin` are only reported:** a wrong one would lock everyone out. Write them by hand, as above.
+- **Policy and role `admin` are only reported:** a wrong one would lock everyone out. Write them by hand, as above;
+  until then `--check` fails and the deploy warns.
+- Each policy or role it writes raises the alert `OpenBaoConfigChanged` ([Security logs](security-logs.md)): compare
+  its paths with what the command printed.
 - What git does not declare is named and left. A field removed from a role in git keeps its value in OpenBao.
 - A generated secret whose destinations hold different values is a warning, and stops the run when one is missing too:
   `lab secrets rotate <name>` gives them one value.
@@ -86,7 +89,10 @@ writes in its namespace.
 
 Add it to the entry in `values.yaml`. Left alone, the push would write it a new value (it fills a missing destination with
 what it generates), so `just infra deploy production` first copies the value the other destinations hold, marked as
-External Secrets' own ([below](#in-step-with-git)).
+External Secrets' own ([above](#in-step-with-git)).
+
+**Moving a secret takes two releases:** add the new destination in one, remove the old one in the next. A destination
+replaced in one change leaves nothing in git that names the old value, so the push generates another.
 
 ### Rotating
 

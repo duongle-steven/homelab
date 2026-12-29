@@ -377,10 +377,10 @@ groups:
   # The catalog changes what rotates: Rotation, alone after the suite
   - paths: [cli/internal/rotate/**, cli/internal/cli/secrets*.go]
     tests: rotation
-  # How lab reaches OpenBao (rotation, Forgejo's sync) and the backup's S3 server from the workstation
   # lab secrets reconcile (SecretsReconcile)
   - paths: [cli/internal/reconcile/**, cli/internal/cli/secrets_reconcile*.go]
     tests: secrets-reconcile
+  # How lab reaches OpenBao (rotation, Forgejo's sync) and the backup's S3 server from the workstation
   - paths: [cli/internal/portforward/**]
     tests: backup-restore || rotation || forgejo
   - paths: [system/loki/**]

@@ -169,7 +169,8 @@ its pod) and which one is the primary (`kubectl -n forgejo get cluster forgejo-d
    manual app from its newest push. Finally it refreshes every ExternalSecret and restarts every reader, the
    monitoring first: a release Argo Rollouts starts for a restarted app is aborted while Prometheus does not answer.
 5. Run `just infra deploy production` again. The restored Forgejo holds `ops/homelab` as it was at the backup, so Argo CD
-   would otherwise run that older commit; this pushes `master` again.
+   would otherwise run that older commit; this pushes `master` again. It also brings the restored OpenBao's policies
+   and roles, those of the backup's day, back in step with git ([Secrets](secrets.md#in-step-with-git)).
 6. Check the data:
    - sign in through Kanidm (passwords and passkeys come back);
    - open Forgejo's repositories and issues; if a repository looks behind, run
