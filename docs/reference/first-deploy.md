@@ -188,10 +188,7 @@ could not open its database. The second run, after the restore, took two minutes
 | 38 | Kanidm crash-looped after its node's reboot (`database disk image is malformed`), and Forgejo and Argo CD's syncs with it | the restore test of 2026-12-26 had left its volume a clone, and ceph-csi flattened the clone's parent while it was mapped ([measurements](measurements.md)) | restored from the last snapshot before the damage; ceph-csi's clone depth limits are 14 |
 | 39 | `ImageScanMissing` for two of Ceph's pods | their scan was lost while their node rebooted | restart the Trivy Operator |
 
-## Next (as of 2026-12-12)
+## After these
 
-Later releases are tags from `v0.8.0` on ([Releases](../how-to/operate/releases.md)); what was planned then:
-
-Release 6 with the router's nftables (29), then auto-sync back on for `tailscale`:
-`kubectl -n argocd patch application tailscale --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'`. healthchecks.io, the external dead man's switch, waits for real production
-*(user, 2026-12-11)*.
+Releases are tags from `v0.8.0` on ([Releases](../how-to/operate/releases.md)). healthchecks.io, the external dead man's
+switch, waits for real production *(user, 2026-12-11)*.

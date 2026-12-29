@@ -9,7 +9,7 @@ hand, each against the environment it can read:
 | `just testbed-scan`, or `just test e2e --env production --labels scan` | kube-bench (CIS benchmark `k3s-cis-1.11`) | the testbed's or production's three NixOS nodes | k3s's flags, files and permissions on each node |
 | `just dev-scan`, or `just test e2e --env production --labels scan` | kubescape 4.0.20 (`allcontrols`, `--keep-local`) | the sandbox's or production's whole platform | RBAC and workloads through the API |
 
-Run them before step 12b's hardware, and again when k3s, the node profile (`infra/_modules/metal`) or a component's
+Run them again when k3s, the node profile (`infra/_modules/metal`) or a component's
 RBAC changes. Neither is part of `just dev`, `just testbed` or a release's proof. Production's hardware ran the
 same Job in step 12b-1 (`just test e2e --env production --labels scan`).
 

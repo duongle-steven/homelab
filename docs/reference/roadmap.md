@@ -28,7 +28,8 @@ sandbox before it reaches production.
 ### Delivery
 
 - Argo CD deploys everything from git; production reads only what is pushed to its own Forgejo
-- A guarded deploy: only a commit whose checks and sandbox passed
+- Releases by tag: a candidate proven by the whole sandbox suite, then promoted, with upgrade notes
+- A guarded deploy: only a release whose checks and sandbox passed, one minor version at a time
 - Basic checks and the sandbox suite in GitHub Actions; scoped sandbox tests for each change
 - Renovate opens dependency pull requests, the nodes' packages included
 - Our own apps delivered through Kargo and Argo Rollouts (canary, blue-green), after a signature check
@@ -73,9 +74,15 @@ sandbox before it reaches production.
 - Backstage as the developer portal; Glance as the start page
 - The blog, built and released through our own delivery road
 
+### Documentation
+
+- Guides for the apps, the tools and whoever runs the homelab; a tutorial touring the reader's own sandbox
+- A decision record for each choice, and reference pages generated from the code
+- Running this repository elsewhere: a staging guide with example files, and no owner named in the charts
+
 ## Now
 
-- Releases by tag: a release candidate proven by the whole sandbox suite, then promoted, with upgrade notes
+- Our own apps on the delivery road, the first with a database of its own
 - Keeping the household's choice of apps out of the public repository
 - Fixes from running production at its test level
 
@@ -94,10 +101,9 @@ sandbox before it reaches production.
 - Response to runtime detections (Falco Talon)
 - Malware scanning of uploaded and downloaded files
 - More apps: photos (Immich), the phone apps of OpenCloud, a searchable browsing history
-- Portability: running this repository elsewhere by configuration only
 - A UPS, when one is bought
 
 ## After production runs well
 
-- Documentation for someone new: a tutorial building the homelab in order, decision records, a generated reference
+- Every chart's and app's values commented, with a generated reference per chart
 - An interactive app that teaches this homelab, hosted on the homelab itself

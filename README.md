@@ -1,6 +1,6 @@
 # Homelab
 
-**[Features](#features) • [Get started](#get-started) • [Documentation](https://homelab.hoangduong.dev)**
+**[Features](#features) • [Get started](#get-started) • [Tutorial](https://homelab.hoangduong.dev/tutorial/) • [Documentation](https://homelab.hoangduong.dev)**
 
 [![tag](https://img.shields.io/github/v/tag/duongle-steven/homelab?style=flat-square&logo=semver&logoColor=white)](https://github.com/duongle-steven/homelab/tags)
 [![checks](https://img.shields.io/github/actions/workflow/status/duongle-steven/homelab/checks.yaml?branch=master&label=checks&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/duongle-steven/homelab/actions/workflows/checks.yaml)
@@ -41,24 +41,26 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
 
 - [x] A catalog of self-hosted apps: chat, files, documents, budgeting, media, drawing, a start page...
 - [x] Bare metal provisioning over the network (PXE) and declarative nodes (NixOS)
-- [x] Kubernetes installation and rolling upgrades of the OS and Kubernetes, one node at a time
+- [x] Rolling upgrades of the OS and Kubernetes, one node at a time
 - [x] GitOps: everything in the cluster comes from this repository
 - [x] A local sandbox and a multi-node testbed that run the same configuration and an end-to-end test suite
-- [ ] Releases by tag, deployed only when the whole suite passed on that commit (in progress)
+- [x] Releases by tag: only a commit the whole suite passed on is released, with its upgrade notes
 - [x] Dependency updates by pull request (Renovate), the nodes' packages included
 - [x] Single sign-on with passkeys for every app and tool
 - [x] Ambient service mesh with mutual TLS, default-deny ingress and egress
-- [x] Secrets generated and rotated in the cluster, never in git
+- [x] Secrets generated in the cluster and rotated on schedule, never in git
 - [x] Policy at admission (Pod Security restricted, pinned images, signed images), runtime detection, audit logs
 - [x] Security checks on every pull request: secrets, workflows, Go code, images and infrastructure code
 - [x] Certificates, DNS records and LAN DNS with ad blocking, all automated
 - [x] Public apps through Cloudflare Tunnel (no open port at home), the rest on the LAN and the tailnet only
-- [x] In-cluster CI building, signing and attesting images, progressive delivery (canary, blue-green)
-- [x] Private container registry
+- [x] A road for our own apps: in-cluster CI, a private registry, signed images, canary and blue-green releases
+- [x] A developer portal with the catalog, templates and these docs
 - [x] Distributed storage and a highly available PostgreSQL
 - [x] Monitoring, logs, traces and alerts to the phone
-- [x] Backups off-site, mirrored into a locked bucket nothing in the cluster can delete
-- [x] Power cut recovery, measured
+- [x] Backups off-site, mirrored into a locked bucket nothing in the cluster can delete, and restored by one command
+- [x] Recovery from a power cut by itself, measured
+- [x] Documentation with a hands-on tutorial, a record of each decision and pages generated from the code
+- [ ] More apps, remote access of its own, and the rest of the [roadmap](https://homelab.hoangduong.dev/reference/roadmap/)
 
 ### Tech stack
 
@@ -171,6 +173,11 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
         <td>Identity: single sign-on with passkeys</td>
     </tr>
     <tr>
+        <td><img width="32" src="https://github.com/pando85.png?size=64"></td>
+        <td><a href="https://github.com/pando85/kaniop">kaniop</a></td>
+        <td>Kanidm's groups and OAuth2 clients declared in git</td>
+    </tr>
+    <tr>
         <td><img width="32" src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/openbao.svg"></td>
         <td><a href="https://openbao.org">OpenBao</a></td>
         <td>Secrets store and signing keys</td>
@@ -178,7 +185,7 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
     <tr>
         <td><img width="32" src="https://github.com/external-secrets.png?size=64"></td>
         <td><a href="https://external-secrets.io">External Secrets</a></td>
-        <td>Brings OpenBao's secrets to the apps, generates and rotates them</td>
+        <td>Generates secrets into OpenBao and brings them to the apps</td>
     </tr>
     <tr>
         <th colspan="3">Security</th>
@@ -354,8 +361,9 @@ data it cannot lose lives on it yet. Expect breaking changes; releases carry upg
 
 ## Get started
 
-- [Try it locally](https://homelab.hoangduong.dev/installation/sandbox/) without any hardware
-- [Deploy on real hardware](https://homelab.hoangduong.dev/installation/production/prerequisites/)
+- [Try it locally](https://homelab.hoangduong.dev/how-to/install/sandbox/) without any hardware
+- [Deploy on real hardware](https://homelab.hoangduong.dev/how-to/install/production/prerequisites/)
+- [Learn how it works](https://homelab.hoangduong.dev/tutorial/), one layer at a time, in your own sandbox
 - [Use the apps](https://homelab.hoangduong.dev/apps/)
 
 ## Roadmap
