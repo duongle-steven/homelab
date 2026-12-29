@@ -234,6 +234,8 @@ argocd-apps:
                     imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
+                    # The football-club app's host label, kept out of git; empty: the app file's default
+                    footballHost: '{{ .metadata.annotations.footballHost }}'
                     # Production's R2 endpoint, which holds the account id (never in git); empty elsewhere
                     backupS3Url: '{{ .metadata.annotations.backupS3Url }}'
                     # The repository and revision this Application syncs (the cluster Secret's): what Backstage's catalog reads (not
@@ -432,6 +434,8 @@ argocd-apps:
                     imageSource: '{{ .image_source }}'
                     # How the nodes and Blocky reach their resolvers (config.json's network.dns_over_tls)
                     dnsOverTls: '{{ .network.dns_over_tls }}'
+                    # The football-club app's host label, kept out of git; empty: the app file's default
+                    footballHost: '{{ .metadata.annotations.footballHost }}'
                     addresses: *addresses
             - repoURL: *repoURL
               targetRevision: *revision
