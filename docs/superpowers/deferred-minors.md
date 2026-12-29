@@ -41,7 +41,6 @@ this public file (`CLAUDE.md`, "Open weaknesses stay private").
 | 12b-1 | `just test e2e --env production --labels <broad filter>` (e.g. `production`, `!kiali`) still selects `hardware-proof`: only the empty filter excludes it | 12b-2 |
 | 12b-2 | `ProductionPowerCutWithData` reads OpenBao once after the cut; wrap it in `Eventually` like the PostgreSQL read | 12b-2 |
 | Matrix (#89) | tuwunel 2.0's `media.upload_min_free_space` (1 GiB) refuses uploads once about 4 GiB of `matrix-data`'s 5Gi is used: size it or note it | 12b-3 |
-| 10f (Argo CI) | No spec shows `verify-ci-images` returning `pass` for a golden-path image (no pod in the sandbox runs one): run the CI-built image as a pod and assert its PolicyReport has no `fail` or `error` | 15b-2 |
 | 10f (Argo CI) | `scripts/ci-check policy` cannot see Workflow templates' pods (a WorkflowTemplate is not a pod kind), so the build step's missing `allowPrivilegeEscalation` went unnoticed until the final review; render the golden path's step pods for the policy check | 15b-2 |
 | OpenTelemetry | `infra/_modules/k3d/k3d.yaml` still says Alloy sends the audit log to Loki (the OpenTelemetry agent does): a change to it recreates the sandbox's cluster, so a comment is not worth one | the next change there |
 | OpenTelemetry | Nothing alerts on one node's agent (down, 429 forever, queue growing): `AuditLogsMissing` covers the cluster only; alert on `up` of `agent-collector`, `otelcol_exporter_send_failed_log_records` or a growing `otelcol_exporter_queue_size` | 12b-3 |

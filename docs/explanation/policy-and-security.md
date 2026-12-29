@@ -45,7 +45,7 @@ Why: [RuntimeDefault seccomp for every pod](../reference/decisions/seccomp-defau
 The images this repository builds on GitHub Actions (lab's, Backstage's, Tesseract's model) are signed keyless where
 they are built, and their SPDX SBOMs are attested. Kyverno's `verify-*-image` policies check both at admission in
 production, so only an image built by that workflow on `master` runs. The in-cluster CI signs our apps' images with
-OpenBao's transit key. Its policy audits until Kyverno can read zot.
+OpenBao's transit key. Its policy audits until step 12b-3c.
 
 Every running image, ours or not, is scanned by the Trivy Operator for known vulnerabilities and baked-in secrets. A
 pull request's new images are scanned by the basic check `images`.

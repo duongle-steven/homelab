@@ -185,23 +185,35 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 	// Kyverno reads zot as puller (Secret kyverno/zot-pull): a registry that refuses it gives "error", not "fail"
 	It("is checked by Kyverno's verify-ci-images, which finds only the unsigned image wanting", func(ctx SpecContext) {
 		result := func(pod string) string {
-			out, _ := kube.Kubectl(ctx, deliveryApp, "get", "policyreports.wgpolicyk8s.io",
-				"-o", `jsonpath={range .items[?(@.scope.name=="`+pod+`")]}report {range .results[?(@.policy=="verify-ci-images")]}{.result} {.message}{end}{end}`)
+			out, err := kube.Kubectl(ctx, deliveryApp, "get", "policyreports.wgpolicyk8s.io",
+				"-o", `jsonpath={range .items[?(@.scope.name=="`+pod+`")]}{range .results[?(@.policy=="verify-ci-images")]}{.result} {.message}{end}{end}`)
+			if err != nil {
+				return "kubectl: " + out
+			}
 			return strings.TrimSpace(out)
 		}
-		signed, err := kube.Kubectl(ctx, deliveryApp, "get", "pods", "-l", "app.kubernetes.io/name="+deliveryApp, "--field-selector", "status.phase=Running", "-o", "jsonpath={.items[0].metadata.name}")
-		Expect(err).NotTo(HaveOccurred(), signed)
-		pod := fmt.Sprint("unsigned-", time.Now().Unix())
-		DeferCleanup(func(ctx SpecContext) {
-			_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "pod", pod, "--ignore-not-found", "--wait=false")
-		}, NodeTimeout(time.Minute))
-		// The image the spec above pushed; it holds no program, and the report is about the pod, running or not
-		out, err := kube.Kubectl(ctx, deliveryApp, append([]string{"run", pod, "--image=" + registryHost + "/" + deliveryApp + ":unsigned", "--restart=Never"}, restrictedRun(pod)...)...)
-		Expect(err).NotTo(HaveOccurred(), out)
-		Eventually(ctx, func() string { return result(pod) }).WithTimeout(5*time.Minute).WithPolling(10*time.Second).
-			Should(HavePrefix("report fail"), "no failed check of the unsigned image")
-		// Kyverno keeps no passing result: the signed pod has a report without one
-		Eventually(ctx, func() string { return result(signed) }).WithTimeout(5 * time.Minute).WithPolling(10 * time.Second).Should(Equal("report"))
+		ours := registryHost + "/" + deliveryApp
+		image, err := kube.Kubectl(ctx, deliveryApp, "get", "rollouts.argoproj.io", deliveryApp, "-o", "jsonpath={.spec.template.spec.containers[0].image}")
+		Expect(err).NotTo(HaveOccurred(), image)
+		Expect(image).To(And(HavePrefix(ours+":"), ContainSubstring(good)), "the version the CI signed is not the one released")
+		password := generatedValue(ctx, "zot/generated/ci", "password")
+		pushEmptyImage(ctx, password, ours+":unsigned", "unsigned")
+		run := func(name, image string) string {
+			pod := fmt.Sprint(name, "-", time.Now().Unix())
+			DeferCleanup(func(ctx SpecContext) {
+				_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "pod", pod, "--ignore-not-found", "--wait=false")
+			}, NodeTimeout(time.Minute))
+			out, err := kube.Kubectl(ctx, deliveryApp, append([]string{"run", pod, "--image=" + image, "--restart=Never"}, restrictedRun(pod)...)...)
+			Expect(err).NotTo(HaveOccurred(), out)
+			return pod
+		}
+		// The signed one first. Kyverno keeps no passing result, so the other's shows that the policy ran. Its image holds
+		// no program: the report is about the pod, running or not
+		signed, unsigned := run("signed", image), run("unsigned", ours+":unsigned")
+		Eventually(ctx, func() string { return result(unsigned) }).WithTimeout(5*time.Minute).WithPolling(10*time.Second).
+			Should(HavePrefix("fail"), "no failed check of the unsigned image")
+		Consistently(ctx, func() string { return result(signed) }).WithTimeout(45*time.Second).WithPolling(5*time.Second).
+			Should(BeEmpty(), "the signed image has a result")
 	}, SpecTimeout(12*time.Minute))
 
 	It("aborts a version that serves errors and keeps users on the last good one", func(ctx SpecContext) {
