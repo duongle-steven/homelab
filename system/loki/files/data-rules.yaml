@@ -1,15 +1,19 @@
 # A database that finds its own data damaged says so in its log and nowhere else, and often keeps running: Matrix
 # repeated it 49 000 times in seven hours and nothing rang (2026-12-28; ceph/ceph-csi#6839 damaged its volume and
-# Kanidm's). The messages are SQLite's, RocksDB's and PostgreSQL's own. Loki is left out: it logs the queries it runs,
-# this one too; so is Grafana, which logs its users'
+# Kanidm's). The messages are SQLite's, RocksDB's and PostgreSQL's own (18: md.c, bufmgr.c, nbtpage.c; a page of zeros
+# is valid to it, so only an index reports one). RocksDB's "truncated header" and "truncated record body" are left out:
+# it logs them when it recovers normally from a power cut. Loki is left out: it logs the queries it runs, this one too;
+# so is Grafana, which logs its users'. An hour's window, since some apps say it once; every 5 minutes, since it reads
+# every stream (67 MB and 5 s on production, 2026-12-29)
 groups:
   - name: data
+    interval: 5m
     rules:
       - alert: DatabaseCorrupted
         expr: |
-          sum by (k8s_namespace_name, k8s_pod_name) (count_over_time({k8s_namespace_name=~".+", k8s_namespace_name!~"loki|grafana"} |~ `database disk image is malformed|file is not a database|Corruption: (block checksum mismatch|bad block|corrupted|truncated|Bad table magic number)|invalid page in block \d+ of relation|page verification failed, calculated checksum|could not read block \d+ in file` [10m])) > 0
+          sum by (namespace, k8s_pod_name) (count_over_time({k8s_namespace_name=~".+", k8s_namespace_name!~"loki|grafana"} |~ `database disk image is malformed|file is not a database|Corruption: (block checksum mismatch|bad block|corrupted|truncated block read|Bad table magic number|Sst file size mismatch|Corrupt or unsupported)|invalid pages? (in block|among blocks) \d+|page verification failed, calculated checksum|could not read blocks? \d+(\.\.\d+)? in file|contains (unexpected zero|corrupted) page at block \d+` | label_format namespace="{{ .k8s_namespace_name }}" [1h])) > 0
         labels:
           severity: critical
         annotations:
-          summary: 'The database of {{ $labels.k8s_namespace_name }}/{{ $labels.k8s_pod_name }} reads damaged data'
-          description: 'Take a VolumeSnapshot of its volume before anything else, do not restart the app, and read "A damaged database" in docs/how-to/operate/backup-and-restore.md. Explore (Loki): {k8s_namespace_name="{{ $labels.k8s_namespace_name }}"} |~ "(?i)corrupt|malformed|invalid page"'
+          summary: 'The database of {{ $labels.namespace }}/{{ $labels.k8s_pod_name }} reads damaged data'
+          description: 'Take a VolumeSnapshot of its volume before anything else, do not restart the app, and read "A damaged database" in docs/how-to/operate/backup-and-restore.md. Explore (Loki): {k8s_namespace_name="{{ $labels.namespace }}"} |~ "(?i)corrupt|malformed|invalid page|could not read block". Resolved only means an hour without the message, not that the data is sound'

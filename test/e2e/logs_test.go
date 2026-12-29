@@ -257,7 +257,7 @@ spec:
 // A database that says its data is damaged alerts (system/loki/files/data-rules.yaml)
 var _ = Describe("LogsDatabaseCorrupted", Label("sandbox", "logs"), func() {
 	It("alerts on a database's own corruption message", func(ctx SpecContext) {
-		const pod = "logs-corrupted"
+		pod := fmt.Sprint("logs-corrupted-", time.Now().Unix()) // its own: an earlier run's alert lives for an hour
 		logPod(ctx, pod)
 		Eventually(ctx, func() bool {
 			printTo(ctx, pod, "'Error: database disk image is malformed'")
@@ -266,11 +266,11 @@ var _ = Describe("LogsDatabaseCorrupted", Label("sandbox", "logs"), func() {
 				return false
 			}
 			for _, a := range alerts {
-				if a["alertname"] == "DatabaseCorrupted" && a["k8s_namespace_name"] == logsNamespace && a["k8s_pod_name"] == pod {
+				if a["alertname"] == "DatabaseCorrupted" && a["namespace"] == logsNamespace && a["k8s_pod_name"] == pod {
 					return true
 				}
 			}
 			return false
-		}).WithTimeout(10*time.Minute).WithPolling(20*time.Second).Should(BeTrue(), "DatabaseCorrupted did not fire")
+		}).WithTimeout(15*time.Minute).WithPolling(20*time.Second).Should(BeTrue(), "DatabaseCorrupted did not fire")
 	}, SpecTimeout(20*time.Minute))
 })
