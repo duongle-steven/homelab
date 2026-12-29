@@ -292,3 +292,4 @@ homelab:
   - route: main
     name: "Blog"
     description: "The public personal page and blog"
+    docs: how-to/operate/blog

@@ -6,6 +6,8 @@ metadata:
     argocd/app-name: argo-rollouts
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=argo-rollouts
     backstage.io/kubernetes-namespace: argo-rollouts
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/app-delivery/
   description: Canary releases of our apps
   name: argo-rollouts
   title: Argo Rollouts
@@ -22,6 +24,8 @@ metadata:
     argocd/app-name: argocd-config
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=argocd-config
     backstage.io/kubernetes-namespace: argocd-config
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/argocd/
   description: Argo CD's Kanidm client and its Forgejo repository
   name: argocd-config
   title: Argo CD config
@@ -38,6 +42,8 @@ metadata:
     argocd/app-name: argocd
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=argocd
     backstage.io/kubernetes-namespace: argocd
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/argocd/
     homelab/host: argocd
   description: Continuous deployment from git
   name: argocd
@@ -55,6 +61,8 @@ metadata:
     argocd/app-name: backup-mirror
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=backup-mirror
     backstage.io/kubernetes-namespace: backup-mirror
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/backup-and-restore/
   description: A daily mirror of the off-site backups into a locked Backblaze B2 bucket (threat model G9)
   name: backup-mirror
   title: Backup mirror
@@ -71,6 +79,8 @@ metadata:
     argocd/app-name: blocky
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=blocky
     backstage.io/kubernetes-namespace: blocky
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/lan-dns/
   description: 'The LAN''s and the tailnet''s DNS: the LAN apps'' names, and ads, trackers and malware blocked'
   name: blocky
   title: Blocky
@@ -87,6 +97,8 @@ metadata:
     argocd/app-name: cert-manager
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cert-manager
     backstage.io/kubernetes-namespace: cert-manager
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/network-and-mesh/
   description: 'Certificates: Let''s Encrypt in production, a local CA in the sandbox'
   name: cert-manager
   title: cert-manager
@@ -103,6 +115,8 @@ metadata:
     argocd/app-name: cloudflared
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cloudflared
     backstage.io/kubernetes-namespace: cloudflared
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/public-surface/
   description: Publishes the public apps without an open port
   name: cloudflared
   title: Cloudflare Tunnel
@@ -119,6 +133,8 @@ metadata:
     argocd/app-name: crds
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=crds
     backstage.io/kubernetes-namespace: crds
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/gitops/
   description: Every component's custom resource definitions
   name: crds
   title: CRDs
@@ -135,6 +151,8 @@ metadata:
     argocd/app-name: csi-hostpath
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=csi-hostpath
     backstage.io/kubernetes-namespace: csi-hostpath
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/storage-and-backups/
   description: The sandbox's volumes and snapshots
   name: csi-hostpath
   title: CSI host path
@@ -151,6 +169,8 @@ metadata:
     argocd/app-name: egress
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=egress
     backstage.io/kubernetes-namespace: egress
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /reference/architecture/networking/
   description: Default-deny egress and what may reach the internet
   name: egress
   title: Egress
@@ -167,6 +187,8 @@ metadata:
     argocd/app-name: external-dns
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=external-dns
     backstage.io/kubernetes-namespace: external-dns
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /reference/architecture/networking/
   description: The public apps' DNS records on Cloudflare
   name: external-dns
   title: external-dns
@@ -183,6 +205,8 @@ metadata:
     argocd/app-name: falco
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=falco
     backstage.io/kubernetes-namespace: falco
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/runtime-detection/
   description: Runtime detection
   name: falco
   title: Falco
@@ -199,6 +223,8 @@ metadata:
     argocd/app-name: istio-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=istio-system
     backstage.io/kubernetes-namespace: istio-system
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/network-and-mesh/
   description: The Gateways and the ambient mesh (strict mTLS)
   name: istio-system
   title: Istio
@@ -215,6 +241,8 @@ metadata:
     argocd/app-name: kiali
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=kiali
     backstage.io/kubernetes-namespace: kiali
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/kiali/
     homelab/host: kiali
   description: A graph of the mesh
   name: kiali
@@ -232,6 +260,8 @@ metadata:
     argocd/app-name: kyverno
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=kyverno
     backstage.io/kubernetes-namespace: kyverno
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/policy/
   description: 'Policy: Pod Security, pinned images, signed images'
   name: kyverno
   title: Kyverno
@@ -248,6 +278,8 @@ metadata:
     argocd/app-name: loki
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=loki
     backstage.io/kubernetes-namespace: loki
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/logs/
   description: Logs, the audit logs included
   name: loki
   title: Loki
@@ -264,6 +296,8 @@ metadata:
     argocd/app-name: monitoring-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=monitoring-system
     backstage.io/kubernetes-namespace: monitoring-system
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/alerts/
   description: Prometheus, Alertmanager and their rules
   name: monitoring-system
   title: Monitoring
@@ -280,6 +314,8 @@ metadata:
     argocd/app-name: opentelemetry
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=opentelemetry
     backstage.io/kubernetes-namespace: opentelemetry
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/observability/
   description: 'The Collectors: pod and audit logs to Loki, traces to Tempo'
   name: opentelemetry
   title: OpenTelemetry
@@ -296,6 +332,8 @@ metadata:
     argocd/app-name: public-scan
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=public-scan
     backstage.io/kubernetes-namespace: public-scan
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/public-surface/
   description: A weekly scan of the public apps (nuclei)
   name: public-scan
   title: Public scan
@@ -312,6 +350,8 @@ metadata:
     argocd/app-name: rook-ceph
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=rook-ceph
     backstage.io/kubernetes-namespace: rook-ceph
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/storage-and-backups/
   description: Replicated storage on the nodes
   name: rook-ceph
   title: Rook Ceph
@@ -328,6 +368,8 @@ metadata:
     argocd/app-name: secret-store
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=secret-store
     backstage.io/kubernetes-namespace: secret-store
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/secrets/
   description: Each namespace's OpenBao SecretStore
   name: secret-store
   title: Secret stores
@@ -344,6 +386,8 @@ metadata:
     argocd/app-name: tempo
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=tempo
     backstage.io/kubernetes-namespace: tempo
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/traces/
   description: Traces
   name: tempo
   title: Tempo
@@ -360,6 +404,8 @@ metadata:
     argocd/app-name: trivy-operator
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=trivy-operator
     backstage.io/kubernetes-namespace: trivy-operator
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/supply-chain/
   description: Vulnerability and secret scans of running images
   name: trivy-operator
   title: Trivy Operator
@@ -376,6 +422,8 @@ metadata:
     argocd/app-name: velero
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=velero
     backstage.io/kubernetes-namespace: velero
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/backup-and-restore/
   description: Volume backups, off-site to R2
   name: velero
   title: Velero

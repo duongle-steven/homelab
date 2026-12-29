@@ -6,6 +6,8 @@ metadata:
     argocd/app-name: actualbudget
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=actualbudget
     backstage.io/kubernetes-namespace: actualbudget
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/actual-budget/
     homelab/host: budget
   description: Personal budgeting
   name: actualbudget
@@ -23,6 +25,8 @@ metadata:
     argocd/app-name: blog
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=blog
     backstage.io/kubernetes-namespace: blog
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/blog/
     homelab/host: www
   description: The public personal page and blog
   name: blog
@@ -40,6 +44,8 @@ metadata:
     argocd/app-name: excalidraw
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=excalidraw
     backstage.io/kubernetes-namespace: excalidraw
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/small-tools/
     homelab/host: draw
   description: Virtual whiteboard
   name: excalidraw
@@ -57,6 +63,8 @@ metadata:
     argocd/app-name: football-club
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=football-club
     backstage.io/kubernetes-namespace: football-club
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/football-club/
   description: An amateur team's matches, ratings and rankings
   name: football-club
   title: Football club
@@ -73,6 +81,8 @@ metadata:
     argocd/app-name: glance
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=glance
     backstage.io/kubernetes-namespace: glance
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/glance/
     homelab/host: home
   description: The family's start page
   name: glance
@@ -90,6 +100,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/media/
     homelab/host: jellyfin
   description: Media system (movies, music, etc.)
   name: jellyfin
@@ -107,6 +119,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/media-management/
     homelab/host: transmission
   description: Bittorrent client
   name: jellyfin-transmission
@@ -124,6 +138,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/media-management/
     homelab/host: prowlarr
   description: Indexer manager
   name: jellyfin-prowlarr
@@ -141,6 +157,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/media-management/
     homelab/host: radarr
   description: Movie manager
   name: jellyfin-radarr
@@ -158,6 +176,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/media-management/
     homelab/host: sonarr
   description: TV show manager
   name: jellyfin-sonarr
@@ -175,6 +195,8 @@ metadata:
     argocd/app-name: jellyfin
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=jellyfin
     backstage.io/kubernetes-namespace: jellyfin
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/media/
     homelab/host: jellyseerr
   description: Request media
   name: jellyfin-jellyseerr
@@ -192,6 +214,8 @@ metadata:
     argocd/app-name: matrix
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=matrix
     backstage.io/kubernetes-namespace: matrix
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/matrix/
     homelab/host: chat
   description: Chat client
   name: matrix-client
@@ -209,6 +233,8 @@ metadata:
     argocd/app-name: matrix
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=matrix
     backstage.io/kubernetes-namespace: matrix
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/matrix/
     homelab/host: matrix
   description: The Matrix homeserver (tuwunel)
   name: matrix-server
@@ -226,6 +252,8 @@ metadata:
     argocd/app-name: ntfy
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=ntfy
     backstage.io/kubernetes-namespace: ntfy
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/alerts/
     homelab/host: ntfy
   description: 'Push notifications: the alerts'' first path'
   name: ntfy
@@ -243,6 +271,8 @@ metadata:
     argocd/app-name: opencloud
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=opencloud
     backstage.io/kubernetes-namespace: opencloud
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/opencloud/
     homelab/host: drive
   description: File storage and sharing
   name: opencloud
@@ -260,6 +290,8 @@ metadata:
     argocd/app-name: pairdrop
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=pairdrop
     backstage.io/kubernetes-namespace: pairdrop
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/small-tools/
     homelab/host: drop
   description: Send files between devices on the LAN
   name: pairdrop
@@ -277,6 +309,8 @@ metadata:
     argocd/app-name: paperless
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=paperless
     backstage.io/kubernetes-namespace: paperless
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/paperless/
     homelab/host: paperless
   description: Document management system
   name: paperless
@@ -294,6 +328,8 @@ metadata:
     argocd/app-name: speedtest
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=speedtest
     backstage.io/kubernetes-namespace: speedtest
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /apps/small-tools/
     homelab/host: speedtest
   description: Internal network speed test
   name: speedtest
@@ -311,6 +347,8 @@ metadata:
     argocd/app-name: tailscale
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=tailscale
     backstage.io/kubernetes-namespace: tailscale
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/install/vpn-setup/
   description: A subnet router into the LAN over Tailscale
   name: tailscale
   title: Tailscale
@@ -327,6 +365,8 @@ metadata:
     argocd/app-name: wireguard
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=wireguard
     backstage.io/kubernetes-namespace: wireguard
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/install/vpn-setup/
   description: A VPN into the LAN
   name: wireguard
   title: WireGuard

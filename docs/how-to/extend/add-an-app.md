@@ -31,7 +31,7 @@ names the check that fails when it is missed. Run `scripts/ci-check all` before 
    app](../operate/public-surface.md#publishing-an-app) (`TestPublicRoutes`).
 9. **The delivery road**, only for an app of our own built by the in-cluster CI: [App delivery: adding an app to the
    road](../operate/app-delivery.md#adding-an-app-to-the-road).
-10. **Its description.** A `homelab:` list in the app file names it, its group and its icon for Backstage's catalog and
+10. **Its description.** A `homelab:` list in the app file names it, its group, its icon and its page of these docs (`docs:`) for Backstage's catalog and
     Glance; run `lab catalog generate` ([Backstage: what the catalog shows](../operate/backstage.md#what-the-catalog-shows);
     check `catalog`).
 11. **Its tests.** The app file goes in a group of `test/scopes.yaml`, with that group's generator in

@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Monitoring"
   homelab/description: "Prometheus, Alertmanager and their rules"
+  homelab/docs: how-to/operate/alerts

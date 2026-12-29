@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Backstage"
   homelab/description: "The developer portal: the homelab's catalog, its docs and repository templates"
+  homelab/docs: tools/backstage
   homelab/group: Development
   homelab/icon: "backstage.svg"
   homelab/host: backstage

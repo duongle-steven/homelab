@@ -91,5 +91,6 @@ homelab:
   - route: main
     name: "Excalidraw"
     description: "Virtual whiteboard"
+    docs: apps/small-tools
     group: Tools
     icon: excalidraw.svg

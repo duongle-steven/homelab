@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "External Secrets"
   homelab/description: "Secrets from OpenBao into namespaces"
+  homelab/docs: explanation/secrets

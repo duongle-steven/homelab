@@ -6,6 +6,8 @@ metadata:
     argocd/app-name: argo-events
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=argo-events
     backstage.io/kubernetes-namespace: argo-events
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/in-cluster-ci/
   description: The events that start CI runs
   name: argo-events
   title: Argo Events
@@ -22,6 +24,8 @@ metadata:
     argocd/app-name: argo-workflows
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=argo-workflows
     backstage.io/kubernetes-namespace: argo-workflows
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/argo-workflows/
     homelab/host: ci
   description: Continuous integration
   name: argo-workflows
@@ -39,6 +43,8 @@ metadata:
     argocd/app-name: backstage
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=backstage
     backstage.io/kubernetes-namespace: backstage
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/backstage/
     homelab/host: backstage
   description: 'The developer portal: the homelab''s catalog, its docs and repository templates'
   name: backstage
@@ -56,6 +62,8 @@ metadata:
     argocd/app-name: ci
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=ci
     backstage.io/kubernetes-namespace: ci
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/in-cluster-ci/
   description: Builds, signs and attests the images of org ci's repositories
   name: ci
   title: CI golden path
@@ -72,6 +80,8 @@ metadata:
     argocd/app-name: cloudnative-pg
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cloudnative-pg
     backstage.io/kubernetes-namespace: cloudnative-pg
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/storage-and-backups/
   description: The PostgreSQL operator
   name: cloudnative-pg
   title: CloudNativePG
@@ -88,6 +98,8 @@ metadata:
     argocd/app-name: external-secrets
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=external-secrets
     backstage.io/kubernetes-namespace: external-secrets
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/secrets/
   description: Secrets from OpenBao into namespaces
   name: external-secrets
   title: External Secrets
@@ -104,6 +116,8 @@ metadata:
     argocd/app-name: forgejo
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=forgejo
     backstage.io/kubernetes-namespace: forgejo
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/forgejo/
     homelab/host: git
   description: Git forge
   name: forgejo
@@ -121,6 +135,8 @@ metadata:
     argocd/app-name: generated-secrets
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=generated-secrets
     backstage.io/kubernetes-namespace: generated-secrets
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/secrets/
   description: Random secrets generated into OpenBao
   name: generated-secrets
   title: Generated secrets
@@ -137,6 +153,8 @@ metadata:
     argocd/app-name: grafana
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=grafana
     backstage.io/kubernetes-namespace: grafana
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/grafana/
     homelab/host: grafana
   description: Observability dashboards
   name: grafana
@@ -154,6 +172,8 @@ metadata:
     argocd/app-name: infra-secrets
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=infra-secrets
     backstage.io/kubernetes-namespace: infra-secrets
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/secrets/
   description: OpenTofu's secrets pushed to OpenBao
   name: infra-secrets
   title: Infra secrets
@@ -170,6 +190,8 @@ metadata:
     argocd/app-name: kanidm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=kanidm
     backstage.io/kubernetes-namespace: kanidm
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /explanation/identity/
     homelab/host: auth
   description: Identity management
   name: kanidm
@@ -187,6 +209,8 @@ metadata:
     argocd/app-name: kargo
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=kargo
     backstage.io/kubernetes-namespace: kargo
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/kargo/
     homelab/host: kargo
   description: Promotes our apps' versions
   name: kargo
@@ -204,6 +228,8 @@ metadata:
     argocd/app-name: openbao
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=openbao
     backstage.io/kubernetes-namespace: openbao
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/openbao/
   description: Secrets
   name: openbao
   title: OpenBao
@@ -220,6 +246,8 @@ metadata:
     argocd/app-name: renovate
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=renovate
     backstage.io/kubernetes-namespace: renovate
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/renovate/
   description: Watches Renovate's GitHub Actions workflow
   name: renovate
   title: Renovate
@@ -236,6 +264,8 @@ metadata:
     argocd/app-name: secrets-rotation
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=secrets-rotation
     backstage.io/kubernetes-namespace: secrets-rotation
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /how-to/operate/secrets-rotation/
   description: The scheduled rotation of secrets
   name: secrets-rotation
   title: Secrets rotation
@@ -252,6 +282,8 @@ metadata:
     argocd/app-name: zot
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=zot
     backstage.io/kubernetes-namespace: zot
+    backstage.io/techdocs-entity: domain:default/homelab
+    backstage.io/techdocs-entity-path: /tools/zot/
     homelab/host: registry
   description: Container registry
   name: zot

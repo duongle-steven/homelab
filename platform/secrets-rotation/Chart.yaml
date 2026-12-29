@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Secrets rotation"
   homelab/description: "The scheduled rotation of secrets"
+  homelab/docs: how-to/operate/secrets-rotation

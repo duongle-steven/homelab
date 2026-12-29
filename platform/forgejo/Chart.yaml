@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Forgejo"
   homelab/description: "Git forge"
+  homelab/docs: tools/forgejo
   homelab/group: Development
   homelab/icon: "forgejo.svg"
   homelab/host: git

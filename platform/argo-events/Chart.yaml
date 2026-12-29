@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Argo Events"
   homelab/description: "The events that start CI runs"
+  homelab/docs: how-to/operate/in-cluster-ci

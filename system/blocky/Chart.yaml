@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Blocky"
   homelab/description: "The LAN's and the tailnet's DNS: the LAN apps' names, and ads, trackers and malware blocked"
+  homelab/docs: how-to/operate/lan-dns

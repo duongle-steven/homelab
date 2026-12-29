@@ -18,3 +18,4 @@ dependencies:
 annotations:
   homelab/name: "Istio"
   homelab/description: "The Gateways and the ambient mesh (strict mTLS)"
+  homelab/docs: explanation/network-and-mesh

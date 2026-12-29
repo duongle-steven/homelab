@@ -103,3 +103,4 @@ rawResources:
 homelab:
   - name: "Tailscale"
     description: "A subnet router into the LAN over Tailscale"
+    docs: how-to/install/vpn-setup

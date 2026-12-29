@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "CloudNativePG"
   homelab/description: "The PostgreSQL operator"
+  homelab/docs: explanation/storage-and-backups

@@ -12,3 +12,4 @@ dependencies:
 annotations:
   homelab/name: "Kyverno"
   homelab/description: "Policy: Pod Security, pinned images, signed images"
+  homelab/docs: how-to/operate/policy

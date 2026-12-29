@@ -403,3 +403,4 @@ rawResources:
 homelab:
   - name: "Football club"
     description: "An amateur team's matches, ratings and rankings"
+    docs: how-to/operate/football-club

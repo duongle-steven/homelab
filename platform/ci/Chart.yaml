@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "CI golden path"
   homelab/description: "Builds, signs and attests the images of org ci's repositories"
+  homelab/docs: how-to/operate/in-cluster-ci
