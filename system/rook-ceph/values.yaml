@@ -25,6 +25,18 @@ ceph-csi-drivers:
       # controller, so every VolumeSnapshot of ceph-block stayed unready (the hourly snapshots and Velero's backups,
       # production's first day). TestbedCeph's "snapshots and restores a volume" proves it
       snapshotPolicy: volumeSnapshot
+      # A volume restored from a snapshot is a clone. Past the soft limit (4, of which a snapshot takes 3) ceph-csi
+      # flattens its parent while the volume is mapped, and the kernel then reads zeros from it without an error
+      # (ceph/ceph-csi#6839; it corrupted Kanidm's database, 2026-12-27). 14 is the most ceph-csi accepts (it does not
+      # start above it): five restores of a volume from its own snapshots without a flatten, the sixth brings it back.
+      # TestbedCeph's "keeps a restored volume's data" proves it. Once ceph-csi has the feature gate DisableRBDFlatten
+      # (on by default, after v3.18.2) remove the soft limit only: with it, a snapshot past the hard limit is refused, and
+      # the default 8 would refuse those of a volume restored three times
+      controllerPlugin:
+        containerExtraArgs:
+          csi-rbdplugin:
+            - --rbdsoftmaxclonedepth=14
+            - --rbdhardmaxclonedepth=14
     cephfs:
       enabled: true
       name: rook-ceph.cephfs.csi.ceph.com
