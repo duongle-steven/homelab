@@ -21,7 +21,7 @@ func TestRepositoryMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || renovate || rotation || seccomp || secrets || smoke || sso || storage || supply-chain || traces || trivy-operator || tutorial) && !alone"
+	full := "(argocd || backstage || backup-restore || blog || ci || delivery || dns || egress || falco || football || forgejo || gateway || glance || identity || logs || matrix || mesh || monitoring || node-power-cut || node-restart || ntfy || policy || policy-alerts || public || renovate || rotation || seccomp || secrets || smoke || sso || storage || supply-chain || traces || trivy-operator || tutorial) && !alone"
 	fullAlone := []string{"backup-restore", "node-power-cut", "node-restart", "rotation"}
 	for _, tc := range []struct {
 		file, main string
@@ -56,6 +56,7 @@ func TestRepositoryMap(t *testing.T) {
 		{"test/offline/ci_settings_test.go", "", nil},
 		{"apps/paperless.yaml", "(paperless || smoke) && !alone", nil},
 		{"apps/blog.yaml", "(blog || smoke) && !alone", nil},
+		{"apps/football-club.yaml", "(football || smoke) && !alone", nil},
 		{"system/external-dns/values.yaml", "smoke && !alone", nil},
 		// the offline tests and the internal packages' own tests: the basic checks run them
 		{"test/offline/velero_test.go", "", nil},

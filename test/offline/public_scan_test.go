@@ -95,9 +95,9 @@ func TestPublicScanAccepted(t *testing.T) {
 }
 
 // publicScanTargetsFile renders the chart with the given accepted list and returns its targets file
-func publicScanTargetsFile(t *testing.T, accepted string) string {
+func publicScanTargetsFile(t *testing.T, accepted string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("scripts/render-chart", "system/public-scan", "prod", "--set-json", "accepted="+accepted)
+	cmd := exec.Command("scripts/render-chart", append([]string{"system/public-scan", "prod", "--set-json", "accepted=" + accepted}, args...)...)
 	cmd.Dir = repo.Root()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -121,7 +121,17 @@ func TestPublicScanAcceptedPerHost(t *testing.T) {
 	}
 	assert.Equal(t, "x-1,x-2", lines["www"])
 	assert.Equal(t, "-", lines["draw"], "draw has nothing accepted")
-	assert.Len(t, lines, 3, "one line per target")
+	assert.Len(t, lines, 4, "one line per target")
+}
+
+// The football club's name in git stands for its private one (global.footballHost): the scan reads that one, and what is
+// accepted on it still applies
+func TestPublicScanPrivateHost(t *testing.T) {
+	accepted := `[{"template":"x-1","host":"football-club","reason":"r"}]`
+	assert.Contains(t, strings.Split(publicScanTargetsFile(t, accepted), "\n"), "football-club x-1")
+	file := publicScanTargetsFile(t, accepted, "--set-string", "global.footballHost=other")
+	assert.Contains(t, strings.Split(file, "\n"), "other x-1")
+	assert.NotContains(t, file, "football-club")
 }
 
 // nuclei stays under half of Cloudflare's rate limit (infra/_modules/cloudflare): the household's own requests never

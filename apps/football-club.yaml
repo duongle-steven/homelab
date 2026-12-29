@@ -388,8 +388,8 @@ rawResources:
                       sources:
                         - repoURL: ${{ "{{" }} vars.releases {{ "}}" }}
                           desiredRevision: ${{ "{{" }} outputs.commit.commit {{ "}}" }}
-# One description per route (lab catalog generate: Backstage's catalog and Glance's bookmarks)
+# Backstage's catalog (lab catalog generate); no route here: the generated files are in git, which does not know the
+# site's address
 homelab:
-  - route: main
-    name: "Football club"
+  - name: "Football club"
     description: "An amateur team's matches, ratings and rankings"

@@ -362,6 +362,22 @@ argocd-apps:
                     matchLabels:
                       homelab/bootstrap: "true"
                       homelab/stage: all
+                      homelab/group-football: "true"
+              - matrix:
+                  generators:
+                    - git:
+                        repoURL: *repoURL
+                        revision: *revision
+                        files:
+                          - path: apps/football-club.yaml
+                    - git: *config
+        - matrix:
+            generators:
+              - clusters:
+                  selector:
+                    matchLabels:
+                      homelab/bootstrap: "true"
+                      homelab/stage: all
                       homelab/group-glance: "true"
               - matrix:
                   generators:
@@ -505,8 +521,8 @@ argocd-apps:
               targetRevision: *revision
               ref: values
             # ops/releases on Forgejo for the apps in the list (the templatePatch's too), this repository for the rest
-            - repoURL: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test") }}http://forgejo-http.forgejo:3000/ops/releases{{ else }}{{ .metadata.annotations.repository }}{{ end }}'
-              targetRevision: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test") }}main{{ else }}{{ .metadata.annotations.revision }}{{ end }}'
+            - repoURL: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test" "football-club") }}http://forgejo-http.forgejo:3000/ops/releases{{ else }}{{ .metadata.annotations.repository }}{{ end }}'
+              targetRevision: '{{ if has (.path.filename | trimSuffix ".yaml") (list "blog" "delivery-test" "football-club") }}main{{ else }}{{ .metadata.annotations.revision }}{{ end }}'
               ref: releases
             - *egress
             - *secretStore

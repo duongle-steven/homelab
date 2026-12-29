@@ -54,6 +54,22 @@ apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
   annotations:
+    argocd/app-name: football-club
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=football-club
+    backstage.io/kubernetes-namespace: football-club
+  description: An amateur team's matches, ratings and rankings
+  name: football-club
+  title: Football club
+spec:
+  lifecycle: production
+  owner: group:default/homelab-admins
+  system: homelab-apps
+  type: service
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  annotations:
     argocd/app-name: glance
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=glance
     backstage.io/kubernetes-namespace: glance

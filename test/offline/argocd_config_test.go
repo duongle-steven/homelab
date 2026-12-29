@@ -45,7 +45,7 @@ func TestArgoCDReadsReleases(t *testing.T) {
 func TestDeliveredAppsProject(t *testing.T) {
 	project := `select(.kind == "AppProject" and .metadata.name == "delivered")`
 	dests := strings.Fields(renderVelero(t, "system/argocd-config", "", project+` | .spec.destinations[] | .namespace`))
-	assert.ElementsMatch(t, []string{"blog", "delivery-test"}, dests)
+	assert.ElementsMatch(t, []string{"blog", "delivery-test", "football-club"}, dests)
 	assert.Equal(t, `[{"group":"","kind":"Namespace"}]`, renderVelero(t, "system/argocd-config", "", project+` | .spec.clusterResourceWhitelist | @json`))
 	for _, env := range []string{"", "dev"} {
 		patch := renderVelero(t, "system/argocd", env, `select(.kind == "ApplicationSet" and .metadata.name == "apps") | .spec.templatePatch`)
