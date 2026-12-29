@@ -8,7 +8,7 @@ require (
 	github.com/chromedp/chromedp v0.25.0
 	github.com/descope/virtualwebauthn v1.0.5
 	github.com/go-task/slim-sprig/v3 v3.0.0
-	github.com/onsi/ginkgo/v2 v2.40.5
+	github.com/onsi/ginkgo/v2 v2.41.0
 	github.com/onsi/gomega v1.47.6
 	github.com/prometheus/alertmanager v0.35.1
 	github.com/stretchr/testify v1.12.1
