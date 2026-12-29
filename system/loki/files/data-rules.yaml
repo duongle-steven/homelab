@@ -1,0 +1,15 @@
+# A database that finds its own data damaged says so in its log and nowhere else, and often keeps running: Matrix
+# repeated it 49 000 times in seven hours and nothing rang (2026-12-28; ceph/ceph-csi#6839 damaged its volume and
+# Kanidm's). The messages are SQLite's, RocksDB's and PostgreSQL's own. Loki is left out: it logs the queries it runs,
+# this one too; so is Grafana, which logs its users'
+groups:
+  - name: data
+    rules:
+      - alert: DatabaseCorrupted
+        expr: |
+          sum by (k8s_namespace_name, k8s_pod_name) (count_over_time({k8s_namespace_name=~".+", k8s_namespace_name!~"loki|grafana"} |~ `database disk image is malformed|file is not a database|Corruption: (block checksum mismatch|bad block|corrupted|truncated|Bad table magic number)|invalid page in block \d+ of relation|page verification failed, calculated checksum|could not read block \d+ in file` [10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The database of {{ $labels.k8s_namespace_name }}/{{ $labels.k8s_pod_name }} reads damaged data'
+          description: 'Take a VolumeSnapshot of its volume before anything else, do not restart the app, and read "A damaged database" in docs/how-to/operate/backup-and-restore.md. Explore (Loki): {k8s_namespace_name="{{ $labels.k8s_namespace_name }}"} |~ "(?i)corrupt|malformed|invalid page"'

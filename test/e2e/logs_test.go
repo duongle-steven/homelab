@@ -253,3 +253,24 @@ spec:
 		Expect(markerEntries(ctx, "outage", marker)).To(HaveLen(1), "the line arrived more than once")
 	}, SpecTimeout(30*time.Minute))
 })
+
+// A database that says its data is damaged alerts (system/loki/files/data-rules.yaml)
+var _ = Describe("LogsDatabaseCorrupted", Label("sandbox", "logs"), func() {
+	It("alerts on a database's own corruption message", func(ctx SpecContext) {
+		const pod = "logs-corrupted"
+		logPod(ctx, pod)
+		Eventually(ctx, func() bool {
+			printTo(ctx, pod, "'Error: database disk image is malformed'")
+			alerts, err := rulerAlerts(ctx)
+			if err != nil {
+				return false
+			}
+			for _, a := range alerts {
+				if a["alertname"] == "DatabaseCorrupted" && a["k8s_namespace_name"] == logsNamespace && a["k8s_pod_name"] == pod {
+					return true
+				}
+			}
+			return false
+		}).WithTimeout(10*time.Minute).WithPolling(20*time.Second).Should(BeTrue(), "DatabaseCorrupted did not fire")
+	}, SpecTimeout(20*time.Minute))
+})

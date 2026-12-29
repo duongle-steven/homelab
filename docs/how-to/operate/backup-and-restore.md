@@ -111,6 +111,20 @@ primary's, and wait until it streams before the next one; CloudNativePG copies t
 kubectl -n forgejo delete pvc/<replica> pod/<replica>
 ```
 
+## A damaged database (`DatabaseCorrupted`)
+
+An app's log says its database reads damaged data (SQLite's, RocksDB's or PostgreSQL's own message). The app may keep
+running until its next restart, and the hourly snapshots now copy the damage: the good ones go after 48 hours.
+
+1. Take a `VolumeSnapshot` of the volume as it is (class `ceph-block`; the hourly prune leaves it alone), and do not
+   restart the app: its memory may still hold what the disk lost.
+2. Find out whether the volume or only its reading is wrong: restore that snapshot into a new claim, mount it in a pod
+   on another node and check it there (SQLite: `pragma integrity_check`; RocksDB: `sst_dump --command=verify`). If it is
+   sound, move the app to another node (`kubectl cordon` its node, delete the pod, `kubectl uncordon`): the volume is
+   mapped anew.
+3. If the volume is damaged, check older hourly snapshots the same way until one is sound, then
+   `lab backup restore <app> --at <its time>`. An off-site copy made after the damage holds it too.
+
 ## Restore the whole cluster (new hardware, every node lost)
 
 1. Keep the state passphrase (1Password's `state-passphrase`). Without it, OpenTofu's state on R2 cannot be read, and
