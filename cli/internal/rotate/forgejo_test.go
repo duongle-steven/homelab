@@ -20,7 +20,7 @@ type fakeForgejo struct {
 }
 
 func (f *fakeForgejo) NewTokenName(user string, at time.Time) (string, error) {
-	base := map[string]string{"deploy": "lab", "argocd": "argocd", "ci-bot": "pipeline"}[user]
+	base := map[string]string{"deploy": "lab", "argocd": "argocd", "ci-bot": "pipeline", "renovate": "renovate"}[user]
 	return fmt.Sprintf("%s-%d", base, at.Unix()), nil
 }
 
@@ -39,7 +39,7 @@ func (f *fakeForgejo) RotateToken(ctx context.Context, user, newName string) ([]
 		f.creates++
 		f.tokens[user][newName] = fmt.Sprintf("token-%s-%d", user, f.creates)
 	}
-	path := map[string]string{"deploy": "forgejo/deploy", "argocd": "argocd/forgejo", "ci-bot": "ci/forgejo-token"}[user]
+	path := map[string]string{"deploy": "forgejo/deploy", "argocd": "argocd/forgejo", "ci-bot": "ci/forgejo-token", "renovate": "renovate/forgejo-token"}[user]
 	return old, f.kv.Write(ctx, path, map[string]string{"username": user, "token": f.tokens[user][newName], "name": newName})
 }
 
@@ -66,9 +66,10 @@ func (f *fakeForgejo) TokenValid(_ context.Context, user, token string) (bool, e
 
 func newFakeForgejo(log *[]string, kv *fakeKV) *fakeForgejo {
 	return &fakeForgejo{log: log, kv: kv, tokens: map[string]map[string]string{
-		"deploy": {"lab": "token-deploy-old"},
-		"argocd": {"argocd": "token-argocd-old"},
-		"ci-bot": {"pipeline": "token-ci-bot-old"},
+		"deploy":   {"lab": "token-deploy-old"},
+		"argocd":   {"argocd": "token-argocd-old"},
+		"ci-bot":   {"pipeline": "token-ci-bot-old"},
+		"renovate": {"renovate": "token-renovate-old"},
 	}}
 }
 

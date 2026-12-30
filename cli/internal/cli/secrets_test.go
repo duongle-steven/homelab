@@ -185,6 +185,7 @@ func TestSecretsListDueWorkstation(t *testing.T) {
 		"forgejo.argocd-token":    {Phase: rotate.PhaseDone, At: recent, By: "steven"},
 		"forgejo.backstage-token": {Phase: rotate.PhaseDone, At: recent, By: "steven"},
 		"forgejo.kargo-token":     {Phase: rotate.PhaseDone, At: recent, By: "steven"},
+		"forgejo.renovate-token":  {Phase: rotate.PhaseDone, At: recent, By: "steven"},
 		"ntfy.alerts-token":       {Phase: rotate.PhaseDone, At: time.Now().Add(-200 * 24 * time.Hour), By: "rotation-job"},
 	})
 	out, err := runLab(t, "", false, "secrets", "list", "--due", "--workstation")

@@ -15,13 +15,13 @@ import (
 )
 
 // Renovate runs on GitHub Actions (docs/superpowers/specs/2026-12-18-renovate-actions-design.md): the cluster only
-// watches its workflow every four hours with lab's image, holds no credential (GitHub's public API) and renders no
-// Renovate
+// watches its workflow every four hours with lab's image and no credential (GitHub's public API); the chart's Renovate is
+// for our own apps (TestRenovateAppsRender)
 func TestRenovateWatchRender(t *testing.T) {
 	for _, env := range []string{"", "dev"} {
 		t.Run("env="+env, func(t *testing.T) {
 			all := render.Yq(t, "platform/renovate", env, `[.kind] | join(",")`)
-			assert.ElementsMatch(t, []string{"CronJob", "PrometheusRule"}, strings.Fields(strings.ReplaceAll(all, "\n", " ")))
+			assert.ElementsMatch(t, []string{"ServiceAccount", "ExternalSecret", "ConfigMap", "CronJob", "CronJob", "PrometheusRule"}, strings.Fields(strings.ReplaceAll(all, "\n", " ")))
 			cron := func(expr string) string {
 				return render.Yq(t, "platform/renovate", env, `select(.kind == "CronJob" and .metadata.name == "renovate-watch") | `+expr)
 			}
@@ -37,10 +37,10 @@ func TestRenovateWatchRender(t *testing.T) {
 			assert.Equal(t, rotation, cron(".spec.jobTemplate.spec.template.spec.containers[0].image"), "lab's image, as the rotation runs it")
 		})
 	}
-	dev := render.Yq(t, "platform/renovate", "dev", `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[0].image`)
+	dev := render.Yq(t, "platform/renovate", "dev", `select(.kind == "CronJob" and .metadata.name == "renovate-watch") | .spec.jobTemplate.spec.template.spec.containers[0].image`)
 	assert.Equal(t, "homelab-lab:dev", dev)
 	// The repository follows the seed (a fork watches its own)
-	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate prod --set-string global.seedRepository=https://github.com/other/homelab.git | yq 'select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[0].args | join(" ")'`)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate prod --set-string global.seedRepository=https://github.com/other/homelab.git | yq 'select(.metadata.name == "renovate-watch") | .spec.jobTemplate.spec.template.spec.containers[0].args | join(" ")'`)
 	cmd.Dir = repo.Root()
 	fork, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(fork))
@@ -48,7 +48,7 @@ func TestRenovateWatchRender(t *testing.T) {
 }
 
 // RenovateStale: no watch succeeded for 9 hours (two runs missed), or none ever 9 hours after the CronJob's creation;
-// evaluated by promtool (fixtures/renovate-rule-tests.yaml), annotations aside
+// RenovateAppsStale the same at 8 days; evaluated by promtool (fixtures/renovate-rule-tests.yaml), annotations aside
 func TestRenovateStaleRule(t *testing.T) {
 	dir := t.TempDir()
 	spec := render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations)`)
@@ -59,8 +59,11 @@ func TestRenovateStaleRule(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
 	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
 	require.NoError(t, err, "promtool test rules:\n%s", out)
-	assert.Equal(t, "warning", render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "RenovateStale") | .labels.severity`))
-	assert.Contains(t, render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "RenovateStale") | .annotations.description`), "docs/how-to/operate/renovate.md")
+	for _, alert := range []string{"RenovateStale", "RenovateAppsStale"} {
+		rule := `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "` + alert + `") | `
+		assert.Equal(t, "warning", render.Yq(t, "platform/renovate", "", rule+`.labels.severity`), alert)
+		assert.Contains(t, render.Yq(t, "platform/renovate", "", rule+`.annotations.description`), "docs/how-to/operate/renovate.md", alert)
+	}
 }
 
 // The watch runs in the sandbox with group renovate (its spec RenovateWatch)

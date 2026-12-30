@@ -3,6 +3,7 @@ package forgejo
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,7 +21,7 @@ func TokenValid(ctx context.Context, ep Endpoint, user, token string) (bool, err
 }
 
 func findAccount(user string) (account, error) {
-	for _, a := range append(append(accounts, ciBot), releaseAccounts[0]) {
+	for _, a := range slices.Concat(accounts, []account{ciBot, renovate, releaseAccounts[0]}) {
 		if a.name == user {
 			return a, nil
 		}
@@ -45,7 +46,7 @@ func asUser(ctx context.Context, ep Endpoint, adminPassword string, a account) (
 	return newClient(ctx, ep, sdk.SetBasicAuth(a.name, password))
 }
 
-// RotateToken gives user (deploy, argocd or ci-bot) a new token named newName beside its existing ones and keeps it in
+// RotateToken gives user (deploy, argocd, ci-bot or renovate) a new token named newName beside its existing ones and keeps it in
 // OpenBao (with its name), returning the names of the tokens it replaces: they keep working until DeleteToken, so the
 // readers move first. Run again with the same newName it makes nothing new once OpenBao holds a working token of that
 // name; a token of that name OpenBao never kept (an interruption in between) is replaced, since Forgejo shows a token

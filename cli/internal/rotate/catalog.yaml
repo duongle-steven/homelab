@@ -181,6 +181,18 @@
     - {namespace: ci, externalSecrets: [forgejo]}
   settings: {account: ci-bot}
 
+- name: forgejo.renovate-token
+  # Its method needs Forgejo's admin password, which reaches ops/homelab and so the cluster: never the CronJob's
+  workstation: true
+  kind: forgejo-token
+  class: 0
+  reason: a new Forgejo access token is created, then the old one deleted; the weekly run reads the Secret at its start
+  period: 2160h
+  paths: [renovate/forgejo-token]
+  readers:
+    - {namespace: renovate, externalSecrets: [forgejo]}
+  settings: {account: renovate}
+
 - name: ci.webhook
   kind: manual
   class: 1

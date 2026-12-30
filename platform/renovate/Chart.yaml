@@ -4,5 +4,5 @@ version: 0.0.0
 # Its description (lab catalog generate: Backstage's catalog and Glance's bookmarks)
 annotations:
   homelab/name: "Renovate"
-  homelab/description: "Watches Renovate's GitHub Actions workflow"
+  homelab/description: "Bumps our own apps' dependencies, and watches Renovate's GitHub Actions workflow"
   homelab/docs: how-to/operate/renovate

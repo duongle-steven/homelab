@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,6 +20,7 @@ type fakeUser struct {
 	sourceID   int64
 	password   string
 	restricted bool
+	fullName   string
 	tokens     map[int64]fakeToken
 }
 
@@ -28,6 +31,7 @@ type fakeTeam struct {
 	includesAllRepositories bool
 	units                   map[string]string
 	members                 []string
+	repos                   []string
 }
 
 // fakeHook is an org's webhook; Forgejo stores its authorization header but never shows it
@@ -65,10 +69,13 @@ type fakeForgejo struct {
 	// releases is ops/releases (Kargo's versions): its own collaborators and protection
 	releases fakeRepo
 	orgTeams map[int64]*fakeTeam
-	apps     map[int64]*fakeApp
-	hooks    map[int64]*fakeHook
-	writes   int
-	nextID   int64
+	// ciRepos are org ci's repositories; changes lists what was written to them and to teams' repositories, in order
+	ciRepos map[string]*fakeCIRepo
+	changes []string
+	apps    map[int64]*fakeApp
+	hooks   map[int64]*fakeHook
+	writes  int
+	nextID  int64
 }
 
 type fakeRepo struct {
@@ -79,8 +86,41 @@ type fakeRepo struct {
 	protection    map[string]any
 }
 
+type fakeCIRepo struct {
+	branch     string
+	empty      bool
+	files      []string
+	protection map[string]any
+	archived   bool
+	// refuses answers 500 to a new protection, raced is one another sync makes first (403), deleted is gone once listed
+	refuses, deleted bool
+	raced            map[string]any
+}
+
+// accessible keeps the teams of a protection's lists that reach org ci's repository name, as Forgejo does without a word
+func (f *fakeForgejo) accessible(name string, body map[string]any) {
+	for _, key := range []string{"push_whitelist_teams", "merge_whitelist_teams"} {
+		asked, ok := body[key].([]any)
+		if !ok {
+			continue
+		}
+		body[key] = slices.DeleteFunc(asked, func(team any) bool {
+			for _, t := range f.orgTeams {
+				if t.org == CIOrg && t.name == team && (t.includesAllRepositories || slices.Contains(t.repos, name)) {
+					return false
+				}
+			}
+			return team != "Owners"
+		})
+	}
+}
+
+func (r *fakeCIRepo) json(name string) map[string]any {
+	return map[string]any{"id": crc32.ChecksumIEEE([]byte(name)), "name": name, "default_branch": r.branch, "empty": r.empty, "archived": r.archived}
+}
+
 func newFakeForgejo(t *testing.T) (*fakeForgejo, Endpoint) {
-	f := &fakeForgejo{admin: "admin-password", orgs: map[string]string{}, orgTeams: map[int64]*fakeTeam{}, apps: map[int64]*fakeApp{}, hooks: map[int64]*fakeHook{}, users: map[string]*fakeUser{}, collaborators: map[string]string{}, teams: map[string]string{},
+	f := &fakeForgejo{admin: "admin-password", orgs: map[string]string{}, ciRepos: map[string]*fakeCIRepo{}, orgTeams: map[int64]*fakeTeam{}, apps: map[int64]*fakeApp{}, hooks: map[int64]*fakeHook{}, users: map[string]*fakeUser{}, collaborators: map[string]string{}, teams: map[string]string{},
 		releases: fakeRepo{collaborators: map[string]string{}}}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
@@ -264,6 +304,66 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Sscan(parts[len(parts)-1], &id)
 		delete(f.apps, id)
 		reply(http.StatusNoContent, nil)
+	case path == "/user" && r.Method == http.MethodGet:
+		reply(http.StatusOK, map[string]any{"login": who})
+	case path == "/orgs/ci/repos" && r.Method == http.MethodGet && admin:
+		list := []map[string]any{}
+		for _, name := range slices.Sorted(maps.Keys(f.ciRepos)) {
+			list = append(list, f.ciRepos[name].json(name))
+		}
+		reply(http.StatusOK, page(r, list))
+	case len(parts) >= 3 && parts[0] == "teams" && parts[2] == "repos" && admin:
+		var id int64
+		_, _ = fmt.Sscan(parts[1], &id)
+		team := f.orgTeams[id]
+		if team == nil {
+			reply(http.StatusNotFound, nil)
+			return
+		}
+		if r.Method == http.MethodGet {
+			list := []map[string]any{}
+			for _, name := range team.repos {
+				list = append(list, f.ciRepos[name].json(name))
+			}
+			reply(http.StatusOK, page(r, list))
+			return
+		}
+		f.changes = append(f.changes, r.Method+" "+team.name+" "+parts[4])
+		team.repos = slices.DeleteFunc(team.repos, func(n string) bool { return n == parts[4] })
+		if r.Method == http.MethodPut {
+			team.repos = append(team.repos, parts[4])
+		}
+		reply(http.StatusNoContent, nil)
+	case len(parts) == 3 && parts[0] == "repos" && parts[1] == "ci" && r.Method == http.MethodGet && f.ciRepos[parts[2]] != nil && !f.ciRepos[parts[2]].deleted && admin:
+		reply(http.StatusOK, f.ciRepos[parts[2]].json(parts[2]))
+	case len(parts) >= 4 && parts[0] == "repos" && parts[1] == "ci" && f.ciRepos[parts[2]] != nil && admin:
+		repo := f.ciRepos[parts[2]]
+		switch {
+		case parts[3] == "contents" && r.Method == http.MethodGet && slices.Contains(repo.files, parts[4]) && r.URL.Query().Get("ref") == repo.branch:
+			reply(http.StatusOK, map[string]any{"name": parts[4]})
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost && repo.raced != nil:
+			repo.protection, repo.raced = repo.raced, nil
+			reply(http.StatusForbidden, nil)
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost && !repo.refuses:
+			f.accessible(parts[2], body)
+			f.changes = append(f.changes, "protect "+parts[2])
+			repo.protection = body
+			reply(http.StatusCreated, body)
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost:
+			reply(http.StatusInternalServerError, nil)
+		case parts[3] == "branch_protections" && repo.protection != nil && repo.protection["rule_name"] == parts[4]:
+			if r.Method == http.MethodPatch {
+				f.accessible(parts[2], body)
+				for k, v := range body {
+					if v != nil {
+						repo.protection[k] = v
+					}
+				}
+			}
+			reply(http.StatusOK, repo.protection)
+		default:
+			reply(http.StatusNotFound, nil)
+		}
 	case path == "/repos/search" && r.Method == http.MethodGet:
 		reply(http.StatusOK, map[string]any{"ok": true, "data": []any{}})
 	case path == "/user/applications/oauth2" && r.Method == http.MethodGet && admin:
@@ -334,6 +434,7 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name := body["username"].(string)
 		login, _ := body["login_name"].(string)
 		f.users[name] = &fakeUser{loginName: login, password: body["password"].(string), tokens: map[int64]fakeToken{}}
+		f.users[name].fullName, _ = body["full_name"].(string)
 		reply(http.StatusCreated, map[string]any{"login": name})
 	case len(parts) == 3 && parts[0] == "admin" && parts[1] == "users" && r.Method == http.MethodPatch && admin:
 		u := f.users[parts[2]]

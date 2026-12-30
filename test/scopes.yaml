@@ -215,10 +215,12 @@ deployGroups:
     components: [system/blocky]
     needs: [metrics]
     labels: [dns]
-  # lab renovate watch, which reads GitHub's public API (docs/how-to/operate/renovate.md)
+  # lab renovate watch, which reads GitHub's public API, and Renovate for our own apps: a run on a repository of org ci,
+  # whose pull request the golden path builds (docs/how-to/operate/renovate.md)
   renovate:
-    memory: 10Mi
+    memory: 600Mi
     components: [platform/renovate]
+    needs: [ci]
     labels: [renovate]
   # Falco's and the public scan's alerts are Loki's ruler's
   security:
@@ -407,7 +409,7 @@ groups:
     tests: dns
   - paths: [system/kiali/**]
     tests: kiali
-  - paths: [platform/renovate/**, test/e2e/renovate_test.go, cli/internal/cli/renovate*.go, cli/internal/guard/github.go]
+  - paths: [platform/renovate/**, test/e2e/renovate_test.go, test/e2e/renovate_apps_test.go, cli/internal/cli/renovate*.go, cli/internal/guard/github.go]
     tests: renovate
   # verify-ci-images judges what the app road releases (AppDelivery)
   - paths: [system/kyverno/templates/ci-image-policy.yaml]
@@ -446,7 +448,7 @@ groups:
     tests: forgejo || ci || backup-restore
   # lab infra forgejo sync and push (ForgejoDeploy), lab secrets reconcile; go.mod pins their SDKs
   - paths: [cli/internal/forgejo/**, cli/internal/secrets/**, cli/internal/cli/infra_forgejo*.go, cli/go.mod, cli/go.sum]
-    tests: forgejo || ci || secrets-reconcile
+    tests: forgejo || ci || secrets-reconcile || renovate
   - paths: [platform/zot/**]
     tests: zot || ci
   # Step 10f: the golden path, its events, its controller and its UI's sign-in

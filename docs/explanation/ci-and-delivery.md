@@ -47,6 +47,9 @@ flowchart LR
   key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
   (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
   one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
+- Renovate runs in the cluster every week for the repositories that ask for it, and its pull requests are built like
+  anyone's; a person merges them
+  ([why, and what its account cannot do](../reference/decisions/renovate-for-apps.md)).
 - The commit status `ci/pipeline` goes `pending`, then `success`, `failure` or `error`, linking the run's page.
 - Workflows stay a week; pods of steps that passed go at once, failed ones stay with their Workflow. Logs also reach
   Loki, like every pod's.
@@ -104,10 +107,11 @@ Why: [Backstage as the portal](../reference/decisions/backstage-portal.md).
 
 Renovate runs from a GitHub Actions workflow up to three times a night (set for 23:17, 02:17 and 05:17; GitHub often starts
 them hours late), by hand, and when a box in its
-Dependency Dashboard is ticked, as our own GitHub App, and opens pull requests into `master`; the cluster only watches
-that it runs (`RenovateStale`).
+Dependency Dashboard is ticked, as our own GitHub App, and opens pull requests into `master`; for this repository
+the cluster only watches that it runs (`RenovateStale`).
 Minors and patches come grouped by area; majors, the sandbox's k3s and the nodes' packages each get their
 own, so a bump that breaks holds nothing else back. Each pull request runs a sandbox, so only a few are open at once,
 the nodes' packages first. A new Kubernetes minor waits for a person, who checks the components support it first.
-Our own images are not Renovate's: Kargo moves them.
+Our own images are not Renovate's: Kargo moves them. What our own apps are built from is a second Renovate's, in the
+cluster every Sunday ([why](../reference/decisions/renovate-for-apps.md)).
 Why: [Renovate on GitHub Actions, through a GitHub App](../reference/decisions/renovate-on-github-actions.md).

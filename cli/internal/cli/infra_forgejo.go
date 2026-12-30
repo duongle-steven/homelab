@@ -64,7 +64,7 @@ func newInfraForgejoCmd() *cobra.Command {
 	}
 	sync := &cobra.Command{
 		Use:   "sync",
-		Short: "Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the tokens in OpenBao",
+		Short: "Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the protection of the apps that ask for Renovate and its access to them, the tokens in OpenBao",
 		Long:  "Idempotent: what is right is kept, what is wrong is fixed, what is missing is created. On a first install it waits up to 30 minutes for OpenBao, Forgejo and its admin Secret, then up to 10 more for Argo CD's repository Secret. No secret is printed.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

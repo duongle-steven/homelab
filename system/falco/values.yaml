@@ -69,6 +69,15 @@ accepted:
     reason: >-
       NixOS's activation (switch-to-configuration, then update-users-groups.pl) reads /etc/shadow when a node takes a
       new configuration (lab cluster upgrade)
+  - rule: Drop and execute new binary in container
+    name: renovate-containerbase-tools
+    fields: [k8s.ns.name, container.image.repository, proc.exepath]
+    comps: ["=", "=", startswith]
+    values: [[renovate, ghcr.io/renovatebot/renovate, /opt/containerbase/tools/]]
+    reason: >-
+      Renovate's binarySource install (platform/renovate's CronJob renovate-apps): containerbase installs the package
+      managers a repository's lock files need (cargo, nix) under /opt/containerbase/tools at each run. Only Renovate's own
+      image in its namespace and only that path: any other new binary there still alerts
 acceptedWorkstation: []
 
 # Off on the testbed: their kinds come from Kyverno and the monitoring operator, which it does not run

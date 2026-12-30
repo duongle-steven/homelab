@@ -248,7 +248,7 @@ metadata:
     backstage.io/kubernetes-namespace: renovate
     backstage.io/techdocs-entity: domain:default/homelab
     backstage.io/techdocs-entity-path: /how-to/operate/renovate/
-  description: Watches Renovate's GitHub Actions workflow
+  description: Bumps our own apps' dependencies, and watches Renovate's GitHub Actions workflow
   name: renovate
   title: Renovate
 spec:

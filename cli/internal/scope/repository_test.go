@@ -47,8 +47,8 @@ func TestRepositoryMap(t *testing.T) {
 		{"platform/openbao/values.yaml", "(backup-restore || ci || forgejo || gateway || identity || logs || monitoring || ntfy || secrets || smoke || sso) && !alone", []string{"backup-restore"}},
 		{"platform/kanidm/values.yaml", "((forgejo && deploy) || (gateway && zot) || ci || identity || smoke || sso) && !alone", nil},
 		// lab's Forgejo deploy runs against the sandbox; its offline parts are skipped
-		{"cli/internal/forgejo/sync.go", "(ci || forgejo || secrets-reconcile || smoke) && !alone", nil},
-		{"cli/go.mod", "(ci || forgejo || secrets-reconcile || smoke) && !alone", nil},
+		{"cli/internal/forgejo/sync.go", "(ci || forgejo || renovate || secrets-reconcile || smoke) && !alone", nil},
+		{"cli/go.mod", "(ci || forgejo || renovate || secrets-reconcile || smoke) && !alone", nil},
 		{"cli/internal/guard/verify.go", "", nil},
 		{"platform/forgejo/values.yaml", "(backup-restore || ci || forgejo || smoke) && !alone", []string{"backup-restore"}},
 		{"platform/ci/values.yaml", "(ci || smoke) && !alone", nil},

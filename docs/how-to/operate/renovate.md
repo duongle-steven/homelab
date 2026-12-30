@@ -1,6 +1,10 @@
 # Renovate
 
-Renovate runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
+Two Renovates, one version: this repository's runs from GitHub Actions, and [our own apps'](#our-own-apps), in
+Forgejo's org `ci`, runs in the cluster every Sunday night. One run works on one platform, so they stay two
+([why](../../reference/decisions/renovate-for-apps.md)).
+
+This repository's runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
 GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox. A run starts:
 
 - at 23:17, 02:17 and 05:17 in the homelab's time zone (the cron is UTC, `17 16,19,22 * * *`), at the
@@ -23,6 +27,51 @@ run by hand).
 `RenovateStale` fires after 9 hours without a successful watch: the Job's log says why (the workflow disabled: GitHub
 does it to a fork's scheduled workflows without a word, re-enable it in the Actions tab; or no success for a day: read
 its runs).
+
+## Our own apps
+
+CronJob `renovate-apps` (`platform/renovate`) runs on Sundays at 22:00 as Forgejo's local user `renovate`, on every
+repository of org `ci` given to its team `updates`. It opens pull requests; the golden path builds them and reports
+`ci/pipeline`; a person merges, and the change goes down [the app road](app-delivery.md) like any other.
+
+To bring an app:
+
+1. Put a `renovate.json5` with its rules on the default branch. The least that is useful:
+
+    ```json5
+    {
+      extends: ['config:recommended'],
+      // a compromised release is usually pulled within days
+      minimumReleaseAge: '7 days',
+      packageRules: [
+        { matchUpdateTypes: ['minor', 'patch', 'digest'], groupName: 'minors and patches' },
+        { matchUpdateTypes: ['major'], dependencyDashboardApproval: true },
+        // Docker Hub says when an image was released, most other registries do not: those would wait forever
+        { matchDatasources: ['docker'], minimumReleaseAgeBehaviour: 'timestamp-optional' },
+      ],
+    }
+    ```
+
+2. Run `lab infra forgejo sync` (every `just infra deploy production` does too). It protects the default branch first
+   (only team `Owners` pushes to it or merges into it, and team `developers` where it has the repository; a merge only
+   once `ci/pipeline` passed), then gives the repository to `updates`, so Renovate's token cannot write the default
+   branch. An editor who should push or merge there needs the repository in team `developers` first (Forgejo → org
+   `ci` → Teams), then `sync` again: being its collaborator is no longer enough. Removing the file takes the repository
+   back at the next `sync`; its protection stays. A repository's admin can remove the protection, and the next `sync`
+   restores it; a repository `sync` cannot protect is taken back and fails the command.
+3. Run it now instead of waiting for Sunday:
+
+    ```sh
+    kubectl -n renovate create job --from=cronjob/renovate-apps renovate-apps-now
+    kubectl -n renovate logs -f job/renovate-apps-now
+    ```
+
+A ticked box in an app's Dependency Dashboard (an issue in its repository) is read at the next run. The token is
+`secret/renovate/forgejo-token`, rotated as `forgejo.renovate-token`. No GitHub token is configured: a changelog that
+only GitHub holds may be missing from a pull request.
+
+One repository's error (a registry that refuses, a `renovate.json5` that is not valid) fails the run, after the others
+were done. `RenovateAppsStale` fires when no run succeeded for 8 days: the last Job's log says why.
 
 ## Create the App (once)
 
@@ -138,15 +187,17 @@ Minors, patches and digests come grouped by area, one pull request each, so a fa
 | `opentofu` | providers and modules; run `scripts/lock-providers` on its branch and commit it: Renovate leaves each unit's `.terraform.lock.hcl` at the old version |
 | `kyverno` | its policies judge every workload, so its bump carries the workloads' fixes |
 | `charts` | the rest of `system/` and `platform/` |
+| `renovate` | Renovate itself, the workflow's and [our own apps'](#our-own-apps); Mondays only, it releases almost daily |
 | `all-minor-patch` | apps, workflows, the rest |
 
 The sandbox's k3s and the nodes' lock each get a pull request of their own. So does each major, the safe default for a
-data migration or a rewrite (`TestRenovateGroupsMajors`), except three groups one proof covers:
+data migration or a rewrite (`TestRenovateGroupsMajors`), except four groups one proof covers:
 
 - `ci-majors`: GitHub Actions' actions and runners;
 - `backstage-tooling-majors`: Backstage's build and test tools, but not `typescript`;
 - `backstage-runtime-majors`: what Backstage pins (its packages, React, MUI, React Router, the tests' jsdom and Node),
-  ticked once a Backstage release supports them.
+  ticked once a Backstage release supports them;
+- `renovate-major`: Renovate itself, in both places.
 
 A major opens only once its box is ticked in the Dependency Dashboard, past the limit below, because it needs work by
 hand. It is labelled `major` but not `sandbox`: its basic checks list what breaks. Read its changelog, fix it, run
@@ -183,5 +234,5 @@ with `USERNAME:<token>` answers 200 (print the status code only: the answer hold
 
 ## Add a repository
 
-Renovate's workflow runs on its own repository only (`RENOVATE_REPOSITORIES` is the workflow's repository). Another
-repository gets its own copy of the workflow, the App installed on it and a `renovate.json5`.
+One of our own apps in Forgejo's org `ci` joins as [above](#our-own-apps). On GitHub, Renovate's workflow runs on its own
+repository only (`RENOVATE_REPOSITORIES` is the workflow's repository). Another repository there gets its own copy of the workflow, the App installed on it and a `renovate.json5`.

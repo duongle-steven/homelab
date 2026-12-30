@@ -165,9 +165,9 @@ func TestSyncCreatesCIOrg(t *testing.T) {
 	if len(teams) != 1 || !reflect.DeepEqual(teams[0], want) {
 		t.Fatalf("teams = %+v, want only %+v", teams, want)
 	}
-	// developers, the bot's pipeline (TestSyncCreatesCIBot) and Backstage's templates (TestSyncCreatesBackstageUser),
-	// nothing else
-	if !reflect.DeepEqual(names, map[string]bool{CITeam: true, CIBotTeam: true, BackstageTeam: true}) {
+	// developers, the bot's pipeline (TestSyncCreatesCIBot), Backstage's templates (TestSyncCreatesBackstageUser) and
+	// Renovate's updates (TestSyncCreatesRenovate), nothing else
+	if !reflect.DeepEqual(names, map[string]bool{CITeam: true, CIBotTeam: true, BackstageTeam: true, RenovateTeam: true}) {
 		t.Fatalf("org ci's teams: %v", names)
 	}
 	before := f.writes
