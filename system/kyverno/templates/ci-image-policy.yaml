@@ -15,8 +15,7 @@ spec:
   # Fail-open while it only audits: a slow Sigstore, GitHub or zot never holds a pod
   failurePolicy: Ignore
   webhookConfiguration:
-    # A signature and two attestations from zot: the images of signed-image-policies.yaml took 6 to 12 s on production
-    timeoutSeconds: 30
+    timeoutSeconds: 10
   matchConditions:
     # Pods only, as every ValidatingPolicy here (values.yaml, kyverno-policies.vpolExclude): autogen also sent their
     # controllers, so a slow Sigstore or zot held Argo CD's syncs
