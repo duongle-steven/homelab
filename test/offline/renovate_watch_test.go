@@ -15,13 +15,13 @@ import (
 )
 
 // Renovate runs on GitHub Actions (docs/superpowers/specs/2026-12-18-renovate-actions-design.md): the cluster only
-// watches its workflow every four hours with lab's image, holds no credential (GitHub's public API) and renders no
-// Renovate
+// watches its workflow every four hours with lab's image and no credential (GitHub's public API); the chart's Renovate is
+// for our own apps (TestRenovateAppsRender)
 func TestRenovateWatchRender(t *testing.T) {
 	for _, env := range []string{"", "dev"} {
 		t.Run("env="+env, func(t *testing.T) {
 			all := render.Yq(t, "platform/renovate", env, `[.kind] | join(",")`)
-			assert.ElementsMatch(t, []string{"CronJob", "PrometheusRule"}, strings.Fields(strings.ReplaceAll(all, "\n", " ")))
+			assert.ElementsMatch(t, []string{"ServiceAccount", "ExternalSecret", "ConfigMap", "CronJob", "CronJob", "PrometheusRule"}, strings.Fields(strings.ReplaceAll(all, "\n", " ")))
 			cron := func(expr string) string {
 				return render.Yq(t, "platform/renovate", env, `select(.kind == "CronJob" and .metadata.name == "renovate-watch") | `+expr)
 			}
@@ -37,10 +37,10 @@ func TestRenovateWatchRender(t *testing.T) {
 			assert.Equal(t, rotation, cron(".spec.jobTemplate.spec.template.spec.containers[0].image"), "lab's image, as the rotation runs it")
 		})
 	}
-	dev := render.Yq(t, "platform/renovate", "dev", `select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[0].image`)
+	dev := render.Yq(t, "platform/renovate", "dev", `select(.kind == "CronJob" and .metadata.name == "renovate-watch") | .spec.jobTemplate.spec.template.spec.containers[0].image`)
 	assert.Equal(t, "homelab-lab:dev", dev)
 	// The repository follows the seed (a fork watches its own)
-	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate prod --set-string global.seedRepository=https://github.com/other/homelab.git | yq 'select(.kind == "CronJob") | .spec.jobTemplate.spec.template.spec.containers[0].args | join(" ")'`)
+	cmd := exec.Command("bash", "-o", "pipefail", "-c", `scripts/render-chart platform/renovate prod --set-string global.seedRepository=https://github.com/other/homelab.git | yq 'select(.metadata.name == "renovate-watch") | .spec.jobTemplate.spec.template.spec.containers[0].args | join(" ")'`)
 	cmd.Dir = repo.Root()
 	fork, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(fork))

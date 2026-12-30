@@ -109,7 +109,8 @@ replaces one it does not (for example after Forgejo's data was lost), then refre
 
 It keeps `kargo`'s token in `secret/kargo/forgejo-token` (Kargo's writes to `ops/releases`) and `backstage`'s in
 `secret/backstage/forgejo-token` (its catalog's reads and its templates' repositories). It also keeps `ci-bot`'s
-token in `secret/ci/forgejo-token` (the golden path's clones and commit statuses), and
+token in `secret/ci/forgejo-token` (the golden path's clones and commit statuses), `renovate`'s in
+`secret/renovate/forgejo-token` (its pull requests on org `ci`'s repositories), and
 records in `secret/ci/forgejo-webhook` the hash of the webhook header it gave org `ci`'s hook, whose secret is the
 generated `secret/ci/generated/webhook` ([In-cluster CI](in-cluster-ci.md)).
 

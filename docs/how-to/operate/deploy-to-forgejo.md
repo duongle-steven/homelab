@@ -59,6 +59,9 @@ what is missing:
   team of `ci` reaches `ops`;
 - the local user `ci-bot`, alone in `ci`'s team `pipeline` (write on code of every repository of `ci`: the golden
   path's clones and commit statuses), and its token in `secret/ci/forgejo-token`;
+- the local user `renovate`, alone in `ci`'s team `updates`, its token in `secret/renovate/forgejo-token`; the team holds
+  exactly the repositories with a `renovate.json5`, each given only after its default branch is protected
+  ([Renovate](renovate.md#our-own-apps));
 - `ci`'s webhook to Argo Events (`http://forgejo-eventsource-svc.ci:12000/forgejo`, push and pull request events,
   `Authorization: Bearer` with `secret/ci/generated/webhook`), rewritten when that secret or the hook changed
   ([In-cluster CI](in-cluster-ci.md)).

@@ -78,6 +78,7 @@ The [Explanation](../../explanation/index.md) pages say how each area works and 
 - [Our apps promoted by Kargo and released by Argo Rollouts](kargo-and-rollouts.md): our apps promoted by Kargo after a signature check, released progressively.
 - [Backstage as the portal: a generated catalog, these docs, admin-only templates](backstage-portal.md): a generated catalog, the docs and admin-only templates.
 - [Renovate on GitHub Actions, through a GitHub App](renovate-on-github-actions.md): dependency updates from a workflow, the cluster only watching it.
+- [Renovate for our own apps, in the cluster](renovate-for-apps.md): a weekly run on Forgejo that can write no default branch.
 
 ## Nodes
 

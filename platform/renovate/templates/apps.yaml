@@ -1,0 +1,97 @@
+# Renovate on Forgejo's org ci, as user renovate (lab infra forgejo sync): it opens pull requests and can write no default
+# branch; it runs no command of a repository's (allowedCommands empty)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: renovate-apps
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: forgejo
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao
+  target:
+    name: forgejo
+  data:
+    - secretKey: token
+      remoteRef:
+        key: renovate/forgejo-token
+        property: token
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renovate-apps
+  namespace: {{ .Release.Namespace }}
+data:
+  config.json: |
+    {
+      "platform": "forgejo",
+      "endpoint": "http://forgejo-http.forgejo:3000",
+      "gitUrl": "endpoint",
+      "autodiscover": true,
+      "autodiscoverFilter": ["ci/*"],
+      "onboarding": false,
+      "requireConfig": "required",
+      "allowedCommands": [],
+      "binarySource": "install",
+      "githubTokenWarn": false,
+      "gitAuthor": "renovate <renovate@noreply.invalid>",
+      "timezone": {{ .Values.global.timezone | quote }}
+    }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate-apps
+  namespace: {{ .Release.Namespace }}
+spec:
+  schedule: {{ .Values.apps.schedule | quote }}
+  timeZone: {{ .Values.global.timezone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3300
+      template:
+        spec:
+          serviceAccountName: renovate-apps
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          # The image's own user and group, whose tool directory (/opt/containerbase) containerbase writes
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 12021
+            runAsGroup: 0
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: renovate
+              image: {{ with .Values.apps.image }}{{ printf "%s/%s:%s" .registry .repository (.tag | toString) }}{{ end }}
+              env:
+                - {name: RENOVATE_CONFIG_FILE, value: /etc/renovate/config.json}
+                - {name: LOG_LEVEL, value: info}
+                - name: RENOVATE_TOKEN
+                  valueFrom: {secretKeyRef: {name: forgejo, key: token}}
+              volumeMounts:
+                - {name: config, mountPath: /etc/renovate, readOnly: true}
+                - {name: work, mountPath: /tmp/renovate}
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 100m, memory: 512Mi}
+                limits: {memory: 2Gi}
+          volumes:
+            - name: config
+              configMap: {name: renovate-apps}
+            # Clones and the package managers' caches, gone with the pod
+            - name: work
+              emptyDir: {sizeLimit: 4Gi}

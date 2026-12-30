@@ -1,6 +1,10 @@
 # Renovate
 
-Renovate runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
+Two Renovates, one version: this repository's runs from GitHub Actions, and [our own apps'](#our-own-apps), in
+Forgejo's org `ci`, runs in the cluster every Sunday night. One run works on one platform, so they stay two
+([why](../../reference/decisions/renovate-for-apps.md)).
+
+This repository's runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
 GitHub App `duongle-lab-renovate`. Its pull requests run `checks` and, labelled `sandbox`, the sandbox. A run starts:
 
 - at 23:17, 02:17 and 05:17 in the homelab's time zone (the cron is UTC, `17 16,19,22 * * *`), at the
@@ -23,6 +27,45 @@ run by hand).
 `RenovateStale` fires after 9 hours without a successful watch: the Job's log says why (the workflow disabled: GitHub
 does it to a fork's scheduled workflows without a word, re-enable it in the Actions tab; or no success for a day: read
 its runs).
+
+## Our own apps
+
+CronJob `renovate-apps` (`platform/renovate`) runs on Sundays at 22:00 as Forgejo's local user `renovate`, on every
+repository of org `ci` given to its team `updates`. It opens pull requests; the golden path builds them and reports
+`ci/pipeline`; a person merges, and the change goes down [the app road](app-delivery.md) like any other.
+
+To bring an app:
+
+1. Put a `renovate.json5` with its rules on the default branch. The least that is useful:
+
+    ```json5
+    {
+      extends: ['config:recommended'],
+      // a compromised release is usually pulled within days
+      minimumReleaseAge: '7 days',
+      packageRules: [
+        { matchUpdateTypes: ['minor', 'patch', 'digest'], groupName: 'minors and patches' },
+        { matchUpdateTypes: ['major'], dependencyDashboardApproval: true },
+      ],
+    }
+    ```
+
+2. Run `lab infra forgejo sync` (every `just infra deploy production` does too). It protects the default branch first
+   (only the teams `Owners` and `developers` push to it or merge into it, a merge only once `ci/pipeline` passed), then
+   gives the repository to `updates`. Renovate can therefore never write a default branch. Removing the file takes the
+   repository back at the next `sync`; its protection stays.
+3. Run it now instead of waiting for Sunday:
+
+    ```sh
+    kubectl -n renovate create job --from=cronjob/renovate-apps renovate-apps-now
+    kubectl -n renovate logs -f job/renovate-apps-now
+    ```
+
+A ticked box in an app's Dependency Dashboard (an issue in its repository) is read at the next run. The token is
+`secret/renovate/forgejo-token`, rotated as `forgejo.renovate-token`. No GitHub token is configured: a changelog that
+only GitHub holds may be missing from a pull request.
+
+`RenovateAppsStale` fires when no run succeeded for 8 days: the last Job's log says why.
 
 ## Create the App (once)
 

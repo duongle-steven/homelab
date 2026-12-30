@@ -1,4 +1,4 @@
-# Renovate runs on GitHub Actions (.github/workflows/renovate.yaml, docs/how-to/operate/renovate.md): the cluster only
+# This repository's Renovate runs on GitHub Actions (.github/workflows/renovate.yaml, docs/how-to/operate/renovate.md): the cluster only
 # checks, every four hours, that its workflow is enabled and succeeded within a day (lab renovate watch), and alerts
 # RenovateStale otherwise. GitHub disables a fork's scheduled workflows without a word
 # lab's image, the one platform/secrets-rotation runs (TestRenovateWatchRender keeps them equal). Empty suspends it
@@ -6,3 +6,14 @@ image: ghcr.io/duongle-steven/homelab-lab@sha256:2dd1bd695c56beebb458a3e2edf8c96
 schedule: "0 */4 * * *"
 # Three nightly runs: a day without a success means at least three failed or never started
 maxAge: 26h
+
+# Renovate for our own apps, Forgejo's org ci (docs/superpowers/specs/2026-12-30-renovate-apps-design.md): a repository
+# joins with a renovate.json5 on its default branch and lab infra forgejo sync, which protects that branch first
+apps:
+  # The version .github/workflows/renovate.yaml runs (TestRenovateAppsRender keeps them equal, renovate.json5 groups them)
+  image:
+    registry: ghcr.io
+    repository: renovatebot/renovate
+    tag: 45.60.0
+  # Sundays, clear of the night's backups (02:00), rotation (03:00) and the nodes' store checks (03:30)
+  schedule: "0 22 * * 0"

@@ -235,5 +235,19 @@
       groupName: 'Backstage runtime majors',
       groupSlug: 'backstage-runtime-majors',
     },
+    // Renovate itself, in the workflow and in platform/renovate's CronJob for our own apps: one version, one pull request
+    // (TestRenovateAppsRender)
+    {
+      matchPackageNames: ['ghcr.io/renovatebot/renovate'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'Renovate',
+      groupSlug: 'renovate',
+    },
+    {
+      matchPackageNames: ['ghcr.io/renovatebot/renovate'],
+      matchUpdateTypes: ['major'],
+      groupName: 'Renovate major',
+      groupSlug: 'renovate-major',
+    },
   ],
 }

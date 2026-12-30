@@ -13,7 +13,7 @@ internet:
   external-dns: [{port: 443}]  # Cloudflare API
   cloudflared: [{port: 443}, {port: 7844}, {port: 7844, protocol: UDP}]  # Cloudflare edge
   forgejo: [{port: 443}]  # seed clone, mirrors
-  renovate: [{port: 443}]  # GitHub
+  renovate: [{port: 443}]  # GitHub; our apps' registries (crates.io, container registries, Nix) and Renovate's tools
   ci: [{port: 80}, {port: 443}]  # the golden path: base images, a build's downloads
   ntfy: [{port: 443}]  # ntfy.sh: iOS push (upstream-base-url, production)
   matrix: [{port: 443}]  # push.fluffychat.im: the phones' notifications (ids and counts, never a message's text)
