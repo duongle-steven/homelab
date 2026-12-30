@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Tempo"
   homelab/description: "Traces"
+  homelab/docs: how-to/operate/traces

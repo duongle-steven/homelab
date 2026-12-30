@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Egress"
   homelab/description: "Default-deny egress and what may reach the internet"
+  homelab/docs: reference/architecture/networking

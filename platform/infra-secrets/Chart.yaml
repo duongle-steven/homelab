@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Infra secrets"
   homelab/description: "OpenTofu's secrets pushed to OpenBao"
+  homelab/docs: how-to/operate/secrets

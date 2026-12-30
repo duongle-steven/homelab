@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Argo Rollouts"
   homelab/description: "Canary releases of our apps"
+  homelab/docs: how-to/operate/app-delivery

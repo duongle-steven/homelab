@@ -9,6 +9,7 @@ dependencies:
 annotations:
   homelab/name: "Argo Workflows"
   homelab/description: "Continuous integration"
+  homelab/docs: tools/argo-workflows
   homelab/group: Development
   homelab/icon: "argo-cd.svg"
   homelab/host: ci

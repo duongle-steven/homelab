@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Loki"
   homelab/description: "Logs, the audit logs included"
+  homelab/docs: how-to/operate/logs

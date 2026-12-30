@@ -2,6 +2,8 @@
 apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
+  annotations:
+    backstage.io/techdocs-entity: domain:default/homelab
   description: The apps people use (apps/)
   name: homelab-apps
 spec:
@@ -11,6 +13,8 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
+  annotations:
+    backstage.io/techdocs-entity: domain:default/homelab
   description: 'What the apps build on: identity, git, CI, secrets, data (platform/)'
   name: homelab-platform
 spec:
@@ -20,6 +24,8 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
+  annotations:
+    backstage.io/techdocs-entity: domain:default/homelab
   description: 'The cluster''s own services: networking, policy, observability, backups (system/)'
   name: homelab-system
 spec:

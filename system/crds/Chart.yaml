@@ -6,3 +6,4 @@ version: 0.0.0
 annotations:
   homelab/name: "CRDs"
   homelab/description: "Every component's custom resource definitions"
+  homelab/docs: explanation/gitops

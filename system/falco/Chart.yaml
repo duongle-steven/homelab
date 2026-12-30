@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Falco"
   homelab/description: "Runtime detection"
+  homelab/docs: how-to/operate/runtime-detection

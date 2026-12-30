@@ -9,3 +9,4 @@ dependencies:
 annotations:
   homelab/name: "Trivy Operator"
   homelab/description: "Vulnerability and secret scans of running images"
+  homelab/docs: how-to/operate/supply-chain

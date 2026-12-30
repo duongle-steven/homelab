@@ -31,7 +31,8 @@ Run `scripts/ci-check all` before every commit.
    ([Policy](../operate/policy.md#a-new-workload); check `policy`).
 8. **Volumes.** Every claim carries `homelab/backup` ([Backup and restore: adding a
    volume](../operate/backup-and-restore.md#adding-a-volume); check `backup-groups`).
-9. **Its description.** `homelab/*` annotations in `Chart.yaml` describe it for Backstage's catalog and Glance; run
+9. **Its description.** `homelab/*` annotations in `Chart.yaml` describe it, and name its page of these docs (`homelab/docs`), for Backstage's
+   catalog and Glance; run
    `lab catalog generate` (check `catalog`).
 10. **Its tests.** The component goes in the sandbox's core or in a group of `test/scopes.yaml`, with its directory in
     that group's generator in `system/argocd/values-dev.yaml` ([Sandbox tests: adding a component or a

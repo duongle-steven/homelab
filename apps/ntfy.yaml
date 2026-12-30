@@ -165,3 +165,4 @@ homelab:
   - route: main
     name: "ntfy"
     description: "Push notifications: the alerts' first path"
+    docs: how-to/operate/alerts

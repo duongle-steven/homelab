@@ -5,3 +5,4 @@ version: 0.0.0
 annotations:
   homelab/name: "Renovate"
   homelab/description: "Watches Renovate's GitHub Actions workflow"
+  homelab/docs: how-to/operate/renovate

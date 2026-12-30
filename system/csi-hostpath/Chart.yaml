@@ -10,3 +10,4 @@ dependencies:
 annotations:
   homelab/name: "CSI host path"
   homelab/description: "The sandbox's volumes and snapshots"
+  homelab/docs: explanation/storage-and-backups
