@@ -1,6 +1,6 @@
 # Renovate for our own apps, in the cluster
 
-Status: draft for the user's review, designed in chat 2026-12-30. Decisions marked *(user)* or *(Claude's call)*.
+Status: approved in chat 2026-12-30 *(user)*. Decisions marked *(user)* or *(Claude's call)*.
 
 ## Why
 
