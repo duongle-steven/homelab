@@ -156,6 +156,9 @@ var _ = Describe("SecurityLogsQuietWhenIdle", Label("sandbox", "testbed", "secur
 				}
 				Expect(json.Unmarshal([]byte(out), &res)).To(Succeed(), r.Alert)
 				for _, m := range res.Data.Result {
+					if reconcileSpecChanged(r.Alert, m.Metric) {
+						continue
+					}
 					fired = append(fired, fmt.Sprintf("%s would have fired: %v", r.Alert, m.Metric))
 				}
 			}
@@ -164,6 +167,13 @@ var _ = Describe("SecurityLogsQuietWhenIdle", Label("sandbox", "testbed", "secur
 		Expect(fired).To(BeEmpty())
 	}, SpecTimeout(10*time.Minute))
 })
+
+// reconcileSpecChanged tells what the spec SecretsReconcile puts out of step with the admin role, and lab puts back:
+// policy and role snapshot, nothing else
+func reconcileSpecChanged(alert string, labels map[string]string) bool {
+	return alert == "OpenBaoConfigChanged" && labels["user"] == "kubernetes-openbao-openbao-admin" &&
+		slices.Contains([]string{"sys/policies/acl/snapshot", "auth/kubernetes/role/snapshot"}, labels["path"])
+}
 
 // lokiLines returns every line a LogQL query matches over the last `since`, oldest first, paging past Loki's limit
 // per query (the query never holds a value the caller looks for: the API server's audit log records its URL)
