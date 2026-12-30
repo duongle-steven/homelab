@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -154,7 +155,8 @@ func Sync(ctx context.Context, ep Endpoint, adminPassword string, tokens Tokens)
 	if err := ensureToken(ctx, ep, admin, tokens, releaseAccounts[0]); err != nil {
 		return err
 	}
-	if err := ensureCIOrg(admin); err != nil {
+	developers, err := ensureCIOrg(admin)
+	if err != nil {
 		return err
 	}
 	if err := ensureUser(admin, CIBot); err != nil {
@@ -172,13 +174,12 @@ func Sync(ctx context.Context, ep Endpoint, adminPassword string, tokens Tokens)
 	if err := ensureUser(admin, Renovate); err != nil {
 		return err
 	}
-	if err := ensureUpdates(admin); err != nil {
-		return err
-	}
+	// One app's repository that fails fails the sync, once the rest is right
+	updates := ensureUpdates(admin, developers)
 	if err := ensureToken(ctx, ep, admin, tokens, renovate); err != nil {
-		return err
+		return errors.Join(updates, err)
 	}
-	return ensureCIWebhook(ctx, admin, tokens)
+	return errors.Join(updates, ensureCIWebhook(ctx, admin, tokens))
 }
 
 func newClient(ctx context.Context, ep Endpoint, auth sdk.ClientOption) (*sdk.Client, error) {
@@ -458,13 +459,12 @@ func ensureToken(ctx context.Context, ep Endpoint, admin *sdk.Client, tokens Tok
 }
 
 // ensureCIOrg creates org ci and its team developers: write on code and pull requests of the repositories it is given
-// or creates, never all of the org's
-func ensureCIOrg(c *sdk.Client) error {
+// or creates, never all of the org's; it returns the team's id
+func ensureCIOrg(c *sdk.Client) (int64, error) {
 	if err := ensureOrg(c, CIOrg); err != nil {
-		return err
+		return 0, err
 	}
-	_, err := ensureTeam(c, CITeam, true, false, map[string]string{"repo.code": "write", "repo.pulls": "write"})
-	return err
+	return ensureTeam(c, CITeam, true, false, map[string]string{"repo.code": "write", "repo.pulls": "write"})
 }
 
 // codeWrite is a bot's team that only touches code
@@ -508,8 +508,9 @@ func ensureBotTeam(c *sdk.Client, name, bot string, canCreate, all bool, units m
 }
 
 // ensureUpdates gives Renovate's team exactly org ci's repositories that ask for it, each only after its default
-// branch is protected: its token can never write one, and a repository sync has not seen yet is invisible to it
-func ensureUpdates(c *sdk.Client) error {
+// branch is protected: its token cannot write one, and a repository sync has not seen yet is invisible to it. One that
+// fails is taken back, and the others go on. developers is team CITeam's id
+func ensureUpdates(c *sdk.Client, developers int64) error {
 	team, err := ensureBotTeam(c, RenovateTeam, Renovate, false, false,
 		map[string]string{"repo.code": "write", "repo.pulls": "write", "repo.issues": "write"})
 	if err != nil {
@@ -521,37 +522,79 @@ func ensureUpdates(c *sdk.Client) error {
 	if err != nil {
 		return fmt.Errorf("repositories of org %s: %w", CIOrg, err)
 	}
-	held, err := allRepos(func(o sdk.ListOptions) ([]*sdk.Repository, *sdk.Response, error) {
-		return c.ListTeamRepositories(team, sdk.ListTeamRepositoriesOptions{ListOptions: o})
-	})
+	given, err := teamRepos(c, team, RenovateTeam)
 	if err != nil {
-		return fmt.Errorf("repositories of team %s/%s: %w", CIOrg, RenovateTeam, err)
+		return err
 	}
-	given := map[string]bool{}
-	for _, r := range held {
-		given[r.Name] = true
+	developed, err := teamRepos(c, developers, CITeam)
+	if err != nil {
+		return err
 	}
+	var failed []error
 	for _, r := range repos {
-		asked, err := asksForRenovate(c, r)
-		if err != nil {
-			return err
+		people := []string{"Owners"}
+		if developed[r.Name] {
+			people = append(people, CITeam)
 		}
-		if asked {
-			if err := ensureAppProtection(c, r.Name, r.DefaultBranch); err != nil {
-				return err
-			}
-			if !given[r.Name] {
-				if _, err := c.AddTeamRepository(team, CIOrg, r.Name); err != nil {
-					return fmt.Errorf("give %s/%s to team %s: %w", CIOrg, r.Name, RenovateTeam, err)
-				}
-			}
-		} else if given[r.Name] {
-			if _, err := c.RemoveTeamRepository(team, CIOrg, r.Name); err != nil {
-				return fmt.Errorf("take %s/%s from team %s: %w", CIOrg, r.Name, RenovateTeam, err)
-			}
+		err := ensureUpdated(c, team, r, given[r.Name], people)
+		if err == nil {
+			continue
+		}
+		if _, resp, _ := c.GetRepo(CIOrg, r.Name); notFound(resp) {
+			continue // deleted since it was listed
+		}
+		failed = append(failed, err)
+		if given[r.Name] {
+			failed = append(failed, takeBack(c, team, r.Name))
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// ensureUpdated protects r and gives it to Renovate's team when it asks, and takes it back when it no longer does
+func ensureUpdated(c *sdk.Client, team int64, r *sdk.Repository, given bool, people []string) error {
+	asked, err := asksForRenovate(c, r)
+	if err != nil {
+		return err
+	}
+	if !asked {
+		if given {
+			return takeBack(c, team, r.Name)
+		}
+		return nil
+	}
+	if err := ensureAppProtection(c, r.Name, r.DefaultBranch, people); err != nil {
+		return err
+	}
+	if !given {
+		if _, err := c.AddTeamRepository(team, CIOrg, r.Name); err != nil {
+			return fmt.Errorf("give %s/%s to team %s: %w", CIOrg, r.Name, RenovateTeam, err)
 		}
 	}
 	return nil
+}
+
+// takeBack removes repo from Renovate's team; one already gone from it is what was asked
+func takeBack(c *sdk.Client, team int64, repo string) error {
+	if resp, err := c.RemoveTeamRepository(team, CIOrg, repo); err != nil && !notFound(resp) {
+		return fmt.Errorf("take %s/%s from team %s: %w", CIOrg, repo, RenovateTeam, err)
+	}
+	return nil
+}
+
+// teamRepos names the repositories org ci's team id holds
+func teamRepos(c *sdk.Client, id int64, name string) (map[string]bool, error) {
+	repos, err := allRepos(func(o sdk.ListOptions) ([]*sdk.Repository, *sdk.Response, error) {
+		return c.ListTeamRepositories(id, sdk.ListTeamRepositoriesOptions{ListOptions: o})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("repositories of team %s/%s: %w", CIOrg, name, err)
+	}
+	held := map[string]bool{}
+	for _, r := range repos {
+		held[r.Name] = true
+	}
+	return held, nil
 }
 
 func allRepos(list func(sdk.ListOptions) ([]*sdk.Repository, *sdk.Response, error)) ([]*sdk.Repository, error) {
@@ -583,22 +626,31 @@ func asksForRenovate(c *sdk.Client, r *sdk.Repository) (bool, error) {
 	return true, nil
 }
 
-// ensureAppProtection lets only people (teams Owners and developers) push to branch of org ci's repo and merge into it,
-// a merge only once the golden path passed; Forgejo refuses force pushes to a protected branch and its deletion
-func ensureAppProtection(c *sdk.Client, repo, branch string) error {
-	people, checks, nobody := []string{"Owners", CITeam}, []string{CIStatus}, []string{}
+// ensureAppProtection lets only the teams people push to branch of org ci's repo and merge into it, a merge only once
+// the golden path passed; Forgejo refuses force pushes to a protected branch and its deletion. It also drops a team
+// without access to the repository from the lists without a word, so people holds only teams that have it
+func ensureAppProtection(c *sdk.Client, repo, branch string, people []string) error {
+	checks, nobody := []string{CIStatus}, []string{}
 	current, resp, err := c.GetBranchProtection(CIOrg, repo, branch)
 	if err != nil && !notFound(resp) {
 		return fmt.Errorf("protection of %s/%s@%s: %w", CIOrg, repo, branch, err)
 	}
 	if notFound(resp) {
-		if _, _, err := c.CreateBranchProtection(CIOrg, repo, sdk.CreateBranchProtectionOption{
+		_, resp, err := c.CreateBranchProtection(CIOrg, repo, sdk.CreateBranchProtectionOption{
 			RuleName: branch, EnablePush: true, EnablePushWhitelist: true, PushWhitelistTeams: people,
 			EnableMergeWhitelist: true, MergeWhitelistTeams: people, EnableStatusCheck: true, StatusCheckContexts: checks,
-		}); err != nil {
+		})
+		if err == nil {
+			return nil
+		}
+		// 403: the rule exists by now (another sync made it), so it is checked like any other
+		if resp == nil || resp.StatusCode != http.StatusForbidden {
 			return fmt.Errorf("protect %s/%s@%s: %w", CIOrg, repo, branch, err)
 		}
-		return nil
+		var again error
+		if current, _, again = c.GetBranchProtection(CIOrg, repo, branch); again != nil {
+			return fmt.Errorf("protect %s/%s@%s: %w", CIOrg, repo, branch, errors.Join(err, again))
+		}
 	}
 	same := func(got, want []string) bool {
 		got, want = slices.Clone(got), slices.Clone(want)

@@ -26,7 +26,7 @@ spec:
               kubectl -n {{ .Release.Namespace }} logs job/<the last renovate-watch Job> says why: the workflow
               disabled (enable it in the repository's Actions tab), or no successful run for a day (its runs on
               GitHub) (docs/how-to/operate/renovate.md).
-        # No run for our own apps has succeeded for 8 days: Sunday's was missed or failed
+        # No run for our own apps has succeeded for 8 days: Sunday's was missed, or failed (one repository's error fails it)
         - alert: RenovateAppsStale
           expr: |
             (time() - max(kube_cronjob_status_last_successful_time{namespace="{{ .Release.Namespace }}", cronjob="renovate-apps"}) > 8 * 86400)

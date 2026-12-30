@@ -37,7 +37,7 @@ func TestRenovateAppsRender(t *testing.T) {
 			assert.Equal(t, map[string]any{
 				"platform": "forgejo", "endpoint": "http://forgejo-http.forgejo:3000", "gitUrl": "endpoint",
 				"autodiscover": true, "autodiscoverFilter": []any{"ci/*"}, "onboarding": false, "requireConfig": "required",
-				"allowedCommands": []any{}, "binarySource": "install", "githubTokenWarn": false,
+				"allowedCommands": []any{}, "exitCodeForErrors": true, "binarySource": "install", "githubTokenWarn": false,
 				"gitAuthor": "renovate <renovate@noreply.invalid>", "timezone": "Asia/Ho_Chi_Minh",
 			}, config)
 			assert.Equal(t, "3000", render.Yq(t, "platform/forgejo", env,

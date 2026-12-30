@@ -1,8 +1,8 @@
 # Renovate for our own apps, in the cluster
 
 A second Renovate, a weekly CronJob in the cluster, opens pull requests on the repositories of Forgejo's org `ci` that
-ask for it. Its account can never write their default branch. This repository's Renovate stays on GitHub Actions. Replaces: the apps'
-versions bumped by hand.
+ask for it. Their default branch is protected before its account reaches them. This repository's Renovate stays on
+GitHub Actions. Replaces: the apps' versions bumped by hand.
 
 ## Context
 
@@ -16,9 +16,11 @@ platform it repairs and kept a GitHub App's key in the cluster.
 - `platform/renovate`'s CronJob `renovate-apps` runs Renovate on Forgejo on Sundays at 22:00, with the version this
   repository's workflow runs, no command of a repository's allowed, and one credential: user `renovate`'s token.
 - A repository joins with a `renovate.json5` on its default branch. `lab infra forgejo sync` first protects that branch
-  (people's teams push and merge, a merge needs `ci/pipeline`), then gives the repository to the account's team.
+  (only `Owners`, and `developers` where that team has the repository, push and merge; a merge needs `ci/pipeline`),
+  then gives the repository to the account's team. One whose protection fails is taken back.
 - Nothing merges automatically. A merged change goes through the golden path and the app road, with no homelab release.
-- `RenovateAppsStale` alerts after 8 days without a successful run.
+- `RenovateAppsStale` alerts after 8 days without a successful run; a run fails when any repository's does
+  (`exitCodeForErrors`).
 
 ## Alternatives considered
 
@@ -32,7 +34,8 @@ platform it repairs and kept a GitHub App's key in the cluster.
 
 ## Consequences
 
-- A new app needs one `sync` (every production deploy runs it) before its first run.
+- A new app needs one `sync` (every production deploy runs it) before its first run. The protection is as of the last
+  `sync`: a repository's admin can still remove it, and the next `sync` restores it.
 - The apps' bot stops with the cluster, as their Git server and CI do; a ticked dashboard box waits for the next run.
 - Falco accepts the package managers Renovate installs under `/opt/containerbase/tools`, for its image and namespace.
 

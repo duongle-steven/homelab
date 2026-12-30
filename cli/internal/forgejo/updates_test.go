@@ -2,20 +2,26 @@ package forgejo
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
 )
 
-func updatesTeam(t *testing.T, f *fakeForgejo) *fakeTeam {
+func ciTeam(t *testing.T, f *fakeForgejo, name string) *fakeTeam {
 	t.Helper()
 	for _, team := range f.orgTeams {
-		if team.org == CIOrg && team.name == RenovateTeam {
+		if team.org == CIOrg && team.name == name {
 			return team
 		}
 	}
-	t.Fatalf("no team %s/%s", CIOrg, RenovateTeam)
+	t.Fatalf("no team %s/%s", CIOrg, name)
 	return nil
+}
+
+func updatesTeam(t *testing.T, f *fakeForgejo) *fakeTeam {
+	t.Helper()
+	return ciTeam(t, f, RenovateTeam)
 }
 
 func mustSync(t *testing.T, f *fakeForgejo, ep Endpoint, tokens Tokens) {
@@ -68,7 +74,8 @@ func TestSyncProtectsBeforeGiving(t *testing.T) {
 	if want := []string{"protect app", "PUT updates app"}; !slices.Equal(f.changes, want) {
 		t.Fatalf("changes %v, want %v", f.changes, want)
 	}
-	people := []any{"Owners", CITeam}
+	// Team developers does not have this repository, and Forgejo would drop it from the lists
+	people := []any{"Owners"}
 	p := f.ciRepos["app"].protection
 	for key, want := range map[string]any{
 		"rule_name": "trunk", "enable_push": true, "enable_push_whitelist": true, "push_whitelist_teams": people,
@@ -89,6 +96,84 @@ func TestSyncProtectsBeforeGiving(t *testing.T) {
 	}
 }
 
+// Team developers pushes and merges where it has the repository, from the sync after it got it
+func TestSyncNamesDevelopersOnceGiven(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	tokens := ciTokens()
+	f.ciRepos["app"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
+	mustSync(t, f, ep, tokens)
+	ciTeam(t, f, CITeam).repos = []string{"app"}
+	mustSync(t, f, ep, tokens)
+	for _, key := range []string{"push_whitelist_teams", "merge_whitelist_teams"} {
+		if got := f.ciRepos["app"].protection[key]; !reflect.DeepEqual(got, []any{"Owners", CITeam}) {
+			t.Errorf("%s = %v", key, got)
+		}
+	}
+	before := f.writes
+	mustSync(t, f, ep, tokens)
+	if f.writes != before {
+		t.Fatalf("the next Sync wrote %d times", f.writes-before)
+	}
+}
+
+// A given repository whose protection is gone and cannot be made again is taken back; the others and the webhook go on
+func TestSyncTakesBackTheUnprotected(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	tokens := ciTokens()
+	f.ciRepos["broken"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
+	mustSync(t, f, ep, tokens)
+	f.ciRepos["broken"].protection, f.ciRepos["broken"].refuses = nil, true
+	f.ciRepos["later"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
+	clear(f.hooks)
+	if err := Sync(context.Background(), ep, f.admin, tokens); err == nil {
+		t.Fatal("a refused protection passed")
+	}
+	if got := updatesTeam(t, f).repos; !slices.Equal(got, []string{"later"}) {
+		t.Fatalf("team's repositories %v", got)
+	}
+	if len(f.hooks) != 1 {
+		t.Fatalf("%d webhooks", len(f.hooks))
+	}
+}
+
+// Another sync, or a repository deleted while this one runs, is no failure
+func TestSyncBesideOthers(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	f.ciRepos["raced"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}, raced: map[string]any{"rule_name": "main"}}
+	f.ciRepos["deleted"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}, refuses: true, deleted: true}
+	mustSync(t, f, ep, ciTokens())
+	if got := updatesTeam(t, f).repos; !slices.Equal(got, []string{"raced"}) {
+		t.Fatalf("team's repositories %v", got)
+	}
+	if p := f.ciRepos["raced"].protection; p["enable_push_whitelist"] != true || p["enable_status_check"] != true {
+		t.Fatalf("the other sync's protection was not checked: %v", p)
+	}
+}
+
+// The branch protected is the default one of now
+func TestSyncFollowsTheDefaultBranch(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	tokens := ciTokens()
+	f.ciRepos["app"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
+	mustSync(t, f, ep, tokens)
+	f.ciRepos["app"].branch = "trunk"
+	mustSync(t, f, ep, tokens)
+	if got := f.ciRepos["app"].protection["rule_name"]; got != "trunk" {
+		t.Fatalf("protects %v", got)
+	}
+}
+
+func TestSyncReadsEveryPage(t *testing.T) {
+	f, ep := newFakeForgejo(t)
+	for i := range 60 {
+		f.ciRepos[fmt.Sprintf("app-%02d", i)] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
+	}
+	mustSync(t, f, ep, ciTokens())
+	if got := len(updatesTeam(t, f).repos); got != 60 {
+		t.Fatalf("gave %d of 60", got)
+	}
+}
+
 // Only a repository holding the file on its default branch; one that dropped it is taken back
 func TestSyncGivesOnlyWhoAsked(t *testing.T) {
 	f, ep := newFakeForgejo(t)
@@ -96,6 +181,7 @@ func TestSyncGivesOnlyWhoAsked(t *testing.T) {
 	f.ciRepos["asked"] = &fakeCIRepo{branch: "main", files: []string{"README.md", RenovateConfig}}
 	f.ciRepos["silent"] = &fakeCIRepo{branch: "main", files: []string{"README.md"}}
 	f.ciRepos["empty"] = &fakeCIRepo{branch: "main", empty: true}
+	f.ciRepos["archived"] = &fakeCIRepo{branch: "main", archived: true, files: []string{RenovateConfig}}
 	mustSync(t, f, ep, tokens)
 	if got := updatesTeam(t, f).repos; !slices.Equal(got, []string{"asked"}) {
 		t.Fatalf("team's repositories %v", got)
@@ -124,10 +210,12 @@ func TestSyncRestoresAppProtection(t *testing.T) {
 			tokens := ciTokens()
 			f.ciRepos["app"] = &fakeCIRepo{branch: "main", files: []string{RenovateConfig}}
 			mustSync(t, f, ep, tokens)
+			want := f.ciRepos["app"].protection[key]
 			f.ciRepos["app"].protection[key] = loose
 			mustSync(t, f, ep, tokens)
-			if got := f.ciRepos["app"].protection[key]; reflect.DeepEqual(got, loose) {
-				t.Fatalf("%s stays %v", key, got)
+			none := func(v any) bool { return v == nil || v == "" || reflect.DeepEqual(v, []any{}) }
+			if got := f.ciRepos["app"].protection[key]; !reflect.DeepEqual(got, want) && !(none(got) && none(want)) {
+				t.Fatalf("%s is %v, want %v", key, got, want)
 			}
 		})
 	}

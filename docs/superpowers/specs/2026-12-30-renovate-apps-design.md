@@ -39,15 +39,17 @@ the cluster already, so a bot that stops with it loses nothing, and a weekly run
    has a catalog entry `forgejo.renovate-token` like `ci-bot`'s (90 days, from the workstation). It never sees org
    `ops`: Forgejo's `ops/homelab` and `ops/releases` stay writable by `deploy` and `kargo` only.
 3. **Opting in, protected first** *(Claude's call)*. A repository joins by having a `renovate.json5` on its default
-   branch. For each one, `sync` first protects that branch (pushes and merges only by the teams `Owners` and
-   `developers`, a merge needing the commit status `ci/pipeline`, no force push or deletion) and only then gives it to
+   branch. For each one, `sync` first protects that branch (pushes and merges only by the team `Owners`, and
+   by `developers` where that team has the repository: Forgejo drops a team without access from the lists; a merge
+   needing the commit status `ci/pipeline`, no force push or deletion) and only then gives it to
    team `updates`, which does not include every repository. So the token can never push to a default branch, and a
    repository not yet synced is invisible to it rather than unprotected. `sync` runs in every deploy, and by hand for a
    new app.
 4. **What it opens.** A shared preset is not worth it for one repository: each `renovate.json5` holds its rules. The
    football club's: minors, patches and digests in one pull request, majors behind their Dependency Dashboard box,
    `flake.lock` in the same weekly run, `minimumReleaseAge` 7 days (a compromised release is usually pulled within
-   days), nothing merges automatically. The PostgreSQL image of its tests waits for the homelab's own pin, which moves
+   days; `timestamp-optional` for images, since most registries but Docker Hub give no date), nothing merges
+   automatically. The PostgreSQL image of its tests waits for the homelab's own pin, which moves
    first: a rule disables it.
 5. **From pull request to production.** The golden path builds the pull request (the app's tests run in its
    Containerfile) and reports `ci/pipeline`. A person merges; the push is built, signed, promoted by Kargo and released
@@ -61,7 +63,8 @@ the cluster already, so a bot that stops with it loses nothing, and a weekly run
 8. **Falco.** `binarySource: install` downloads cargo and nix and runs them, which alerted at every run before
    2026-12-18. The exception returns narrower: Renovate's image, namespace `renovate`, `/opt/containerbase/tools/`;
    the Go toolchain's path stays out until an app is in Go.
-9. **Knowing it stopped.** `RenovateAppsStale`: no successful run for 8 days, written like `RenovateStale`. A failed Job
+9. **Knowing it stopped.** `RenovateAppsStale`: no successful run for 8 days, written like `RenovateStale`.
+   `exitCodeForErrors` makes a run fail when a repository's does: by default Renovate only logs it. A failed Job
    already alerts (`KubeJobFailed`).
 
 ## Tests
@@ -74,7 +77,10 @@ the cluster already, so a bot that stops with it loses nothing, and a weekly run
   1. a run opens the pull request with `Cargo.lock` updated, and the golden path reports on it;
   2. the bot's token is refused a push to `main` and a merge, and cannot read `ops/homelab`;
   3. a person's push to `main` still works;
-  4. Falco stays quiet with the exception, and still alerts on a new binary elsewhere in the same pod.
+  4. a `renovate.json5` that is not valid fails the run;
+  5. where the run deploys Falco (`just dev --tests 'renovate || falco'`, every release candidate: group `security` with
+     `ci` is too much memory for every scoped run), it stays quiet with the exception, and still alerts on a new binary
+     elsewhere in the same pod.
 - **Production, after the deploy:** one run by hand on the football club's repository, its pull request read together.
 
 ## Order

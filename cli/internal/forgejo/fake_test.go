@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/crc32"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -90,12 +91,32 @@ type fakeCIRepo struct {
 	empty      bool
 	files      []string
 	protection map[string]any
-	// refuses answers 500 to a new protection
-	refuses bool
+	archived   bool
+	// refuses answers 500 to a new protection, raced is one another sync makes first (403), deleted is gone once listed
+	refuses, deleted bool
+	raced            map[string]any
+}
+
+// accessible keeps the teams of a protection's lists that reach org ci's repository name, as Forgejo does without a word
+func (f *fakeForgejo) accessible(name string, body map[string]any) {
+	for _, key := range []string{"push_whitelist_teams", "merge_whitelist_teams"} {
+		asked, ok := body[key].([]any)
+		if !ok {
+			continue
+		}
+		body[key] = slices.DeleteFunc(asked, func(team any) bool {
+			for _, t := range f.orgTeams {
+				if t.org == CIOrg && t.name == team && (t.includesAllRepositories || slices.Contains(t.repos, name)) {
+					return false
+				}
+			}
+			return team != "Owners"
+		})
+	}
 }
 
 func (r *fakeCIRepo) json(name string) map[string]any {
-	return map[string]any{"id": crc32.ChecksumIEEE([]byte(name)), "name": name, "default_branch": r.branch, "empty": r.empty}
+	return map[string]any{"id": crc32.ChecksumIEEE([]byte(name)), "name": name, "default_branch": r.branch, "empty": r.empty, "archived": r.archived}
 }
 
 func newFakeForgejo(t *testing.T) (*fakeForgejo, Endpoint) {
@@ -287,8 +308,8 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(http.StatusOK, map[string]any{"login": who})
 	case path == "/orgs/ci/repos" && r.Method == http.MethodGet && admin:
 		list := []map[string]any{}
-		for name, repo := range f.ciRepos {
-			list = append(list, repo.json(name))
+		for _, name := range slices.Sorted(maps.Keys(f.ciRepos)) {
+			list = append(list, f.ciRepos[name].json(name))
 		}
 		reply(http.StatusOK, page(r, list))
 	case len(parts) >= 3 && parts[0] == "teams" && parts[2] == "repos" && admin:
@@ -313,12 +334,18 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			team.repos = append(team.repos, parts[4])
 		}
 		reply(http.StatusNoContent, nil)
+	case len(parts) == 3 && parts[0] == "repos" && parts[1] == "ci" && r.Method == http.MethodGet && f.ciRepos[parts[2]] != nil && !f.ciRepos[parts[2]].deleted && admin:
+		reply(http.StatusOK, f.ciRepos[parts[2]].json(parts[2]))
 	case len(parts) >= 4 && parts[0] == "repos" && parts[1] == "ci" && f.ciRepos[parts[2]] != nil && admin:
 		repo := f.ciRepos[parts[2]]
 		switch {
 		case parts[3] == "contents" && r.Method == http.MethodGet && slices.Contains(repo.files, parts[4]) && r.URL.Query().Get("ref") == repo.branch:
 			reply(http.StatusOK, map[string]any{"name": parts[4]})
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost && repo.raced != nil:
+			repo.protection, repo.raced = repo.raced, nil
+			reply(http.StatusForbidden, nil)
 		case parts[3] == "branch_protections" && r.Method == http.MethodPost && !repo.refuses:
+			f.accessible(parts[2], body)
 			f.changes = append(f.changes, "protect "+parts[2])
 			repo.protection = body
 			reply(http.StatusCreated, body)
@@ -326,6 +353,7 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(http.StatusInternalServerError, nil)
 		case parts[3] == "branch_protections" && repo.protection != nil && repo.protection["rule_name"] == parts[4]:
 			if r.Method == http.MethodPatch {
+				f.accessible(parts[2], body)
 				for k, v := range body {
 					if v != nil {
 						repo.protection[k] = v

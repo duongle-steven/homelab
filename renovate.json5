@@ -242,6 +242,8 @@
       matchUpdateTypes: ['minor', 'patch', 'digest'],
       groupName: 'Renovate',
       groupSlug: 'renovate',
+      // It releases nearly every day: once a week, or it would hold one of the three slots most nights
+      schedule: ['before 7am on monday'],
     },
     {
       matchPackageNames: ['ghcr.io/renovatebot/renovate'],

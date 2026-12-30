@@ -1,5 +1,6 @@
-# Renovate on Forgejo's org ci, as user renovate (lab infra forgejo sync): it opens pull requests and can write no default
-# branch; it runs no command of a repository's (allowedCommands empty)
+# Renovate on Forgejo's org ci, as user renovate (lab infra forgejo sync): it opens pull requests, the default
+# branches protected from it; it runs no command of a repository's (allowedCommands empty). exitCodeForErrors: without it
+# Renovate drops a repository at a registry's error or an invalid renovate.json5 and still succeeds, so nobody would hear
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -40,6 +41,7 @@ data:
       "onboarding": false,
       "requireConfig": "required",
       "allowedCommands": [],
+      "exitCodeForErrors": true,
       "binarySource": "install",
       "githubTokenWarn": false,
       "gitAuthor": "renovate <renovate@noreply.invalid>",

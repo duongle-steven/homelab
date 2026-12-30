@@ -2,7 +2,7 @@
 
 ## lab infra forgejo sync
 
-Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the tokens in OpenBao
+Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the protection of the apps that ask for Renovate and its access to them, the tokens in OpenBao
 
 ### Synopsis
 

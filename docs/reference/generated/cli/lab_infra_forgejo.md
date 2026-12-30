@@ -20,6 +20,6 @@ Production's Argo CD syncs ops/homelab on Forgejo, which changes only through pu
 
 * [lab infra](lab_infra.md)	 - Manage infrastructure and deploy to production
 * [lab infra forgejo push](lab_infra_forgejo_push.md)	 - Deploy: push HEAD to ops/homelab's master as deploy
-* [lab infra forgejo sync](lab_infra_forgejo_sync.md)	 - Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the tokens in OpenBao
+* [lab infra forgejo sync](lab_infra_forgejo_sync.md)	 - Provision orgs ops and ci on Forgejo: ops/homelab, deploy and argocd, master's protection, org ci's bot and webhook to Argo Events, the protection of the apps that ask for Renovate and its access to them, the tokens in OpenBao
 * [lab infra forgejo verify](lab_infra_forgejo_verify.md)	 - Check that HEAD may be deployed to production
 

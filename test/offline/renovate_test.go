@@ -158,6 +158,7 @@ func TestRenovateManagers(t *testing.T) {
 	// Renovate's own version, in the workflow that runs it, and the workflow's actions
 	workflow := deps[".github/workflows/renovate.yaml"]
 	assert.Contains(t, workflow, "ghcr.io/renovatebot/renovate", "Renovate's version is not managed")
+	assert.Contains(t, deps["platform/renovate/values.yaml"], "ghcr.io/renovatebot/renovate", "our own apps' Renovate is not managed")
 	assert.Contains(t, workflow, "renovatebot/github-action")
 	assert.Contains(t, workflow, "actions/create-github-app-token")
 	assert.Contains(t, deps["infra/_modules/k3d/k3d.yaml"], "rancher/k3s", "the sandbox's k3s is not managed")
