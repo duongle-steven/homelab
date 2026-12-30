@@ -86,7 +86,7 @@ func Check(root string, entries []Entry) []string {
 			}
 		}
 	}
-	for _, p := range []string{forgejo.DeployPath, forgejo.ArgoCDPath, forgejo.CIBotPath} {
+	for _, p := range []string{forgejo.DeployPath, forgejo.ArgoCDPath, forgejo.CIBotPath, forgejo.RenovatePath} {
 		missingPath(p, "cli/internal/forgejo/sync.go")
 	}
 

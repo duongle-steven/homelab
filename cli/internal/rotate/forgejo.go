@@ -70,7 +70,7 @@ func (c ForgejoClient) TokenValid(ctx context.Context, user, token string) (bool
 	return ok, hide(err, token)
 }
 
-// ForgejoToken replaces Forgejo account Settings account's token (deploy, argocd or ci-bot) with an overlap: Prepare makes a
+// ForgejoToken replaces Forgejo account Settings account's token (deploy, argocd, ci-bot or renovate) with an overlap: Prepare makes a
 // new token beside the old ones and keeps it in OpenBao, Switch refreshes the readers' ExternalSecrets (Argo CD's
 // repository credential; lab reads deploy's from OpenBao), Verify checks Forgejo accepts it, Revoke deletes the old
 // ones. The new token's name and the old ones' are kept in the rotation's record path, so every phase reruns.

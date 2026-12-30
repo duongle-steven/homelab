@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,6 +19,7 @@ type fakeUser struct {
 	sourceID   int64
 	password   string
 	restricted bool
+	fullName   string
 	tokens     map[int64]fakeToken
 }
 
@@ -28,6 +30,7 @@ type fakeTeam struct {
 	includesAllRepositories bool
 	units                   map[string]string
 	members                 []string
+	repos                   []string
 }
 
 // fakeHook is an org's webhook; Forgejo stores its authorization header but never shows it
@@ -65,10 +68,13 @@ type fakeForgejo struct {
 	// releases is ops/releases (Kargo's versions): its own collaborators and protection
 	releases fakeRepo
 	orgTeams map[int64]*fakeTeam
-	apps     map[int64]*fakeApp
-	hooks    map[int64]*fakeHook
-	writes   int
-	nextID   int64
+	// ciRepos are org ci's repositories; changes lists what was written to them and to teams' repositories, in order
+	ciRepos map[string]*fakeCIRepo
+	changes []string
+	apps    map[int64]*fakeApp
+	hooks   map[int64]*fakeHook
+	writes  int
+	nextID  int64
 }
 
 type fakeRepo struct {
@@ -79,8 +85,21 @@ type fakeRepo struct {
 	protection    map[string]any
 }
 
+type fakeCIRepo struct {
+	branch     string
+	empty      bool
+	files      []string
+	protection map[string]any
+	// refuses answers 500 to a new protection
+	refuses bool
+}
+
+func (r *fakeCIRepo) json(name string) map[string]any {
+	return map[string]any{"id": crc32.ChecksumIEEE([]byte(name)), "name": name, "default_branch": r.branch, "empty": r.empty}
+}
+
 func newFakeForgejo(t *testing.T) (*fakeForgejo, Endpoint) {
-	f := &fakeForgejo{admin: "admin-password", orgs: map[string]string{}, orgTeams: map[int64]*fakeTeam{}, apps: map[int64]*fakeApp{}, hooks: map[int64]*fakeHook{}, users: map[string]*fakeUser{}, collaborators: map[string]string{}, teams: map[string]string{},
+	f := &fakeForgejo{admin: "admin-password", orgs: map[string]string{}, ciRepos: map[string]*fakeCIRepo{}, orgTeams: map[int64]*fakeTeam{}, apps: map[int64]*fakeApp{}, hooks: map[int64]*fakeHook{}, users: map[string]*fakeUser{}, collaborators: map[string]string{}, teams: map[string]string{},
 		releases: fakeRepo{collaborators: map[string]string{}}}
 	server := httptest.NewServer(f)
 	t.Cleanup(server.Close)
@@ -264,6 +283,59 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Sscan(parts[len(parts)-1], &id)
 		delete(f.apps, id)
 		reply(http.StatusNoContent, nil)
+	case path == "/user" && r.Method == http.MethodGet:
+		reply(http.StatusOK, map[string]any{"login": who})
+	case path == "/orgs/ci/repos" && r.Method == http.MethodGet && admin:
+		list := []map[string]any{}
+		for name, repo := range f.ciRepos {
+			list = append(list, repo.json(name))
+		}
+		reply(http.StatusOK, page(r, list))
+	case len(parts) >= 3 && parts[0] == "teams" && parts[2] == "repos" && admin:
+		var id int64
+		_, _ = fmt.Sscan(parts[1], &id)
+		team := f.orgTeams[id]
+		if team == nil {
+			reply(http.StatusNotFound, nil)
+			return
+		}
+		if r.Method == http.MethodGet {
+			list := []map[string]any{}
+			for _, name := range team.repos {
+				list = append(list, f.ciRepos[name].json(name))
+			}
+			reply(http.StatusOK, page(r, list))
+			return
+		}
+		f.changes = append(f.changes, r.Method+" "+team.name+" "+parts[4])
+		team.repos = slices.DeleteFunc(team.repos, func(n string) bool { return n == parts[4] })
+		if r.Method == http.MethodPut {
+			team.repos = append(team.repos, parts[4])
+		}
+		reply(http.StatusNoContent, nil)
+	case len(parts) >= 4 && parts[0] == "repos" && parts[1] == "ci" && f.ciRepos[parts[2]] != nil && admin:
+		repo := f.ciRepos[parts[2]]
+		switch {
+		case parts[3] == "contents" && r.Method == http.MethodGet && slices.Contains(repo.files, parts[4]) && r.URL.Query().Get("ref") == repo.branch:
+			reply(http.StatusOK, map[string]any{"name": parts[4]})
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost && !repo.refuses:
+			f.changes = append(f.changes, "protect "+parts[2])
+			repo.protection = body
+			reply(http.StatusCreated, body)
+		case parts[3] == "branch_protections" && r.Method == http.MethodPost:
+			reply(http.StatusInternalServerError, nil)
+		case parts[3] == "branch_protections" && repo.protection != nil && repo.protection["rule_name"] == parts[4]:
+			if r.Method == http.MethodPatch {
+				for k, v := range body {
+					if v != nil {
+						repo.protection[k] = v
+					}
+				}
+			}
+			reply(http.StatusOK, repo.protection)
+		default:
+			reply(http.StatusNotFound, nil)
+		}
 	case path == "/repos/search" && r.Method == http.MethodGet:
 		reply(http.StatusOK, map[string]any{"ok": true, "data": []any{}})
 	case path == "/user/applications/oauth2" && r.Method == http.MethodGet && admin:
@@ -334,6 +406,7 @@ func (f *fakeForgejo) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name := body["username"].(string)
 		login, _ := body["login_name"].(string)
 		f.users[name] = &fakeUser{loginName: login, password: body["password"].(string), tokens: map[int64]fakeToken{}}
+		f.users[name].fullName, _ = body["full_name"].(string)
 		reply(http.StatusCreated, map[string]any{"login": name})
 	case len(parts) == 3 && parts[0] == "admin" && parts[1] == "users" && r.Method == http.MethodPatch && admin:
 		u := f.users[parts[2]]

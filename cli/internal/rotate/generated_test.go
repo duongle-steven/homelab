@@ -242,13 +242,14 @@ func TestMethodErrorsHideValues(t *testing.T) {
 				run(t, NtfyOverlap{Sleep: noSleep, Store: kv, Workloads: fakeReaders{log: log, failing: true}, Random: fixed(&n), Check: failing}, e)
 				run(t, NtfyOverlap{Sleep: noSleep, Store: kv, Workloads: fakeReaders{log: log}, Random: fixed(&n), Check: NtfyCheck(fakeExec{log: log, failing: true})}, e)
 			}
-			for _, name := range []string{"forgejo.deploy-token", "forgejo.argocd-token", "forgejo.ci-bot-token"} {
+			for _, name := range []string{"forgejo.deploy-token", "forgejo.argocd-token", "forgejo.ci-bot-token", "forgejo.renovate-token"} {
 				e := catalogEntry(t, name)
 				log := &[]string{}
 				kv := newKV(log, map[string]map[string]string{e.Paths[0]: {"token": current}})
 				kv.failing, kv.failWrites = stage == "store", stage == "write"
 				api := newFakeForgejo(log, kv)
 				api.tokens["deploy"]["lab"], api.tokens["argocd"]["argocd"], api.tokens["ci-bot"]["pipeline"] = current, current, current
+				api.tokens["renovate"]["renovate"] = current
 				api.failing = stage == "app"
 				run(t, ForgejoToken{API: api, Store: kv, Workloads: fakeReaders{log: log, failing: true}}, e)
 			}
