@@ -2,9 +2,9 @@
 The golden path (step 10f, docs/how-to/operate/in-cluster-ci.md): the only template the Sensor starts (templates/sensor.yaml) and
 the only kind of Workflow the controller accepts (Strict template referencing). Clone the commit, read .ci.yaml
 (files/settings.sh), build with Buildah in a user namespace, where a repository's own commands run without any
-credential; on a push to the default branch a step of its own pushes the image to zot, then make an SPDX SBOM, sign and attest through OpenBao's transit key (files/sign.sh), and only then tag it with the commit
-(files/publish.sh). Forgejo shows the result as the commit
-status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
+credential. On a push to the default branch, further steps push the image to zot, make an SPDX SBOM, sign and attest
+through OpenBao's transit key (files/sign.sh), and only then tag it with the commit (files/publish.sh). Forgejo shows
+the result as the commit status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
 */ -}}
 {{- $domain := .Values.global.baseDomain }}
 {{- define "ci.podSecurity" -}}
@@ -33,8 +33,13 @@ securityContext:
 - {name: SSL_CERT_DIR, value: /etc/ssl/certs:/etc/homelab-dev-ca}
 {{- end }}
 {{- end }}
+{{- /* No step calls the Kubernetes API (Argo's own wait container does): an empty directory where its token would be */ -}}
+{{- define "ci.noToken" -}}
+- {name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+{{- end }}
 {{- define "ci.mounts" -}}
 - {name: work, mountPath: /work}
+{{ include "ci.noToken" . }}
 {{- if .Values.devCA }}
 - {name: dev-ca, mountPath: /etc/homelab-dev-ca, readOnly: true}
 {{- end }}
@@ -75,6 +80,8 @@ spec:
           requests:
             storage: 4Gi  # the source, and the built image on its way from build to push
   volumes:
+    - name: no-token
+      emptyDir: {}
     # The sign step's OpenBao login: a token for audience openbao, and where the login leaves OpenBao's token
     - name: openbao-sa-token
       projected:
@@ -90,6 +97,9 @@ spec:
     - name: auth
       emptyDir:
         medium: Memory
+    # The SBOM step's home, scratch and cache
+    - name: scratch
+      emptyDir: {}
     {{- if .Values.devCA }}
     - name: dev-ca
       configMap:
@@ -175,9 +185,9 @@ spec:
           - name: FORGEJO_TOKEN
             valueFrom: {secretKeyRef: {name: forgejo, key: token}}
         volumeMounts:
+          {{- include "ci.noToken" . | nindent 10 }}
           {{- if .Values.devCA }}
           - {name: dev-ca, mountPath: /etc/homelab-dev-ca, readOnly: true}
-          {{- else }} []
           {{- end }}
         {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
@@ -291,10 +301,19 @@ spec:
         source: |
           set -eu
           # The login in a file of the pod's memory, never in an argument
-          printf '%s' "$REGISTRY_PASSWORD" | skopeo login --authfile /auth/auth.json --username "$REGISTRY_USERNAME" --password-stdin "registry.$DOMAIN"
+          login() {
+            printf '%s' "$REGISTRY_PASSWORD" |
+              skopeo login --authfile /auth/auth.json --username "$REGISTRY_USERNAME" --password-stdin "registry.$DOMAIN"
+          }
+          # Retried like files/status.sh: a new pod's first lookups can race ztunnel's DNS proxy
+          try=1
+          until login; do
+            [ "$try" -lt 5 ] || exit 1
+            try=$((try + 1))
+            sleep 3
+          done
           skopeo copy --retry-times 5 --authfile /auth/auth.json --digestfile /work/digest \
             oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"
-          rm -rf /work/image || true
           echo "push: registry.$DOMAIN/$IMAGE@$(cat /work/digest)"
         env:
           {{- include "ci.env" . | nindent 10 }}
@@ -339,12 +358,13 @@ spec:
           - name: SYFT_REGISTRY_AUTH_PASSWORD
             valueFrom: {secretKeyRef: {name: registry, key: password}}
           - {name: SYFT_CHECK_FOR_APP_UPDATE, value: "false"}
-          # Its image has no writable /tmp or home for a non-root user: the run's volume holds its scratch and cache
-          - {name: TMPDIR, value: /work}
-          - {name: HOME, value: /work}
-          - {name: SYFT_CACHE_DIR, value: /work/.syft-cache}
+          # Its image has no writable /tmp or home for a non-root user
+          - {name: TMPDIR, value: /scratch}
+          - {name: HOME, value: /scratch}
+          - {name: SYFT_CACHE_DIR, value: /scratch/.syft-cache}
         volumeMounts:
           {{- include "ci.mounts" . | nindent 10 }}
+          - {name: scratch, mountPath: /scratch}
         {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
           requests: {cpu: 100m, memory: 128Mi}

@@ -189,6 +189,14 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		sha := ciCommit(ctx, name, "main", "feature", "change.txt", "a change\n")
 		Expect(forgejoAs(ctx, "", "POST", "/repos/ci/"+name+"/pulls", map[string]any{"head": "feature", "base": "main", "title": "a change"}, nil)).
 			To(Equal(http.StatusCreated))
+		// The API server gives the build's container no Kubernetes token (its pod goes once it passed)
+		var mounts string
+		Eventually(ctx, func() string {
+			mounts, _ = kube.Kubectl(ctx, "ci", "get", "pods", "-l", "homelab/ci-step=build", "-o",
+				`jsonpath={range .items[*].spec.containers[?(@.name=="main")].volumeMounts[*]}{.name}={.mountPath}{"\n"}{end}`)
+			return mounts
+		}).WithTimeout(15 * time.Minute).WithPolling(time.Second).Should(ContainSubstring("no-token=/var/run/secrets/kubernetes.io/serviceaccount"))
+		Expect(mounts).NotTo(ContainSubstring("kube-api-access"))
 		phase, digest := ciWorkflowFor(ctx, name, sha, "pull_request")
 		Expect(phase).To(Equal("Succeeded"))
 		Expect(digest).To(BeEmpty(), "a pull request pushed its image")

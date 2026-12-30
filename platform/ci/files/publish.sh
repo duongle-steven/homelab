@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tags the signed image with its commit (templates/pipeline.yaml's publish step): the manifest the build pushed, read by
+# Tags the signed image with its commit (templates/pipeline.yaml's publish step): the manifest the push step pushed, read by
 # its digest and put back unchanged under the tag, so the tag names the digest sign.sh signed. Inputs: DOMAIN, IMAGE,
 # SHA, DIGEST, REGISTRY_USERNAME, REGISTRY_PASSWORD; WORK, the run's volume (/work)
 set -eu

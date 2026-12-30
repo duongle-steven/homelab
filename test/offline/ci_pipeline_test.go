@@ -45,7 +45,12 @@ func TestCIPipelineRender(t *testing.T) {
 		assert.Contains(t, render(push+` | .script.source`), `oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"`, env)
 		// A repository's own commands run in the build: it holds no Secret, by environment or by volume
 		assert.NotRegexp(t, `secret|envFrom`, render(build+` | .script.env, .script.envFrom // "", .initContainers // ""`), env)
-		assert.Regexp(t, `^work( dev-ca)?$`, render(build+` | [.script.volumeMounts[].name] | join(" ")`), env)
+		assert.Regexp(t, `^work no-token( dev-ca)?$`, render(build+` | [.script.volumeMounts[].name] | join(" ")`), env)
+		assert.Equal(t, "4Gi", render(`.spec.volumeClaimTemplates[0].spec.resources.requests.storage`), env, "the source and the built image")
+		assert.Empty(t, render(`.spec.templates[] | select(.sidecars != null) | .name`), env)
+		// No step's container gets the Kubernetes API token: the API server's admission leaves a container that mounts its path alone
+		assert.Equal(t, "status clone settings build push sbom sign publish", render(`[.spec.templates[] | select((.script // .container).volumeMounts[] | (.name == "no-token" and .mountPath == "/var/run/secrets/kubernetes.io/serviceaccount")) | .name] | join(" ")`), env)
+		assert.Equal(t, "{}", render(`.spec.volumes[] | select(.name == "no-token") | .emptyDir`), env)
 		assert.Equal(t, "push sbom sign publish", render(`[.spec.templates[] | select([(.script // .container).env[] | select(.valueFrom.secretKeyRef.name == "registry")] | length > 0) | .name] | join(" ")`), env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "publish") | .script.source`), `"$registry/$SHA"`, env)
 		assert.Equal(t, strings.Repeat(domain+"\n", 7)+domain, render(`.spec.templates[] | (.script // .container) | .env[] | select(.name == "DOMAIN") | .value`), env, "every step but the steps-only templates")
