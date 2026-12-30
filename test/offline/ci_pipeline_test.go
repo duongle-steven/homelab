@@ -27,6 +27,7 @@ func TestCIPipelineRender(t *testing.T) {
 			"clone clone always",
 			"settings settings always",
 			"build build {{steps.settings.outputs.parameters.build}} == true",
+			"push push {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
 			"sbom sbom {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
 			"sign sign {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
 			"publish publish {{steps.settings.outputs.parameters.publish}} == true && {{steps.settings.outputs.parameters.build}} == true",
@@ -40,9 +41,14 @@ func TestCIPipelineRender(t *testing.T) {
 		assert.Equal(t, "", render(`.spec.templates[] | select(.name != "build" and .name != "main" and .name != "report") | select(.securityContext.seccompProfile.type != "RuntimeDefault") | .name`), env)
 		assert.Contains(t, render(build+` | .script.source`), `image="registry.$DOMAIN/$IMAGE:$SHA"`, env)
 		// Pushed under a tag no Warehouse takes: the commit's tag comes from publish, after sign (TestCIPublishTagsTheSignedDigest)
-		assert.Contains(t, render(build+` | .script.source`), `"$image" "docker://registry.$DOMAIN/$IMAGE:pending-signature"`, env)
+		push := `.spec.templates[] | select(.name == "push")`
+		assert.Contains(t, render(push+` | .script.source`), `oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"`, env)
+		// A repository's own commands run in the build: it holds no Secret, by environment or by volume
+		assert.NotRegexp(t, `secret|envFrom`, render(build+` | .script.env, .script.envFrom // "", .initContainers // ""`), env)
+		assert.Regexp(t, `^work( dev-ca)?$`, render(build+` | [.script.volumeMounts[].name] | join(" ")`), env)
+		assert.Equal(t, "push sbom sign publish", render(`[.spec.templates[] | select([(.script // .container).env[] | select(.valueFrom.secretKeyRef.name == "registry")] | length > 0) | .name] | join(" ")`), env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "publish") | .script.source`), `"$registry/$SHA"`, env)
-		assert.Equal(t, strings.Repeat(domain+"\n", 6)+domain, render(`.spec.templates[] | (.script // .container) | .env[] | select(.name == "DOMAIN") | .value`), env, "every step but the steps-only templates")
+		assert.Equal(t, strings.Repeat(domain+"\n", 7)+domain, render(`.spec.templates[] | (.script // .container) | .env[] | select(.name == "DOMAIN") | .value`), env, "every step but the steps-only templates")
 		assert.Equal(t, "ci-signer", render(`.spec.templates[] | select(.name == "sign") | .serviceAccountName`), env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "sign") | .script.source`), "--key hashivault://ci-signing", env)
 		assert.Contains(t, render(`.spec.templates[] | select(.name == "status") | .script.source`), `https://git.$DOMAIN/api/v1/repos/$REPO/statuses/$SHA`, env)

@@ -14,6 +14,7 @@ images:
   git: docker.io/alpine/git:v2.54.0
   yq: docker.io/mikefarah/yq:4.54.3
   buildah: quay.io/buildah/stable:v1.43.5
+  skopeo: quay.io/skopeo/stable:v1.25.1
   syft: docker.io/anchore/syft:v1.57.1
   # The -dev image has a shell, which the signing script needs; the same cosign
   cosign: ghcr.io/sigstore/cosign/cosign:v3.1.4-dev

@@ -47,7 +47,7 @@ func ciCommit(ctx context.Context, name, branch, newBranch, path, content string
 }
 
 // ciWorkflow waits for the Workflow the Sensor made for repository ci/<name> at sha to end, and returns its phase and
-// the build's digest output ("" when nothing was pushed)
+// the push step's digest output ("" when nothing was pushed)
 func ciWorkflow(ctx context.Context, name, sha string) (phase, digest string) {
 	GinkgoHelper()
 	return ciWorkflowFor(ctx, name, sha, "")
@@ -89,7 +89,7 @@ func ciWorkflowFor(ctx context.Context, name, sha, event string) (phase, digest 
 			case "Succeeded", "Failed", "Error":
 				phase = w.Status.Phase
 				for _, node := range w.Status.Nodes {
-					if node["templateName"] != "build" {
+					if node["templateName"] != "push" {
 						continue
 					}
 					outputs, _ := node["outputs"].(map[string]any)
