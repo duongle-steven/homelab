@@ -10,12 +10,16 @@ fail() {
 	exit 1
 }
 
-# A path inside the repository: relative, no .. segment
+# A path inside the repository: relative, no .. segment, its symlinks resolved
+root=$(realpath "$SRC")
 inside() {
 	case "/$1/" in
 	//* | */../* | *//*) return 1 ;;
 	esac
 	case "$1" in /*) return 1 ;; esac
+	if [ -e "$SRC/$1" ]; then
+		case "$(realpath "$SRC/$1")/" in "$root"/*) ;; *) return 1 ;; esac
+	fi
 	return 0
 }
 
@@ -23,6 +27,7 @@ context=.
 containerfile=
 image=${REPO##*/}
 if [ -e "$SRC/.ci.yaml" ]; then
+	inside .ci.yaml || fail ".ci.yaml leaves the repository"
 	yq -e 'tag == "!!map"' "$SRC/.ci.yaml" >/dev/null 2>&1 || fail ".ci.yaml is not a map"
 	unknown=$(yq -r 'keys | map(select(. != "context" and . != "containerfile" and . != "image")) | join(" ")' "$SRC/.ci.yaml")
 	[ -z "$unknown" ] || fail ".ci.yaml: unknown keys: $unknown (known: context, containerfile, image)"
@@ -47,13 +52,13 @@ done
 inside "$context" || fail "context $context leaves the repository"
 [ -d "$SRC/$context" ] || fail "context $context is not a directory"
 if [ -n "$containerfile" ]; then
-	inside "$containerfile" || fail "containerfile $containerfile leaves the repository"
 	[ -f "$SRC/$containerfile" ] || fail "containerfile $containerfile does not exist"
 elif [ -f "$SRC/$context/Containerfile" ]; then
 	containerfile=${context%/}/Containerfile
 elif [ -f "$SRC/$context/Dockerfile" ]; then
 	containerfile=${context%/}/Dockerfile
 fi
+[ -z "$containerfile" ] || inside "$containerfile" || fail "containerfile $containerfile leaves the repository"
 containerfile=${containerfile#./}
 echo "$image" | grep -Eq '^[a-z0-9][a-z0-9._-]*$' || fail "image $image is not a repository name ([a-z0-9][a-z0-9._-]*)"
 

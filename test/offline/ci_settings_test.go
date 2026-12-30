@@ -18,8 +18,13 @@ import (
 // push to the default branch publishes (pushes, SBOM, signature), never a pull request or another branch
 func TestCISettings(t *testing.T) {
 	script := filepath.Join(repo.Root(), "platform", "ci", "files", "settings.sh")
+	// links are made in the checkout before it runs: name to target
+	var links map[string]string
 	run := func(t *testing.T, ciYAML string, files []string, env ...string) (map[string]string, error) {
 		src := t.TempDir()
+		for name, target := range links {
+			require.NoError(t, os.Symlink(target, filepath.Join(src, name)))
+		}
 		out := t.TempDir()
 		for _, f := range files {
 			require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(src, f)), 0o755))
@@ -106,4 +111,28 @@ func TestCISettings(t *testing.T) {
 			assert.Contains(t, string(err.(*exec.ExitError).Stderr), "has a character other than", name)
 		}
 	}
+
+	// A symlink stays inside the repository too
+	outside := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "Containerfile"), []byte("FROM scratch\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "ci.yaml"), []byte("image: site\n"), 0o600))
+	for name, tc := range map[string]struct {
+		links  map[string]string
+		ciYAML string
+	}{
+		"context":               {map[string]string{"web": outside}, "context: web\n"},
+		"containerfile":         {map[string]string{"Other": filepath.Join(outside, "Containerfile")}, "containerfile: Other\n"},
+		"default containerfile": {map[string]string{"Containerfile": filepath.Join(outside, "Containerfile")}, ""},
+		".ci.yaml":              {map[string]string{".ci.yaml": filepath.Join(outside, "ci.yaml")}, ""},
+	} {
+		links = tc.links
+		_, err := run(t, tc.ciYAML, []string{"Dockerfile"})
+		if assert.Error(t, err, name) {
+			assert.Contains(t, string(err.(*exec.ExitError).Stderr), "leaves the repository", name)
+		}
+	}
+	links = map[string]string{"web": "app"}
+	got, err = run(t, "context: web\n", []string{"app/Containerfile"})
+	require.NoError(t, err)
+	assert.Equal(t, "web/Containerfile", got["containerfile"], "a symlink inside it is fine")
 }

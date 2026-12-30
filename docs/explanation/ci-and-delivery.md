@@ -41,9 +41,10 @@ flowchart LR
   opened, updated or reopened. A push to another branch builds through its pull request only (once, under one status);
   tags and other events start nothing.
 - Each run has its own volume, deleted with it. Steps: clone the commit as `ci-bot`, read `.ci.yaml`, build with
-  Buildah; on a push to the default branch also push the image to zot (under the tag `pending-signature`), make an
-  SPDX SBOM, sign the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role
-  `ci-signer`; the key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
+  Buildah, whose container holds no credential since the repository's own commands run there. On a push to the default
+  branch, further steps push the image to zot with Skopeo (under the tag `pending-signature`), make an SPDX SBOM, sign
+  the image and attest the SBOM and an SLSA provenance with OpenBao's transit key `ci-signing` (role `ci-signer`; the
+  key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
   (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
   one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
 - The commit status `ci/pipeline` goes `pending`, then `success`, `failure` or `error`, linking the run's page.

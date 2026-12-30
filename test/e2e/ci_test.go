@@ -47,7 +47,7 @@ func ciCommit(ctx context.Context, name, branch, newBranch, path, content string
 }
 
 // ciWorkflow waits for the Workflow the Sensor made for repository ci/<name> at sha to end, and returns its phase and
-// the build's digest output ("" when nothing was pushed)
+// the push step's digest output ("" when nothing was pushed)
 func ciWorkflow(ctx context.Context, name, sha string) (phase, digest string) {
 	GinkgoHelper()
 	return ciWorkflowFor(ctx, name, sha, "")
@@ -89,7 +89,7 @@ func ciWorkflowFor(ctx context.Context, name, sha, event string) (phase, digest 
 			case "Succeeded", "Failed", "Error":
 				phase = w.Status.Phase
 				for _, node := range w.Status.Nodes {
-					if node["templateName"] != "build" {
+					if node["templateName"] != "push" {
 						continue
 					}
 					outputs, _ := node["outputs"].(map[string]any)
@@ -189,6 +189,14 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		sha := ciCommit(ctx, name, "main", "feature", "change.txt", "a change\n")
 		Expect(forgejoAs(ctx, "", "POST", "/repos/ci/"+name+"/pulls", map[string]any{"head": "feature", "base": "main", "title": "a change"}, nil)).
 			To(Equal(http.StatusCreated))
+		// The API server gives the build's container no Kubernetes token (its pod goes once it passed)
+		var mounts string
+		Eventually(ctx, func() string {
+			mounts, _ = kube.Kubectl(ctx, "ci", "get", "pods", "-l", "homelab/ci-step=build", "-o",
+				`jsonpath={range .items[*].spec.containers[?(@.name=="main")].volumeMounts[*]}{.name}={.mountPath}{"\n"}{end}`)
+			return mounts
+		}).WithTimeout(15 * time.Minute).WithPolling(time.Second).Should(ContainSubstring("no-token=/var/run/secrets/kubernetes.io/serviceaccount"))
+		Expect(mounts).NotTo(ContainSubstring("kube-api-access"))
 		phase, digest := ciWorkflowFor(ctx, name, sha, "pull_request")
 		Expect(phase).To(Equal("Succeeded"))
 		Expect(digest).To(BeEmpty(), "a pull request pushed its image")

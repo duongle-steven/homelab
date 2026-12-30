@@ -1,10 +1,10 @@
 {{- /*
 The golden path (step 10f, docs/how-to/operate/in-cluster-ci.md): the only template the Sensor starts (templates/sensor.yaml) and
 the only kind of Workflow the controller accepts (Strict template referencing). Clone the commit, read .ci.yaml
-(files/settings.sh), build with Buildah in a user namespace; on a push to the default branch also push to zot, make
-an SPDX SBOM, sign and attest through OpenBao's transit key (files/sign.sh), and only then tag it with the commit
-(files/publish.sh). Forgejo shows the result as the commit
-status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
+(files/settings.sh), build with Buildah in a user namespace, where a repository's own commands run without any
+credential. On a push to the default branch, further steps push the image to zot, make an SPDX SBOM, sign and attest
+through OpenBao's transit key (files/sign.sh), and only then tag it with the commit (files/publish.sh). Forgejo shows
+the result as the commit status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
 */ -}}
 {{- $domain := .Values.global.baseDomain }}
 {{- define "ci.podSecurity" -}}
@@ -33,8 +33,13 @@ securityContext:
 - {name: SSL_CERT_DIR, value: /etc/ssl/certs:/etc/homelab-dev-ca}
 {{- end }}
 {{- end }}
+{{- /* No step calls the Kubernetes API (Argo's own wait container does): an empty directory where its token would be */ -}}
+{{- define "ci.noToken" -}}
+- {name: no-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+{{- end }}
 {{- define "ci.mounts" -}}
 - {name: work, mountPath: /work}
+{{ include "ci.noToken" . }}
 {{- if .Values.devCA }}
 - {name: dev-ca, mountPath: /etc/homelab-dev-ca, readOnly: true}
 {{- end }}
@@ -73,8 +78,10 @@ spec:
         accessModes: [ReadWriteOnce]
         resources:
           requests:
-            storage: 1Gi
+            storage: 4Gi  # the source, and the built image on its way from build to push
   volumes:
+    - name: no-token
+      emptyDir: {}
     # The sign step's OpenBao login: a token for audience openbao, and where the login leaves OpenBao's token
     - name: openbao-sa-token
       projected:
@@ -86,11 +93,18 @@ spec:
     - name: bao
       emptyDir:
         medium: Memory
+    # The push step's login to zot
+    - name: auth
+      emptyDir:
+        medium: Memory
+    # The SBOM step's home, scratch and cache
+    - name: scratch
+      emptyDir: {}
     {{- if .Values.devCA }}
     - name: dev-ca
       configMap:
         name: homelab-dev-ca
-    # Buildah reads a registry's CA from certs.d/<host>/ca.crt
+    # Skopeo reads a registry's CA from certs.d/<host>/ca.crt
     - name: registry-ca
       configMap:
         name: homelab-dev-ca
@@ -116,20 +130,26 @@ spec:
                 - {name: containerfile, value: "{{ "{{steps.settings.outputs.parameters.containerfile}}" }}"}
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
                 - {name: publish, value: "{{ "{{steps.settings.outputs.parameters.publish}}" }}"}
+        - - name: push
+            template: push
+            when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.build}}" }} == true"
+            arguments:
+              parameters:
+                - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
         - - name: sbom
             template: sbom
             when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.build}}" }} == true"
             arguments:
               parameters:
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
-                - {name: digest, value: "{{ "{{steps.build.outputs.parameters.digest}}" }}"}
+                - {name: digest, value: "{{ "{{steps.push.outputs.parameters.digest}}" }}"}
         - - name: sign
             template: sign
             when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.build}}" }} == true"
             arguments:
               parameters:
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
-                - {name: digest, value: "{{ "{{steps.build.outputs.parameters.digest}}" }}"}
+                - {name: digest, value: "{{ "{{steps.push.outputs.parameters.digest}}" }}"}
                 - {name: context, value: "{{ "{{steps.settings.outputs.parameters.context}}" }}"}
                 - {name: containerfile, value: "{{ "{{steps.settings.outputs.parameters.containerfile}}" }}"}
         - - name: publish
@@ -138,7 +158,7 @@ spec:
             arguments:
               parameters:
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
-                - {name: digest, value: "{{ "{{steps.build.outputs.parameters.digest}}" }}"}
+                - {name: digest, value: "{{ "{{steps.push.outputs.parameters.digest}}" }}"}
 
     - name: report
       steps:
@@ -165,9 +185,9 @@ spec:
           - name: FORGEJO_TOKEN
             valueFrom: {secretKeyRef: {name: forgejo, key: token}}
         volumeMounts:
+          {{- include "ci.noToken" . | nindent 10 }}
           {{- if .Values.devCA }}
           - {name: dev-ca, mountPath: /etc/homelab-dev-ca, readOnly: true}
-          {{- else }} []
           {{- end }}
         {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
@@ -248,34 +268,70 @@ spec:
           cd /work/src
           image="registry.$DOMAIN/$IMAGE:$SHA"
           buildah --storage-driver vfs build --isolation chroot -f "$CONTAINERFILE" -t "$image" "$CONTEXT"
+          # The push step takes it from the run's volume: no registry credential here, where the Containerfile's RUN
+          # steps run
+          rm -rf /work/image
           if [ "$PUBLISH" = true ]; then
-            # Not yet under the commit's tag, which Kargo's Warehouses watch: an image found before it is signed fails
-            # verify's signature check and its Freight stays there (twice on GitHub's slower runners). publish tags it
-            # once signed; this tag only keeps the manifest from zot's collection of untagged ones until then
-            buildah --storage-driver vfs push --creds "$REGISTRY_USERNAME:$REGISTRY_PASSWORD" --digestfile /work/digest \
-              "$image" "docker://registry.$DOMAIN/$IMAGE:pending-signature"
-          else
-            : >/work/digest
+            buildah --storage-driver vfs push "$image" oci:/work/image:built
           fi
-          echo "build: $image (published: $PUBLISH)"
+          echo "build: $image (to publish: $PUBLISH)"
         env:
           {{- include "ci.env" . | nindent 10 }}
           - {name: IMAGE, value: "{{ "{{inputs.parameters.image}}" }}"}
           - {name: CONTEXT, value: "{{ "{{inputs.parameters.context}}" }}"}
           - {name: CONTAINERFILE, value: "{{ "{{inputs.parameters.containerfile}}" }}"}
           - {name: PUBLISH, value: "{{ "{{inputs.parameters.publish}}" }}"}
+        volumeMounts:
+          {{- include "ci.mounts" . | nindent 10 }}
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {memory: 2Gi}
+
+    # Not yet under the commit's tag, which Kargo's Warehouses watch: an image found before it is signed fails verify's
+    # signature check and its Freight stays there (twice on GitHub's slower runners). publish tags it once signed; this
+    # tag only keeps the manifest from zot's collection of untagged ones until then
+    - name: push
+      inputs:
+        parameters:
+          - name: image
+      {{- include "ci.podSecurity" . | nindent 6 }}
+      script:
+        image: {{ .Values.images.skopeo }}
+        command: [sh]
+        source: |
+          set -eu
+          # The login in a file of the pod's memory, never in an argument
+          login() {
+            printf '%s' "$REGISTRY_PASSWORD" |
+              skopeo login --authfile /auth/auth.json --username "$REGISTRY_USERNAME" --password-stdin "registry.$DOMAIN"
+          }
+          # Retried like files/status.sh: a new pod's first lookups can race ztunnel's DNS proxy
+          try=1
+          until login; do
+            [ "$try" -lt 5 ] || exit 1
+            try=$((try + 1))
+            sleep 3
+          done
+          skopeo copy --retry-times 5 --authfile /auth/auth.json --digestfile /work/digest \
+            oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"
+          echo "push: registry.$DOMAIN/$IMAGE@$(cat /work/digest)"
+        env:
+          {{- include "ci.env" . | nindent 10 }}
+          - {name: HOME, value: /tmp}
+          - {name: IMAGE, value: "{{ "{{inputs.parameters.image}}" }}"}
           - name: REGISTRY_USERNAME
             valueFrom: {secretKeyRef: {name: registry, key: username}}
           - name: REGISTRY_PASSWORD
             valueFrom: {secretKeyRef: {name: registry, key: password}}
         volumeMounts:
           {{- include "ci.mounts" . | nindent 10 }}
+          - {name: auth, mountPath: /auth}
           {{- if .Values.devCA }}
           - {name: registry-ca, mountPath: "/etc/containers/certs.d/registry.{{ $domain }}", readOnly: true}
           {{- end }}
+        {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
-          requests: {cpu: 250m, memory: 256Mi}
-          limits: {memory: 2Gi}
+          requests: {cpu: 50m, memory: 64Mi}
       outputs:
         parameters:
           - {name: digest, valueFrom: {path: /work/digest}}
@@ -302,12 +358,13 @@ spec:
           - name: SYFT_REGISTRY_AUTH_PASSWORD
             valueFrom: {secretKeyRef: {name: registry, key: password}}
           - {name: SYFT_CHECK_FOR_APP_UPDATE, value: "false"}
-          # Its image has no writable /tmp or home for a non-root user: the run's volume holds its scratch and cache
-          - {name: TMPDIR, value: /work}
-          - {name: HOME, value: /work}
-          - {name: SYFT_CACHE_DIR, value: /work/.syft-cache}
+          # Its image has no writable /tmp or home for a non-root user
+          - {name: TMPDIR, value: /scratch}
+          - {name: HOME, value: /scratch}
+          - {name: SYFT_CACHE_DIR, value: /scratch/.syft-cache}
         volumeMounts:
           {{- include "ci.mounts" . | nindent 10 }}
+          - {name: scratch, mountPath: /scratch}
         {{- include "ci.containerSecurity" . | nindent 8 }}
         resources:
           requests: {cpu: 100m, memory: 128Mi}
