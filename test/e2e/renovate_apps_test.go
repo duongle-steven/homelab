@@ -135,12 +135,10 @@ var _ = Describe("RenovateApps", Label("sandbox", "renovate"), func() {
 		}).WithTimeout(time.Minute).WithPolling(5*time.Second).Should(Equal(http.StatusOK), "an owner merges what passed")
 
 		// Falco, when this run deploys it (group security; a release candidate's always does)
-		if _, err := kube.Kubectl(ctx, "loki", "get", "service", "loki"); err == nil {
-			if _, err := kube.Kubectl(ctx, "falco", "get", "daemonset", "falco"); err == nil {
-				events, err := lokiInstant(ctx, "sum(count_over_time({k8s_namespace_name=\"falco\"} |= `\"k8s.ns.name\":\"renovate\"` [1h]))")
-				Expect(err).NotTo(HaveOccurred())
-				Expect(events).To(BeEmpty(), "Falco saw something in Renovate's runs")
-			}
+		if appDeployed(ctx, "loki") && appDeployed(ctx, "falco") {
+			events, err := lokiInstant(ctx, "sum(count_over_time({k8s_namespace_name=\"falco\"} |= `\"k8s.ns.name\":\"renovate\"` [1h]))")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(events).To(BeEmpty(), "Falco saw something in Renovate's runs")
 		}
 		Expect(strings.Contains(logs, token)).To(BeFalse(), "the log holds the token")
 	}, SpecTimeout(75*time.Minute))

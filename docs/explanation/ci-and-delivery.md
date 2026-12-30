@@ -47,6 +47,9 @@ flowchart LR
   key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
   (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
   one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
+- Renovate runs in the cluster every week for the repositories that ask for it, and its pull requests are built like
+  anyone's; a person merges them
+  ([why, and what its account cannot do](../reference/decisions/renovate-for-apps.md)).
 - The commit status `ci/pipeline` goes `pending`, then `success`, `failure` or `error`, linking the run's page.
 - Workflows stay a week; pods of steps that passed go at once, failed ones stay with their Workflow. Logs also reach
   Loki, like every pod's.
