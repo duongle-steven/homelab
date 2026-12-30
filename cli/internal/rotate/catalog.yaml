@@ -69,12 +69,14 @@
   class: 1
   reason: >-
     zot's htpasswd (user puller) and every namespace that pulls our images read it (system/secret-store's zot-pull);
-    a pull while they differ fails and the kubelet retries it
+    a pull while they differ fails and the kubelet retries it; Kyverno's check of a pod created then ends in an error
+    (verify-ci-images only audits)
   period: 2160h
-  paths: [zot/generated/puller, kargo/generated/zot-puller, blog/generated/zot-puller, football-club/generated/zot-puller, delivery-test/generated/zot-puller]
+  paths: [zot/generated/puller, kargo/generated/zot-puller, kyverno/generated/zot-puller, blog/generated/zot-puller, football-club/generated/zot-puller, delivery-test/generated/zot-puller]
   readers:
     - {namespace: zot, externalSecrets: [zot-auth], workloads: [{kind: StatefulSet, name: zot}]}
     - {namespace: kargo, externalSecrets: [zot-pull]}
+    - {namespace: kyverno, externalSecrets: [zot-pull]}
     - {namespace: blog, externalSecrets: [zot-pull]}
     - {namespace: football-club, externalSecrets: [zot-pull]}
     - {namespace: delivery-test, externalSecrets: [zot-pull]}

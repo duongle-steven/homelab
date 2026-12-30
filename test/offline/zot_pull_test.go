@@ -74,6 +74,7 @@ func TestZotPullSecret(t *testing.T) {
 	pull := `select(.kind == "ExternalSecret" and .metadata.name == "zot-pull")`
 	listed := strings.Fields(runIn(t, `yq '.zotPull[]' system/secret-store/values.yaml`))
 	require.NotEmpty(t, listed, "no namespace pulls from zot yet: the list should name at least kargo")
+	assert.Contains(t, listed, "kyverno", "verify-ci-images reads the signatures from zot")
 	ns := listed[0]
 	assert.Equal(t, "kubernetes.io/dockerconfigjson", renderSecretStoreFor(t, ns, pull+` | .spec.target.template.type`))
 	assert.Equal(t, ns+"/generated/zot-puller", renderSecretStoreFor(t, ns, pull+` | .spec.data[0].remoteRef.key`))
