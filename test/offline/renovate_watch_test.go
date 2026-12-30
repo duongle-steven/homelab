@@ -48,7 +48,7 @@ func TestRenovateWatchRender(t *testing.T) {
 }
 
 // RenovateStale: no watch succeeded for 9 hours (two runs missed), or none ever 9 hours after the CronJob's creation;
-// evaluated by promtool (fixtures/renovate-rule-tests.yaml), annotations aside
+// RenovateAppsStale the same at 8 days; evaluated by promtool (fixtures/renovate-rule-tests.yaml), annotations aside
 func TestRenovateStaleRule(t *testing.T) {
 	dir := t.TempDir()
 	spec := render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec | del(.groups[].rules[].annotations)`)
@@ -59,8 +59,11 @@ func TestRenovateStaleRule(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "tests.yaml"), tests, 0o600))
 	out, err := exec.Command("promtool", "test", "rules", filepath.Join(dir, "tests.yaml")).CombinedOutput()
 	require.NoError(t, err, "promtool test rules:\n%s", out)
-	assert.Equal(t, "warning", render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "RenovateStale") | .labels.severity`))
-	assert.Contains(t, render.Yq(t, "platform/renovate", "", `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "RenovateStale") | .annotations.description`), "docs/how-to/operate/renovate.md")
+	for _, alert := range []string{"RenovateStale", "RenovateAppsStale"} {
+		rule := `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "` + alert + `") | `
+		assert.Equal(t, "warning", render.Yq(t, "platform/renovate", "", rule+`.labels.severity`), alert)
+		assert.Contains(t, render.Yq(t, "platform/renovate", "", rule+`.annotations.description`), "docs/how-to/operate/renovate.md", alert)
+	}
 }
 
 // The watch runs in the sandbox with group renovate (its spec RenovateWatch)

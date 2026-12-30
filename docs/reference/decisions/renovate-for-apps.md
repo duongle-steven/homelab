@@ -1,7 +1,8 @@
 # Renovate for our own apps, in the cluster
 
 A second Renovate, a weekly CronJob in the cluster, opens pull requests on the repositories of Forgejo's org `ci` that
-ask for it. Its account can never write their default branch. This repository's Renovate stays on GitHub Actions.
+ask for it. Its account can never write their default branch. This repository's Renovate stays on GitHub Actions. Replaces: the apps'
+versions bumped by hand.
 
 ## Context
 

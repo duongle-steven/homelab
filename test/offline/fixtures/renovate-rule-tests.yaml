@@ -1,5 +1,5 @@
-# promtool test rules for platform/renovate's RenovateStale and RenovateAppsStale (TestRenovateStaleRule); time() is the evaluation time from
-# 0, in seconds
+# promtool test rules for platform/renovate's RenovateStale and RenovateAppsStale (TestRenovateStaleRule); time() is the
+# evaluation time from 0, in seconds
 rule_files: [rules.yaml]
 evaluation_interval: 1m
 tests:
@@ -32,12 +32,12 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
   # RenovateAppsStale: the last weekly run succeeded at time 0; silent past a week, firing at 8 days plus the rule's hour
-  - interval: 1h
+  - interval: 1m
     input_series:
       - series: 'kube_cronjob_created{namespace="renovate", cronjob="renovate-apps"}'
-        values: '-86400x240'
+        values: '-86400x11700'
       - series: 'kube_cronjob_status_last_successful_time{namespace="renovate", cronjob="renovate-apps"}'
-        values: '0x240'
+        values: '0x11700'
     alert_rule_test:
       - eval_time: 191h
         alertname: RenovateAppsStale
@@ -47,10 +47,10 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
   # Never succeeded: from the CronJob's creation
-  - interval: 1h
+  - interval: 1m
     input_series:
       - series: 'kube_cronjob_created{namespace="renovate", cronjob="renovate-apps"}'
-        values: '0x240'
+        values: '0x11700'
     alert_rule_test:
       - eval_time: 191h
         alertname: RenovateAppsStale
