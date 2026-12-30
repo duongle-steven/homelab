@@ -193,7 +193,8 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 			return strings.TrimSpace(out)
 		}
 		ours := registryHost + "/" + deliveryApp
-		image, err := kube.Kubectl(ctx, deliveryApp, "get", "rollouts.argoproj.io", deliveryApp, "-o", "jsonpath={.spec.template.spec.containers[0].image}")
+		// The Rollout holds no pod template: its workloadRef names the Deployment that does
+		image, err := kube.Kubectl(ctx, deliveryApp, "get", "deployment", deliveryApp, "-o", "jsonpath={.spec.template.spec.containers[0].image}")
 		Expect(err).NotTo(HaveOccurred(), image)
 		Expect(image).To(And(HavePrefix(ours+":"), ContainSubstring(good)), "the version the CI signed is not the one released")
 		password := generatedValue(ctx, "zot/generated/ci", "password")

@@ -120,17 +120,16 @@ kubectl -n <namespace> get policyreports -o yaml  # each result: fail, error or 
 
 Every `PolicyException` carries `argocd.argoproj.io/sync-wave` below its workloads' (`"-1"` where they sit at the
 default `0`), and `scripts/ci-check policy` refuses one that does not. Argo CD applies the kinds it does not know last
-within a wave, so without the wave a pod was admitted before the exception that excuses it and kept a `fail` until the
-next background scan.
+within a wave, so without the wave a pod was admitted before the exception that excuses it and kept a false `fail`.
 
-Kyverno does not judge again what it has already reported when an exception is created: a new
-exception for a running workload clears its `fail` only at the next background scan (every hour in production, every
-6 hours in the sandbox) or when the pod is recreated.
+Kyverno 1.20 keeps an old `fail` or `error` in a running pod's report even after a background scan finds the pod
+excused or passing (measured 2026-12-30: with a new exception, a corrected policy and a registry it could read again).
+Recreating the pod clears it, and so does [clearing its report](#clearing-an-old-result).
 
 k3s's own pods in `kube-system` (CoreDNS, metrics-server,
 kube-vip, the sandbox's ServiceLB) have exceptions in `system/kyverno` (`kubeSystemExceptions`), applied after
 Kyverno's own workloads, since Kyverno's exception webhook fails closed and Kyverno must be able to sync itself: on a
-fresh cluster they report until that first scan, so `TestPolicy` leaves `kube-system` out.
+fresh cluster they can keep a `fail` from before their exceptions, so `TestPolicy` leaves `kube-system` out.
 
 ## When it alerts
 
@@ -159,9 +158,24 @@ What to do:
 1. Read the report: `kubectl -n <namespace> get policyreports -o yaml` (the alert's description has the command).
 2. Fix the workload's securityContext (above), or add a `PolicyException` beside it with its `homelab/reason` and its
    wave. The alert resolves 15 minutes after the report is clean (`keep_firing_for`): the report of a fixed
-   workload is clean once its new pods are, a new exception's only after the next background scan.
+   workload is clean once its new pods are; after a new exception, or an `error` whose cause is gone, clear the old
+   result (below).
 3. Until then, silence it in Alertmanager by its labels (`alertname`, `namespace`, `owner_kind`, `owner_name`,
    `policy`): the labels stay the same across pods and runs, and a silence expires by itself.
 
 An `ImageSignatureRefused` with Sigstore answering, or a failure nobody expected (a pod no chart renders, in a namespace that should hold none) is a security event, not a
 fix to make: find who created it first (`docs/how-to/operate/security-logs.md`).
+
+### Clearing an old result
+
+For a pod you would rather not recreate. Deleting a report also drops the failures that are still real, so the second
+command makes Kyverno judge everything again; they are back within a few minutes.
+
+```sh
+# The reports of one namespace that hold a result of one policy
+namespace=<namespace> policy=<policy>
+kubectl -n "$namespace" get policyreports.wgpolicyk8s.io -o json |
+  jq -r --arg p "$policy" '.items[] | select(any(.results[]?; .policy == $p)) | .metadata.name' |
+  xargs -r kubectl -n "$namespace" delete policyreports.wgpolicyk8s.io
+kubectl -n kyverno rollout restart deployment kyverno-reports-controller
+```
