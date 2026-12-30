@@ -174,14 +174,12 @@ var _ = Describe("RenovateApps", Label("sandbox", "renovate"), func() {
 			return map[string]any{"content": base64.StdEncoding.EncodeToString([]byte("x")), "message": "a change", "branch": branch}
 		}
 		// Refused for who it is, not for a request Forgejo could not read or was not ready for
-		var refused struct {
-			Message string `json:"message"`
-		}
+		var refused refusal
 		Expect(as("POST", "/repos/ci/"+name+"/contents/pushed.txt", change("main"), nil)).To(Equal(http.StatusForbidden), "renovate pushed to main")
 		for _, whenChecked := range []bool{false, true} {
 			Expect(as("POST", pull+"/merge", map[string]any{"Do": "merge", "merge_when_checks_succeed": whenChecked}, &refused)).
 				To(Equal(http.StatusMethodNotAllowed), "renovate merged its pull request")
-			Expect(refused.Message).To(ContainSubstring("not allowed to merge"))
+			Expect(refused.Message).To(ContainSubstring("User not allowed to merge PR"))
 		}
 		Expect(as("DELETE", "/repos/ci/"+name+"/branch_protections/main", nil, nil)).To(Equal(http.StatusForbidden), "renovate removed the protection")
 		Expect(as("GET", "/repos/ops/homelab", nil, nil)).To(Equal(http.StatusNotFound))
@@ -200,10 +198,10 @@ var _ = Describe("RenovateApps", Label("sandbox", "renovate"), func() {
 		}
 		Expect(forgejoAs(ctx, "", "POST", "/repos/ci/"+name+"/pulls", map[string]any{"head": "unproven", "base": "main", "title": "unproven"}, &unproven)).
 			To(Equal(http.StatusCreated))
-		// Forgejo first works out whether it conflicts ("try again later")
+		// Forgejo first works out whether it conflicts: "try again later", or a 500 while it checks
 		Eventually(ctx, func() string {
 			Expect(forgejoAs(ctx, "", "POST", fmt.Sprintf("/repos/ci/%s/pulls/%d/merge", name, unproven.Number), map[string]any{"Do": "merge"}, &refused)).
-				To(Equal(http.StatusMethodNotAllowed), "merged before ci/pipeline passed")
+				To(BeNumerically(">=", http.StatusBadRequest), "merged before ci/pipeline passed")
 			return refused.Message
 		}).WithTimeout(30 * time.Second).WithPolling(2 * time.Second).Should(ContainSubstring("status checks"))
 		Eventually(ctx, func() int {

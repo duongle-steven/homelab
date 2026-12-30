@@ -741,12 +741,18 @@ func getJSONE(ctx context.Context, method, target string, cookies []*http.Cookie
 	if resp.StatusCode >= 500 {
 		fmt.Fprintf(GinkgoWriter, "%s %s: %d: %.2000s\n", method, target, resp.StatusCode, raw)
 	}
-	if out != nil && resp.StatusCode < 300 {
+	_, refused := out.(*refusal)
+	if out != nil && (resp.StatusCode < 300) != refused {
 		if err := json.Unmarshal(raw, out); err != nil {
 			return resp.StatusCode, fmt.Errorf("%s %s: %w: %s", method, target, err, raw)
 		}
 	}
 	return resp.StatusCode, nil
+}
+
+// refusal is what getJSON reads from an answer that is not a success: why the API refused
+type refusal struct {
+	Message string `json:"message"`
 }
 
 // waitForIdentityStack blocks until a fresh sandbox has synced Kanidm and the smoke client, because the
