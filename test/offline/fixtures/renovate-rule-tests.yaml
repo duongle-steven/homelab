@@ -31,18 +31,18 @@ tests:
         alertname: RenovateStale
         exp_alerts:
           - exp_labels: {severity: warning}
-  # RenovateAppsStale: the last weekly run succeeded at time 0; silent past a week, firing at 8 days plus the rule's hour
+  # RenovateAppsStale: the last run succeeded at time 0; silent past two missed nights, firing at 3 days plus the rule's hour
   - interval: 1m
     input_series:
       - series: 'kube_cronjob_created{namespace="renovate", cronjob="renovate-apps"}'
-        values: '-86400x11700'
+        values: '-86400x4500'
       - series: 'kube_cronjob_status_last_successful_time{namespace="renovate", cronjob="renovate-apps"}'
-        values: '0x11700'
+        values: '0x4500'
     alert_rule_test:
-      - eval_time: 191h
+      - eval_time: 71h
         alertname: RenovateAppsStale
         exp_alerts: []
-      - eval_time: 194h
+      - eval_time: 74h
         alertname: RenovateAppsStale
         exp_alerts:
           - exp_labels: {severity: warning}
@@ -50,12 +50,12 @@ tests:
   - interval: 1m
     input_series:
       - series: 'kube_cronjob_created{namespace="renovate", cronjob="renovate-apps"}'
-        values: '0x11700'
+        values: '0x4500'
     alert_rule_test:
-      - eval_time: 191h
+      - eval_time: 71h
         alertname: RenovateAppsStale
         exp_alerts: []
-      - eval_time: 194h
+      - eval_time: 74h
         alertname: RenovateAppsStale
         exp_alerts:
           - exp_labels: {severity: warning}

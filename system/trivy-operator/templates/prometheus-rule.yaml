@@ -1,6 +1,6 @@
 # Alerts on the Trivy Operator's reports (docs/how-to/operate/supply-chain.md). Accepted findings (values.yaml's
 # ignoreFile) are not reported, so they do not alert until they expire. HIGH findings only show on the "Security"
-# dashboard: base images carry many, and alerting on them would bury these. A rollout leaves
+# dashboard, but for our own apps' images (zot's): others' base images carry many, and alerting on them would bury these. A rollout leaves
 # the old ReplicaSet at 0 replicas with its report (the Deployment's history): `unless` drops those
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -39,6 +39,23 @@ spec:
               {{`{{ $value }}`}} critical vulnerabilities with no fixed release in {{`{{ $labels.image_repository }}`}}
               ({{`{{ $labels.resource_kind }}`}} {{`{{ $labels.namespace }}`}}/{{`{{ $labels.resource_name }}`}}): decide,
               accept each with a statement and an expiry (system/trivy-operator/values.yaml) or replace the app.
+        # Images our CI built, with a fix or not: small bases, and the rebuild, or leaving the library, is ours to do. Their
+        # Rust programs carry their list of libraries (cargo auditable), so a hole in a library counts too
+        - alert: OwnImageHighVulnerability
+          expr: |
+            count by (namespace, resource_kind, resource_name, image_repository) (trivy_vulnerability_id{severity="High", image_registry="registry.{{ .Values.global.baseDomain }}"}) > 0
+            unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, "resource_name", "$1", "replicaset", "(.+)")
+          for: 1h
+          labels:
+            severity: warning
+            source: trivy
+          annotations:
+            summary: "{{`{{ $labels.image_repository }}`}}, our own image, has a high CVE"
+            description: >-
+              {{`{{ $value }}`}} high vulnerabilities in {{`{{ $labels.image_repository }}`}}
+              ({{`{{ $labels.resource_kind }}`}} {{`{{ $labels.namespace }}`}}/{{`{{ $labels.resource_name }}`}}): bump the
+              library or the base image in its repository, or accept it if nothing fixes it (kubectl get vulnerabilityreports -n
+              {{`{{ $labels.namespace }}`}}).
         - alert: ImageExposedSecret
           expr: |
             sum by (namespace, resource_kind, resource_name, image_repository) (trivy_image_exposedsecrets) > 0

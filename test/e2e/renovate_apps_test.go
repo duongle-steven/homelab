@@ -35,10 +35,11 @@ func renovateAppsRun(ctx context.Context, want string) string {
 	return logs
 }
 
-// renovateConfig is docs/how-to/operate/renovate.md's least that is useful
+// renovateConfig is docs/how-to/operate/renovate.md's least that is useful, without its schedule: this runs on any day
 const renovateConfig = `{
   extends: ['config:recommended'],
   minimumReleaseAge: '7 days',
+  osvVulnerabilityAlerts: true,
   packageRules: [
     { matchUpdateTypes: ['minor', 'patch', 'digest'], groupName: 'minors and patches' },
     { matchUpdateTypes: ['major'], dependencyDashboardApproval: true },
@@ -132,6 +133,8 @@ var _ = Describe("RenovateApps", Label("sandbox", "renovate"), func() {
 		Expect(people()).To(ConsistOf("Owners", "developers"))
 		Expect(as("GET", "/repos/ci/"+name, nil, nil)).To(Equal(http.StatusOK))
 		logs := renovateAppsRun(ctx, "Complete")
+		// RenovateAppsNoVulnerabilityData's message: a run without the OSV database succeeds all the same
+		Expect(logs).NotTo(ContainSubstring("Unable to read vulnerability information"))
 		var pulls []struct {
 			Number int `json:"number"`
 			User   struct {

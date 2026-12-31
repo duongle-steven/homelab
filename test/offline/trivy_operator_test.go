@@ -24,7 +24,7 @@ func renderTrivyOperator(t *testing.T, env, expr string) string {
 }
 
 // docs/superpowers/specs/2026-10-29-supply-chain-design.md: only the scans nothing else covers, every finding reported
-// (fixed or not), acceptances with a reason and an expiry, three alerts
+// (fixed or not), acceptances with a reason and an expiry, the alerts
 func TestTrivyOperatorRender(t *testing.T) {
 	for _, e := range []string{"", "testbed", "dev"} {
 		t.Run("env="+e, func(t *testing.T) {
@@ -85,7 +85,7 @@ func TestTrivyOperatorRender(t *testing.T) {
 			rule := func(name, field string) string {
 				return renderTrivyOperator(t, e, `select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert == "`+name+`") | `+field)
 			}
-			for _, name := range []string{"ImageCriticalVulnerability", "ImageCriticalVulnerabilityUnfixed", "ImageExposedSecret"} {
+			for _, name := range []string{"ImageCriticalVulnerability", "ImageCriticalVulnerabilityUnfixed", "OwnImageHighVulnerability", "ImageExposedSecret"} {
 				assert.Equal(t, "1h", rule(name, ".for"), name)
 				assert.Equal(t, "warning", rule(name, ".labels.severity"), name)
 				assert.Equal(t, "trivy", rule(name, ".labels.source"), name)
@@ -127,8 +127,8 @@ func TestTrivyOperatorRender(t *testing.T) {
 }
 
 // ImageScanMissing counts how long a running workload has had no report from its last report, or its creation, so a
-// Prometheus restart does not start it again (fixtures/trivy-rule-tests.yaml)
-func TestImageScanMissingRule(t *testing.T) {
+// Prometheus restart does not start it again; our own images alert on HIGH (fixtures/trivy-rule-tests.yaml)
+func TestTrivyOperatorRules(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), []byte(renderTrivyOperator(t, "", `select(.kind == "PrometheusRule") | .spec`)), 0o600))

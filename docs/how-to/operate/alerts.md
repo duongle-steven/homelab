@@ -139,6 +139,8 @@ fires for ten hours, so a restart at night is still sent in the morning. Each re
 - `RenovateStale`: no `renovate-watch` Job succeeded for 9 hours. `kubectl -n renovate logs job/<the last one>` says
   why: the workflow is disabled (GitHub does that to a fork's scheduled workflows: re-enable it in the repository's
   Actions tab) or has not succeeded for a day (read its runs on GitHub) ([Renovate](renovate.md)).
-- `RenovateAppsStale`: no `renovate-apps` Job succeeded for 8 days. `kubectl -n renovate logs job/<the last one>` names
+- `RenovateAppsStale`: no `renovate-apps` Job succeeded for 3 days. `kubectl -n renovate logs job/<the last one>` names
   the repository and the error: a registry that refused, or a `renovate.json5` that is not valid
   ([our own apps](renovate.md#our-own-apps)).
+- `RenovateAppsNoVulnerabilityData`: a `renovate-apps` run could not read the OSV database, so it looked for no security
+  fix. Run it again; if it fails again, its log says why.

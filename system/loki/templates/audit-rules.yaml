@@ -15,3 +15,5 @@ data:
 {{ .Files.Get "files/policy-rules.yaml" | indent 4 }}
   data-rules.yaml: |
 {{ .Files.Get "files/data-rules.yaml" | indent 4 }}
+  renovate-rules.yaml: |
+{{ .Files.Get "files/renovate-rules.yaml" | indent 4 }}

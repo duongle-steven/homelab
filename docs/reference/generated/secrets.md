@@ -26,7 +26,7 @@ Every secret the homelab holds, from `cli/internal/rotate/catalog.yaml`: how `la
 | forgejo.ci-bot-token | forgejo-token | 0 | 90 days | every one | ci/forgejo-token | ci | workstation | a new Forgejo access token is created, then the old one deleted; each step reads the Secret at its start |
 | forgejo.deploy-token | forgejo-token | 0 | 90 days | every one | forgejo/deploy |  | workstation | a new Forgejo access token is created, then the old one deleted |
 | forgejo.kargo-token | forgejo-token | 0 | 90 days | every one | kargo/forgejo-token | kargo | workstation | a new Forgejo access token is created, Kargo's controller reads it at its next promotion, then the old one is deleted |
-| forgejo.renovate-token | forgejo-token | 0 | 90 days | every one | renovate/forgejo-token | renovate | workstation | a new Forgejo access token is created, then the old one deleted; the weekly run reads the Secret at its start |
+| forgejo.renovate-token | forgejo-token | 0 | 90 days | every one | renovate/forgejo-token | renovate | workstation | a new Forgejo access token is created, then the old one deleted; the nightly run reads the Secret at its start |
 | glance.weather-location | manual | 0 | by command | production | glance/weather | glance | — | not a credential, the weather's city kept out of the public repository for privacy; Glance reads it at start |
 | grafana.admin | app-password | 1 | by command | every one | grafana/generated/admin | grafana | — | only people use it, occasionally |
 | jellyfin.transmission | generated | 2 | by command | every one | jellyfin/generated/transmission | jellyfin, people | — | an admin enters it again in Radarr's and Sonarr's download client, which keep their own copy |

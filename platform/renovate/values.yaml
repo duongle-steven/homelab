@@ -15,5 +15,6 @@ apps:
     registry: ghcr.io
     repository: renovatebot/renovate
     tag: 45.60.0
-  # Sundays, clear of the night's backups (02:00), rotation (03:00) and the nodes' store checks (03:30)
-  schedule: "0 22 * * 0"
+  # Every night, for a security fix's pull request: each repository's renovate.json5 keeps the rest to its own days.
+  # Clear of the night's backups (02:00), rotation (03:00) and the nodes' store checks (03:30)
+  schedule: "0 22 * * *"
