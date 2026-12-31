@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Renovate for our own apps (docs/superpowers/specs/2026-12-30-renovate-apps-design.md): weekly on Forgejo's org ci with
+// Renovate for our own apps (docs/superpowers/specs/2026-12-30-renovate-apps-design.md): nightly on Forgejo's org ci with
 // one credential, user renovate's token, no command of a repository's, and the version this repository's own Renovate runs
 func TestRenovateAppsRender(t *testing.T) {
 	workflow, err := exec.Command("yq", `.jobs.renovate.steps[] | select(.with."renovate-version") | .with."renovate-version"`,
@@ -25,7 +25,7 @@ func TestRenovateAppsRender(t *testing.T) {
 				return render.Yq(t, "platform/renovate", env, `select(.kind == "CronJob" and .metadata.name == "renovate-apps") | `+expr)
 			}
 			pod := ".spec.jobTemplate.spec.template.spec"
-			assert.Equal(t, "0 22 * * 0 Asia/Ho_Chi_Minh Forbid 3300", cron(`[.spec.schedule, .spec.timeZone, .spec.concurrencyPolicy, .spec.jobTemplate.spec.activeDeadlineSeconds] | join(" ")`))
+			assert.Equal(t, "0 22 * * * Asia/Ho_Chi_Minh Forbid 3300", cron(`[.spec.schedule, .spec.timeZone, .spec.concurrencyPolicy, .spec.jobTemplate.spec.activeDeadlineSeconds] | join(" ")`))
 			assert.Equal(t, "ghcr.io/renovatebot/renovate:"+strings.TrimSpace(string(workflow)), cron(pod+".containers[0].image"))
 			assert.Equal(t, "renovate-apps false", cron(pod+` | .serviceAccountName + " " + (.automountServiceAccountToken | tostring)`))
 			assert.Equal(t, "true 12021 RuntimeDefault", cron(pod+`.securityContext | [.runAsNonRoot, .runAsUser, .seccompProfile.type] | join(" ")`))

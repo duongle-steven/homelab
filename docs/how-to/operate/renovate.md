@@ -1,7 +1,7 @@
 # Renovate
 
 Two Renovates, one version: this repository's runs from GitHub Actions, and [our own apps'](#our-own-apps), in
-Forgejo's org `ci`, runs in the cluster every Sunday night. One run works on one platform, so they stay two
+Forgejo's org `ci`, runs in the cluster every night. One run works on one platform, so they stay two
 ([why](../../reference/decisions/renovate-for-apps.md)).
 
 This repository's runs from GitHub Actions (`.github/workflows/renovate.yaml`) and opens pull requests into `master` as the
@@ -30,7 +30,7 @@ its runs).
 
 ## Our own apps
 
-CronJob `renovate-apps` (`platform/renovate`) runs on Sundays at 22:00 as Forgejo's local user `renovate`, on every
+CronJob `renovate-apps` (`platform/renovate`) runs every night at 22:00 as Forgejo's local user `renovate`, on every
 repository of org `ci` given to its team `updates`. It opens pull requests; the golden path builds them and reports
 `ci/pipeline`; a person merges, and the change goes down [the app road](app-delivery.md) like any other.
 
@@ -41,6 +41,10 @@ To bring an app:
     ```json5
     {
       extends: ['config:recommended'],
+      // ordinary updates on Sundays; a run comes every night
+      schedule: ['* * * * 0'],
+      // a direct dependency with a known hole gets its pull request the same night, whatever the schedule and the age
+      osvVulnerabilityAlerts: true,
       // a compromised release is usually pulled within days
       minimumReleaseAge: '7 days',
       packageRules: [
@@ -59,19 +63,24 @@ To bring an app:
    `ci` → Teams), then `sync` again: being its collaborator is no longer enough. Removing the file takes the repository
    back at the next `sync`; its protection stays. A repository's admin can remove the protection, and the next `sync`
    restores it; a repository `sync` cannot protect is taken back and fails the command.
-3. Run it now instead of waiting for Sunday:
+3. Run it now instead of waiting for the night (outside the repository's `schedule` it opens security fixes only;
+   a ticked box in the Dependency Dashboard opens its pull request on any day):
 
     ```sh
     kubectl -n renovate create job --from=cronjob/renovate-apps renovate-apps-now
     kubectl -n renovate logs -f job/renovate-apps-now
     ```
 
+The security fixes come from the OSV database, which Renovate downloads each run, for the dependencies a repository
+names itself. What those bring in turn is the Trivy Operator's, on the running image
+(`OwnImageHighVulnerability`, [supply chain](supply-chain.md#alerts)).
+
 A ticked box in an app's Dependency Dashboard (an issue in its repository) is read at the next run. The token is
 `secret/renovate/forgejo-token`, rotated as `forgejo.renovate-token`. No GitHub token is configured: a changelog that
 only GitHub holds may be missing from a pull request.
 
 One repository's error (a registry that refuses, a `renovate.json5` that is not valid) fails the run, after the others
-were done. `RenovateAppsStale` fires when no run succeeded for 8 days: the last Job's log says why.
+were done. `RenovateAppsStale` fires when no run succeeded for 3 days: the last Job's log says why.
 
 ## Create the App (once)
 

@@ -1,6 +1,6 @@
 # Renovate for our own apps, in the cluster
 
-A second Renovate, a weekly CronJob in the cluster, opens pull requests on the repositories of Forgejo's org `ci` that
+A second Renovate, a nightly CronJob in the cluster, opens pull requests on the repositories of Forgejo's org `ci` that
 ask for it. Their default branch is protected before its account reaches them. This repository's Renovate stays on
 GitHub Actions. Replaces: the apps' versions bumped by hand.
 
@@ -13,13 +13,16 @@ platform it repairs and kept a GitHub App's key in the cluster.
 
 ## Decision
 
-- `platform/renovate`'s CronJob `renovate-apps` runs Renovate on Forgejo on Sundays at 22:00, with the version this
+- `platform/renovate`'s CronJob `renovate-apps` runs Renovate on Forgejo every night at 22:00, with the version this
   repository's workflow runs, no command of a repository's allowed, and one credential: user `renovate`'s token.
 - A repository joins with a `renovate.json5` on its default branch. `lab infra forgejo sync` first protects that branch
   (only `Owners`, and `developers` where that team has the repository, push and merge; a merge needs `ci/pipeline`),
   then gives the repository to the account's team. One whose protection fails is taken back.
+- The run is nightly for security fixes, since an app may be public: `osvVulnerabilityAlerts` opens them past the
+  repository's `schedule` and its seven days of waiting, which keep ordinary updates to Sundays. It covers direct
+  dependencies; `OwnImageHighVulnerability` covers every library of the running image.
 - Nothing merges automatically. A merged change goes through the golden path and the app road, with no homelab release.
-- `RenovateAppsStale` alerts after 8 days without a successful run; a run fails when any repository's does
+- `RenovateAppsStale` alerts after 3 days without a successful run; a run fails when any repository's does
   (`exitCodeForErrors`).
 
 ## Alternatives considered
@@ -41,8 +44,8 @@ platform it repairs and kept a GitHub App's key in the cluster.
 
 ## What would change it
 
-This repository moving to Forgejo (one run would then serve both), or an app that needs its bumps within a day (a
-webhook, or a shorter schedule).
+This repository moving to Forgejo (one run would then serve both), or an app that needs its bumps within the hour (a
+webhook).
 
 ## Sources
 

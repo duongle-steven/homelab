@@ -28,6 +28,7 @@ says what is in it; scanning says what known vulnerabilities it carries, which c
 
 - `ImageCriticalVulnerability` means bump; `ImageCriticalVulnerabilityUnfixed` means accept with a reason and an
   expiry, or replace the app.
+- `OwnImageHighVulnerability` holds our own CI's images to HIGH too: their fix is a rebuild of ours.
 - A verification at admission takes seconds, so those pods start a little slower.
 - Images from upstream projects are not verified by signature; they are pinned and scanned.
 
