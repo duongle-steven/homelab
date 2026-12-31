@@ -1,8 +1,8 @@
 # The daily scheduled rotation (lab secrets rotate --scheduled, docs/how-to/operate/secrets-rotation.md): the catalog's
 # entries with a period, never manual or OpenTofu ones
 # lab's image, pinned by digest: GitHub Actions builds and signs it from master (.github/workflows/lab-image.yaml);
-# this one from commit 1e420f5f, verified with cosign (docs/how-to/operate/supply-chain.md). Empty suspends the CronJob
-image: ghcr.io/duongle-steven/homelab-lab@sha256:1fbc656ed976e04e141d473f73cdd5de7896ad9c748bfce480d8daa344cf1d8d
+# this one from commit 5b74add4, verified with cosign (docs/how-to/operate/supply-chain.md). Empty suspends the CronJob
+image: ghcr.io/duongle-steven/homelab-lab@sha256:15c24f7e79b8a736e44710bdc1c4f596550fdd6a6917d00134e9d71be3d5664f
 # The environment lab rotates (catalog entries of another one are left alone)
 env: production
 # 03:00 in global.timezone: an hour after Velero's daily backup, which the rotation wants from the last 24 hours
