@@ -2,6 +2,7 @@ package offline
 
 import (
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -31,6 +32,7 @@ func TestRenovateAppsRender(t *testing.T) {
 			assert.Equal(t, "true 12021 RuntimeDefault", cron(pod+`.securityContext | [.runAsNonRoot, .runAsUser, .seccompProfile.type] | join(" ")`))
 			assert.Equal(t, "false ALL", cron(pod+`.containers[0].securityContext | [.allowPrivilegeEscalation, .capabilities.drop[0]] | join(" ")`))
 			assert.Equal(t, "RENOVATE_TOKEN forgejo token", cron(pod+`.containers[0].env[] | select(.valueFrom) | [.name, .valueFrom.secretKeyRef.name, .valueFrom.secretKeyRef.key] | join(" ")`))
+			assert.Equal(t, "/tmp/renovate/osv-offline", cron(pod+`.containers[0].env[] | select(.name == "OSV_OFFLINE_ROOT_DIR") | .value`), "on the volume")
 			assert.Equal(t, "config work", cron(pod+`.volumes | map(.name) | join(" ")`), "no other Secret")
 			var config map[string]any
 			require.NoError(t, json.Unmarshal([]byte(render.Yq(t, "platform/renovate", env, `select(.kind == "ConfigMap") | .data["config.json"]`)), &config))
@@ -44,4 +46,18 @@ func TestRenovateAppsRender(t *testing.T) {
 				`select(.kind == "AuthorizationPolicy" and .metadata.name == "allow") | .spec.rules[] | select(.from[0].source.principals[0] == "cluster.local/ns/renovate/sa/renovate-apps") | .to[0].operation.ports | join(" ")`))
 		})
 	}
+}
+
+// A run that cannot read the OSV database succeeds without its security fixes: only its log says so, in Renovate's words
+// (45.60's extract-update.js; the spec RenovateApps looks for the same)
+func TestRenovateAppsNoVulnerabilityDataRule(t *testing.T) {
+	rules := render.Loki(t, "", `select(.kind == "ConfigMap" and .metadata.name == "loki-audit-rules") | .data["renovate-rules.yaml"]`)
+	file := filepath.Join(t.TempDir(), "renovate-rules.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(rules), 0o600))
+	for _, cmd := range [][]string{{"rules", "lint", file}, {"rules", "check", file}} {
+		out, err := exec.Command("lokitool", cmd...).CombinedOutput()
+		require.NoError(t, err, "lokitool %s: %s", cmd[1], out)
+	}
+	assert.Contains(t, rules, "alert: RenovateAppsNoVulnerabilityData")
+	assert.Contains(t, rules, "{k8s_namespace_name=\"renovate\"} |= `Unable to read vulnerability information`")
 }

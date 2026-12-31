@@ -43,6 +43,8 @@ To bring an app:
       extends: ['config:recommended'],
       // ordinary updates on Sundays; a run comes every night
       schedule: ['* * * * 0'],
+      // an open pull request waits for Sunday too, instead of a new build every night
+      updateNotScheduled: false,
       // a direct dependency with a known hole gets its pull request the same night, whatever the schedule and the age
       osvVulnerabilityAlerts: true,
       // a compromised release is usually pulled within days
@@ -72,8 +74,11 @@ To bring an app:
     ```
 
 The security fixes come from the OSV database, which Renovate downloads each run, for the dependencies a repository
-names itself. What those bring in turn is the Trivy Operator's, on the running image
-(`OwnImageHighVulnerability`, [supply chain](supply-chain.md#alerts)).
+names itself; a run that could not read it succeeds without them, and `RenovateAppsNoVulnerabilityData` says so.
+What those dependencies bring in turn is the Trivy Operator's, on the running image
+([`OwnImageHighVulnerability`](supply-chain.md#alerts), and what it does not see), and a weekly
+`lockFileMaintenance` updates it. That one takes the newest versions the manifest allows: Renovate cannot hold them to
+`minimumReleaseAge`.
 
 A ticked box in an app's Dependency Dashboard (an issue in its repository) is read at the next run. The token is
 `secret/renovate/forgejo-token`, rotated as `forgejo.renovate-token`. No GitHub token is configured: a changelog that

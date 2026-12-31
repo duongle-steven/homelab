@@ -53,7 +53,7 @@ tests:
               description: >-
                 The Trivy Operator has not scanned apps/lost for more than 6 hours: its scan Jobs fail (kubectl logs -n
                 trivy-operator deploy/trivy-operator | grep lost).
-  # Our own registry's image alerts on HIGH with a fix; not without one, not another registry's, not a ReplicaSet at 0
+  # Our own registry's image alerts on HIGH, fixed or not; not another registry's, not a ReplicaSet at 0
   - name: a high vulnerability in our own image
     interval: 5m
     input_series:
@@ -65,7 +65,7 @@ tests:
         values: 2x40
       - series: kube_replicaset_spec_replicas{namespace="apps",replicaset="site-1"}
         values: 0x40
-      - series: trivy_vulnerability_id{namespace="apps",resource_kind="ReplicaSet",resource_name="unfixed",image_registry="registry.hoangduong.dev",image_repository="unfixed",severity="High",fixed_version="",vuln_id="b"}
+      - series: trivy_vulnerability_id{namespace="apps",resource_kind="ReplicaSet",resource_name="site-2",image_registry="registry.hoangduong.dev",image_repository="site",severity="High",fixed_version="",vuln_id="b"}
         values: 1x40
       - series: trivy_vulnerability_id{namespace="apps",resource_kind="ReplicaSet",resource_name="other",image_registry="docker.io",image_repository="other",severity="High",fixed_version="1.2",vuln_id="a"}
         values: 1x40
@@ -76,7 +76,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, source: trivy, namespace: apps, resource_kind: ReplicaSet, resource_name: site-2, image_repository: site}
             exp_annotations:
-              summary: site, our own image, has a high CVE with a fix
+              summary: site, our own image, has a high CVE
               description: >-
-                1 high vulnerabilities with a fixed release in site (ReplicaSet apps/site-2): bump the library or the
-                base image in its repository (kubectl get vulnerabilityreports -n apps).
+                2 high vulnerabilities in site (ReplicaSet apps/site-2): bump the library or the base image in its
+                repository, or accept it if nothing fixes it (kubectl get vulnerabilityreports -n apps).

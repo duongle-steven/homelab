@@ -39,22 +39,22 @@ spec:
               {{`{{ $value }}`}} critical vulnerabilities with no fixed release in {{`{{ $labels.image_repository }}`}}
               ({{`{{ $labels.resource_kind }}`}} {{`{{ $labels.namespace }}`}}/{{`{{ $labels.resource_name }}`}}): decide,
               accept each with a statement and an expiry (system/trivy-operator/values.yaml) or replace the app.
-        # Images our CI built: small bases, and a rebuild with the fix is ours to make. Their Rust programs carry their
-        # list of libraries (cargo auditable), so a hole in a library counts too
+        # Images our CI built, with a fix or not: small bases, and the rebuild, or leaving the library, is ours to do. Their
+        # Rust programs carry their list of libraries (cargo auditable), so a hole in a library counts too
         - alert: OwnImageHighVulnerability
           expr: |
-            count by (namespace, resource_kind, resource_name, image_repository) (trivy_vulnerability_id{severity="High", fixed_version!="", image_registry="registry.{{ .Values.global.baseDomain }}"}) > 0
+            count by (namespace, resource_kind, resource_name, image_repository) (trivy_vulnerability_id{severity="High", image_registry="registry.{{ .Values.global.baseDomain }}"}) > 0
             unless on (namespace, resource_name) label_replace(kube_replicaset_spec_replicas == 0, "resource_name", "$1", "replicaset", "(.+)")
           for: 1h
           labels:
             severity: warning
             source: trivy
           annotations:
-            summary: "{{`{{ $labels.image_repository }}`}}, our own image, has a high CVE with a fix"
+            summary: "{{`{{ $labels.image_repository }}`}}, our own image, has a high CVE"
             description: >-
-              {{`{{ $value }}`}} high vulnerabilities with a fixed release in {{`{{ $labels.image_repository }}`}}
+              {{`{{ $value }}`}} high vulnerabilities in {{`{{ $labels.image_repository }}`}}
               ({{`{{ $labels.resource_kind }}`}} {{`{{ $labels.namespace }}`}}/{{`{{ $labels.resource_name }}`}}): bump the
-              library or the base image in its repository (kubectl get vulnerabilityreports -n
+              library or the base image in its repository, or accept it if nothing fixes it (kubectl get vulnerabilityreports -n
               {{`{{ $labels.namespace }}`}}).
         - alert: ImageExposedSecret
           expr: |

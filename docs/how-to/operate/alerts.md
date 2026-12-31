@@ -142,3 +142,5 @@ fires for ten hours, so a restart at night is still sent in the morning. Each re
 - `RenovateAppsStale`: no `renovate-apps` Job succeeded for 3 days. `kubectl -n renovate logs job/<the last one>` names
   the repository and the error: a registry that refused, or a `renovate.json5` that is not valid
   ([our own apps](renovate.md#our-own-apps)).
+- `RenovateAppsNoVulnerabilityData`: a `renovate-apps` run could not read the OSV database, so it looked for no security
+  fix. Run it again; if it fails again, its log says why.

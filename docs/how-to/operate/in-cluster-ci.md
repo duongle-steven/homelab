@@ -23,7 +23,7 @@ From the webhook to a signed image, and why the image is tagged only after its s
     containerfile: web/Containerfile   # default: <context>/Containerfile, else <context>/Dockerfile
     image: site                        # zot repository name: on a push to the default branch only the repository's own
     ```
-4. Optionally, a `renovate.json5`, and Renovate bumps its dependencies every week
+4. Optionally, a `renovate.json5`, and Renovate bumps its dependencies, and fixes known holes the same night
    ([Our own apps](renovate.md#our-own-apps)).
 
 Builds run with Buildah in their own user namespace under the seccomp profile `homelab/buildah.json`

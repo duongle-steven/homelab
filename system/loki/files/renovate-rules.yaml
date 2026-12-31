@@ -1,0 +1,14 @@
+# Renovate's run on our own apps (platform/renovate's renovate-apps) could not read the OSV database: it warns, goes on
+# and succeeds, so no security fix is proposed and RenovateAppsStale stays silent. Its message is Renovate's own (45,
+# extract-update.js)
+groups:
+  - name: renovate
+    rules:
+      - alert: RenovateAppsNoVulnerabilityData
+        expr: |
+          sum(count_over_time({k8s_namespace_name="renovate"} |= `Unable to read vulnerability information` [1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Renovate could not read the vulnerability database for our own apps'
+          description: 'No security fix was looked for in this run. Run it again (kubectl -n renovate create job --from=cronjob/renovate-apps <name>); if it fails again, its log says why (docs/how-to/operate/renovate.md). Explore (Loki): {k8s_namespace_name="renovate"} |= "vulnerability"'

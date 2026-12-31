@@ -186,7 +186,7 @@
   workstation: true
   kind: forgejo-token
   class: 0
-  reason: a new Forgejo access token is created, then the old one deleted; the weekly run reads the Secret at its start
+  reason: a new Forgejo access token is created, then the old one deleted; the nightly run reads the Secret at its start
   period: 2160h
   paths: [renovate/forgejo-token]
   readers:

@@ -20,7 +20,8 @@ platform it repairs and kept a GitHub App's key in the cluster.
   then gives the repository to the account's team. One whose protection fails is taken back.
 - The run is nightly for security fixes, since an app may be public: `osvVulnerabilityAlerts` opens them past the
   repository's `schedule` and its seven days of waiting, which keep ordinary updates to Sundays. It covers direct
-  dependencies; `OwnImageHighVulnerability` covers every library of the running image.
+  dependencies; `OwnImageHighVulnerability` covers the libraries of the running image for the HIGH and CRITICAL holes
+  GitHub's advisories know, and the weekly lock file update brings the rest.
 - Nothing merges automatically. A merged change goes through the golden path and the app road, with no homelab release.
 - `RenovateAppsStale` alerts after 3 days without a successful run; a run fails when any repository's does
   (`exitCodeForErrors`).

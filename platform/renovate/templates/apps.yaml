@@ -80,6 +80,8 @@ spec:
               env:
                 - {name: RENOVATE_CONFIG_FILE, value: /etc/renovate/config.json}
                 - {name: LOG_LEVEL, value: info}
+                # On the volume below, about 0.7 GB: its default is /tmp, the container's own layer
+                - {name: OSV_OFFLINE_ROOT_DIR, value: /tmp/renovate/osv-offline}
                 - name: RENOVATE_TOKEN
                   valueFrom: {secretKeyRef: {name: forgejo, key: token}}
               volumeMounts:
