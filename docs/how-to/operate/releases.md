@@ -42,6 +42,12 @@ right away.
 
 ## Cutting a release
 
+Our own images first: `master` builds and signs lab's image when `cli/` changes, Backstage's when `backstage/` does.
+If either changed since the last release, wait for its last build, verify it
+([lab's](supply-chain.md#labs-image-signature-and-sbom), [Backstage's](backstage.md#the-image)) and merge its new
+digest before the candidate; otherwise production runs the previous one until the release after. The sandbox tests the
+images it builds from the checkout, not the pinned ones.
+
 ```sh
 just release --dry-run   # the version, the candidate and the notes for HEAD, locally (run it on master)
 just release             # workflow release on master's HEAD, then waits for it

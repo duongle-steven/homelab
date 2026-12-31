@@ -1,6 +1,6 @@
-# Backstage's image (platform/backstage), from master when backstage/ changes: one build per release, tagged with
-# the commit; platform/backstage/values.yaml pins it by digest, set by hand after the release
-# (docs/how-to/operate/backstage.md). Signed keyless (this workflow's GitHub OIDC identity, no key
+# Backstage's image (platform/backstage), from master when backstage/ changes: tagged with the commit;
+# platform/backstage/values.yaml pins it by digest, set by hand before the release candidate
+# (docs/how-to/operate/releases.md, backstage.md). Signed keyless (this workflow's GitHub OIDC identity, no key
 # kept) with its SBOM attested: production's Kyverno checks both (system/kyverno, docs/how-to/operate/supply-chain.md)
 name: backstage-image
 
