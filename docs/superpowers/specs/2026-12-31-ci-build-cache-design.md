@@ -55,10 +55,13 @@ the same 182 s. Four crates at a time peaked at 1314 MiB of anonymous memory, tw
 3. **Build.** Unpacks the file where Buildah keeps cache mounts, builds, and, only in a run that publishes, packs the
    directories again. It still holds no credential.
 4. **Save.** A new last step, after `publish`, pushes the file to zot. Only a push to the default branch has it, under the
-   same condition as `push` and `sign`. Its failure does not fail the run: the image is already signed and tagged.
-5. **Size.** Over 4 GiB unpacked, the run saves an empty cache instead, so the next build starts clean: Cargo never
-   deletes what it no longer uses. Each save replaces the last one and zot's own collection frees the old one. The run's
-   volume grows from 4Gi to 6Gi (the file stays compressed on it), and it is deleted with the run as today.
+   same condition as `push` and `sign`. Its failure does not fail the run: the image is already signed and tagged. Both
+   cache steps end after 10 minutes, since a step that hangs is not one that failed.
+5. **Size.** Over 4 GiB unpacked or 1 GiB compressed, the run saves an empty cache instead, so the next build starts
+   clean: Cargo never deletes what it no longer uses. Each save replaces the last one, which zot's own collection frees
+   an hour or so later. zot's volume stays 10Gi, enough for the one repository that asks for a cache now: a third or
+   fourth needs it larger first (its StatefulSet's claim, so by hand). The run's volume grows from 4Gi to 6Gi (the file
+   stays compressed on it), and it is deleted with the run as today.
 6. **The site.** Its `Containerfile` mounts Cargo's registry and `target`, and its 14 test files become one program
    (`tests/site/`), so they are linked once. All 151 tests stay.
 7. **Two crates at a time stay for now** *(Claude's call)*. With a warm cache four save about 45 s and would take every core
@@ -68,15 +71,15 @@ the same 182 s. Four crates at a time peaked at 1314 MiB of anonymous memory, tw
 
 The signed image is then built from files an earlier build of the default branch made. Whoever can push there can already
 change the image, so nobody gains a right; but a bad library's leftovers could outlive its removal. So deleting the tag
-`cache/<repository>:latest` gives a clean build at any time, and the guide makes it a step after a suspected compromise.
-Kargo never watches `cache/`, and zot's rules stay: only user `ci` and admins write.
+`cache/<repository>:latest` gives a clean build (once no run holds the old one), and the guide makes it a step after a suspected
+compromise. Kargo never watches `cache/`, and zot's rules stay: only user `ci` and admins write.
 
 ## Proof
 
-- Offline: the template's render (no credential in `build`, `save` only when publishing, its failure tolerated).
+- Offline: the template's render (no credential in `build`, `save` only when publishing, its failure tolerated), and the
+  scripts: a repository without cache mounts saves nothing, a broken or oversized cache starts the next build empty.
 - Sandbox, spec `CI`: a second build on the default branch finds what the first one kept; a pull request reads it and its
-  own change is not there afterwards; a repository without cache mounts saves nothing; the build works under the CI's
-  seccomp profile.
+  own change is not there afterwards; the build works under the CI's seccomp profile.
 - Production, after the release: the site's step `build` before and after, in `docs/reference/measurements.md`.
 
 ## Order

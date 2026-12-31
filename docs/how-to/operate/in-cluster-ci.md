@@ -44,11 +44,15 @@ RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
 Copy the result out of the mount: the image never holds the cached directories. The run fetches them from zot before the
 build (step `cache-fetch`) and, only on a push to the default branch, puts the new ones back as its last step
 (`cache-save`), as one file at `cache/<repository>:latest`. A pull request reads the cache and never writes it. Losing
-it, or a failed cache step, costs time and never fails a run; past 4 GiB unpacked the next build starts empty.
+it, or a failed cache step, costs time and never fails a run; past 4 GiB (1 GiB compressed) the next build starts empty.
+zot keeps the replaced cache for an hour or so, beside the images on its 10Gi volume: grow that volume before a third or
+fourth repository asks for a cache.
 
 A signed image is built from what an earlier build of the default branch left. So after a library or a commit you no
-longer trust was built there, or when a build fails only with its cache, delete the cache and push again. In zot's UI
-open `cache/<repository>` and delete the tag as an admin, or with an admin's API key:
+longer trust was built there, or when a build fails only with its cache, delete the cache and push again. First wait for
+the repository's running builds, or stop them: one that already fetched the cache would save it again. A repository you
+delete or rename leaves its cache behind too: delete it, or a new one of that name inherits it. In zot's UI open
+`cache/<repository>` and delete the tag as an admin, or with an admin's API key:
 
 ```sh
 skopeo login registry.<domain>    # your user name and an API key from zot's UI

@@ -21,10 +21,10 @@ fetch)
 		else
 			echo "cache: $remote is not a cache, the build starts empty" >&2
 		fi
-		rm -rf "$layout"
 	else
 		echo "cache: none to fetch, the build starts empty"
 	fi
+	rm -rf "$layout"
 	;;
 save)
 	if [ ! -f "$work/cache.tgz" ]; then

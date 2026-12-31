@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/duongle-steven/homelab/test/internal/repo"
 	"github.com/stretchr/testify/assert"
@@ -24,7 +25,10 @@ func TestCIBuildCache(t *testing.T) {
 		"buildah": `#!/bin/sh
 case "$*" in *" build "*)
   [ -z "$FAIL_BUILD" ] || exit 1
-  if [ -n "$MOUNTS" ]; then mkdir -p "$CACHE_ROOT/buildah-cache-0/a" && echo "$SHA" >>"$CACHE_ROOT/buildah-cache-0/a/builds"; fi ;;
+  if [ -n "$MOUNTS" ]; then mkdir -p "$CACHE_ROOT/buildah-cache-0/a" && echo "$SHA" >>"$CACHE_ROOT/buildah-cache-0/a/builds"; fi
+  # Cargo compares times: the sources must be newer than the cache that came back
+  [ -z "$(find "$WORK/src" -type f ! -newer "$CACHE_ROOT/started")" ] || { echo "old sources"; exit 1; }
+  [ -z "$UNREADABLE" ] || { echo x >"$CACHE_ROOT/buildah-cache-0/a/closed"; chmod 000 "$CACHE_ROOT/buildah-cache-0/a/closed"; } ;;
 esac
 `,
 		"skopeo": `#!/bin/sh
@@ -51,6 +55,13 @@ esac
 	run := func(t *testing.T, repository, sha string, env ...string) (string, string, error) {
 		work, root := t.TempDir(), t.TempDir()
 		require.NoError(t, os.Mkdir(filepath.Join(work, "src"), 0o755))
+		// A source cloned long before the cache was made
+		source := filepath.Join(work, "src", "main.rs")
+		require.NoError(t, os.WriteFile(source, nil, 0o600))
+		past := time.Now().Add(-time.Hour)
+		require.NoError(t, os.Chtimes(source, past, past))
+		require.NoError(t, os.WriteFile(filepath.Join(root, "started"), nil, 0o600))
+		require.NoError(t, os.Chtimes(filepath.Join(root, "started"), past.Add(time.Minute), past.Add(time.Minute)))
 		publish := "true"
 		for _, e := range env {
 			if e == "PUBLISH=false" {
@@ -99,13 +110,24 @@ esac
 	require.NoError(t, err, log)
 	assert.Equal(t, "x\n", builds, "each repository has its own, whatever image it names")
 
-	// Too large: the next build starts from nothing
-	_, log, err = run(t, "site", "three", "CACHE_LIMIT_MB=0")
+	// Too large, unpacked, compressed or for what is left of the volume: the next build starts from nothing
+	for _, limit := range []string{"CACHE_LIMIT_MB=0", "CACHE_PACKED_LIMIT_MB=-1", "CACHE_SPARE_MB=99999999999"} {
+		_, log, err = run(t, "site", "three", limit)
+		require.NoError(t, err, log)
+		assert.Contains(t, log, "the next build starts empty", limit)
+		builds, log, err = run(t, "site", "four")
+		require.NoError(t, err, log)
+		assert.Equal(t, "four\n", builds, limit)
+		assert.NotContains(t, log, "starting without it", limit)
+	}
+
+	// A cache tar could not read whole is not kept: the last good one stays
+	_, log, err = run(t, "site", "five", "UNREADABLE=1")
 	require.NoError(t, err, log)
-	assert.Contains(t, log, "the next build starts empty")
-	builds, log, err = run(t, "site", "four")
+	assert.Contains(t, log, "could not be packed")
+	builds, log, err = run(t, "site", "six", "PUBLISH=false")
 	require.NoError(t, err, log)
-	assert.Equal(t, "four\n", builds)
+	assert.Equal(t, "four\nsix\n", builds)
 
 	// A Containerfile whose mounts were never used leaves none
 	_, log, err = run(t, "plain", "x", "MOUNTS=")

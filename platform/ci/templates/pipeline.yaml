@@ -336,8 +336,10 @@ spec:
         parameters:
           - {name: digest, valueFrom: {path: /work/digest}}
 
-    # The build cache's file between zot and the run's volume (files/cache.sh)
+    # The build cache's file between zot and the run's volume (files/cache.sh). continueOn forgives a step that failed,
+    # not one that hangs: the deadline makes it fail
     - name: cache
+      activeDeadlineSeconds: 600
       inputs:
         parameters:
           - name: mode

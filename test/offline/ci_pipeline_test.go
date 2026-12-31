@@ -39,6 +39,8 @@ func TestCIPipelineRender(t *testing.T) {
 		assert.Equal(t, "cache-fetch fetch true true\ncache-save save true true", render(`.spec.templates[] | select(.name == "main") | .steps[][] | select(.continueOn != null) |
 			.name + " " + .arguments.parameters[0].value + " " + (.continueOn.failed | tostring) + " " + (.continueOn.error | tostring)`), env)
 
+		assert.Equal(t, "600", render(`.spec.templates[] | select(.name == "cache") | .activeDeadlineSeconds`), env, "a cache step that hangs would hold the run")
+
 		build := `.spec.templates[] | select(.name == "build")`
 		assert.Equal(t, "build", render(build+` | .metadata.labels."homelab/ci-step"`), env)
 		assert.Equal(t, `{"hostUsers": false}`, render(build+` | .podSpecPatch`), env)
