@@ -27,7 +27,33 @@ From the webhook to a signed image, and why the image is tagged only after its s
    ([Our own apps](renovate.md#our-own-apps)).
 
 Builds run with Buildah in their own user namespace under the seccomp profile `homelab/buildah.json`
-(`infra/_modules/metal/flake/seccomp`), unprivileged; `vfs` storage, so no layer cache between runs.
+(`infra/_modules/metal/flake/seccomp`), unprivileged; `vfs` storage, so no layer cache between runs. Slow builds keep
+their build tool's directories instead ([below](#keep-a-builds-cache)).
+
+## Keep a build's cache
+
+A `Containerfile` that mounts a cache directory finds in it, on the next run, what the last build of the default branch
+left. Nothing else to configure, and Docker on a laptop understands the same line:
+
+```dockerfile
+RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=cargo-target,target=/src/target \
+    cargo build --release --locked && cp target/release/app /out/app
+```
+
+Copy the result out of the mount: the image never holds the cached directories. The run fetches them from zot before the
+build (step `cache-fetch`) and, only on a push to the default branch, puts the new ones back as its last step
+(`cache-save`), as one file at `cache/<repository>:latest`. A pull request reads the cache and never writes it. Losing
+it, or a failed cache step, costs time and never fails a run; past 4 GiB unpacked the next build starts empty.
+
+A signed image is built from what an earlier build of the default branch left. So after a library or a commit you no
+longer trust was built there, or when a build fails only with its cache, delete the cache and push again. In zot's UI
+open `cache/<repository>` and delete the tag as an admin, or with an admin's API key:
+
+```sh
+skopeo login registry.<domain>    # your user name and an API key from zot's UI
+skopeo delete docker://registry.<domain>/cache/<repository>:latest
+```
 
 ## What a run may publish
 

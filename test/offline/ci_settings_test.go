@@ -20,6 +20,7 @@ func TestCISettings(t *testing.T) {
 	script := filepath.Join(repo.Root(), "platform", "ci", "files", "settings.sh")
 	// links are made in the checkout before it runs: name to target
 	var links map[string]string
+	containerfile := "FROM scratch\n"
 	run := func(t *testing.T, ciYAML string, files []string, env ...string) (map[string]string, error) {
 		src := t.TempDir()
 		for name, target := range links {
@@ -28,7 +29,7 @@ func TestCISettings(t *testing.T) {
 		out := t.TempDir()
 		for _, f := range files {
 			require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(src, f)), 0o755))
-			require.NoError(t, os.WriteFile(filepath.Join(src, f), []byte("FROM scratch\n"), 0o600))
+			require.NoError(t, os.WriteFile(filepath.Join(src, f), []byte(containerfile), 0o600))
 		}
 		if ciYAML != "" {
 			require.NoError(t, os.WriteFile(filepath.Join(src, ".ci.yaml"), []byte(ciYAML), 0o600))
@@ -41,7 +42,7 @@ func TestCISettings(t *testing.T) {
 			return nil, &exec.ExitError{Stderr: combined}
 		}
 		got := map[string]string{}
-		for _, k := range []string{"build", "publish", "context", "containerfile", "image"} {
+		for _, k := range []string{"build", "publish", "cache", "context", "containerfile", "image"} {
 			b, err := os.ReadFile(filepath.Join(out, k))
 			require.NoError(t, err, k)
 			got[k] = strings.TrimSpace(string(b))
@@ -51,7 +52,7 @@ func TestCISettings(t *testing.T) {
 
 	got, err := run(t, "", []string{"Dockerfile"})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"build": "true", "publish": "true", "context": ".", "containerfile": "Dockerfile", "image": "site"}, got)
+	assert.Equal(t, map[string]string{"build": "true", "publish": "true", "cache": "false", "context": ".", "containerfile": "Dockerfile", "image": "site"}, got)
 
 	got, err = run(t, "", []string{"Containerfile", "Dockerfile"})
 	require.NoError(t, err)
@@ -59,7 +60,7 @@ func TestCISettings(t *testing.T) {
 
 	got, err = run(t, "context: web\ncontainerfile: web/Containerfile\nimage: site\n", []string{"web/Containerfile"})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"build": "true", "publish": "true", "context": "web", "containerfile": "web/Containerfile", "image": "site"}, got)
+	assert.Equal(t, map[string]string{"build": "true", "publish": "true", "cache": "false", "context": "web", "containerfile": "web/Containerfile", "image": "site"}, got)
 
 	// A run that publishes signs what it pushes with the CI's key, which Kargo's verify trusts: any image name but the
 	// repository's own would let a new repository publish another app's image (image: blog), signed, and see it
@@ -102,6 +103,21 @@ func TestCISettings(t *testing.T) {
 		_, err := run(t, ciYAML, []string{"Dockerfile"})
 		assert.Error(t, err, name)
 	}
+
+	// Only a Containerfile that keeps directories between builds gets the cache steps
+	for content, want := range map[string]string{
+		"FROM a\nRUN --mount=type=cache,target=/c true\n":                      "true",
+		"FROM a\nRUN --mount=id=x,type=cache,target=/c true\n":                 "true",
+		"FROM a\nRUN --network=none \\\n  --mount=target=/c,type=cache true\n": "true",
+		"FROM a\n# RUN --mount=type=cache,target=/c true\nRUN true\n":          "false",
+		"FROM a\nRUN --mount=type=bind,source=x,target=/c echo type=cache\n":   "false",
+	} {
+		containerfile = content
+		got, err := run(t, "", []string{"Containerfile"})
+		require.NoError(t, err, content)
+		assert.Equal(t, want, got["cache"], content)
+	}
+	containerfile = "FROM scratch\n"
 
 	// sign.sh writes the paths into its provenance's JSON: a quote there would fail the attestation after the image was
 	// signed, so paths hold plain characters only, even when the file exists (10f)

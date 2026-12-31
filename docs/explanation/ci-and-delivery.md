@@ -47,6 +47,10 @@ flowchart LR
   key never leaves OpenBao), and only then tag the signed digest `registry.<domain>/<image>:<commit>`
   (`files/publish.sh`). Kargo's Warehouses watch the commit tags, so they never find an image before its signature:
   one found earlier failed `verify` and its Freight stayed there. Pull requests and other branches build only.
+- A `Containerfile` that mounts a cache directory finds in it what the last build of the default branch left. Two steps of
+  their own carry it from and to zot, so the build still holds no credential, and a pull request never writes it: its
+  code is not reviewed yet, and signed builds read that cache
+  ([how to use it](../how-to/operate/in-cluster-ci.md#keep-a-builds-cache)).
 - Renovate runs in the cluster every night for the repositories that ask for it, and its pull requests are built like
   anyone's; a person merges them
   ([why, and what its account cannot do](../reference/decisions/renovate-for-apps.md)).

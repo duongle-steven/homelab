@@ -1,6 +1,6 @@
 # A build cache for the in-cluster CI
 
-Status: proposed 2026-12-31, waiting for approval. Decisions marked *(user)* or *(Claude's call)*.
+Status: approved in chat 2026-12-31 *(user)*. Decisions marked *(user)* or *(Claude's call)*.
 
 ## Why
 
@@ -48,7 +48,7 @@ the same 182 s. Four crates at a time peaked at 1314 MiB of anonymous memory, tw
 ## Design
 
 1. **Asking for it.** A repository opts in with `--mount=type=cache` in its `Containerfile`; there is no new key in
-   `.ci.yaml`.
+   `.ci.yaml`. The step `settings` looks for it, so other repositories do not run the cache steps at all.
 2. **Fetch.** A new step before `build`, with zot's login and none of the repository's commands, downloads
    `cache/<repository>:latest` onto the run's volume. A missing or unreadable cache is a warning, and the build starts
    empty.
@@ -58,7 +58,7 @@ the same 182 s. Four crates at a time peaked at 1314 MiB of anonymous memory, tw
    same condition as `push` and `sign`. Its failure does not fail the run: the image is already signed and tagged.
 5. **Size.** Over 4 GiB unpacked, the run saves an empty cache instead, so the next build starts clean: Cargo never
    deletes what it no longer uses. Each save replaces the last one and zot's own collection frees the old one. The run's
-   volume grows from 4Gi to 10Gi, and it is deleted with the run as today.
+   volume grows from 4Gi to 6Gi (the file stays compressed on it), and it is deleted with the run as today.
 6. **The site.** Its `Containerfile` mounts Cargo's registry and `target`, and its 14 test files become one program
    (`tests/site/`), so they are linked once. All 151 tests stay.
 7. **Two crates at a time stay for now** *(Claude's call)*. With a warm cache four save about 45 s and would take every core

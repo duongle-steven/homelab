@@ -1,7 +1,7 @@
 #!/bin/sh
 # The golden path's settings (templates/pipeline.yaml, docs/how-to/operate/in-cluster-ci.md): what to build from the repository
 # checked out in $SRC, and whether this run publishes. A repository chooses only context, containerfile and image in
-# an optional .ci.yaml; anything else fails the run. Writes build, publish, context, containerfile and image to $OUT.
+# an optional .ci.yaml; anything else fails the run. Writes build, publish, cache, context, containerfile and image to $OUT.
 # Needs yq (mikefarah). Inputs: SRC, OUT, REPO (owner/name), EVENT, REF, DEFAULT_BRANCH.
 set -eu
 
@@ -75,9 +75,16 @@ if [ "$publish" = true ] && [ "$image" != "${REPO##*/}" ]; then
 	fail "image $image: a push to the default branch publishes only under the repository's own name (${REPO##*/})"
 fi
 
+# A Containerfile that keeps directories between builds (RUN --mount=type=cache) gets the cache steps
+cache=false
+if [ "$build" = true ] && grep -Eq '^[^#]*--mount=[^ ]*type=cache' "$SRC/$containerfile"; then
+	cache=true
+fi
+
 printf '%s' "$build" >"$OUT/build"
+printf '%s' "$cache" >"$OUT/cache"
 printf '%s' "$publish" >"$OUT/publish"
 printf '%s' "$context" >"$OUT/context"
 printf '%s' "$containerfile" >"$OUT/containerfile"
 printf '%s' "$image" >"$OUT/image"
-echo "settings: build=$build publish=$publish context=$context containerfile=${containerfile:-none} image=$image"
+echo "settings: build=$build publish=$publish cache=$cache context=$context containerfile=${containerfile:-none} image=$image"

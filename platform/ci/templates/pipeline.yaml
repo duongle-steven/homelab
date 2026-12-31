@@ -4,7 +4,9 @@ the only kind of Workflow the controller accepts (Strict template referencing). 
 (files/settings.sh), build with Buildah in a user namespace, where a repository's own commands run without any
 credential. On a push to the default branch, further steps push the image to zot, make an SPDX SBOM, sign and attest
 through OpenBao's transit key (files/sign.sh), and only then tag it with the commit (files/publish.sh). Forgejo shows
-the result as the commit status ci/pipeline (files/status.sh). Steps pass files on the run's own volume, deleted with the Workflow.
+the result as the commit status ci/pipeline (files/status.sh). A Containerfile with RUN --mount=type=cache gets its
+directories back from zot before the build, and a run that publishes keeps them for the next (files/cache.sh). Steps
+pass files on the run's own volume, deleted with the Workflow.
 */ -}}
 {{- $domain := .Values.global.baseDomain }}
 {{- define "ci.podSecurity" -}}
@@ -78,7 +80,7 @@ spec:
         accessModes: [ReadWriteOnce]
         resources:
           requests:
-            storage: 4Gi  # the source, and the built image on its way from build to push
+            storage: 6Gi  # the source, the built image on its way from build to push, the compressed build cache
   volumes:
     - name: no-token
       emptyDir: {}
@@ -93,7 +95,7 @@ spec:
     - name: bao
       emptyDir:
         medium: Memory
-    # The push step's login to zot
+    # The skopeo steps' login to zot (files/zot-login.sh)
     - name: auth
       emptyDir:
         medium: Memory
@@ -121,6 +123,13 @@ spec:
             template: clone
         - - name: settings
             template: settings
+        - - name: cache-fetch
+            template: cache
+            when: "{{ "{{steps.settings.outputs.parameters.cache}}" }} == true"
+            continueOn: {failed: true, error: true}
+            arguments:
+              parameters:
+                - {name: mode, value: fetch}
         - - name: build
             template: build
             when: "{{ "{{steps.settings.outputs.parameters.build}}" }} == true"
@@ -130,6 +139,7 @@ spec:
                 - {name: containerfile, value: "{{ "{{steps.settings.outputs.parameters.containerfile}}" }}"}
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
                 - {name: publish, value: "{{ "{{steps.settings.outputs.parameters.publish}}" }}"}
+                - {name: cache, value: "{{ "{{steps.settings.outputs.parameters.cache}}" }}"}
         - - name: push
             template: push
             when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.build}}" }} == true"
@@ -159,6 +169,14 @@ spec:
               parameters:
                 - {name: image, value: "{{ "{{steps.settings.outputs.parameters.image}}" }}"}
                 - {name: digest, value: "{{ "{{steps.push.outputs.parameters.digest}}" }}"}
+        # Last, and never the run's failure: the image is signed and tagged by now
+        - - name: cache-save
+            template: cache
+            when: "{{ "{{steps.settings.outputs.parameters.publish}}" }} == true && {{ "{{steps.settings.outputs.parameters.cache}}" }} == true"
+            continueOn: {failed: true, error: true}
+            arguments:
+              parameters:
+                - {name: mode, value: save}
 
     - name: report
       steps:
@@ -237,7 +255,7 @@ spec:
           requests: {cpu: 10m, memory: 16Mi}
       outputs:
         parameters:
-          {{- range list "build" "publish" "context" "containerfile" "image" }}
+          {{- range list "build" "publish" "cache" "context" "containerfile" "image" }}
           - {name: {{ . }}, valueFrom: {path: /tmp/{{ . }}}}
           {{- end }}
 
@@ -256,6 +274,7 @@ spec:
           - name: containerfile
           - name: image
           - name: publish
+          - name: cache
       script:
         image: {{ .Values.images.buildah }}
         # Root only inside its own user namespace (hostUsers false), so it needs no setuid; its capabilities are that
@@ -264,23 +283,14 @@ spec:
           allowPrivilegeEscalation: false
         command: [sh]
         source: |
-          set -eu
-          cd /work/src
-          image="registry.$DOMAIN/$IMAGE:$SHA"
-          buildah --storage-driver vfs build --isolation chroot -f "$CONTAINERFILE" -t "$image" "$CONTEXT"
-          # The push step takes it from the run's volume: no registry credential here, where the Containerfile's RUN
-          # steps run
-          rm -rf /work/image
-          if [ "$PUBLISH" = true ]; then
-            buildah --storage-driver vfs push "$image" oci:/work/image:built
-          fi
-          echo "build: $image (to publish: $PUBLISH)"
+          {{- .Files.Get "files/build.sh" | nindent 10 }}
         env:
           {{- include "ci.env" . | nindent 10 }}
           - {name: IMAGE, value: "{{ "{{inputs.parameters.image}}" }}"}
           - {name: CONTEXT, value: "{{ "{{inputs.parameters.context}}" }}"}
           - {name: CONTAINERFILE, value: "{{ "{{inputs.parameters.containerfile}}" }}"}
           - {name: PUBLISH, value: "{{ "{{inputs.parameters.publish}}" }}"}
+          - {name: CACHE, value: "{{ "{{inputs.parameters.cache}}" }}"}
         volumeMounts:
           {{- include "ci.mounts" . | nindent 10 }}
         resources:
@@ -300,18 +310,8 @@ spec:
         command: [sh]
         source: |
           set -eu
-          # The login in a file of the pod's memory, never in an argument
-          login() {
-            printf '%s' "$REGISTRY_PASSWORD" |
-              skopeo login --authfile /auth/auth.json --username "$REGISTRY_USERNAME" --password-stdin "registry.$DOMAIN"
-          }
-          # Retried like files/status.sh: a new pod's first lookups can race ztunnel's DNS proxy
-          try=1
-          until login; do
-            [ "$try" -lt 5 ] || exit 1
-            try=$((try + 1))
-            sleep 3
-          done
+          {{- .Files.Get "files/zot-login.sh" | nindent 10 }}
+          zot_login
           skopeo copy --retry-times 5 --authfile /auth/auth.json --digestfile /work/digest \
             oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"
           echo "push: registry.$DOMAIN/$IMAGE@$(cat /work/digest)"
@@ -335,6 +335,36 @@ spec:
       outputs:
         parameters:
           - {name: digest, valueFrom: {path: /work/digest}}
+
+    # The build cache's file between zot and the run's volume (files/cache.sh)
+    - name: cache
+      inputs:
+        parameters:
+          - name: mode
+      {{- include "ci.podSecurity" . | nindent 6 }}
+      script:
+        image: {{ .Values.images.skopeo }}
+        command: [sh]
+        source: |
+          {{- .Files.Get "files/zot-login.sh" | nindent 10 }}
+          {{- .Files.Get "files/cache.sh" | nindent 10 }}
+        env:
+          {{- include "ci.env" . | nindent 10 }}
+          - {name: HOME, value: /tmp}
+          - {name: MODE, value: "{{ "{{inputs.parameters.mode}}" }}"}
+          - name: REGISTRY_USERNAME
+            valueFrom: {secretKeyRef: {name: registry, key: username}}
+          - name: REGISTRY_PASSWORD
+            valueFrom: {secretKeyRef: {name: registry, key: password}}
+        volumeMounts:
+          {{- include "ci.mounts" . | nindent 10 }}
+          - {name: auth, mountPath: /auth}
+          {{- if .Values.devCA }}
+          - {name: registry-ca, mountPath: "/etc/containers/certs.d/registry.{{ $domain }}", readOnly: true}
+          {{- end }}
+        {{- include "ci.containerSecurity" . | nindent 8 }}
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
 
     - name: sbom
       inputs:
