@@ -215,6 +215,27 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		}
 	}, SpecTimeout(45*time.Minute))
 
+	It("keeps a build's cache mounts for the next one, and never a pull request's", func(ctx SpecContext) {
+		name := fmt.Sprint("ci-cache-", time.Now().Unix())
+		// Each build adds a line to a file it keeps, and fails unless the file holds one line more than there are
+		// want-* files in its commit
+		first := ciRepo(ctx, name, map[string]string{"Containerfile": "FROM docker.io/library/busybox:1.37.0\nCOPY . /src\n" +
+			"RUN --mount=type=cache,id=kept,target=/kept echo run >>/kept/runs; cat /kept/runs; " +
+			"[ $(wc -l </kept/runs) -eq $((1 + $(ls /src | grep -c ^want-))) ]\n"})
+		phase, _ := ciWorkflowFor(ctx, name, first, "push")
+		Expect(phase).To(Equal("Succeeded"), "the first build starts empty")
+
+		change := ciCommit(ctx, name, "main", "feature", "want-pull-request", "")
+		Expect(forgejoAs(ctx, "", "POST", "/repos/ci/"+name+"/pulls", map[string]any{"head": "feature", "base": "main", "title": "a change"}, nil)).
+			To(Equal(http.StatusCreated))
+		phase, _ = ciWorkflowFor(ctx, name, change, "pull_request")
+		Expect(phase).To(Equal("Succeeded"), "a pull request starts from the default branch's cache")
+
+		second := ciCommit(ctx, name, "main", "", "want-second", "")
+		phase, _ = ciWorkflowFor(ctx, name, second, "push")
+		Expect(phase).To(Equal("Succeeded"), "the next push finds the first one's line, and not the pull request's")
+	}, SpecTimeout(60*time.Minute))
+
 	It("refuses a webhook without org ci's secret", func(ctx SpecContext) {
 		// Only a Workflow for this request's commit counts: the other CI specs start theirs in parallel processes
 		const sha = "1111111111111111111111111111111111111111"
