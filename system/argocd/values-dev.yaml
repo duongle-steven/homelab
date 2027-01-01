@@ -489,7 +489,7 @@ argocd-apps:
           sources:
             - repoURL: https://bjw-s-labs.github.io/helm-charts
               chart: app-template
-              targetRevision: 5.4.0
+              targetRevision: 5.5.2
               helm:
                 releaseName: '{{ .path.filename | trimSuffix ".yaml" }}'
                 valueFiles:
