@@ -136,6 +136,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 	}, SpecTimeout(40*time.Minute))
 
 	It("never promotes an image the CI did not sign", func(ctx SpecContext) {
+		Expect(good).NotTo(BeEmpty(), "no good version was built: nothing to compare production with")
 		dir := GinkgoT().TempDir()
 		password := generatedValue(ctx, "zot/generated/ci", "password")
 		env := []string{"DOCKER_CONFIG=" + dir}
@@ -148,14 +149,18 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		freight := fmt.Sprintf(`{"apiVersion":"kargo.akuity.io/v1alpha1","kind":"Freight","metadata":{"generateName":"unsigned-","namespace":%q},`+
 			`"origin":{"kind":"Warehouse","name":%q},"images":[{"repoURL":%q,"tag":"unsigned","digest":%q}]}`,
 			deliveryApp, deliveryApp, registryHost+"/"+deliveryApp, digest)
-		// Kargo names Freight by its content: one left by an earlier run is this one
-		out, err := kube.KubectlStdin(ctx, freight, deliveryApp, "create", "-f", "-", "-o", "name")
-		if err != nil && strings.Contains(out, "AlreadyExists") {
-			out = out[strings.Index(out, `"`)+1:]
-			out = "freight.kargo.akuity.io/" + out[:strings.Index(out, `"`)]
-		} else {
-			Expect(err).NotTo(HaveOccurred(), out)
+		// Kargo names Freight by its content, so an earlier run's is this one, and too old for verify to take it again.
+		// The cleanup below cannot delete it while verify holds it (Kargo's webhook refuses): it goes here, where the
+		// good version has replaced it
+		old, err := kube.Kubectl(ctx, deliveryApp, "get", "freight", "-o",
+			`jsonpath={range .items[?(@.images[0].tag=="unsigned")]}{.metadata.name}{"\n"}{end}`)
+		Expect(err).NotTo(HaveOccurred(), old)
+		for _, leftover := range strings.Fields(old) {
+			out, err := kube.Kubectl(ctx, deliveryApp, "delete", "freight", leftover)
+			Expect(err).NotTo(HaveOccurred(), "an earlier run's unsigned Freight stays: %s", out)
 		}
+		out, err := kube.KubectlStdin(ctx, freight, deliveryApp, "create", "-f", "-", "-o", "name")
+		Expect(err).NotTo(HaveOccurred(), out)
 		name := strings.TrimPrefix(strings.TrimSpace(out), "freight.kargo.akuity.io/")
 		DeferCleanup(func(ctx SpecContext) {
 			_, _ = kube.Kubectl(ctx, deliveryApp, "delete", "freight", name, "--ignore-not-found")
