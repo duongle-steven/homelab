@@ -221,7 +221,9 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		// want-* files in its commit
 		first := ciRepo(ctx, name, map[string]string{"Containerfile": "FROM docker.io/library/busybox:1.37.0\nCOPY . /src\n" +
 			"RUN --mount=type=cache,id=kept,target=/kept echo run >>/kept/runs; cat /kept/runs; " +
-			"[ $(wc -l </kept/runs) -eq $((1 + $(ls /src | grep -c ^want-))) ]\n"})
+			"[ $(wc -l </kept/runs) -eq $((1 + $(ls /src | grep -c ^want-))) ]; " +
+			// A program the build makes in its cache and runs, as Cargo does with every build script
+			"mkdir -p /kept/" + name + "; cp /bin/busybox /kept/" + name + "/true; /kept/" + name + "/true\n"})
 		phase, _ := ciWorkflowFor(ctx, name, first, "push")
 		Expect(phase).To(Equal("Succeeded"), "the first build starts empty")
 
@@ -234,6 +236,18 @@ var _ = Describe("CI", Label("sandbox", "ci"), func() {
 		second := ciCommit(ctx, name, "main", "", "want-second", "")
 		phase, _ = ciWorkflowFor(ctx, name, second, "push")
 		Expect(phase).To(Equal("Succeeded"), "the next push finds the first one's line, and not the pull request's")
+
+		// Falco, when this run deploys it (group security; a release candidate's always does)
+		if appDeployed(ctx, "loki") && appDeployed(ctx, "falco") {
+			By("Falco does not take a program in the cache for one dropped in the container")
+			Consistently(ctx, func(g Gomega) {
+				events, err := lokiInstant(ctx, "sum(count_over_time({k8s_namespace_name=\"falco\"} |= `\"k8s.ns.name\":\"ci\"` |= `\"proc.exepath\":\"/kept/"+name+"/true\"` [1h]))")
+				g.Expect(err).NotTo(HaveOccurred())
+				g.Expect(events).To(BeEmpty())
+			}).WithTimeout(time.Minute).WithPolling(10 * time.Second).Should(Succeed())
+		} else {
+			AddReportEntry("Falco is not deployed: the cache's programs were not checked (just dev --tests 'ci || falco')", ReportEntryVisibilityAlways)
+		}
 	}, SpecTimeout(60*time.Minute))
 
 	It("refuses a webhook without org ci's secret", func(ctx SpecContext) {

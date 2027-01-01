@@ -99,6 +99,10 @@ spec:
     - name: auth
       emptyDir:
         medium: Memory
+    # The build step's /var/tmp, where Buildah keeps RUN --mount=type=cache directories. Off the container's own layer:
+    # there Falco takes every program a build makes in its cache and runs (Cargo's build scripts) for a dropped binary
+    - name: build-tmp
+      emptyDir: {}
     # The SBOM step's home, scratch and cache
     - name: scratch
       emptyDir: {}
@@ -293,6 +297,7 @@ spec:
           - {name: CACHE, value: "{{ "{{inputs.parameters.cache}}" }}"}
         volumeMounts:
           {{- include "ci.mounts" . | nindent 10 }}
+          - {name: build-tmp, mountPath: /var/tmp}
         resources:
           requests: {cpu: 250m, memory: 256Mi}
           limits: {memory: 2Gi}

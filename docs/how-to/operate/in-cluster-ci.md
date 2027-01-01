@@ -45,6 +45,9 @@ Copy the result out of the mount: the image never holds the cached directories. 
 build (step `cache-fetch`) and, only on a push to the default branch, puts the new ones back as its last step
 (`cache-save`), as one file at `cache/<repository>:latest`. A pull request reads the cache and never writes it. Losing
 it, or a failed cache step, costs time and never fails a run; past 4 GiB (1 GiB compressed) the next build starts empty.
+During the build the directories are on a volume of the pod's own (`build-tmp`, at `/var/tmp`), not in the container's
+layer: there Falco reported every program a build compiled and ran, such as Cargo's build scripts
+([Runtime detection](runtime-detection.md)).
 zot keeps the replaced cache for an hour or so, beside the images on its 10Gi volume: grow that volume before a third or
 fourth repository asks for a cache.
 
