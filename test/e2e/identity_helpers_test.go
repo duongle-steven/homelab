@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -338,6 +339,27 @@ func pageNow(ctx context.Context) (location, text string) {
 	return location, text
 }
 
+// openPage navigates to a page, again when Chromium dropped the request because the workstation's own network changed
+// (ERR_NETWORK_CHANGED: the address or link of one of its interfaces): that says nothing about the app. Every other
+// error fails at once, and the step's timeout bounds the tries.
+func openPage(pageURL string) chromedp.Action[chromedp.Void] {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		for {
+			_, err := chromedp.Navigate(pageURL)(ctx, t)
+			var load *chromedp.LoadError
+			if !errors.As(err, &load) || load.ErrorText != "net::ERR_NETWORK_CHANGED" {
+				return err
+			}
+			GinkgoWriter.Printf("the workstation's network changed while opening %s: opening it again\n", pageURL)
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(time.Second):
+			}
+		}
+	})
+}
+
 // browserStep runs actions with a 30 s timeout and reports the page on failure.
 func browserStep(ctx context.Context, name, account string, actions ...chromedp.Action[chromedp.Void]) {
 	stepCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -457,7 +479,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 		"code_challenge":        {challenge},
 		"code_challenge_method": {"S256"},
 	}.Encode()
-	browserStep(ctx, "open", account, chromedp.Navigate(authURL), chromedp.WaitVisible(`input#username`))
+	browserStep(ctx, "open", account, openPage(authURL), chromedp.WaitVisible(`input#username`))
 	kanidmLogin(ctx, account, c)
 
 	// Stop at the code or at Kanidm's refusal or login failure page instead of always waiting 30 s
@@ -482,7 +504,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 // openLogin opens an app's SSO entry point and waits for Kanidm's login form. Some apps (paperless through
 // django-allauth) first show a confirmation page with a submit button; it is clicked when present.
 func openLogin(ctx context.Context, account, startURL string) {
-	browserStep(ctx, "open", account, chromedp.Navigate(startURL))
+	browserStep(ctx, "open", account, openPage(startURL))
 	waitCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if chromedp.Do(waitCtx, chromedp.WaitVisible(`input#username`)) == nil {
@@ -641,7 +663,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 		}
 	})).To(Succeed())
 
-	browserStep(ctx, "open", account, chromedp.Navigate(appBase+"/"))
+	browserStep(ctx, "open", account, openPage(appBase+"/"))
 	// The web UI either redirects to Kanidm or first shows its own login button. A page that lost one of its first
 	// requests stays on its error (OpenCloud asks for its configuration once), so it is opened again, as a person would
 	opened, page := time.Now(), ""
@@ -650,7 +672,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 			location, text := pageNow(ctx)
 			page = fmt.Sprintf("; reopened from %s:\n%s", location, text)
 			GinkgoWriter.Printf("%s: no login form after 20 s, opening %s again%s\n", account, app, page)
-			browserStep(ctx, "open again", account, chromedp.Navigate(appBase+"/"))
+			browserStep(ctx, "open again", account, openPage(appBase+"/"))
 			opened = time.Now()
 		}
 		ready, _ := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
