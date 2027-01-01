@@ -22,14 +22,15 @@ func labE(ctx context.Context, args ...string) (string, error) {
 	return string(out), err
 }
 
-// runCronJob starts a Job from the CronJob and waits for it to succeed
-func runCronJob(ctx context.Context, namespace, cronJob string) {
+// runCronJob starts a Job from the CronJob, waits for it to succeed and returns its name
+func runCronJob(ctx context.Context, namespace, cronJob string) string {
 	GinkgoHelper()
 	name := fmt.Sprintf("%s-test-%d", cronJob, time.Now().Unix())
 	out, err := kube.Kubectl(ctx, namespace, "create", "job", name, "--from=cronjob/"+cronJob)
 	Expect(err).NotTo(HaveOccurred(), out)
 	out, err = kube.Kubectl(ctx, namespace, "wait", "--for=condition=Complete", "--timeout=5m", "job/"+name)
 	Expect(err).NotTo(HaveOccurred(), out)
+	return name
 }
 
 func waitBackup(ctx context.Context, name string) {
@@ -101,8 +102,9 @@ var _ = Describe("BackupRestore", Ordered, Serial, Label("sandbox", "testbed", "
 		paused, err := kube.Kubectl(ctx, "velero", "get", "schedules.velero.io", "daily", "-o", "jsonpath={.spec.paused}")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(paused).To(Equal("true"))
-		runCronJob(ctx, "velero", "prune")
-		logs, err := kube.Kubectl(ctx, "velero", "logs", "-l", "job-name", "--tail=-1", "--prefix")
+		// Only this job's log: once it completes, the CronJob's history limit (1) deletes the last hourly job and its pod
+		job := runCronJob(ctx, "velero", "prune")
+		logs, err := kube.Kubectl(ctx, "velero", "logs", "job/"+job, "--tail=-1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(logs).To(ContainSubstring("no backup pruned"))
 	}, SpecTimeout(10*time.Minute))
