@@ -62,6 +62,9 @@ the same 182 s. Four crates at a time peaked at 1314 MiB of anonymous memory, tw
    an hour or so later. zot's volume stays 10Gi, enough for the one repository that asks for a cache now: a third or
    fourth needs it larger first (its StatefulSet's claim, so by hand). The run's volume grows from 4Gi to 6Gi (the file
    stays compressed on it), and it is deleted with the run as today.
+   Since 2027-01-01 Buildah's directories are on an `emptyDir` at `/var/tmp`: in the container's own layer, where v0.17.0
+   had them, Falco raised `FalcoCriticalEvent` at every build of the site (670 events in two runs, all of them build
+   scripts of crates in its `Cargo.lock`). Not a Falco exception, which would have to accept any program in that container.
 6. **The site.** Its `Containerfile` mounts Cargo's registry and `target`, and its 14 test files become one program
    (`tests/site/`), so they are linked once. All 151 tests stay.
 7. **Two crates at a time stay for now** *(Claude's call)*. With a warm cache four save about 45 s and would take every core

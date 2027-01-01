@@ -53,7 +53,9 @@ func TestCIPipelineRender(t *testing.T) {
 		assert.Contains(t, render(push+` | .script.source`), `oci:/work/image:built "docker://registry.$DOMAIN/$IMAGE:pending-signature"`, env)
 		// A repository's own commands run in the build: it holds no Secret, by environment or by volume
 		assert.NotRegexp(t, `secret|envFrom`, render(build+` | .script.env, .script.envFrom // "", .initContainers // ""`), env)
-		assert.Regexp(t, `^work no-token( dev-ca)?$`, render(build+` | [.script.volumeMounts[].name] | join(" ")`), env)
+		assert.Regexp(t, `^work no-token( dev-ca)? build-tmp$`, render(build+` | [.script.volumeMounts[].name] | join(" ")`), env)
+		// Buildah's cache mounts, off the container's own layer: Falco would take the programs a build runs there for dropped ones
+		assert.Equal(t, "/var/tmp", render(build+` | .script.volumeMounts[] | select(.name == "build-tmp") | .mountPath`), env)
 		assert.Equal(t, "6Gi", render(`.spec.volumeClaimTemplates[0].spec.resources.requests.storage`), env, "the source, the built image and the compressed cache")
 		assert.Empty(t, render(`.spec.templates[] | select(.sidecars != null) | .name`), env)
 		// No step's container gets the Kubernetes API token: the API server's admission leaves a container that mounts its path alone
