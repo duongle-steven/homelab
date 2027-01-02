@@ -11,11 +11,11 @@ repository sets; the rest is the chart's default. Files: `apps/blog.yaml`.
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>defaultPodOptions.securityContext.runAsNonRoot</code> | not in the chart | <code>true</code> | The public personal page and blog on the app road (docs/how-to/operate/blog.md): ci/blog (Hugo, PaperMod, from Backstage&#39;s template hugo-site) built and signed by the golden path, verified and promoted by Kargo into ops/releases/blog.yaml, released blue-green by Argo Rollouts (its hashed assets cannot be mixed across versions, so no canary). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off |
-| <code>defaultPodOptions.securityContext.runAsUser</code> | not in the chart | <code>65532</code> | The public personal page and blog on the app road (docs/how-to/operate/blog.md): ci/blog (Hugo, PaperMod, from Backstage&#39;s template hugo-site) built and signed by the golden path, verified and promoted by Kargo into ops/releases/blog.yaml, released blue-green by Argo Rollouts (its hashed assets cannot be mixed across versions, so no canary). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off |
-| <code>defaultPodOptions.securityContext.runAsGroup</code> | not in the chart | <code>65532</code> | The public personal page and blog on the app road (docs/how-to/operate/blog.md): ci/blog (Hugo, PaperMod, from Backstage&#39;s template hugo-site) built and signed by the golden path, verified and promoted by Kargo into ops/releases/blog.yaml, released blue-green by Argo Rollouts (its hashed assets cannot be mixed across versions, so no canary). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off |
-| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | The public personal page and blog on the app road (docs/how-to/operate/blog.md): ci/blog (Hugo, PaperMod, from Backstage&#39;s template hugo-site) built and signed by the golden path, verified and promoted by Kargo into ops/releases/blog.yaml, released blue-green by Argo Rollouts (its hashed assets cannot be mixed across versions, so no canary). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off |
-| <code>defaultPodOptions.imagePullSecrets</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L13) | Our images in zot, as its read-only user puller (system/secret-store&#39;s zotPull) |
+| <code>defaultPodOptions.securityContext.runAsNonRoot</code> | not in the chart | <code>true</code> | [the house's standard](../../../how-to/operate/policy.md) |
+| <code>defaultPodOptions.securityContext.runAsUser</code> | not in the chart | <code>65532</code> | not explained yet |
+| <code>defaultPodOptions.securityContext.runAsGroup</code> | not in the chart | <code>65532</code> | not explained yet |
+| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | [the house's standard](../../../how-to/operate/policy.md) |
+| <code>defaultPodOptions.imagePullSecrets</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L14) | Our images in zot, as its read-only user puller (system/secret-store&#39;s zotPull) |
 
 ## `controllers`
 
@@ -36,7 +36,7 @@ repository sets; the rest is the chart's default. Files: `apps/blog.yaml`.
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
 | <code>configMaps.coming-soon.forceRename</code> | not in the chart | <code>coming-soon</code> | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
-| <code>configMaps.coming-soon.data.&#34;index.html&#34;</code> | not in the chart | [text, 7 lines](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L44) | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
+| <code>configMaps.coming-soon.data.&#34;index.html&#34;</code> | not in the chart | [text, 7 lines](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L45) | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
 
 ## `persistence`
 
@@ -45,7 +45,7 @@ repository sets; the rest is the chart's default. Files: `apps/blog.yaml`.
 | <code>persistence.coming-soon.enabled</code> | not in the chart | <code>true</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 | <code>persistence.coming-soon.type</code> | not in the chart | <code>configMap</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 | <code>persistence.coming-soon.identifier</code> | not in the chart | <code>coming-soon</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
-| <code>persistence.coming-soon.globalMounts</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L59) | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
+| <code>persistence.coming-soon.globalMounts</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L60) | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 
 ## `service`
 
@@ -66,8 +66,8 @@ repository sets; the rest is the chart's default. Files: `apps/blog.yaml`.
 | --- | --- | --- | --- |
 | <code>route.main.annotations.&#34;external-dns.kubernetes.io/cloudflare-proxied&#34;</code> | not in the chart | <code>true</code> | not explained yet |
 | <code>route.main.hostnames</code> | not in the chart | <code>www.{{ .Values.global.baseDomain }}</code> | not explained yet |
-| <code>route.main.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L84) | not explained yet |
-| <code>route.main.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L88) | not explained yet |
+| <code>route.main.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L85) | not explained yet |
+| <code>route.main.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L89) | not explained yet |
 
 ## `serviceAccount`
 
@@ -79,9 +79,9 @@ repository sets; the rest is the chart's default. Files: `apps/blog.yaml`.
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L107) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
-| <code>rawResources.rollout</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L126) | not explained yet |
-| <code>rawResources.kargo-project-config</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L181) | not explained yet |
-| <code>rawResources.kargo-warehouse</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L193) | not explained yet |
-| <code>rawResources.kargo-stage-verify</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L208) | An image reaches production only once verify checked the CI&#39;s signature on it |
-| <code>rawResources.kargo-stage-production</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L234) | not explained yet |
+| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L108) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
+| <code>rawResources.rollout</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L127) | not explained yet |
+| <code>rawResources.kargo-project-config</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L182) | not explained yet |
+| <code>rawResources.kargo-warehouse</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L194) | not explained yet |
+| <code>rawResources.kargo-stage-verify</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L209) | An image reaches production only once verify checked the CI&#39;s signature on it |
+| <code>rawResources.kargo-stage-production</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/blog.yaml#L235) | not explained yet |

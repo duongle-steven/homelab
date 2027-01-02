@@ -10,7 +10,7 @@ A chart of our own, with no other chart under it. Files: `system/kiali/values.ya
 
 | Value | Production | Sandbox | Why |
 | --- | --- | --- | --- |
-| <code>host</code> | <code>kiali</code> | same | Kiali (docs/superpowers/specs/2026-10-27-kiali-design.md): rendered here rather than with the kiali-server chart, whose config.yaml is its values as they are: it cannot take the issuer from global.baseDomain, and it generates a new login signing key at every render (Argo CD would roll the pod and end every session at each sync). The templates follow kiali-server 2.33.0&#39;s (its viewer ClusterRole, probes and security context) |
+| <code>host</code> | <code>kiali</code> | same |  |
 | <code>image</code> | <code>quay.io/kiali/kiali</code> | same | v2.34.0: v2.33.0&#39;s image had a fixable CRITICAL CVE (ca-certificates, scripts/check-images); its chart&#39;s changes (an OpenShift-only TLS check, optional AI settings) do not touch these templates, which follow 2.33.0&#39;s |
 | <code>devCA</code> | <code>false</code> | <code>true</code> | The sandbox and the testbed trust their CA for the calls to Kanidm (values-local.yaml). Sandbox: not explained yet |
 

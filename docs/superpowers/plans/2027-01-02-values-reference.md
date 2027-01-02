@@ -18,7 +18,8 @@ their own; item 7 is the deferred minors.
 
 ## Global Constraints
 
-- No file under `system/`, `platform/` or `apps/` changes in this pull request: no render changes.
+- No render changes in this pull request: under `system/`, `platform/` and `apps/` only comments and blank lines may
+  change (the final review: file headers stood as their first key's reason).
 - Pages live only under `docs/reference/generated/values/`; only `values/index.md` is in `mkdocs.yml`'s `nav`.
 - A page never shows an image's version (tag or digest), and never says which catalogue apps run anywhere.
 - No new Go module and no new basic check: everything runs in `docs-generated`.

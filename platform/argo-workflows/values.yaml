@@ -1,5 +1,6 @@
 # Argo Workflows (step 10f, docs/how-to/operate/in-cluster-ci.md): the controller and the UI; Workflows run in namespace ci
 # (platform/ci: the golden path's templates, the events that start them, their ServiceAccounts)
+
 host: ci
 argo-workflows:
   # The CRDs come from system/crds (scripts/vendor-crds renders the minified ones: the full ones, OpenAPI schemas, need

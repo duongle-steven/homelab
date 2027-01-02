@@ -11,7 +11,7 @@ repository sets; the rest is the chart's default. Files: `platform/kargo/values.
 
 | Value | Chart's default | Production | Sandbox | Why |
 | --- | --- | --- | --- | --- |
-| <code>host</code> | not in the chart | <code>kargo</code> | same | Kargo promotes our apps&#39; versions (docs/how-to/operate/app-delivery.md): each app&#39;s Warehouse watches its image in zot, its Stage writes the tag to Forgejo&#39;s ops/releases and asks Argo CD to sync. LAN only, signing in with Kanidm |
+| <code>host</code> | not in the chart | <code>kargo</code> | same |  |
 | <code>projects</code> | not in the chart | <code>blog</code>, <code>football-club</code> | <code>blog</code>, <code>delivery-test</code>, <code>football-club</code> | Our apps on the app road (templates/projects.yaml). Sandbox: The app road&#39;s end-to-end test app (test/fixtures/apps/delivery-test.yaml) |
 
 ## `kargo.crds`
@@ -47,8 +47,8 @@ repository sets; the rest is the chart's default. Files: `platform/kargo/values.
 | <code>kargo.api.oidc.additionalScopes</code> | <code>groups</code> | <code>groups</code> | same | not explained yet |
 | <code>kargo.api.oidc.admins.claims.homelab&#95;groups</code> | not in the chart | <code>homelab-admins</code> | same | not explained yet |
 | <code>kargo.api.oidc.viewers.claims.homelab&#95;groups</code> | not in the chart | <code>homelab-editors</code> | same | not explained yet |
-| <code>kargo.api.env</code> | <code>&#91;&#93;</code> | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values.yaml#L48) | [2 entries](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L6) | not explained yet. Sandbox: Helm replaces lists: values.yaml&#39;s issuer restated, with the sandbox CA for Kanidm |
-| <code>kargo.api.initContainers</code> | <code>&#91;&#93;</code> | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values.yaml#L55) | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L23) | Kargo reads Kanidm&#39;s discovery once at start; when that fails, every sign-in retries it and a failed retry answers 500 (an untyped error), the first one that succeeds keeps the request&#39;s context in its key set (the next key fetch: &#34;context canceled&#34;). So the API starts only once Kanidm&#39;s discovery answers. Sandbox: values.yaml&#39;s wait for Kanidm restated (Helm replaces lists), trusting the sandbox CA |
+| <code>kargo.api.env</code> | <code>&#91;&#93;</code> | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values.yaml#L49) | [2 entries](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L6) | not explained yet. Sandbox: Helm replaces lists: values.yaml&#39;s issuer restated, with the sandbox CA for Kanidm |
+| <code>kargo.api.initContainers</code> | <code>&#91;&#93;</code> | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values.yaml#L56) | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L23) | Kargo reads Kanidm&#39;s discovery once at start; when that fails, every sign-in retries it and a failed retry answers 500 (an untyped error), the first one that succeeds keeps the request&#39;s context in its key set (the next key fetch: &#34;context canceled&#34;). So the API starts only once Kanidm&#39;s discovery answers. Sandbox: values.yaml&#39;s wait for Kanidm restated (Helm replaces lists), trusting the sandbox CA |
 | <code>kargo.api.volumes</code> | <code>&#91;&#93;</code> | not set | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L13) | Sandbox: not explained yet |
 | <code>kargo.api.volumeMounts</code> | <code>&#91;&#93;</code> | not set | [1 entry](https://github.com/duongle-steven/homelab/blob/master/platform/kargo/values-dev.yaml#L18) | Sandbox: not explained yet |
 

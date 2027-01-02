@@ -10,7 +10,7 @@ A chart of our own, with no other chart under it. Files: `platform/renovate/valu
 
 | Value | Production | Sandbox | Why |
 | --- | --- | --- | --- |
-| <code>image</code> | <code>ghcr.io/duongle-steven/homelab-lab</code> | <code>homelab-lab:dev</code> | This repository&#39;s Renovate runs on GitHub Actions (.github/workflows/renovate.yaml, docs/how-to/operate/renovate.md): the cluster only checks, every four hours, that its workflow is enabled and succeeded within a day (lab renovate watch), and alerts RenovateStale otherwise. GitHub disables a fork&#39;s scheduled workflows without a word lab&#39;s image, the one platform/secrets-rotation runs (TestRenovateWatchRender keeps them equal). Empty suspends it. Sandbox: Built from the checkout by just dev (scripts/build-lab-image) and imported on the node: no registry |
+| <code>image</code> | <code>ghcr.io/duongle-steven/homelab-lab</code> | <code>homelab-lab:dev</code> | lab&#39;s image, the one platform/secrets-rotation runs (TestRenovateWatchRender keeps them equal). Empty suspends it. Sandbox: Built from the checkout by just dev (scripts/build-lab-image) and imported on the node: no registry |
 | <code>schedule</code> | <code>0 &#42;/4 &#42; &#42; &#42;</code> | same | not explained yet |
 | <code>maxAge</code> | <code>26h</code> | same | Three nightly runs: a day without a success means at least three failed or never started |
 

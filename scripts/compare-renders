@@ -17,6 +17,11 @@ if [ -z "$targets" ]; then
   echo "compare-renders: nothing to compare"
   exit
 fi
+# The first install's values, which scripts/render-chart never loads
+if ! git diff --quiet "$base" -- system/argocd/values-seed.yaml; then
+  echo "not rendered here: system/argocd/values-seed.yaml (only a first install proves a change to it)"
+  exit 1
+fi
 
 work=$(mktemp -d)
 # shellcheck disable=SC2329 # called by the EXIT trap

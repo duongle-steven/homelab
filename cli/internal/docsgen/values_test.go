@@ -156,6 +156,12 @@ func TestValuesCells(t *testing.T) {
 	}
 }
 
+// attr_list (mkdocs.yml) takes a cell's trailing {...} for HTML attributes, and drops the text
+func TestValuesReasonKeepsBraces(t *testing.T) {
+	root := valuesFixture(t, "prod", map[string]string{"system/x/values.yaml": "web:\n  # Each: {host: <label>, reason: ...}\n  replicas: 2\n"})
+	wantAll(t, valuesPage(t, root, "x"), "| Each: &#123;host: &lt;label&gt;, reason: ...&#125; |")
+}
+
 func TestValuesMapOverEmpty(t *testing.T) {
 	root := valuesFixture(t, "prod dev", map[string]string{"system/x/values.yaml": "web:\n  labels: {}\n  gone: 1\n",
 		"system/x/values-dev.yaml": "web:\n  labels: {a: b}\n  gone: null\n"})

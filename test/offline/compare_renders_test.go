@@ -47,6 +47,14 @@ func TestCompareRenders(t *testing.T) {
 	require.Error(t, err, out)
 	assert.Contains(t, out, "differs: apps/pairdrop.yaml (prod)")
 
+	// The first install's values, which render-chart never loads: nothing proves them
+	must(clone, "git", "checkout", "-q", "--", "apps")
+	must(clone, "sed", "-i", "$ a zzz: 1", "system/argocd/values-seed.yaml")
+	out, err = run(clone, "scripts/compare-renders", "HEAD")
+	require.Error(t, err, out)
+	assert.Contains(t, out, "not rendered here: system/argocd/values-seed.yaml")
+	must(clone, "git", "checkout", "-q", "--", "system")
+
 	// A new file has nothing to be compared with
 	must(clone, "git", "checkout", "-q", "--", "apps")
 	must(clone, "cp", "apps/pairdrop.yaml", "apps/new.yaml")

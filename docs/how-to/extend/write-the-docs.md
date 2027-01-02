@@ -98,7 +98,8 @@ Names, images, ports and paths need none, nor do the security settings every wor
 
 A comment goes directly above its key, at the same indent, or beside the value. One above a block also covers what is
 below it, up to six values: write one on `resources:`, not on each limit. Each file answers for itself: an override in
-`values-dev.yaml` says why the sandbox differs.
+`values-dev.yaml` says why the sandbox differs. Leave a blank line between a file's header and its first key, or the
+header becomes that key's reason.
 
 Say why, not what: "holds the old and the new blocklist during a refresh", not "sets the limit to 256Mi". When neither
 the specs, the decision records, [the measurements](../../reference/measurements.md) nor the commit that set the value

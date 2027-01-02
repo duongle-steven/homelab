@@ -11,7 +11,7 @@ repository sets; the rest is the chart's default. Files: `system/rook-ceph/value
 
 | Value | Chart's default | Production | Testbed | Why |
 | --- | --- | --- | --- | --- |
-| <code>policyExceptions</code> | not in the chart | <code>true</code> | <code>false</code> | Kyverno excuses what Pod Security restricted cannot hold here (templates/policy-exception.yaml). Testbed: Testbed: three 3.5 GB VMs (docs/how-to/install/testbed.md). Ceph keeps production&#39;s layout (three mons, an OSD on each node&#39;s rook-data partition, two replicas) with less memory: one mgr, an OSD memory limit of 1.25 GiB (Rook sets osd&#95;memory&#95;target from it, about 1 GiB). No CephFS (its MDS pair needs more than testbed has; production keeps it). No monitoring: the testbed runs no Prometheus No Kyverno on the testbed: its PolicyException kind does not exist |
+| <code>policyExceptions</code> | not in the chart | <code>true</code> | <code>false</code> | Kyverno excuses what Pod Security restricted cannot hold here (templates/policy-exception.yaml). Testbed: No Kyverno on the testbed: its PolicyException kind does not exist |
 
 ## `rook-ceph.monitoring`
 

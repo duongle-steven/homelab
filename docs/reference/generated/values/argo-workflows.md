@@ -11,7 +11,7 @@ repository sets; the rest is the chart's default. Files: `platform/argo-workflow
 
 | Value | Chart's default | Production | Sandbox | Why |
 | --- | --- | --- | --- | --- |
-| <code>host</code> | not in the chart | <code>ci</code> | same | Argo Workflows (step 10f, docs/how-to/operate/in-cluster-ci.md): the controller and the UI; Workflows run in namespace ci (platform/ci: the golden path&#39;s templates, the events that start them, their ServiceAccounts) |
+| <code>host</code> | not in the chart | <code>ci</code> | same |  |
 
 ## `argo-workflows.crds`
 

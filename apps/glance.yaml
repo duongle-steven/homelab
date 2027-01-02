@@ -1,6 +1,8 @@
 # The family's start page (docs/superpowers/specs/2026-12-05-glance-design.md): the apps' links and status, generated
-# by lab catalog generate, and a few outside feeds. Pod Security restricted (system/kyverno) with no exception: Glance
-# only reads its config, so it runs as nobody on a read-only root filesystem
+# by lab catalog generate, and a few outside feeds
+
+# Pod Security restricted (system/kyverno) with no exception: Glance only reads its config, so it runs as nobody on a
+# read-only root filesystem, and never calls the API server
 defaultPodOptions:
   automountServiceAccountToken: false
   securityContext:

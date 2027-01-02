@@ -10,8 +10,8 @@ A chart of our own, with no other chart under it. Files: `platform/ci/values.yam
 
 | Value | Production | Sandbox | Why |
 | --- | --- | --- | --- |
-| <code>webhook.port</code> | <code>12000</code> | same | The CI&#39;s namespace (step 10f, docs/how-to/operate/in-cluster-ci.md): Forgejo&#39;s org ci webhook becomes, through Argo Events, a Workflow of the golden path&#39;s template (templates/pipeline.yaml), whose pods run here |
-| <code>webhook.path</code> | <code>/forgejo</code> | same | The CI&#39;s namespace (step 10f, docs/how-to/operate/in-cluster-ci.md): Forgejo&#39;s org ci webhook becomes, through Argo Events, a Workflow of the golden path&#39;s template (templates/pipeline.yaml), whose pods run here |
+| <code>webhook.port</code> | <code>12000</code> | same |  |
+| <code>webhook.path</code> | <code>/forgejo</code> | same |  |
 
 ## `eventBus`
 

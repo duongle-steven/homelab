@@ -11,11 +11,11 @@ repository sets; the rest is the chart's default. Files: `apps/football-club.yam
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>defaultPodOptions.securityContext.runAsNonRoot</code> | not in the chart | <code>true</code> | An amateur football team&#39;s site (matches, ratings, rankings) on the app road (docs/how-to/operate/football-club.md): ci/football-club, private, built, tested and signed by the golden path, verified and promoted by Kargo into ops/releases/football-club.yaml, released blue-green by Argo Rollouts (its assets are named by a hash, so two versions cannot share visitors). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off: the sandbox, which never has the private image, runs only that. Its address stays out of git: global.footballHost, from the cluster Secret (infra/&#95;modules/argocd/resolve-host.sh) |
-| <code>defaultPodOptions.securityContext.runAsUser</code> | not in the chart | <code>65532</code> | An amateur football team&#39;s site (matches, ratings, rankings) on the app road (docs/how-to/operate/football-club.md): ci/football-club, private, built, tested and signed by the golden path, verified and promoted by Kargo into ops/releases/football-club.yaml, released blue-green by Argo Rollouts (its assets are named by a hash, so two versions cannot share visitors). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off: the sandbox, which never has the private image, runs only that. Its address stays out of git: global.footballHost, from the cluster Secret (infra/&#95;modules/argocd/resolve-host.sh) |
-| <code>defaultPodOptions.securityContext.runAsGroup</code> | not in the chart | <code>65532</code> | An amateur football team&#39;s site (matches, ratings, rankings) on the app road (docs/how-to/operate/football-club.md): ci/football-club, private, built, tested and signed by the golden path, verified and promoted by Kargo into ops/releases/football-club.yaml, released blue-green by Argo Rollouts (its assets are named by a hash, so two versions cannot share visitors). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off: the sandbox, which never has the private image, runs only that. Its address stays out of git: global.footballHost, from the cluster Secret (infra/&#95;modules/argocd/resolve-host.sh) |
-| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | An amateur football team&#39;s site (matches, ratings, rankings) on the app road (docs/how-to/operate/football-club.md): ci/football-club, private, built, tested and signed by the golden path, verified and promoted by Kargo into ops/releases/football-club.yaml, released blue-green by Argo Rollouts (its assets are named by a hash, so two versions cannot share visitors). Until the first promotion it serves the &#34;coming soon&#34; page below, which the release file turns off: the sandbox, which never has the private image, runs only that. Its address stays out of git: global.footballHost, from the cluster Secret (infra/&#95;modules/argocd/resolve-host.sh) |
-| <code>defaultPodOptions.imagePullSecrets</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L15) | Our images in zot, as its read-only user puller (system/secret-store&#39;s zotPull) |
+| <code>defaultPodOptions.securityContext.runAsNonRoot</code> | not in the chart | <code>true</code> | [the house's standard](../../../how-to/operate/policy.md) |
+| <code>defaultPodOptions.securityContext.runAsUser</code> | not in the chart | <code>65532</code> | not explained yet |
+| <code>defaultPodOptions.securityContext.runAsGroup</code> | not in the chart | <code>65532</code> | not explained yet |
+| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | [the house's standard](../../../how-to/operate/policy.md) |
+| <code>defaultPodOptions.imagePullSecrets</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L16) | Our images in zot, as its read-only user puller (system/secret-store&#39;s zotPull) |
 
 ## `controllers`
 
@@ -63,7 +63,7 @@ repository sets; the rest is the chart's default. Files: `apps/football-club.yam
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
 | <code>configMaps.coming-soon.forceRename</code> | not in the chart | <code>coming-soon</code> | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
-| <code>configMaps.coming-soon.data.&#34;index.html&#34;</code> | not in the chart | [text, 7 lines](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L87) | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
+| <code>configMaps.coming-soon.data.&#34;index.html&#34;</code> | not in the chart | [text, 7 lines](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L88) | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
 | <code>configMaps.coming-soon.data.healthz</code> | not in the chart | <code>ok</code> | The probes&#39; paths |
 | <code>configMaps.coming-soon.data.readyz</code> | not in the chart | <code>ok</code> | Marked (homelab-coming-soon): static-site-responds refuses it on a preview of the site&#39;s own image, so a release file that left it mounted is never switched to |
 
@@ -74,7 +74,7 @@ repository sets; the rest is the chart's default. Files: `apps/football-club.yam
 | <code>persistence.coming-soon.enabled</code> | not in the chart | <code>true</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 | <code>persistence.coming-soon.type</code> | not in the chart | <code>configMap</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 | <code>persistence.coming-soon.identifier</code> | not in the chart | <code>coming-soon</code> | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
-| <code>persistence.coming-soon.globalMounts</code> | not in the chart | [3 entries](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L105) | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
+| <code>persistence.coming-soon.globalMounts</code> | not in the chart | [3 entries](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L106) | The page before the first promotion, at the server&#39;s root; the release file sets enabled: false. Mounted as one plain file (subPath): a ConfigMap volume&#39;s files are symlinks into ..data, which static-web-server refuses (403) |
 
 ## `service`
 
@@ -95,8 +95,8 @@ repository sets; the rest is the chart's default. Files: `apps/football-club.yam
 | --- | --- | --- | --- |
 | <code>route.main.annotations.&#34;external-dns.kubernetes.io/cloudflare-proxied&#34;</code> | not in the chart | <code>true</code> | not explained yet |
 | <code>route.main.hostnames</code> | not in the chart | <code>{{ .Values.global.footballHost \| default &#34;football-club&#34; }}.{{ .Values.global.baseDomain }}</code> | not explained yet |
-| <code>route.main.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L134) | not explained yet |
-| <code>route.main.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L138) | not explained yet |
+| <code>route.main.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L135) | not explained yet |
+| <code>route.main.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L139) | not explained yet |
 
 ## `serviceAccount`
 
@@ -108,12 +108,12 @@ repository sets; the rest is the chart's default. Files: `apps/football-club.yam
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L157) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
-| <code>rawResources.database</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L177) | One instance, as backstage-db: without its PodDisruptionBudget a node&#39;s drain can move it (about a minute down) |
-| <code>rawResources.database-status</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L203) | The CloudNativePG operator stays out of the ambient mesh and polls the status port in plaintext, which strict mTLS and deny-all would refuse (as platform/backstage&#39;s) |
-| <code>rawResources.database-status-allow</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L220) | not explained yet |
-| <code>rawResources.rollout</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L237) | not explained yet |
-| <code>rawResources.kargo-project-config</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L292) | not explained yet |
-| <code>rawResources.kargo-warehouse</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L304) | not explained yet |
-| <code>rawResources.kargo-stage-verify</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L319) | An image reaches production only once verify checked the CI&#39;s signature on it |
-| <code>rawResources.kargo-stage-production</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L345) | not explained yet |
+| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L158) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
+| <code>rawResources.database</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L178) | One instance, as backstage-db: without its PodDisruptionBudget a node&#39;s drain can move it (about a minute down) |
+| <code>rawResources.database-status</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L204) | The CloudNativePG operator stays out of the ambient mesh and polls the status port in plaintext, which strict mTLS and deny-all would refuse (as platform/backstage&#39;s) |
+| <code>rawResources.database-status-allow</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L221) | not explained yet |
+| <code>rawResources.rollout</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L238) | not explained yet |
+| <code>rawResources.kargo-project-config</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L293) | not explained yet |
+| <code>rawResources.kargo-warehouse</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L305) | not explained yet |
+| <code>rawResources.kargo-stage-verify</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L320) | An image reaches production only once verify checked the CI&#39;s signature on it |
+| <code>rawResources.kargo-stage-production</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/football-club.yaml#L346) | not explained yet |

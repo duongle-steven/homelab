@@ -1,5 +1,6 @@
 # The daily scheduled rotation (lab secrets rotate --scheduled, docs/how-to/operate/secrets-rotation.md): the catalog's
 # entries with a period, never manual or OpenTofu ones
+
 # lab's image, pinned by digest: GitHub Actions builds and signs it from master (.github/workflows/lab-image.yaml);
 # this one from commit 5b74add4, verified with cosign (docs/how-to/operate/supply-chain.md). Empty suspends the CronJob
 image: ghcr.io/duongle-steven/homelab-lab@sha256:be386e44b3c16cc4e8e31a84e24a5e32432dfa3f8611b88f470900b7e4d79eee

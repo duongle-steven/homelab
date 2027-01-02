@@ -10,12 +10,12 @@ A chart of our own, with no other chart under it. Files: `system/public-scan/val
 
 | Value | Production | Sandbox | Why |
 | --- | --- | --- | --- |
-| <code>image</code> | <code>docker.io/projectdiscovery/nuclei</code> | same | nuclei against the public hosts every week, from inside the cluster through public DNS and Cloudflare, as an outsider&#39;s requests arrive (docs/how-to/operate/public-surface.md) |
+| <code>image</code> | <code>docker.io/projectdiscovery/nuclei</code> | same |  |
 | <code>schedule</code> | <code>0 4 &#42; &#42; 0</code> | same | Sunday 04:00 in global.timezone |
 | <code>targets</code> | <code>www</code>, <code>draw</code>, <code>football-club</code>, <code>ntfy</code> | <code>ntfy</code> | The public map&#39;s hosts (system/istio-system/values.yaml public): &lt;label&gt;.&lt;global.baseDomain&gt;, kept equal to it by test/public&#95;scan&#95;test.go. football-club stands for the site&#39;s private name (global.footballHost). Sandbox: One host of the public map, through the LAN Gateway: the sandbox proves the path (the preflight, the templates, the findings logged and filtered by the accepted list, the alerts), not the hosts, which production scans every Sunday through Cloudflare; ntfy keeps an accepted finding (ntfy-web-exposure), so the filter is still proven (14i) |
 | <code>rateLimit</code> | <code>8</code> | <code>150</code> | Requests per second: under half of Cloudflare&#39;s rate limit (infra/&#95;modules/cloudflare rate&#95;limit&#95;requests per rate&#95;limit&#95;period), so the scan never shares a block with the household: about an hour a host (29 000 requests). Sandbox: No Cloudflare here: the scan runs fast enough for the suite (TestPublicScan) |
 | <code>minTemplates</code> | <code>9500</code> | same | A run that loaded fewer templates did not really run: 90% of the 10 594 v10.5.1 loads (a local run); recheck at each templates bump |
-| <code>accepted</code> | [2 entries](https://github.com/duongle-steven/homelab/blob/master/system/public-scan/values.yaml#L20) | same | Findings decided on: hidden on their host only, each with its reason. {template: &lt;template-id&gt;, host: &lt;label&gt;, reason: ...} |
+| <code>accepted</code> | [2 entries](https://github.com/duongle-steven/homelab/blob/master/system/public-scan/values.yaml#L21) | same | Findings decided on: hidden on their host only, each with its reason. &#123;template: &lt;template-id&gt;, host: &lt;label&gt;, reason: ...&#125; |
 | <code>devCA</code> | <code>false</code> | <code>true</code> | Sandbox only: trust the local CA (the preflight&#39;s wget checks certificates). Sandbox: not explained yet |
 
 ## `templates`

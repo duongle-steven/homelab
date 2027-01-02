@@ -417,7 +417,7 @@ func why(envs []envValues, path string) string {
 					loads = append(loads, other.shown)
 				}
 			}
-			text := inert(at.Reason)
+			text := braces.Replace(inert(at.Reason))
 			if text == "" {
 				switch classify(at) {
 				case standard:
@@ -443,6 +443,9 @@ func why(envs []envValues, path string) string {
 	}
 	return strings.Join(out, ". ")
 }
+
+// braces keep a reason ending in {...} whole: Markdown's attr_list (mkdocs.yml) would take it for HTML attributes
+var braces = strings.NewReplacer("{", "&#123;", "}", "&#125;")
 
 const notExplained = "not explained yet"
 

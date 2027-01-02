@@ -8,6 +8,8 @@ apps/actualbudget.yaml rawResources.kanidm-client
 apps/actualbudget.yaml route.main.hostnames
 apps/actualbudget.yaml route.main.parentRefs
 apps/blog.yaml controllers.main.containers.main.env.SERVER_PORT
+apps/blog.yaml defaultPodOptions.securityContext.runAsGroup
+apps/blog.yaml defaultPodOptions.securityContext.runAsUser
 apps/blog.yaml rawResources.kargo-project-config
 apps/blog.yaml rawResources.kargo-stage-production
 apps/blog.yaml rawResources.kargo-warehouse
@@ -30,6 +32,8 @@ apps/football-club.yaml controllers.main.containers.main.probes.startup.enabled
 apps/football-club.yaml controllers.main.containers.main.probes.startup.spec.failureThreshold
 apps/football-club.yaml controllers.main.containers.main.probes.startup.spec.periodSeconds
 apps/football-club.yaml controllers.main.containers.main.probes.startup.spec.timeoutSeconds
+apps/football-club.yaml defaultPodOptions.securityContext.runAsGroup
+apps/football-club.yaml defaultPodOptions.securityContext.runAsUser
 apps/football-club.yaml rawResources.database-status-allow
 apps/football-club.yaml rawResources.kargo-project-config
 apps/football-club.yaml rawResources.kargo-stage-production
@@ -233,6 +237,8 @@ platform/backstage/values.yaml backstage.backstage.resources.requests.cpu
 platform/backstage/values.yaml backstage.backstage.resources.requests.memory
 platform/backstage/values.yaml backstage.serviceAccount.create
 platform/backstage/values.yaml database.size
+platform/cloudnative-pg/values.yaml cloudnative-pg.crds.create
+platform/cloudnative-pg/values.yaml cloudnative-pg.monitoring.podMonitorEnabled
 platform/external-secrets/values.yaml external-secrets.installCRDs
 platform/forgejo/values-dev.yaml forgejo.persistence.size
 platform/forgejo/values-local.yaml forgejo.extraContainerVolumeMounts
@@ -306,6 +312,8 @@ system/argo-rollouts/values.yaml argo-rollouts.providerRBAC.providers.glooPlatfo
 system/argo-rollouts/values.yaml argo-rollouts.providerRBAC.providers.istio
 system/argo-rollouts/values.yaml argo-rollouts.providerRBAC.providers.smi
 system/argo-rollouts/values.yaml argo-rollouts.providerRBAC.providers.traefik
+system/argocd/values-dev.yaml argo-cd.server.volumeMounts
+system/argocd/values-dev.yaml argo-cd.server.volumes
 system/argocd/values-dev.yaml argocd-apps.applicationsets.apps.generators
 system/argocd/values-dev.yaml argocd-apps.applicationsets.apps.template.spec.sources
 system/argocd/values-dev.yaml argocd-apps.applicationsets.apps.template.spec.syncPolicy.retry.backoff.duration
@@ -380,6 +388,7 @@ system/cloudflared/values.yaml app-template.persistence.config.enabled
 system/cloudflared/values.yaml app-template.persistence.config.globalMounts
 system/cloudflared/values.yaml app-template.persistence.credentials.enabled
 system/cloudflared/values.yaml app-template.persistence.credentials.globalMounts
+system/csi-hostpath/values.yaml snapshot-controller.installCRDs
 system/egress/values.yaml private
 system/external-dns/values.yaml external-dns.env
 system/external-dns/values.yaml external-dns.extraArgs

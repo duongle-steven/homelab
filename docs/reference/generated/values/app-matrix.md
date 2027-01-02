@@ -11,7 +11,7 @@ repository sets; the rest is the chart's default. Files: `apps/matrix.yaml`.
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | Matrix: tuwunel (the homeserver) and FluffyChat (the web client), like upstream&#39;s apps/matrix.yaml. LAN only: Kanidm, which signs everyone in, is LAN-only until step 13 (docs/superpowers/specs/2026-11-12-matrix-tuwunel-design.md). Federation is off: only homelab accounts chat Pod Security restricted (system/kyverno): RuntimeDefault seccomp, no privilege escalation |
+| <code>defaultPodOptions.securityContext.seccompProfile.type</code> | not in the chart | <code>RuntimeDefault</code> | Pod Security restricted (system/kyverno): RuntimeDefault seccomp, no privilege escalation |
 
 ## `controllers`
 
@@ -66,11 +66,11 @@ repository sets; the rest is the chart's default. Files: `apps/matrix.yaml`.
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
 | <code>route.server.hostnames</code> | not in the chart | <code>matrix.{{ .Values.global.baseDomain }}</code> | not explained yet |
-| <code>route.server.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L98) | not explained yet |
-| <code>route.server.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L102) | not explained yet |
+| <code>route.server.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L99) | not explained yet |
+| <code>route.server.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L103) | not explained yet |
 | <code>route.client.hostnames</code> | not in the chart | <code>chat.{{ .Values.global.baseDomain }}</code> | not explained yet |
-| <code>route.client.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L109) | not explained yet |
-| <code>route.client.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L113) | not explained yet |
+| <code>route.client.parentRefs</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L110) | not explained yet |
+| <code>route.client.rules</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L114) | not explained yet |
 
 ## `persistence`
 
@@ -80,32 +80,32 @@ repository sets; the rest is the chart's default. Files: `apps/matrix.yaml`.
 | <code>persistence.data.suffix</code> | not in the chart | <code>data</code> | Keep the PVC name matrix-data |
 | <code>persistence.data.accessMode</code> | not in the chart | <code>ReadWriteOnce</code> |  |
 | <code>persistence.data.size</code> | not in the chart | <code>5Gi</code> | not explained yet |
-| <code>persistence.data.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L127) | not explained yet |
+| <code>persistence.data.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L128) | not explained yet |
 | <code>persistence.server-config.type</code> | not in the chart | <code>configMap</code> |  |
 | <code>persistence.server-config.identifier</code> | not in the chart | <code>server</code> |  |
-| <code>persistence.server-config.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L134) | not explained yet |
+| <code>persistence.server-config.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L135) | not explained yet |
 | <code>persistence.client-config.type</code> | not in the chart | <code>configMap</code> |  |
 | <code>persistence.client-config.identifier</code> | not in the chart | <code>client</code> |  |
-| <code>persistence.client-config.advancedMounts.client.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L142) | not explained yet |
+| <code>persistence.client-config.advancedMounts.client.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L143) | not explained yet |
 | <code>persistence.sso.type</code> | not in the chart | <code>secret</code> | kaniop&#39;s Secret for the client below (CLIENT&#95;SECRET) |
 | <code>persistence.sso.name</code> | not in the chart | <code>matrix-kanidm-oauth2-credentials</code> |  |
-| <code>persistence.sso.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L151) | not explained yet |
+| <code>persistence.sso.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L152) | not explained yet |
 | <code>persistence.dev-ca.type</code> | not in the chart | <code>custom</code> | The sandbox CA from trust-manager; absent in production, so the volume is optional |
 | <code>persistence.dev-ca.volumeSpec.configMap.name</code> | not in the chart | <code>homelab-dev-ca</code> |  |
 | <code>persistence.dev-ca.volumeSpec.configMap.optional</code> | not in the chart | <code>true</code> | not explained yet |
-| <code>persistence.dev-ca.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L163) | not explained yet |
+| <code>persistence.dev-ca.advancedMounts.server.main</code> | not in the chart | [1 entry](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L164) | not explained yet |
 
 ## `configMaps`
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>configMaps.server.data.&#34;tuwunel.toml&#34;</code> | not in the chart | [text, 23 lines](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L169) | not explained yet |
-| <code>configMaps.client.data.&#34;config.json&#34;</code> | not in the chart | [text, 4 lines](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L195) | not explained yet |
+| <code>configMaps.server.data.&#34;tuwunel.toml&#34;</code> | not in the chart | [text, 23 lines](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L170) | not explained yet |
+| <code>configMaps.client.data.&#34;config.json&#34;</code> | not in the chart | [text, 4 lines](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L196) | not explained yet |
 
 ## `rawResources`
 
 | Value | Chart's default | Value set | Why |
 | --- | --- | --- | --- |
-| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L202) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
-| <code>rawResources.kanidm-client</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L220) | not explained yet |
-| <code>rawResources.policy-exception</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L247) | Pod Security restricted (system/kyverno) does not hold for the client&#39;s image: why, in homelab/reason |
+| <code>rawResources.authorization-policy</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L203) | Under the mesh-wide deny-all (system/istio-system): who may call into this namespace |
+| <code>rawResources.kanidm-client</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L221) | not explained yet |
+| <code>rawResources.policy-exception</code> | not in the chart | [2 keys](https://github.com/duongle-steven/homelab/blob/master/apps/matrix.yaml#L248) | Pod Security restricted (system/kyverno) does not hold for the client&#39;s image: why, in homelab/reason |

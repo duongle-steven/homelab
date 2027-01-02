@@ -17,10 +17,10 @@ repository sets; the rest is the chart's default. Files: `platform/cloudnative-p
 
 | Value | Chart's default | Production | Sandbox | Why |
 | --- | --- | --- | --- | --- |
-| <code>cloudnative-pg.monitoring.podMonitorEnabled</code> | <code>false</code> | <code>true</code> | same | PostgreSQL operator for Forgejo&#39;s database (forgejo-db), in production and the sandbox |
+| <code>cloudnative-pg.monitoring.podMonitorEnabled</code> | <code>false</code> | <code>true</code> | same | not explained yet |
 
 ## `cloudnative-pg.crds`
 
 | Value | Chart's default | Production | Sandbox | Why |
 | --- | --- | --- | --- | --- |
-| <code>cloudnative-pg.crds.create</code> | <code>true</code> | <code>false</code> | same | PostgreSQL operator for Forgejo&#39;s database (forgejo-db), in production and the sandbox |
+| <code>cloudnative-pg.crds.create</code> | <code>true</code> | <code>false</code> | same | not explained yet |

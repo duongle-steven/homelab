@@ -1,4 +1,5 @@
 # PostgreSQL operator for Forgejo's database (forgejo-db), in production and the sandbox
+
 cloudnative-pg:
   # The API server (outside the mesh) calls the operator's webhooks
   podLabels:

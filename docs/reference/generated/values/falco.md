@@ -50,7 +50,7 @@ repository sets; the rest is the chart's default. Files: `system/falco/values.ya
 
 | Value | Chart's default | Production | Sandbox | Why |
 | --- | --- | --- | --- | --- |
-| <code>accepted</code> | not in the chart | [5 entries](https://github.com/duongle-steven/homelab/blob/master/system/falco/values.yaml#L39) | same | Events accepted as expected, each narrowing its rule with an exception (never disabling it), with its reason: {rule, name, fields, comps, values, reason} (Falco&#39;s rule exceptions). Workstation processes seen only by the sandbox go in acceptedWorkstation, in values-dev.yaml (Helm replaces a list, so a values-dev.yaml accepted would drop these) |
+| <code>accepted</code> | not in the chart | [5 entries](https://github.com/duongle-steven/homelab/blob/master/system/falco/values.yaml#L39) | same | Events accepted as expected, each narrowing its rule with an exception (never disabling it), with its reason: &#123;rule, name, fields, comps, values, reason&#125; (Falco&#39;s rule exceptions). Workstation processes seen only by the sandbox go in acceptedWorkstation, in values-dev.yaml (Helm replaces a list, so a values-dev.yaml accepted would drop these) |
 | <code>acceptedWorkstation</code> | not in the chart | <code>&#91;&#93;</code> | same |  |
 | <code>policyExceptions</code> | not in the chart | <code>true</code> | same | Off on the testbed: their kinds come from Kyverno and the monitoring operator, which it does not run |
 | <code>prometheusRules</code> | not in the chart | <code>true</code> | same | not explained yet |
