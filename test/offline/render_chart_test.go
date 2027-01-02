@@ -37,3 +37,25 @@ func TestRenderChartDropsUndeclaredCharts(t *testing.T) {
 	require.NoError(t, err, string(out))
 	assert.NoFileExists(t, tgz)
 }
+
+// An archive's name keeps the version as its chart wrote it (cert-manager-v1.22.0.tgz): taken for an undeclared chart,
+// it was deleted and downloaded again at every render
+func TestRenderChartKeepsArchivesWithV(t *testing.T) {
+	const dir = "system/cert-manager"
+	render := func() {
+		cmd := exec.Command(filepath.Join(repo.Root(), "scripts", "render-chart"), dir)
+		cmd.Dir = repo.Root()
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	render()
+	archives, err := filepath.Glob(filepath.Join(repo.Root(), dir, "charts", "*-v*.tgz"))
+	require.NoError(t, err)
+	require.NotEmpty(t, archives, "a chart whose archive keeps its v")
+	before, err := os.Stat(archives[0])
+	require.NoError(t, err)
+	render()
+	after, err := os.Stat(archives[0])
+	require.NoError(t, err)
+	assert.Equal(t, before.ModTime(), after.ModTime(), "%s was downloaded again", archives[0])
+}

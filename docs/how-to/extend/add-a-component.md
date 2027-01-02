@@ -8,9 +8,12 @@ Run `scripts/ci-check all` before every commit.
 1. **The wrapper chart.** `Chart.yaml` names the upstream chart as a dependency, pinned to its latest stable version;
    `values.yaml` sets it. Charts hold no domain or address: they read `global.baseDomain`, `global.timezone` and
    `global.addresses.*`, and a value the upstream chart does not template comes from a template of the wrapper (check
-   `env-config`). Render it with `scripts/render-chart <dir>`.
+   `env-config`). Render it with `scripts/render-chart <dir>`. Each value that is a choice says why in a comment, and
+   `lab docs generate` writes its page ([Explaining a value](write-the-docs.md#explaining-a-value); check
+   `docs-generated`).
 2. **Its sandbox values.** What must differ in the sandbox goes in `values-dev.yaml` beside `values.yaml`; what the
-   sandbox and the testbed share, in `values-local.yaml`. Helm cannot delete a key, so override it with an inert value.
+   sandbox and the testbed share, in `values-local.yaml`. To drop a key, override it with an inert value: a map merges, so `{}` removes nothing, and
+   a `null` removes some keys and leaves others `null`.
 3. **Its CRDs.** The component installs none: turn its chart's CRD switch off, run `scripts/vendor-crds <component>`
    to add them to `system/crds`, and `lab crds generate` for each environment's list (check `crds`). Never order syncs
    around a CRD (`TestNoCRDOrderWorkarounds`).

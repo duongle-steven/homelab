@@ -15,6 +15,10 @@ top-level container only, from the fixed list in `test/scopes.yaml` (`labels:`):
 | `just dev --revision <sha>` | The same selection, syncing that commit without pushing branch `sandbox` (what GitHub Actions runs, [CI](ci.md)); it must be the commit checked out (HEAD), because the specs and their scope come from the checkout |
 | `just test e2e --env <sandbox\|testbed\|production> [--labels '<filter>'] [--focus <regex>] [--verbose]` | The suite against an environment's cluster as it is, no build; `--env` is required, and `&& <env>` is added to the filter |
 
+A branch that only writes comments in values files needs no run: `scripts/compare-renders` proves every manifest
+unchanged ([Explaining a value](../extend/write-the-docs.md#explaining-a-value)), where `just dev` would run the specs
+of each file it touches.
+
 ## Groups: the sandbox runs what the specs need
 
 Why the sandbox deploys only what the specs need: [Testing](../../explanation/testing.md#the-sandbox-deploys-what-the-specs-need).

@@ -2,6 +2,7 @@
 # Backstage's template hugo-site) built and signed by the golden path, verified and promoted by Kargo into
 # ops/releases/blog.yaml, released blue-green by Argo Rollouts (its hashed assets cannot be mixed across versions, so no
 # canary). Until the first promotion it serves the "coming soon" page below, which the release file turns off
+
 defaultPodOptions:
   securityContext:
     runAsNonRoot: true

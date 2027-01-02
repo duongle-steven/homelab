@@ -7,7 +7,9 @@ names the check that fails when it is missed. Run `scripts/ci-check all` before 
 1. **The app file.** Copy a similar app's file (`apps/excalidraw.yaml` for a stateless app, `apps/actualbudget.yaml`
    for one with a volume and Kanidm). Pin the image by version, or by digest when it has no version tag. Write hosts as
    `<host>.{{ .Values.global.baseDomain }}`: no domain or address in the file (`env-config`). Render it the way Argo
-   CD does with `scripts/render-chart apps/<name>.yaml` (and `... dev` for the sandbox).
+   CD does with `scripts/render-chart apps/<name>.yaml` (and `... dev` for the sandbox). Each value that is a choice
+   says why in a comment, and `lab docs generate` writes the app's page ([Explaining a
+   value](write-the-docs.md#explaining-a-value); check `docs-generated`).
 2. **Its securityContext.** RuntimeDefault seccomp, no privilege escalation, non-root when the image allows, or a
    `PolicyException` with its reason and its sync wave ([Policy: a new workload](../operate/policy.md#a-new-workload),
    [an exception](../operate/policy.md#an-exception); check `policy`).

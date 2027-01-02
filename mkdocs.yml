@@ -265,6 +265,7 @@ nav:
       - reference/decisions/ginkgo-e2e-with-scopes.md
     - Generated:
       - reference/generated/alerts.md
+      - Values: reference/generated/values/index.md
       - reference/generated/secrets.md
       - reference/generated/config.md
       - reference/generated/just.md

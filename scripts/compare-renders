@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Prove that a change to the values files changes no manifest: every component and app it touches, rendered for each
+# environment before and after, must be identical. A pull request that only writes comments shows this instead of a
+# sandbox run (docs/how-to/extend/write-the-docs.md). It compares what the change touches under system/, platform/ and
+# apps/, uncommitted files included; a change to scripts/render-chart or infra/<env>/cluster/config.json needs
+# scripts/render-all on both sides.
+# Usage: scripts/compare-renders [base]   base: a commit, default the merge base with origin/master
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+base=$(git rev-parse "${1:-$(git merge-base origin/master HEAD)}")
+targets=$({
+  git diff --name-only "$base" -- system platform apps
+  git ls-files --others --exclude-standard -- system platform apps
+} | sed -nE 's#^((system|platform)/[^/]+)/.*#\1#p; s#^(apps/[^/]+\.yaml)$#\1#p' | sort -u)
+if [ -z "$targets" ]; then
+  echo "compare-renders: nothing to compare"
+  exit
+fi
+# The first install's values, which scripts/render-chart never loads
+if ! git diff --quiet "$base" -- system/argocd/values-seed.yaml; then
+  echo "not rendered here: system/argocd/values-seed.yaml (only a first install proves a change to it)"
+  exit 1
+fi
+
+work=$(mktemp -d)
+# shellcheck disable=SC2329 # called by the EXIT trap
+cleanup() {
+  git -C "$root" worktree remove --force "$work/base" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+git worktree add -q --detach "$work/base" "$base"
+
+# render <checkout> <target> <environment> <file>: its manifests, sorted: app-template writes rawResources in a random
+# order with blank lines between, which Argo CD does not see
+render() {
+  (cd "$1" && scripts/render-chart "$2" "$3") >"$4.raw" 2>"$4.err" || return 1
+  python3 - "$4.raw" >"$4" <<'PY'
+import re, sys
+# Helm names the template above only the first of a template's manifests
+text = re.sub(r"(?m)^# Source: .*\n", "", open(sys.argv[1]).read())
+docs = (d.strip("\n") for d in re.split(r"(?m)^---[ \t]*$", text))
+print("\n---\n".join(sorted(d for d in docs if d)))
+PY
+}
+
+failed=0
+while IFS= read -r target; do
+  if [ ! -e "$target" ] || [ ! -e "$work/base/$target" ]; then
+    echo "only on one side: $target"
+    failed=1
+    continue
+  fi
+  # The base's charts are mostly these: no download for the ones that did not move
+  if [ -d "$target/charts" ]; then cp -r "$target/charts" "$work/base/$target/charts"; fi
+  rendered=0
+  for env in prod dev testbed; do
+    before=0 after=0
+    render "$work/base" "$target" "$env" "$work/before" || before=1
+    render "$root" "$target" "$env" "$work/after" || after=1
+    if [ "$before$after" = 11 ]; then
+      # A component an environment never deploys may not render for it
+      echo "renders on neither side: $target ($env)"
+    elif [ "$before$after" = 00 ] && cmp -s "$work/before" "$work/after"; then
+      echo "the same: $target ($env)"
+      rendered=1
+    else
+      failed=1
+      render "$work/base" "$target" "$env" "$work/again" || true
+      if [ "$before$after" = 00 ] && ! cmp -s "$work/before" "$work/again"; then
+        echo "not comparable, it renders random values: $target ($env)"
+      else
+        echo "differs: $target ($env)"
+        diff -u "$work/before" "$work/after" | head -40 || true
+        cat "$work/before.err" "$work/after.err" | head -10 >&2
+      fi
+    fi
+  done
+  if [ "$rendered" = 0 ]; then
+    echo "proven for no environment: $target"
+    failed=1
+  fi
+done <<<"$targets"
+if [ "$failed" = 0 ]; then
+  echo "compare-renders: $(wc -l <<<"$targets") components and apps render the same manifests as $(git rev-parse --short "$base")"
+fi
+exit "$failed"

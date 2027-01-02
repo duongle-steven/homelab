@@ -1,8 +1,8 @@
 # Kyverno (docs/superpowers/specs/2026-10-27-policy-design.md): Pod Security restricted, pinned images and allowed
-# registries, refused at admission (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), the image
-# signatures audited until the first release signs. scripts/check-policy runs the same policies in CI. A workload that
+# registries, refused at admission (12b-3a, docs/superpowers/specs/2026-11-29-kyverno-enforce-design.md), the
+# signatures of the images GitHub Actions builds too. scripts/check-policy runs the same policies in CI. A workload that
 # must break one has a PolicyException in its own chart or app file, with its reason.
-#
+
 # Fail-closed: while no admission replica answers, a new pod is refused, except in these namespaces, which Kyverno, DNS,
 # Ceph and the mesh need to start without it *(user, 2026-11-29)*. Kept in step with kyverno.config.webhooks and
 # kyverno-policies.vpolExclude below (test/offline/kyverno_enforce_test.go)

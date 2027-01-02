@@ -314,6 +314,8 @@ Order *(user, 2026-12-16)*: 18a-1 → 16 (chapter 11 becomes hands-on) → 18a-2
 
 ## Step 18a-2 (recorded, not built here)
 
+Its design: `docs/superpowers/specs/2027-01-02-values-reference-design.md`.
+
 Comment every chart's and app's values, generate a reference page per chart from them (helm-docs style), and add a
 check that fails when the comments or pages are stale. It comes before 18b: 18b's exercises edit values, and each one
 needs its explanation. The roadmap in `CLAUDE.md` gets this line in delivery step 1.

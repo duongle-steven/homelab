@@ -4,6 +4,7 @@
 # cannot share visitors). Until the first promotion it serves the "coming soon" page below, which the release file turns
 # off: the sandbox, which never has the private image, runs only that.
 # Its address stays out of git: global.footballHost, from the cluster Secret (infra/_modules/argocd/resolve-host.sh)
+
 defaultPodOptions:
   securityContext:
     runAsNonRoot: true

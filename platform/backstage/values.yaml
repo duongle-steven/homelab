@@ -1,5 +1,6 @@
 # Backstage (docs/superpowers/specs/2026-11-16-backstage-design.md), the app in backstage/: LAN only, signing in with
 # Kanidm (homelab-admins and homelab-editors), its catalog read from the repository Argo CD syncs
+
 host: backstage
 backstage:
   backstage:

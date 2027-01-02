@@ -22,6 +22,7 @@ skip:
   - scripts/lint
   # Compares renders offline (diff -r of two runs)
   - scripts/render-all
+  - scripts/compare-renders
   # Run by Renovate on its branches (test/offline/renovate_test.go, trivy_operator_test.go)
   - scripts/renovate-post-upgrade
   # Run by hand on Renovate's opentofu branch (test/offline/provider_locks_test.go checks what it writes)
@@ -84,6 +85,7 @@ skip:
   - cli/internal/cli/cloudflare*.go
   # Writes only docs pages: its tests and the basic check docs-generated prove it
   - cli/internal/docsgen/**
+  - cli/internal/cli/docs*.go
   # Only production's deploy runs it, no spec (its tests hold it against a stub of Alertmanager's API)
   - cli/internal/silence/**
   - cli/internal/cli/cluster_silence.go

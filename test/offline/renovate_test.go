@@ -611,7 +611,8 @@ func TestRenovatePostUpgradeTasks(t *testing.T) {
 			continue
 		}
 		assert.Equal(t, []any{"scripts/renovate-post-upgrade"}, cmds, "update %d", i)
-		assert.ElementsMatch(t, []any{"system/crds/**", "system/trivy-operator/values*.yaml"}, got[i]["fileFilters"], "update %d", i)
+		assert.ElementsMatch(t, []any{"system/crds/**", "system/trivy-operator/values*.yaml",
+			"docs/reference/generated/alerts.md", "docs/reference/generated/values/**"}, got[i]["fileFilters"], "update %d", i)
 		assert.Equal(t, "branch", got[i]["executionMode"], "update %d", i)
 	}
 	assert.Equal(t, []any{"^scripts/renovate-post-upgrade$"}, renovateGlobal(t)["allowedCommands"])
@@ -626,4 +627,10 @@ func TestRenovatePostUpgradeTasks(t *testing.T) {
 	yq, err := exec.Command("yq", "--version").CombinedOutput()
 	require.NoError(t, err, string(yq))
 	assert.Contains(t, string(script), "yq_version="+regexp.MustCompile(`\d+\.\d+\.\d+`).FindString(string(yq)))
+	// Its Go too, which runs lab for the CRD lists and the pages read from charts
+	goVersion, err := exec.Command("go", "env", "GOVERSION").CombinedOutput()
+	require.NoError(t, err, string(goVersion))
+	assert.Contains(t, string(script), "go_version="+strings.TrimPrefix(strings.TrimSpace(string(goVersion)), "go")+"\n")
+	assert.Contains(t, string(script), "lab crds generate\n")
+	assert.Contains(t, string(script), "lab docs generate --only values,alerts\n")
 }

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,12 +29,24 @@ type Page struct {
 // Generator writes some pages from the checkout at root
 type Generator func(root string) ([]Page, error)
 
-// Generators are every page's generator; the lab command adds the CLI's, which needs the command tree
-var Generators = []Generator{Alerts, Config, Just, Scripts, Secrets}
+// Generators are every page's generator, by the name of its page or directory under Dir; the lab command adds the CLI's
+// ("cli"), which needs the command tree
+var Generators = map[string]Generator{
+	"alerts": Alerts, "config": Config, "just": Just, "scripts": Scripts, "secrets": Secrets, "values": Values,
+}
 
-func pages(root string) (map[string][]byte, error) {
+// pages runs the named generators, or every one
+func pages(root string, only ...string) (map[string][]byte, error) {
+	known := slices.Sorted(maps.Keys(Generators))
+	if len(only) == 0 {
+		only = known
+	}
 	out := map[string][]byte{}
-	for _, g := range Generators {
+	for _, name := range only {
+		g, ok := Generators[name]
+		if !ok {
+			return nil, fmt.Errorf("no generator %q: %s", name, strings.Join(known, ", "))
+		}
 		ps, err := g(root)
 		if err != nil {
 			return nil, err
@@ -70,9 +83,9 @@ func existing(root string) ([]string, error) {
 	return files, err
 }
 
-// Generate writes every page and removes the files under Dir no generator wrote
-func Generate(root string) error {
-	want, err := pages(root)
+// Generate writes every page and removes the files under Dir no generator wrote; with names, only those generators' pages
+func Generate(root string, only ...string) error {
+	want, err := pages(root, only...)
 	if err != nil {
 		return err
 	}
@@ -81,7 +94,10 @@ func Generate(root string) error {
 		return err
 	}
 	for _, f := range have {
-		if _, ok := want[f]; !ok {
+		ours := len(only) == 0 || slices.ContainsFunc(only, func(name string) bool {
+			return f == Dir+"/"+name+".md" || strings.HasPrefix(f, Dir+"/"+name+"/")
+		})
+		if _, ok := want[f]; !ok && ours {
 			if err := os.Remove(filepath.Join(root, f)); err != nil {
 				return err
 			}

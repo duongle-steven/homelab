@@ -1,6 +1,7 @@
 # Matrix: tuwunel (the homeserver) and FluffyChat (the web client), like upstream's apps/matrix.yaml. LAN only: Kanidm,
 # which signs everyone in, is LAN-only until step 13 (docs/superpowers/specs/2026-11-12-matrix-tuwunel-design.md).
 # Federation is off: only homelab accounts chat
+
 # Pod Security restricted (system/kyverno): RuntimeDefault seccomp, no privilege escalation
 defaultPodOptions:
   securityContext:

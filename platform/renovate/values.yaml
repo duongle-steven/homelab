@@ -1,6 +1,7 @@
 # This repository's Renovate runs on GitHub Actions (.github/workflows/renovate.yaml, docs/how-to/operate/renovate.md): the cluster only
 # checks, every four hours, that its workflow is enabled and succeeded within a day (lab renovate watch), and alerts
 # RenovateStale otherwise. GitHub disables a fork's scheduled workflows without a word
+
 # lab's image, the one platform/secrets-rotation runs (TestRenovateWatchRender keeps them equal). Empty suspends it
 image: ghcr.io/duongle-steven/homelab-lab@sha256:be386e44b3c16cc4e8e31a84e24a5e32432dfa3f8611b88f470900b7e4d79eee
 schedule: "0 */4 * * *"

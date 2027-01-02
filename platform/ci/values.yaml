@@ -1,5 +1,6 @@
 # The CI's namespace (step 10f, docs/how-to/operate/in-cluster-ci.md): Forgejo's org ci webhook becomes, through Argo Events, a
 # Workflow of the golden path's template (templates/pipeline.yaml), whose pods run here
+
 webhook:
   port: 12000
   path: /forgejo

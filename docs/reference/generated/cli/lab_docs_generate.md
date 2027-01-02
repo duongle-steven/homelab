@@ -11,7 +11,8 @@ lab docs generate [flags]
 ### Options
 
 ```
-  -h, --help   help for generate
+  -h, --help           help for generate
+      --only strings   only these pages (alerts,values), the others left as they are
 ```
 
 ### SEE ALSO

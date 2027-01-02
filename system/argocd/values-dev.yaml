@@ -1,5 +1,6 @@
 # Sandbox: sync an allowlist from GitHub (the cluster Secret's repository and branch sandbox) instead of in-cluster Forgejo.
 # Helm replaces lists and anchors do not cross files, so generator and source are restated in full.
+
 argo-cd:
   server:
     # Trust the sandbox CA for calls to Kanidm

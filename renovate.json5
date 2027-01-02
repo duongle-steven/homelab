@@ -101,13 +101,18 @@
       matchPackageNames: ['!@backstage/*'],
       minimumReleaseAge: '3 days',
     },
-    // A bump under system/ or platform/ arrives with its CRDs and the Trivy Operator's config hash regenerated
-    // (scripts/renovate-post-upgrade, once per branch: the basic checks crds and go would fail otherwise)
+    // A bump under system/ or platform/ arrives with its CRDs, the Trivy Operator's config hash and its pages regenerated
+    // (scripts/renovate-post-upgrade, once per branch: the basic checks crds, go and docs-generated would fail otherwise)
     {
       matchFileNames: ['system/**', 'platform/**'],
       postUpgradeTasks: {
         commands: ['scripts/renovate-post-upgrade'],
-        fileFilters: ['system/crds/**', 'system/trivy-operator/values*.yaml'],
+        fileFilters: [
+          'system/crds/**',
+          'system/trivy-operator/values*.yaml',
+          'docs/reference/generated/alerts.md',
+          'docs/reference/generated/values/**',
+        ],
         executionMode: 'branch',
       },
     },

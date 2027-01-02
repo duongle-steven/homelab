@@ -2,7 +2,7 @@
 
 ## lab docs check
 
-Fail when a page in docs/reference/generated/ differs from what generate writes
+Fail when a page in docs/reference/generated/ differs from what generate writes, or a value has no reason
 
 ```
 lab docs check [flags]

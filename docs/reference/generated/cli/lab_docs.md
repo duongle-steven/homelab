@@ -13,6 +13,7 @@ Generate the Reference pages written from the repository (docs/reference/generat
 ### SEE ALSO
 
 * [lab](lab.md)	 - Homelab tools
-* [lab docs check](lab_docs_check.md)	 - Fail when a page in docs/reference/generated/ differs from what generate writes
+* [lab docs check](lab_docs_check.md)	 - Fail when a page in docs/reference/generated/ differs from what generate writes, or a value has no reason
 * [lab docs generate](lab_docs_generate.md)	 - Write docs/reference/generated/ and remove what no generator writes
+* [lab docs missing](lab_docs_missing.md)	 - Print the values that need a reason and have none, as cli/internal/docsgen/values_missing.txt lists them
 

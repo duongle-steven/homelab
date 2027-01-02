@@ -185,10 +185,11 @@ tag, it was looked up as `latest`, which does not exist, and the dashboard warne
 The dashboard may offer a NixOS release the nodes' `flake.nix` already names: the old one it shows is nixie's own nixpkgs
 in the same lock file. Leave its box unticked.
 
-A bump under `system/` or `platform/` arrives with its CRDs (`scripts/vendor-crds`) and the Trivy Operator's config hash
-(`scripts/trivy-config-hash`) regenerated: Renovate runs `scripts/renovate-post-upgrade` on its branch and commits what
-it changed (`postUpgradeTasks`; the only command `.github/renovate-global.json5` allows). The script installs the Helm
-and yq the dev shell pins (`TestRenovatePostUpgradeTasks` keeps them equal).
+A bump under `system/` or `platform/` arrives with what it changes elsewhere: its CRDs (`scripts/vendor-crds`), each
+environment's list of them (`lab crds generate`), the Trivy Operator's config hash (`scripts/trivy-config-hash`) and the
+pages read from the charts (`lab docs generate --only values,alerts`). Renovate runs `scripts/renovate-post-upgrade` on
+its branch and commits what it changed (`postUpgradeTasks`; the only command `.github/renovate-global.json5` allows). The
+script installs the Helm, Go and yq the dev shell pins (`TestRenovatePostUpgradeTasks` keeps them equal).
 
 ## How many pull requests
 
