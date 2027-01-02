@@ -136,10 +136,10 @@ update_dependencies() {
   if stale_dependencies; then retry helm dependency update "$target" >/dev/null; fi
 }
 # A chart in charts/ that Chart.yaml no longer declares (a dropped dependency, restored by CI's chart cache from an older
-# key) is rendered by Helm all the same, and helm dependency list does not show it: remove it (Helm names the file
-# <name>-<version>.tgz, without the version's leading v)
+# key) is rendered by Helm all the same, and helm dependency list does not show it: remove it (the file is
+# <name>-<version>.tgz, its version as the chart wrote it, whichever way Chart.yaml's pin writes the leading v)
 drop_undeclared() {
-  keep=$(yq '.dependencies[]? | .name + "-" + (.version | sub("^v"; "")) + ".tgz"' "$target/Chart.yaml")
+  keep=$(yq '.dependencies[]? | (.version | sub("^v"; "")) as $v | .name + "-" + ("", "v") + $v + ".tgz"' "$target/Chart.yaml")
   # find, not a glob: this script runs with globbing off
   find "$target/charts" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
     printf '%s\n' "$keep" | grep -qxF "${f##*/}" || rm -rf "$f"
