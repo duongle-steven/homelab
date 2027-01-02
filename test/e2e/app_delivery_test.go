@@ -183,7 +183,7 @@ var _ = Describe("AppDelivery", Label("sandbox", "delivery"), Ordered, ContinueO
 		}).WithTimeout(10*time.Minute).WithPolling(15*time.Second).Should(ContainSubstring("Failed"), "no failed signature check of the unsigned image in this run")
 		// This Freight is made by hand, never by the Warehouse: had verify passed it, production's auto-promotion would
 		// have reacted to its verification at once and promoted it within a minute (14i shortened the window from 3 m on
-		// that; a deliberate break did not prove it, docs/superpowers/deferred-minors.md)
+		// that). Proven 2027-01-02 by letting production take Freight directly: this comparison failed at once
 		Consistently(ctx, deliveryRelease).WithTimeout(2 * time.Minute).WithPolling(20 * time.Second).Should(ContainSubstring(good))
 	}, SpecTimeout(20*time.Minute))
 
