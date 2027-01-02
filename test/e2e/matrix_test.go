@@ -54,6 +54,7 @@ var _ = Describe("Matrix", Label("sandbox", "matrix"), func() {
 		kanidmLogin(browser, account, credentials)
 		var token, location string
 		Eventually(browser, func() string {
+			reopenDropped(browser)
 			var err error
 			if location, err = chromedp.Run(browser, chromedp.Location()); err != nil {
 				return ""

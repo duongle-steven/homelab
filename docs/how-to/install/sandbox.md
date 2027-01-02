@@ -94,6 +94,15 @@ proxy (`homelab-dev-proxy`, recreated when the node's address changes) forwards 
 Windows cannot reach ports Docker publishes under WSL mirrored networking. The tests connect to the node directly. The
 Argo CD CLI works through it with `--grpc-web`.
 
+On Wi-Fi, Windows changes the interface's automatic metric with the link's speed, and WSL's mirrored networking answers
+each change by removing and adding the address again: whatever connects through it at that moment can fail. The tests
+open a page again when Chromium reports it (`ERR_NETWORK_CHANGED`). `ip -ts monitor address route` shows the changes; a
+fixed metric stops them, in an administrator's PowerShell (`-AutomaticMetric Enabled` undoes it):
+
+```powershell
+Set-NetIPInterface -InterfaceAlias Wi-Fi -AutomaticMetric Disabled -InterfaceMetric 40
+```
+
 Certificates are issued by a local CA that is recreated with the cluster. Trust it in your browser: without it the pages
 warn, and a passkey cannot be made at all (WebAuthn refuses a site with a certificate error). Export it, then on Windows
 double-click `homelab-dev-ca.crt` → Install Certificate → Current User → Trusted Root Certification Authorities, and
