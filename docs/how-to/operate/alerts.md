@@ -131,6 +131,9 @@ fires for ten hours, so a restart at night is still sent in the morning. Each re
 1. Which nodes? All of them at the same minute is a power cut. One alone is its own power or hardware.
 2. How it ended: `journalctl -b -1 -e` on the node. A log that stops mid-work, with no `systemd-shutdown`, means the power
    went or the hardware reset; a panic leaves a trace in `/sys/fs/pstore` or `/var/lib/systemd/pstore`.
+   A node that froze looks the same, since its watchdog reset it
+   ([One node lost](power.md#one-node-lost-while-the-others-run)). The disk's count of power cycles (`ceph device
+   get-health-metrics`) does not tell them apart for sure: a board that resets itself can cut the disk's power too.
 3. Swap its adapter, cable and socket with another node's: if the restarts follow the adapter, replace it; if they stay
    with the node, test its memory (memtest86+), then suspect the board.
 
