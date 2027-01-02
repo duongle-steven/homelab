@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/spf13/cobra"
 
 	"github.com/duongle-steven/homelab/cli/internal/docsgen"
@@ -30,9 +33,28 @@ func newDocsCmd() *cobra.Command {
 		RunE:  run(docsgen.Generate),
 	}, &cobra.Command{
 		Use:   "check",
-		Short: "Fail when a page in docs/reference/generated/ differs from what generate writes",
+		Short: "Fail when a page in docs/reference/generated/ differs from what generate writes, or a value has no reason",
 		Args:  cobra.NoArgs,
-		RunE:  run(docsgen.Check),
+		RunE: run(func(root string) error {
+			// Both, so one run names everything to fix
+			return errors.Join(docsgen.CheckReasons(root), docsgen.Check(root))
+		}),
+	}, &cobra.Command{
+		Use:   "missing",
+		Short: "Print the values that need a reason and have none, as cli/internal/docsgen/values_missing.txt lists them",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			root, err := scope.Root()
+			if err != nil {
+				return err
+			}
+			list, err := docsgen.Missing(root)
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprint(cmd.OutOrStdout(), list)
+			return err
+		},
 	})
 	return group
 }
