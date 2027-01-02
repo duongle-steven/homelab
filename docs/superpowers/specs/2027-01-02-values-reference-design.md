@@ -111,8 +111,9 @@ on `resources:` covers the requests and limits. A comment on a block of forty ex
 Each file answers for itself: an override in `values-dev.yaml` that is a choice says why the sandbox differs, whatever
 `values.yaml` says.
 
-Six is a starting point: it accepts every `resources` block and refuses `blocky:`. The plan's first task tries it on
-ten files and moves it once if it is wrong.
+Six holds on ten files read one by one (2027-01-02): the eight commented blocks of four to six values there are explained
+by their comment; of the five larger ones (7 to 14: `blocky`, Loki's ruler, Kyverno's admission controller, the signed
+images, Ceph's drivers) none is.
 
 ### The list of what is missing
 
