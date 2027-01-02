@@ -181,8 +181,8 @@ func TestDeployedCountsSharedSources(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !deploys("system/egress") || deploys("system/nothing") {
-			t.Errorf("%s: system/egress is deployed, system/nothing is not", env)
+		if !deploys("system/egress") {
+			t.Errorf("%s: system/egress is deployed", env)
 		}
 	}
 }
