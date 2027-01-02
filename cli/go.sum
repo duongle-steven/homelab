@@ -186,6 +186,8 @@ github.com/onsi/ginkgo/v2 v2.41.0 h1:yGlzbOLmZEn9M3lxWpwQOkZnji4O/6Qldo8NrCrpmi8
 github.com/onsi/ginkgo/v2 v2.41.0/go.mod h1:iPDVU2gqT8djuVgG+GquGEsTAuF9ox3MfmsnDGq5gGI=
 github.com/onsi/ginkgo/v2 v2.41.1 h1:CQ8o/1LVTyrN8IR4ZZs3+vuRZjRIwUoDClSzIsiTyPM=
 github.com/onsi/ginkgo/v2 v2.41.1/go.mod h1:BZCWBtZw35HjZ8vMFBJt39PgJuI5x/iPswEOAml7B8c=
+github.com/onsi/ginkgo/v2 v2.41.2 h1:roL89iRTSl5eO2iyaDidXL6/P9oZrhEjfrpAt/OrJQI=
+github.com/onsi/ginkgo/v2 v2.41.2/go.mod h1:rzIvziQ5q/2iDcd/y/U8XTcMFj5zCcG4OudgGVj6XJ8=
 github.com/onsi/gomega v1.47.6 h1:UjRBdnP1Fm4Ll6MYIfCSCiCIrtmccLaXOsIJefk/8gU=
 github.com/onsi/gomega v1.47.6/go.mod h1:1AlNjg7LlWHAPZ1sb4dQZajlE80od5Z2gJzxToZVsxk=
 github.com/openbao/openbao/api/v2 v2.7.1 h1:moqdSJdKr4Bpb5c/qsUY5ZuA/TIQChVigu0qHgo8GXo=
