@@ -174,9 +174,9 @@ func TestValuesApps(t *testing.T) {
 	wantAll(t, index, "[X](x.md)", "[Y](app-y.md)", "does not say which apps a homelab runs")
 }
 
-// system/egress is a source of every Application, not a directory the root ApplicationSet lists
+// system/egress is a source of every Application in production and the sandbox, not a directory the root ApplicationSet lists
 func TestDeployedCountsSharedSources(t *testing.T) {
-	for _, env := range []string{"prod", "dev", "testbed"} {
+	for _, env := range []string{"prod", "dev"} {
 		deploys, err := deployed("../../..", env)
 		if err != nil {
 			t.Fatal(err)
