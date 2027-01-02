@@ -70,7 +70,7 @@ to its sandbox snippets runs that spec.
 
 The pages under `docs/reference/generated/` are written by `lab docs generate`, never by hand: the alerts (our
 components' `PrometheusRule`s and Loki's rules, rendered for production and the sandbox), the secrets
-(`cli/internal/rotate/catalog.yaml`), `config.json` (its schema `infra/config.schema.json`), the `just` recipes, the
+(`cli/internal/rotate/catalog.yaml`), the values of every chart and app, `config.json` (its schema `infra/config.schema.json`), the `just` recipes, the
 scripts (each one's header comment: a script without one fails the generator) and the `lab` CLI (cobra's
 generator). After changing any of those, regenerate and commit the pages:
 
@@ -80,6 +80,36 @@ go -C cli run ./cmd/lab docs generate
 
 The basic check `docs-generated` (`lab docs check`) fails when a page differs from a fresh run, or when a file there is
 no generator's. Each alert of ours needs a `summary` and a `description`: the generator refuses one without.
+
+### Explaining a value
+
+The [pages of values](../../reference/generated/values/index.md) show each value our files set beside the chart's own
+default and every environment's, with the comment that explains it. The same check refuses a value that is a choice of
+ours without one:
+
+- a number, a switch, a size or a duration;
+- a word that picks a behaviour: a key ending in `Policy`, `Mode`, `Strategy`, `Action`, `Access`, `Level` or
+  `schedule`;
+- a list that is not empty, a text of several lines, each entry of `rawResources`.
+
+Names, images, ports and paths need none, nor do the security settings every workload shares
+(`allowPrivilegeEscalation: false` and the like; the opposite does). The rule is
+`cli/internal/docsgen/values_rule.go`.
+
+A comment goes directly above its key, at the same indent, or beside the value. One above a block also covers what is
+below it, up to six values: write one on `resources:`, not on each limit. Each file answers for itself: an override in
+`values-dev.yaml` says why the sandbox differs.
+
+Say why, not what: "holds the old and the new blocklist during a refresh", not "sets the limit to 256Mi". When neither
+the specs, the decision records, [the measurements](../../reference/measurements.md) nor the commit that set the value
+say why, write what it does and that its size was never measured. Never invent a reason, and never write an open
+weakness of a running homelab.
+
+Choices older than the check wait in `cli/internal/docsgen/values_missing.txt`, which only shrinks: explain one and
+delete its line (the check says which). `lab docs missing` prints what the list should hold today.
+
+A pull request that only writes comments changes no manifest. `scripts/compare-renders` proves it: paste its last lines
+in the pull request, which then needs no sandbox run.
 
 ## Deployment
 

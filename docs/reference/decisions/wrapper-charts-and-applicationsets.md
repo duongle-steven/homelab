@@ -35,7 +35,8 @@ chart's values written in HCL.
 - Renovate bumps the dependency in `Chart.yaml` like any Helm chart, and the change is an ordinary pull request.
 - Adding a component is adding a directory; removing one needs its resources deleted by hand, since `root` preserves
   them (`preserveResourcesOnDeletion`).
-- Helm merges values files but cannot delete a key a lower file sets: an environment overrides with an inert value.
+- Helm merges values files: `{}` removes nothing from a lower file's map, and a `null` removes some keys and leaves
+  others `null`, so an environment overrides with an inert value.
 
 ## What would change it
 

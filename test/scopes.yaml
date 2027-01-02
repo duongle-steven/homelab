@@ -22,6 +22,7 @@ skip:
   - scripts/lint
   # Compares renders offline (diff -r of two runs)
   - scripts/render-all
+  - scripts/compare-renders
   # Run by Renovate on its branches (test/offline/renovate_test.go, trivy_operator_test.go)
   - scripts/renovate-post-upgrade
   # Run by hand on Renovate's opentofu branch (test/offline/provider_locks_test.go checks what it writes)
