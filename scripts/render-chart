@@ -139,6 +139,7 @@ update_dependencies() {
 # key) is rendered by Helm all the same, and helm dependency list does not show it: remove it (the file is
 # <name>-<version>.tgz, its version as the chart wrote it, whichever way Chart.yaml's pin writes the leading v)
 drop_undeclared() {
+  # shellcheck disable=SC2016 # yq's variable, not the shell's
   keep=$(yq '.dependencies[]? | (.version | sub("^v"; "")) as $v | .name + "-" + ("", "v") + $v + ".tgz"' "$target/Chart.yaml")
   # find, not a glob: this script runs with globbing off
   find "$target/charts" -mindepth 1 -maxdepth 1 | while IFS= read -r f; do
