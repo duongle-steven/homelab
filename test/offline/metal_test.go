@@ -52,6 +52,11 @@ type metalNode struct {
 		Dependencies bool     `json:"dependencies"`
 		Exec         string   `json:"exec"`
 	} `json:"poweroffDeadline"`
+	Watchdog struct {
+		Runtime   string   `json:"runtime"`
+		Hardlock  string   `json:"hardlock"`
+		Blacklist []string `json:"blacklist"`
+	} `json:"watchdog"`
 	Reclaim struct {
 		Condition string `json:"condition"`
 		Script    string `json:"script"`
@@ -159,6 +164,11 @@ func metalEval(t *testing.T) map[string]metalNode {
 				script = s.script;
 				wantedBy = s.wantedBy;
 			};
+			watchdog = {
+				runtime = toString (c.config.systemd.settings.Manager.RuntimeWatchdogSec or "");
+				hardlock = toString (c.config.boot.kernel.sysctl."kernel.hardlockup_panic" or "");
+				blacklist = c.config.boot.blacklistedKernelModules;
+			};
 			poweroffDeadline = let s = c.config.systemd.services.poweroff-deadline or null; in if s == null then {} else {
 				inherit (s) wantedBy;
 				dependencies = s.unitConfig.DefaultDependencies or true;
@@ -263,6 +273,19 @@ func TestMetalVMMemoryReclaim(t *testing.T) {
 		assert.Equal(t, "1min", node.Reclaim.Start, "%s: starts after an upgrade too, not only at boot", name)
 		assert.Contains(t, node.Reclaim.Script, "/sys/fs/cgroup/memory.reclaim", name)
 		assert.Contains(t, node.Reclaim.Script, "swappiness=0", "%s: only the page cache, never swap", name)
+	}
+}
+
+// A node that freezes resets itself: one stood frozen for two hours with its pods' volumes held (2027-01-02). The
+// chipset's watchdog is the only one left to choose, and it resets before Kubernetes gives the node's pods up (5 minutes)
+func TestMetalWatchdog(t *testing.T) {
+	for name, node := range metalEval(t) {
+		wait, err := time.ParseDuration(strings.Replace(node.Watchdog.Runtime, "min", "m", 1))
+		require.NoError(t, err, name)
+		assert.GreaterOrEqual(t, wait, time.Minute, "%s: a busy disk is no freeze", name)
+		assert.Less(t, wait, 5*time.Minute, name)
+		assert.Contains(t, node.Watchdog.Blacklist, "intel_oc_wdt", "%s: it took /dev/watchdog0 on two of the three nodes", name)
+		assert.Equal(t, "1", node.Watchdog.Hardlock, name)
 	}
 }
 

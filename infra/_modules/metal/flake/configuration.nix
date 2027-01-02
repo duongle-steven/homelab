@@ -55,6 +55,15 @@
     serviceConfig.ExecStart = ''@${pkgs.bash}/bin/bash @poweroff-deadline -c "(exec -a @poweroff-sleep ${pkgs.coreutils}/bin/coreutils --coreutils-prog=sleep 180) && echo o > /proc/sysrq-trigger"'';
   };
 
+  # A node that freezes resets itself: systemd feeds the chipset's watchdog, which restarts the machine once it is not fed.
+  # Without it a node stood frozen for two hours (2027-01-02), its pods' volumes held, until someone pressed the button.
+  # Two minutes: past any stall of a busy disk, and before Kubernetes gives the node's pods up (5 minutes). iTCO_wdt only:
+  # intel_oc_wdt, the overclocking watchdog, takes /dev/watchdog0 on some nodes, and systemd feeds that one
+  systemd.settings.Manager.RuntimeWatchdogSec = "2min";
+  boot.blacklistedKernelModules = [ "intel_oc_wdt" ];
+  # A CPU stuck with interrupts off panics, which keeps the kernel's trace (pstore, systemd-pstore) and reboots in 10 s
+  boot.kernel.sysctl."kernel.hardlockup_panic" = 1;
+
   services.openssh = {
     enable = true;
     # By key only, said explicitly (G2): today only the absence of passwords stops a password sign-in

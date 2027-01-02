@@ -199,6 +199,17 @@ var _ = Describe("TestbedNodes", Label("testbed", "production", "proof"), func()
 		}
 	}, SpecTimeout(20*time.Minute))
 
+	// A frozen node resets itself (infra/_modules/metal/flake/configuration.nix); the reset itself is tried by hand
+	// (docs/how-to/operate/power.md)
+	It("feeds the chipset's watchdog", func(ctx SpecContext) {
+		names, ips := metalHosts()
+		for _, name := range names {
+			out, err := testbedSSH(ctx, ips[name], "cat /sys/class/watchdog/watchdog0/identity /sys/class/watchdog/watchdog0/state /sys/class/watchdog/watchdog0/timeout")
+			Expect(err).NotTo(HaveOccurred(), out)
+			Expect(strings.Fields(out)).To(Equal([]string{"iTCO_wdt", "active", "120"}), name)
+		}
+	}, SpecTimeout(2*time.Minute))
+
 	// A node drained or lost takes one of them (system/istio-system/templates/coredns-replicas.yaml)
 	It("answers the cluster's DNS from two nodes", func(ctx SpecContext) {
 		Eventually(ctx, func() (map[string]bool, error) {

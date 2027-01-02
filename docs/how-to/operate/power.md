@@ -85,6 +85,19 @@ What happens, measured on 2026-12-14:
 - **The two nodes left** ran at 70 to 90% CPU and up to 91 °C (throttling) for about ten minutes, while Ceph
   re-replicated and the moved pods started, then settled at their usual 35%. Memory kept 4.6 GB free on each.
 
+**A frozen node resets itself.** systemd feeds the chipset's watchdog (`iTCO_wdt`, two minutes,
+`infra/_modules/metal/flake/configuration.nix`): a node whose kernel or systemd stops is reset before Kubernetes gives its
+pods up, and `NodeRebootedUnexpectedly` tells you. It does not see a node that only lost its network, nor one that
+stops before systemd runs (at the BIOS screen). If a node stays dark with its power LED on: connect a screen and take a
+picture, press the power button briefly (a node that only lost its network then shuts down by itself), and only then
+hold it for ten seconds.
+
+To try it on a node you can spare (it is a sudden restart; drain it first on production):
+
+```sh
+ssh root@<node> kill -SEGV 1   # systemd crashes and stops: the node answers again after 4 to 5 minutes
+```
+
 If the node comes back, nothing is needed: its pods end, the volumes detach, and everything runs again within minutes.
 
 If it will not come back soon, tell Kubernetes it is off. **Only once you are sure it is powered off** (unplugged,
