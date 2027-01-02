@@ -94,9 +94,10 @@ The check asks for a reason only when a value is one of these:
 - multi-line text, and each entry of `rawResources`.
 
 It never asks for plumbing (`name`, `image`, `repository`, `tag`, `digest`, `port`, `path`, `mountPath`, `kind`,
-`accessMode`, `defaultContainerOptionsStrategy`) or for the house's standard security settings (`allowPrivilegeEscalation: false`, `capabilities: drop [ALL]`,
-`runAsNonRoot: true`, `seccompProfile: RuntimeDefault`): the page gives those one shared reason with a link to the policy
-guide. The opposite of a standard setting is a choice, and is asked for.
+`accessMode`, `defaultContainerOptionsStrategy`) or for the house's standard security settings
+(`allowPrivilegeEscalation: false`, `capabilities: drop [ALL]`, `runAsNonRoot: true`, `seccompProfile: RuntimeDefault`):
+the page gives those one shared reason with a link to the policy guide. The opposite of a standard setting is a choice,
+and is asked for.
 
 Any other text (a host, a name of a class) is shown on the page and never asked for.
 
@@ -132,8 +133,8 @@ never state an open weakness of a running home, or which apps one runs.
 
 Each pull request that only writes comments proves it with a script from pull request 1, `scripts/compare-renders`:
 every render, in every environment, is identical before and after. That proof stands in for the sandbox run its files
-would select (`system/egress` and `system/argocd` select the whole suite), and the next release candidate runs everything
-anyway.
+would select (`system/egress` and `system/argocd` select the whole suite), and the next release candidate runs
+everything anyway.
 
 ### Renovate
 
@@ -145,8 +146,8 @@ every chart pull request. `scripts/renovate-post-upgrade` therefore also regener
 - with Go installed the way Helm is, at the version `cli/go.mod` names;
 - with the pages added to `renovate.json5`'s `fileFilters`, or Renovate would not commit them.
 
-It stays limited to `system/**` and `platform/**`. Image versions are left off the pages, wherever they are written, so a
-bump of an app's image changes none; app-template's own version is pinned in `system/argocd`, which is covered.
+It stays limited to `system/**` and `platform/**`. Image versions are left off the pages, wherever they are written, so
+a bump of an app's image changes none; app-template's own version is pinned in `system/argocd`, which is covered.
 
 It runs `lab crds generate` in the same place, which closes the deferred minor of step 10d on Actions.
 
