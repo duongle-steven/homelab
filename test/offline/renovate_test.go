@@ -465,7 +465,7 @@ const config = json5.parse(fs.readFileSync("renovate.json5", "utf8"));
     out.push({ groupSlug: r.groupSlug ?? "", dependencyDashboardApproval: !!r.dependencyDashboardApproval,
       minimumReleaseAge: r.minimumReleaseAge ?? "", labels: [...(r.labels ?? []), ...(r.addLabels ?? [])],
       commands: r.postUpgradeTasks?.commands ?? [], fileFilters: r.postUpgradeTasks?.fileFilters ?? [],
-      executionMode: r.postUpgradeTasks?.executionMode ?? "" });
+      executionMode: r.postUpgradeTasks?.executionMode ?? "", enabled: r.enabled !== false });
   }
   console.log(JSON.stringify(out));
 })();`
@@ -566,6 +566,18 @@ func TestRenovateGroupsMajors(t *testing.T) {
 		assert.Equal(t, c.group, got[i]["groupSlug"], desc)
 		assert.Equal(t, true, got[i]["dependencyDashboardApproval"], desc+": waits for its box")
 	}
+}
+
+// HCL 2 is another language than the HCL 1 OpenBao's configuration is written in: its major is never offered, and the
+// 1.x releases are
+func TestRenovateKeepsHCL1(t *testing.T) {
+	t.Parallel()
+	got := renovateRules(t, []renovateRuleUpdate{
+		{"cli/go.mod", "gomod", "github.com/hashicorp/hcl", "major"},
+		{"cli/go.mod", "gomod", "github.com/hashicorp/hcl", "minor"},
+	})
+	assert.Equal(t, false, got[0]["enabled"])
+	assert.Equal(t, true, got[1]["enabled"])
 }
 
 // A major's pull request runs the basic checks (they list what breaks) but no sandbox until someone, having read its
