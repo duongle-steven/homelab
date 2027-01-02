@@ -360,6 +360,22 @@ func openPage(pageURL string) chromedp.Action[chromedp.Void] {
 	})
 }
 
+// reopenDropped opens the page again when Chromium dropped it because the workstation's own network changed. openPage
+// covers the pages the specs open; this one covers those a sign-in goes to by itself (Kanidm's pages, the way back to the
+// app), so every wait for such a page calls it on each tick. A request the server had already answered may be refused the
+// second time (a used code): the wait then fails with that page, as it would have.
+func reopenDropped(ctx context.Context) {
+	dropped, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
+		`location.protocol === "chrome-error:" && !!document.body && document.body.innerText.includes("ERR_NETWORK_CHANGED")`))
+	if err != nil || !dropped {
+		return // errors while the page is navigating are expected: the next tick asks again
+	}
+	GinkgoWriter.Println("the workstation's network changed during a sign-in: loading the dropped page again")
+	reloadCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_ = chromedp.Do(reloadCtx, chromedp.Reload()) // a page dropped again is seen on the next tick
+}
+
 // browserStep runs actions with a 30 s timeout and reports the page on failure.
 func browserStep(ctx context.Context, name, account string, actions ...chromedp.Action[chromedp.Void]) {
 	stepCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -493,6 +509,7 @@ func browserAuthorize(specCtx context.Context, account string, c identity.Creden
 			Expect(err).NotTo(HaveOccurred())
 			return "", text, verifier
 		case <-time.After(250 * time.Millisecond):
+			reopenDropped(ctx)
 			// Errors while the page is navigating are expected; try again on the next tick
 			if text, err := pageText(ctx, 0); err == nil && (strings.Contains(text, "Access Denied") || strings.Contains(text, "Login Failed")) {
 				return "", text, verifier
@@ -514,6 +531,7 @@ func openLogin(ctx context.Context, account, startURL string) {
 	// is gone when the document is replaced ("Could not find node with given id"), so wait for the load first
 	browserStep(ctx, "confirm", account, chromedp.Click(`button[type=submit]`))
 	Eventually(ctx, func() bool {
+		reopenDropped(ctx)
 		// Errors while the page is navigating are expected; try again on the next tick
 		loaded, err := chromedp.Run(ctx, chromedp.Evaluate[bool](`location.origin === "`+kanidmURL+`" && document.readyState === "complete"`))
 		return err == nil && loaded
@@ -532,6 +550,7 @@ func appLogin(specCtx context.Context, account string, c identity.Credentials, s
 
 	var location string
 	Eventually(ctx, func() bool {
+		reopenDropped(ctx)
 		var err error
 		if location, err = chromedp.Run(ctx, chromedp.Location()); err != nil {
 			return false
@@ -578,6 +597,7 @@ func acceptConsent(ctx context.Context) bool {
 func waitForPage(ctx context.Context, markers ...string) string {
 	var text string
 	Eventually(ctx, func() bool {
+		reopenDropped(ctx)
 		var err error
 		if text, err = pageText(ctx, 0); err != nil {
 			return false
@@ -588,7 +608,10 @@ func waitForPage(ctx context.Context, markers ...string) string {
 			}
 		}
 		return false
-	}).WithTimeout(30*time.Second).WithPolling(250*time.Millisecond).Should(BeTrue(), "page never showed %v", markers)
+	}).WithTimeout(30*time.Second).WithPolling(250*time.Millisecond).Should(BeTrue(), func() string {
+		location, text := pageNow(ctx)
+		return fmt.Sprintf("page never showed %v; last at %s:\n%s", markers, location, text)
+	})
 	return text
 }
 
@@ -628,6 +651,7 @@ func actualOpenIDLogin(specCtx context.Context, account string, c identity.Crede
 		case <-deadline:
 			return "", waitForPage(ctx, "")
 		case <-time.After(250 * time.Millisecond):
+			reopenDropped(ctx)
 			if text, err := pageText(ctx, 0); err == nil && strings.Contains(text, "Access Denied") {
 				return "", text
 			}
@@ -675,6 +699,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 			browserStep(ctx, "open again", account, openPage(appBase+"/"))
 			opened = time.Now()
 		}
+		reopenDropped(ctx)
 		ready, _ := chromedp.Run(ctx, chromedp.Evaluate[bool](`(() => {
 			if (document.querySelector("input#username")) return true;
 			const b = [...document.querySelectorAll("button, a")].find(b => /^(log ?in|sign in|.*\bsso\b.*)$/i.test(b.innerText.trim()));
@@ -696,6 +721,7 @@ func browserBearer(specCtx context.Context, account string, c identity.Credentia
 			location, text := pageNow(ctx)
 			Fail(fmt.Sprintf("no %s token: %s: the web UI sent no bearer token to %s; last at %s:\n%s", app, account, apiPrefix, location, text))
 		case <-time.After(500 * time.Millisecond):
+			reopenDropped(ctx)
 			acceptConsent(ctx)
 		}
 	}
