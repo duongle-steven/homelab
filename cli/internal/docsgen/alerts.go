@@ -43,7 +43,10 @@ var deployed = func(root, env string) (func(string) bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return d.Deploys, nil
+	return func(dir string) bool {
+		// A source of every Application, such as system/egress, is no directory of its own
+		return d.Deploys(dir) || slices.Contains(d.Sources, dir)
+	}, nil
 }
 
 func renderChart(root, target, env string) ([]byte, error) {

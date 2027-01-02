@@ -61,7 +61,7 @@ func classify(e entry) need {
 		}
 	case yaml.ScalarNode:
 		v := e.Node.Value
-		if e.Node.Tag == "!!bool" || quantity.MatchString(v) || strings.Contains(strings.TrimSpace(v), "\n") || v != "" && behaviour.MatchString(last) {
+		if v == "true" || v == "false" || quantity.MatchString(v) || strings.Contains(strings.TrimSpace(v), "\n") || v != "" && behaviour.MatchString(last) {
 			return choice
 		}
 	}

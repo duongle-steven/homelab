@@ -114,11 +114,11 @@ func chartDefaults(root, target string) (*yaml.Node, []source, error) {
 		return nil, nil, err
 	}
 	for _, d := range deps {
-		// Helm names an archive without the version's leading v
-		file := d.Name + "-" + strings.TrimPrefix(d.Version, "v") + ".tgz"
+		// The archive's name holds the version as the chart wrote it, Chart.yaml's pin with or without its v
+		version := strings.TrimPrefix(d.Version, "v")
 		var values *yaml.Node
 		for _, a := range archives {
-			if filepath.Base(a) != file {
+			if base := filepath.Base(a); base != d.Name+"-"+version+".tgz" && base != d.Name+"-v"+version+".tgz" {
 				continue
 			}
 			files, err := readArchive(a)
@@ -130,7 +130,7 @@ func chartDefaults(root, target string) (*yaml.Node, []source, error) {
 			}
 		}
 		if values == nil {
-			return nil, nil, fmt.Errorf("%s: no archive %s among its charts", target, file)
+			return nil, nil, fmt.Errorf("%s: no archive %s-%s.tgz among its charts", target, d.Name, version)
 		}
 		if strings.HasSuffix(target, ".yaml") {
 			return values, sources, nil
@@ -205,7 +205,7 @@ func packagedValues(files map[string][]byte, dir string) (*yaml.Node, error) {
 		}
 		below.Content = append(below.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: d.key()}, n)
 	}
-	return overlay(below, values), nil
+	return overlay(below, values, true), nil
 }
 
 // mapping parses a values file's mapping, an empty one when it holds none
@@ -220,11 +220,11 @@ func mapping(raw []byte) (*yaml.Node, error) {
 	return doc.Content[0], nil
 }
 
-// overlay merges over onto base the way Helm merges values files: maps merge, lists and the rest replace, and a null
-// leaves what base set
-func overlay(base, over *yaml.Node) *yaml.Node {
+// overlay merges over onto base the way Helm merges values files: maps merge, lists and the rest replace, a null too
+// (what base set there is gone). A null in a chart's own values.yaml leaves its subchart's default instead: nullKeeps
+func overlay(base, over *yaml.Node, nullKeeps bool) *yaml.Node {
 	base, over = resolved(base), resolved(over)
-	if over.Kind == yaml.ScalarNode && over.Tag == "!!null" {
+	if nullKeeps && over.Kind == yaml.ScalarNode && over.Tag == "!!null" {
 		return base
 	}
 	if base.Kind != yaml.MappingNode || over.Kind != yaml.MappingNode {
@@ -238,7 +238,7 @@ func overlay(base, over *yaml.Node) *yaml.Node {
 	for _, p := range pairsOf(base) {
 		v := p[1]
 		if o, ok := overs[p[0].Value]; ok {
-			v = overlay(v, o)
+			v = overlay(v, o, nullKeeps)
 			delete(overs, p[0].Value)
 		}
 		out.Content = append(out.Content, p[0], v)

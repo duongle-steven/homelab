@@ -68,9 +68,9 @@ func TestChartDefaults(t *testing.T) {
 	dir := t.TempDir()
 	web := archive(t, dir, "web-1.0.0.tgz", "web", map[string]string{
 		"Chart.yaml":                  "name: web\ndependencies: [{name: db, alias: store}, {name: cache}]\n",
-		"values.yaml":                 "a: 1\nstore: {size: 2Gi}\n",
+		"values.yaml":                 "a: 1\nstore: {size: 2Gi, kept: null}\n",
 		"charts/db/Chart.yaml":        "name: db\n",
-		"charts/db/values.yaml":       "size: 1Gi\nkeep: true\n",
+		"charts/db/values.yaml":       "size: 1Gi\nkeep: true\nkept: 4\n",
 		"charts/cache/values.yaml":    "ttl: 5m\n",
 		"charts/cache/Chart.yaml":     "name: cache\n",
 		"templates/NOTES.txt":         "",
@@ -85,13 +85,26 @@ func TestChartDefaults(t *testing.T) {
 		t.Errorf("sources: %+v", sources)
 	}
 	for path, want := range map[string]string{
-		"web.a": "1", "front.a": "1", "web.store.size": "2Gi", "web.store.keep": "true", "web.cache.ttl": "5m",
+		"web.a": "1", "front.a": "1", "web.store.size": "2Gi", "web.store.keep": "true", "web.store.kept": "4", "web.cache.ttl": "5m",
 		"web.db.size": "", "web.nothing": "", "other.a": "",
 	} {
 		n, ok := defaultOf(defaults, path)
 		if ok != (want != "") || ok && n.Value != want {
 			t.Errorf("%s: %v %v, want %q", path, n, ok, want)
 		}
+	}
+}
+
+// An archive's name holds the version as its chart wrote it, with or without the v
+func TestChartDefaultsVersionWithV(t *testing.T) {
+	tgz := archive(t, t.TempDir(), "web-v1.0.0.tgz", "web", map[string]string{"Chart.yaml": "name: web\n", "values.yaml": "a: 1\n"})
+	root := fixtureChart(t, "dependencies:\n  - {name: web, version: 1.0.0, repository: https://r}\n", tgz)
+	defaults, _, err := chartDefaults(root, "system/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := defaultOf(defaults, "web.a"); !ok {
+		t.Error("web.a not found")
 	}
 }
 
@@ -141,7 +154,7 @@ func TestOverlayAsHelm(t *testing.T) {
 		}
 		return d.Content[0]
 	}
-	got := overlay(node("a: {x: 1, y: 2}\nl: [1, 2]\nkeep: 3\ns: 4\n"), node("a: {y: 5, z: 6}\nl: [9]\nkeep: null\nnew: 7\ns: {m: 1}\n"))
+	got := overlay(node("a: {x: 1, y: 2}\nl: [1, 2]\nkeep: 3\ns: 4\n"), node("a: {y: 5, z: 6}\nl: [9]\nkeep: null\nnew: 7\ns: {m: 1}\n"), false)
 	out, err := yaml.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +164,7 @@ func TestOverlayAsHelm(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := m["a"].(map[string]any)
-	if a["x"] != 1 || a["y"] != 5 || a["z"] != 6 || len(m["l"].([]any)) != 1 || m["keep"] != 3 || m["new"] != 7 || m["s"].(map[string]any)["m"] != 1 {
+	if a["x"] != 1 || a["y"] != 5 || a["z"] != 6 || len(m["l"].([]any)) != 1 || m["keep"] != nil || m["new"] != 7 || m["s"].(map[string]any)["m"] != 1 {
 		t.Errorf("%v", m)
 	}
 }

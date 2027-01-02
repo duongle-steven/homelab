@@ -7,7 +7,7 @@ func TestClassify(t *testing.T) {
 		in   string
 		want need
 	}{
-		{"replicas: 2", choice}, {"ratio: 0.5", choice}, {"enabled: false", choice}, {"cacheItems: \"20000\"", choice},
+		{"replicas: 2", choice}, {"ratio: 0.5", choice}, {"enabled: false", choice}, {"NTFY_ENABLE_SIGNUP: \"false\"", choice}, {"cacheItems: \"20000\"", choice},
 		{"memory: 256Mi", choice}, {"cpu: 50m", choice}, {"retention: 30d", choice}, {"retentionSize: 16GB", choice},
 		{"timeout: 1h30m", choice}, {"maxUnavailable: 50%", choice},
 		{`schedule: "0 2 * * *"`, choice}, {"failurePolicy: Fail", choice}, {"NTFY_AUTH_DEFAULT_ACCESS: deny-all", choice},

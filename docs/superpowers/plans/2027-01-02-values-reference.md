@@ -30,7 +30,7 @@ their own; item 7 is the deferred minors.
 - A value that holds `|`, a newline, `<`, `{{` or backticks must show as written and not break the table (Task 4).
 - A comment above a key that follows a blank line, or a file's header comment, must not be taken for the first key's
   reason (Task 1).
-- `null` in an overlay keeps what `values.yaml` set, as Helm does, and must not show as "removed" (Task 4).
+- `null` in an overlay removes what `values.yaml` set, as Helm 4 does (checked 2027-01-02), and shows as `null` (Task 4).
 - A dependency with an `alias`, or the same chart twice, finds its defaults under the key our values use (Task 3).
 - A file moved or a key renamed must give a message that names the exact line to delete from the list (Task 5).
 
