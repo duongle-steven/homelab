@@ -22,16 +22,19 @@ func newDocsCmd() *cobra.Command {
 				return err
 			}
 			// The CLI's own pages need the command tree, which this package builds
-			docsgen.Generators = append(docsgen.Generators, docsgen.CLIPages(newRootCmd()))
+			docsgen.Generators["cli"] = docsgen.CLIPages(newRootCmd())
 			return f(root)
 		}
 	}
-	group.AddCommand(&cobra.Command{
+	var only []string
+	generate := &cobra.Command{
 		Use:   "generate",
 		Short: "Write docs/reference/generated/ and remove what no generator writes",
 		Args:  cobra.NoArgs,
-		RunE:  run(docsgen.Generate),
-	}, &cobra.Command{
+		RunE:  run(func(root string) error { return docsgen.Generate(root, only...) }),
+	}
+	generate.Flags().StringSliceVar(&only, "only", nil, "only these pages (alerts,values), the others left as they are")
+	group.AddCommand(generate, &cobra.Command{
 		Use:   "check",
 		Short: "Fail when a page in docs/reference/generated/ differs from what generate writes, or a value has no reason",
 		Args:  cobra.NoArgs,
