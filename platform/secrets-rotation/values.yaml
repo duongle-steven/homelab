@@ -2,7 +2,7 @@
 # entries with a period, never manual or OpenTofu ones
 # lab's image, pinned by digest: GitHub Actions builds and signs it from master (.github/workflows/lab-image.yaml);
 # this one from commit 5b74add4, verified with cosign (docs/how-to/operate/supply-chain.md). Empty suspends the CronJob
-image: ghcr.io/duongle-steven/homelab-lab@sha256:15c24f7e79b8a736e44710bdc1c4f596550fdd6a6917d00134e9d71be3d5664f
+image: ghcr.io/duongle-steven/homelab-lab@sha256:be386e44b3c16cc4e8e31a84e24a5e32432dfa3f8611b88f470900b7e4d79eee
 # The environment lab rotates (catalog entries of another one are left alone)
 env: production
 # 03:00 in global.timezone: an hour after Velero's daily backup, which the rotation wants from the last 24 hours
