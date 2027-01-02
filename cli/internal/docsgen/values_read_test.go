@@ -87,3 +87,17 @@ func TestReadValuesNames(t *testing.T) {
 		t.Errorf("the value and its line: %+v, %v", got, err)
 	}
 }
+
+// readOne is the only value of a values file holding content
+func readOne(t *testing.T, content string) entry {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "values.yaml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readValues(path)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%q: one value wanted: %+v, %v", content, got, err)
+	}
+	return got[0]
+}
