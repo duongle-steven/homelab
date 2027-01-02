@@ -129,6 +129,13 @@
       matchPackageNames: ['/^ghcr\\.io/[^/]+/homelab-lab$/'],
       enabled: false,
     },
+    // OpenBao's own configuration (platform/openbao's initialize stanzas) is HCL 1, and its parser is the one lab reads it
+    // with: HCL 2 is another language with another API, not an upgrade
+    {
+      matchPackageNames: ['github.com/hashicorp/hcl'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
     // The nodes' flake lock in a pull request of its own (G11, docs/superpowers/specs/2026-11-27-node-patches-design.md):
     // a node bump that breaks holds no other lock file back, and the others hold no patch back. No sandbox label: the
     // sandbox runs no node. Merging it means a release, whose lab cluster upgrade rolls the nodes one at a time
