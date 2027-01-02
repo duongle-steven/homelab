@@ -31,7 +31,7 @@ Measured 2027-01-02 with the rule below, over `system/*/values*.yaml`, `platform
 |---|---|
 | Values set (a list counts as one) | about 1,700 |
 | Choices, by the rule below | about 1,000 |
-| Choices without a reason | 595, in 68 files |
+| Choices without a reason | 595, in 69 files |
 
 `lab docs generate` (`cli/internal/docsgen`) already writes the pages under `docs/reference/generated/`, and the basic
 check `docs-generated` compares them with a fresh run.
